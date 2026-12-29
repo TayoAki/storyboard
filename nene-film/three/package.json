@@ -1,0 +1,7 @@
+{
+  "name": "nene-film-plates",
+  "private": true,
+  "type": "module",
+  "description": "Three.js background plates for the NeNe Leakes memoir film",
+  "dependencies": { "three": "^0.170.0" }
+}
