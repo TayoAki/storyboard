@@ -7,12 +7,16 @@ A 50-second typographic film about NeNe Leakes, based on her 2009 memoir
 It is an unofficial tribute. It uses no photographs, footage, or text from the book;
 the on-screen lines are short paraphrases of facts reported about the memoir.
 
+The people on screen are invented, doll-style figures built from simple 3D shapes: NeNe as a
+girl, as a young mother and as a star, plus her aunt, her baby son and Gregg. They are stylised
+stand-ins, not likenesses.
+
 - `nene.mp4`: the finished film, 1920x1080, 30 fps, with soundtrack.
 - `film/nene.blood`: the film itself, written in Blood for
   [Bloodshot](https://github.com/anomalyco/bloodshot). It owns the timing, the type,
   the cuts and the synthesised soundtrack.
 - `three/`: the Three.js scenes that render the 3D background plate
-  (diamond, skyline, house, books, doorway, silk, rings, peach, book).
+  (diamond, skyline, house, books, doorway, silk, rings, peach, book) and the figures in them.
 
 ## The ten sections
 
