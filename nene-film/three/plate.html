@@ -6,10 +6,11 @@
 <style>
   html, body { margin: 0; background: #000; overflow: hidden; }
   canvas { display: block; width: 1920px; height: 1080px; }
-  /* Darkens the left side so the film's type stays readable over every plate. */
+  /* 2.39:1 widescreen bars, a soft vignette, and a darker foot for subtitles. */
   #scrim { position: fixed; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgba(4,3,6,.86) 0%, rgba(4,3,6,.72) 34%, rgba(4,3,6,.18) 62%, rgba(4,3,6,0) 78%),
-                radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
+    background: linear-gradient(180deg, #000 0, #000 138px, rgba(0,0,0,0) 138px, rgba(0,0,0,0) 62%, rgba(0,0,0,.6) 87.2%, #000 87.2%, #000 100%),
+                radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.5) 100%); }
+  #fade { position: fixed; left: 0; right: 0; top: 138px; bottom: 138px; background: #000; opacity: 1; pointer-events: none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./node_modules/three/build/three.module.js",
@@ -17,6 +18,7 @@
 </script>
 </head>
 <body>
+<div id="fade"></div>
 <div id="scrim"></div>
 <script type="module" src="./plate.js"></script>
 </body>

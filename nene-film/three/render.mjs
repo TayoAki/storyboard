@@ -1,5 +1,5 @@
 // Renders the Three.js plates to JPEG frames with headless Chromium.
-// usage: node render.mjs <outDir> [from] [to] [step]
+// usage: node render.mjs <outDir> [from] [to] [step]   or   node render.mjs <outDir> 10,250,900
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -28,7 +28,10 @@ await page.waitForFunction('window.ready === true', null, { timeout: 120000 });
 const total = await page.evaluate('window.TOTAL_FRAMES');
 const end = to === '' ? total : Math.min(total, Number(to));
 const t0 = Date.now();
-for (let n = Number(from); n < end; n += Number(step)) {
+// A comma-separated list in place of `from` renders just those frames.
+const list = from.includes(',') ? from.split(',').map(Number) : null;
+const frames = list ?? Array.from({ length: Math.max(0, Math.ceil((end - Number(from)) / Number(step))) }, (_, k) => Number(from) + k * Number(step));
+for (const n of frames) {
   await page.evaluate((k) => window.renderFrame(k), n);
   await page.screenshot({ path: path.join(outDir, `${String(n).padStart(6, '0')}.jpg`), type: 'jpeg', quality: 96 });
 }

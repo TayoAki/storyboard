@@ -1,86 +1,91 @@
-/// NeNe. A fifty-second typographic film about NeNe Leakes, drawn from her 2009 memoir
-/// "Never Make the Same Mistake Twice". Ten sections of two bars each at 96 BPM.
-/// The 3D background plate is rendered with Three.js (see ../three) into target/nene_plates.mp4.
-/// Stage coordinates: 960 x 540 points.
+/// NeNe. A 100-second short film about NeNe Leakes, drawn from her 2009 memoir
+/// "Never Make the Same Mistake Twice". A title, eight scenes of four bars each at 96 BPM,
+/// a finale and credits. The picture is rendered with Three.js (see ../three) into
+/// target/nene_plates.mp4; this file owns the timing, titles, subtitles, credits and score.
+/// Stage coordinates: 960 x 540 points. The widescreen picture spans y = 69..471.
 namespace bloodshot.nene
 
-priv const SECTIONS: u64 = 10
+priv const SCENES: u64 = 8
 priv const DISPLAY: u8 = 16u8
 priv const MONO: u8 = 17u8
-priv const LEFT: f32 = 64.0
+priv const MID: f32 = 480.0
 priv const PLATES: str = "target/nene_plates.mp4"
 
 priv fn clock() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(96.0) }
 
-/// Each section is two bars: eight beats, five seconds.
-priv fn section_ns(i: u64) -> u64 { clock().beat_ns(i * 8) }
+/// Start of a zero-based bar. One bar is four beats, 2.5 seconds.
+priv fn bar_ns(b: u64) -> u64 { clock().beat_ns(b * 4) }
+
+/// Title: bars 0-1. Scene k (0..8): four bars from bar 2 + 4k. Finale: bars 34-35. Credits: 36-39.
+priv fn scene_ns(k: u64) -> u64 { bar_ns(2 + 4 * k) }
+priv fn finale_ns() -> u64 { bar_ns(34) }
+priv fn credits_ns() -> u64 { bar_ns(36) }
+priv fn end_ns() -> u64 { bar_ns(40) }
 
 priv fn paper(a: f32) -> ui.Color { ui.Color.srgb(250u8, 244u8, 228u8, a) }
 priv fn gold(a: f32) -> ui.Color { ui.Color.srgb(236u8, 182u8, 84u8, a) }
-priv fn rose(a: f32) -> ui.Color { ui.Color.srgb(255u8, 143u8, 190u8, a) }
 
-priv fn kicker(i: u64) -> str {
-    match i {
-        0 => "A LIFE, LEARNED THE HARD WAY"
-        1 => "NEW YORK, 1967"
-        2 => "ATHENS, GEORGIA"
-        3 => "MORRIS BROWN COLLEGE, ATLANTA"
-        4 => "THE HARD WAY"
-        5 => "RENT PAST DUE"
-        6 => "1997"
-        7 => "ATLANTA, 2008"
-        8 => "2009"
-        _ => "LARGER THAN LIFE"
+priv fn kicker(k: u64) -> str {
+    match k {
+        0 => "NEW YORK, 1967"
+        1 => "ATHENS, GEORGIA"
+        2 => "MORRIS BROWN COLLEGE, ATLANTA"
+        3 => "THE HARD WAY"
+        4 => "RENT PAST DUE"
+        5 => "1997"
+        6 => "ATLANTA, 2008"
+        _ => "2009"
     }
 }
 
-priv fn headline(i: u64) -> str {
-    match i {
-        0 => "NENE"
-        1 => "QUEENS"
-        2 => "SENT SOUTH"
-        3 => "SINGLE MOTHER"
-        4 => "SHE GOT OUT"
-        5 => "SILK"
-        6 => "GREGG"
-        7 => "HOUSEWIFE"
-        8 => "THE MEMOIR"
-        _ => "NO APOLOGIES"
+priv fn headline(k: u64) -> str {
+    match k {
+        0 => "QUEENS"
+        1 => "SENT SOUTH"
+        2 => "SINGLE MOTHER"
+        3 => "SHE GOT OUT"
+        4 => "SILK"
+        5 => "GREGG"
+        6 => "HOUSEWIFE"
+        _ => "THE MEMOIR"
     }
 }
 
-priv fn line_one(i: u64) -> str {
-    match i {
-        0 => "Never make the same mistake twice."
-        1 => "Born in Queens, New York."
-        2 => "Sent to Georgia to be raised by her aunt."
-        3 => "Two years of college. Then a son."
-        4 => "A boyfriend who turned violent."
-        5 => "She answers a newspaper ad for a club."
-        6 => "She meets Gregg Leakes and quits dancing."
-        7 => "The Real Housewives of Atlanta begins."
-        8 => "Never Make the Same Mistake Twice."
-        _ => "Lessons on love and life,"
+/// Subtitle under the medium shot.
+priv fn line_one(k: u64) -> str {
+    match k {
+        0 => "She is born in Queens, New York."
+        1 => "She is sent to Georgia, to be raised by her aunt."
+        2 => "Two years of college. Then a son."
+        3 => "A boyfriend turns violent."
+        4 => "She answers a newspaper ad for a club."
+        5 => "She meets Gregg Leakes, and quits dancing."
+        6 => "The Real Housewives of Atlanta begins."
+        _ => "She writes it all down, with Denene Millner."
     }
 }
 
-priv fn line_two(i: u64) -> str {
-    match i {
-        0 => "The story she told in her 2009 memoir."
-        1 => "Already dreaming of being famous."
-        2 => "The black sheep of the family."
-        3 => "She raises him on her own."
-        4 => "She survived him, and kept the lesson."
-        5 => "On stage, they call her Silk."
-        6 => "They marry in 1997."
-        7 => "America meets NeNe."
-        8 => "Written with Denene Millner."
-        _ => "learned the hard way."
+/// Subtitle under the close-up.
+priv fn line_two(k: u64) -> str {
+    match k {
+        0 => "Already, she dreams of being famous."
+        1 => "At home, she is the black sheep."
+        2 => "She raises him on her own."
+        3 => "She survives him, and keeps the lesson."
+        4 => "On stage, they call her Silk."
+        5 => "They marry in 1997."
+        6 => "America meets NeNe."
+        _ => "Never Make the Same Mistake Twice."
     }
 }
 
 priv fn at(local: u64, start_ms: u64, dur_ms: u64) -> f32 {
     bloodshot.ramp(local, bloodshot.ms(start_ms), bloodshot.ms(dur_ms))
+}
+
+/// Fades in over 300 ms from `in_ms` and out over 300 ms before `out_ms`.
+priv fn window(local: u64, in_ms: u64, out_ms: u64) -> f32 {
+    at(local, in_ms, 300) * (1.0 - at(local, out_ms - 300, 300))
 }
 
 /// Fast start, soft landing. For position only.
@@ -89,117 +94,156 @@ priv fn settle(u: f32) -> f32 {
     1.0 - k * k * k
 }
 
+priv fn centered(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, text: str, y: f32, size: f32, face: u8, ink: ui.Color) {
+    let w = bloodshot.TypeStyle.new(size, face, ink).width(text)
+    bloodshot.draw_text(mut v, mut stage, key, text, bloodshot.TextSpec { x: MID - w * 0.5, y, size_pt: size, face, ink })
+}
+
 @derive(Copy)
-pub struct Reel { pub plate: bloodshot.VideoPlate }
+pub struct Reel {
+    pub plate: bloodshot.VideoPlate
+}
+
+/// Width of "NENE" in the display face, in ems. Measured from a still: the face is not yet
+/// registered when the scene is built, so `exact_advance` would measure the fallback font.
+priv const NENE_EM: f32 = 1.773
+
+priv fn draw_title(r: Reel, local: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let a = window(local, 900, 4700)
+    let rise = 14.0 * (1.0 - settle(at(local, 900, 700)))
+    bloodshot.draw_text(mut v, mut stage, "title", "NENE", bloodshot.TextSpec {
+        x: MID - NENE_EM * 110.0 * 0.5, y: 286.0 + rise, size_pt: 110.0, face: DISPLAY, ink: paper(a)
+    })
+    centered(mut v, mut stage, "tagline", "A LIFE, LEARNED THE HARD WAY", 426.0, 15.0, MONO, gold(window(local, 1700, 4700)))
+}
+
+priv fn draw_scene(k: u64, local: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    // Slate over the wide shot: where and when, then the chapter name.
+    let s = window(local, 350, 3550)
+    let rule = ui.Rect.new(72.0, 348.0, 64.0 * settle(at(local, 350, 420)), 3.0)
+    // Panels sit under a video plate unless they are drawn in their own layer.
+    // First a soft dark pool so the slate reads over bright pictures, then the rule.
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { blur_px: 60.0, opacity: s * 0.62 })
+    let shade = ui.Rect.new(52.0, 346.0, 300.0, 96.0)
+    let _ = bloodshot.draw_panel(mut v, "shade", shade, bloodshot.PanelSpec { radius: 30.0, fill: ui.Color.srgb(0u8, 0u8, 0u8, 1.0) })
+    stage.layer_end(v)
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
+    let _ = bloodshot.draw_panel(mut v, "rule", rule, bloodshot.PanelSpec { fill: gold(s) })
+    stage.layer_end(v)
+    bloodshot.draw_text(mut v, mut stage, "kicker", kicker(k), bloodshot.TextSpec {
+        x: 72.0, y: 358.0, size_pt: 15.0, face: MONO, ink: gold(s)
+    })
+    let rise = 16.0 * (1.0 - settle(at(local, 500, 520)))
+    bloodshot.draw_text(mut v, mut stage, "head", headline(k), bloodshot.TextSpec {
+        x: 70.0, y: 378.0 + rise, size_pt: 56.0, face: DISPLAY, ink: paper(window(local, 500, 3550))
+    })
+    // Subtitles under the medium shot and the close-up.
+    centered(mut v, mut stage, "one", line_one(k), 426.0, 21.0, ui.FACE_MEDIUM, paper(window(local, 4000, 6750)))
+    centered(mut v, mut stage, "two", line_two(k), 426.0, 21.0, ui.FACE_MEDIUM, paper(window(local, 7100, 9800)))
+}
+
+priv fn draw_credits(r: Reel, local: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let a = window(local, 700, 4900)
+    bloodshot.draw_text(mut v, mut stage, "c.title", "NENE", bloodshot.TextSpec {
+        x: MID - NENE_EM * 60.0 * 0.5, y: 150.0, size_pt: 60.0, face: DISPLAY, ink: paper(a)
+    })
+    centered(mut v, mut stage, "c.a", "BASED ON THE MEMOIR", 250.0, 14.0, MONO, gold(a))
+    centered(mut v, mut stage, "c.b", "Never Make the Same Mistake Twice", 276.0, 24.0, ui.FACE_MEDIUM, paper(a))
+    centered(mut v, mut stage, "c.c", "by NeNe Leakes with Denene Millner (Touchstone, 2009)", 316.0, 16.0, ui.FACE_MEDIUM, paper(a * 0.8))
+
+    let b = window(local, 5200, 9000)
+    centered(mut v, mut stage, "c.d", "PICTURE", 190.0, 14.0, MONO, gold(b))
+    centered(mut v, mut stage, "c.e", "Built and rendered with Three.js", 214.0, 20.0, ui.FACE_MEDIUM, paper(b))
+    centered(mut v, mut stage, "c.f", "TITLES AND SCORE", 262.0, 14.0, MONO, gold(b))
+    centered(mut v, mut stage, "c.g", "Written in Blood with Bloodshot", 286.0, 20.0, ui.FACE_MEDIUM, paper(b))
+    centered(mut v, mut stage, "c.h", "An unofficial tribute. The people shown are invented figures, not likenesses.", 352.0, 14.0, ui.FACE_MEDIUM, paper(b * 0.75))
+}
 
 impl bloodshot.Painter for Reel {
     fn draw(r: Reel, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
         let t = sample.t_ns
-        let span = section_ns(1)
-        let i = if t / span >= SECTIONS { SECTIONS - 1 } else { t / span }
-        let local = t - section_ns(i)
-        let title = i == 0
-        let out = 1.0 - at(local, 4640, 300)
-
         v.stack("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
             stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.apple_dark())
             // One plate picture per film frame, so shutter taps never straddle two plates.
             let plate_t = bloodshot.frame_to_ns(sample.frame, bloodshot.Fps(30u32))
             stage.video(r.plate, plate_t, ui.Rect.new(0.0, 0.0, 960.0, 540.0), 1.0)
 
-            let top: f32 = if title { 146.0 } else { 176.0 }
-            let size: f32 = if title { 168.0 } else { 96.0 }
-
-            // Kicker: a gold rule draws on, then the place or year.
-            let k = at(local, 120, 380)
-            let rule = ui.Rect.new(LEFT, top, 72.0 * settle(k), 3.0)
-            // Panels sit under a video plate unless they are drawn in their own layer.
-            stage.layer_begin(v, bloodshot.gpu.LayerTransform {})
-            let _ = bloodshot.draw_panel(mut v, "rule", rule, bloodshot.PanelSpec { fill: gold(k * out) })
-            stage.layer_end(v)
-            bloodshot.draw_text(mut v, mut stage, "kicker", kicker(i), bloodshot.TextSpec {
-                x: LEFT, y: top + 13.0, size_pt: 17.0, face: MONO, ink: gold(k * out)
-            })
-
-            // Headline rises 22 points into place.
-            let h = at(local, 300, 520)
-            bloodshot.draw_text(mut v, mut stage, "head", headline(i), bloodshot.TextSpec {
-                x: LEFT - 3.0, y: top + 44.0 + 22.0 * (1.0 - settle(h)), size_pt: size, face: DISPLAY, ink: paper(h * out)
-            })
-
-            // Two lines of story, one thought at a time.
-            let body = top + 44.0 + size * 1.24
-            let a = at(local, 1150, 420)
-            bloodshot.draw_text(mut v, mut stage, "one", line_one(i), bloodshot.TextSpec {
-                x: LEFT, y: body, size_pt: 23.0, face: ui.FACE_MEDIUM, ink: paper(a * out)
-            })
-            let b = at(local, 2300, 420)
-            let ink_b = if i == 5 || i == 9 { rose(b * out) } else { paper(b * out * 0.82) }
-            bloodshot.draw_text(mut v, mut stage, "two", line_two(i), bloodshot.TextSpec {
-                x: LEFT, y: body + 34.0, size_pt: 23.0, face: ui.FACE_MEDIUM, ink: ink_b
-            })
-
-            if i == SECTIONS - 1 {
-                let c = at(local, 3000, 500)
-                bloodshot.draw_text(mut v, mut stage, "credit",
-                    "An unofficial tribute, based on her memoir (Touchstone, 2009).", bloodshot.TextSpec {
-                    x: LEFT, y: 492.0, size_pt: 12.0, face: MONO, ink: paper(c * out * 0.7)
-                })
+            if t < scene_ns(0) {
+                draw_title(r, t, mut stage, mut v)
+            } else if t < finale_ns() {
+                let k = (t - scene_ns(0)) / bar_ns(4)
+                draw_scene(k, t - scene_ns(k), mut stage, mut v)
+            } else if t < credits_ns() {
+                let local = t - finale_ns()
+                centered(mut v, mut stage, "last", "Larger than life. No apologies.", 426.0, 21.0, ui.FACE_MEDIUM, paper(window(local, 900, 4500)))
+            } else {
+                draw_credits(r, t - credits_ns(), mut stage, mut v)
             }
         }
     }
 }
 
-/// A 20-bar beat in A minor. The drums drop out for the hardest chapter and return for "Silk".
+/// A 40-bar score in A minor. Bars are one-based here, as the Score DSL counts them.
+/// The drums drop out for the hardest scene (bars 15-18) and return, fuller, for "Silk".
 priv fn soundtrack(dur_ns: u64) -> audio.Buffer {
     let score = audio.Score.new(audio.Groove.mpc(96.0, 54.0), audio.Key.minor(9u8), dur_ns)
     let kit = audio.Rack.braun_kit()
     let sub = audio.Rack.warm_analog_sub()
     let glass = audio.Rack.glass_fm_pluck()
 
-    // Bars 1-2: title. Plucks alone, then a riser into the first chapter.
+    // Bars 1-2: title. Plucks alone, then a riser into Queens.
     score.pluck(glass, 1u32, 2u32, "1...5...8...5...", "7...5...6...4...", 4)
-    score.riser_ns(audio.Rack.tension_riser(), section_ns(1) - bloodshot.ms(1250), section_ns(1), -14.0)
+    score.riser_ns(audio.Rack.tension_riser(), scene_ns(0) - bloodshot.ms(1250), scene_ns(0), -14.0)
 
-    // Bars 3-8: Queens, Athens, Atlanta.
-    score.drums(kit, .Kick, 3u32, 8u32, "x.....x...x.....", "9.....6...8.....")
-    score.drums(kit, .Clap, 3u32, 8u32, "....x.......x...", "....7.......7...")
-    score.drums(kit, .ClosedHat, 3u32, 8u32, "..x...x...x...x.", "..5...4...5...4.")
-    score.bass(sub, 3u32, 8u32, "1~~~..1~..3~~~..", "8.....6...7.....", 1, 0.0)
-    score.pluck(glass, 3u32, 8u32, "1.3.5.3.8.5.3.5.", "6.4.5.4.7.4.4.5.", 4)
+    // Bars 3-14: Queens, Athens, Atlanta.
+    score.drums(kit, .Kick, 3u32, 14u32, "x.....x...x.....", "9.....6...8.....")
+    score.drums(kit, .Clap, 3u32, 14u32, "....x.......x...", "....7.......7...")
+    score.drums(kit, .ClosedHat, 3u32, 14u32, "..x...x...x...x.", "..5...4...5...4.")
+    score.bass(sub, 3u32, 14u32, "1~~~..1~..3~~~..", "8.....6...7.....", 1, 0.0)
+    score.pluck(glass, 3u32, 14u32, "1.3.5.3.8.5.3.5.", "6.4.5.4.7.4.4.5.", 4)
+    score.pluck(glass, 11u32, 14u32, "5.......3.......", "4.......4.......", 5)
 
-    // Bars 9-10: the violent boyfriend. No drums, low bass, bare plucks.
-    score.bass(sub, 9u32, 10u32, "1~~~~~~~6~~~~~~~", "7.......6.......", 1, 0.0)
-    score.pluck(glass, 9u32, 10u32, "1.......3.......", "5.......4.......", 4)
-    score.riser_ns(audio.Rack.tension_riser(), section_ns(5) - bloodshot.ms(1250), section_ns(5), -13.0)
+    // Bars 15-18: the violent boyfriend. No drums, low bass, bare plucks.
+    score.bass(sub, 15u32, 18u32, "1~~~~~~~6~~~~~~~", "7.......6.......", 1, 0.0)
+    score.pluck(glass, 15u32, 18u32, "1.......3.......", "5.......4.......", 4)
+    score.riser_ns(audio.Rack.tension_riser(), scene_ns(4) - bloodshot.ms(1250), scene_ns(4), -13.0)
 
-    // Bars 11-18: Silk, Gregg, the show, the book. Full beat.
-    score.drums(kit, .Kick, 11u32, 18u32, "x.....x...x..x..", "9.....6...8..6..")
-    score.drums(kit, .Clap, 11u32, 18u32, "....x.......x...", "....8.......8...")
-    score.drums(kit, .ClosedHat, 11u32, 18u32, "x.x.x.x.x.x.x.x.", "5.3.4.3.5.3.4.3.")
-    score.drums(kit, .OpenHat, 11u32, 18u32, "..............x.", "..............5.")
-    score.bass(sub, 11u32, 18u32, "1~~~..1~..3~5~..", "8.....6...7.7...", 1, 0.0)
-    score.pluck(glass, 11u32, 18u32, "1.3.5.8.5.3.8.5.", "6.4.5.7.4.4.7.5.", 4)
-    score.pluck(glass, 15u32, 18u32, "8...5...8...9...", "5...4...5...6...", 5)
+    // Bars 19-36: Silk, Gregg, the show, the book, the finale. Full beat.
+    score.drums(kit, .Kick, 19u32, 36u32, "x.....x...x..x..", "9.....6...8..6..")
+    score.drums(kit, .Clap, 19u32, 36u32, "....x.......x...", "....8.......8...")
+    score.drums(kit, .ClosedHat, 19u32, 36u32, "x.x.x.x.x.x.x.x.", "5.3.4.3.5.3.4.3.")
+    score.drums(kit, .OpenHat, 19u32, 36u32, "..............x.", "..............5.")
+    score.bass(sub, 19u32, 36u32, "1~~~..1~..3~5~..", "8.....6...7.7...", 1, 0.0)
+    score.pluck(glass, 19u32, 36u32, "1.3.5.8.5.3.8.5.", "6.4.5.7.4.4.7.5.", 4)
+    score.pluck(glass, 27u32, 36u32, "8...5...8...9...", "5...4...5...6...", 5)
 
-    // Bars 19-20: the lesson. The beat thins out and lands.
-    score.drums(kit, .Kick, 19u32, 19u32, "x.........x.....", "9.........7.....")
-    score.bass(sub, 19u32, 20u32, "1~~~~~~~~~~~~~~~", "8...............", 1, 0.0)
-    score.pluck(glass, 19u32, 19u32, "1...3...5...8...", "7...6...6...7...", 4)
-    score.tail_fade(dur_ns - bloodshot.ms(1800))
+    // Bars 37-40: credits. The beat thins out and lands.
+    score.drums(kit, .Kick, 37u32, 38u32, "x.........x.....", "8.........6.....")
+    score.bass(sub, 37u32, 40u32, "1~~~~~~~~~~~~~~~", "7...............", 1, 0.0)
+    score.pluck(glass, 37u32, 39u32, "1...3...5...8...", "6...5...5...6...", 4)
+    score.tail_fade(dur_ns - bloodshot.ms(2500))
     score.bounce(audio.KitBank.empty())
 }
 
 priv fn build_scene(plate: bloodshot.VideoPlate, path: Option<str>) -> bloodshot.Scene<Reel> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
     let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Title")
     let cuts: Vec<u64> = []
-    for i in 0..SECTIONS {
-        seq.seek(section_ns(i))
-        let _ = seq.beat(headline(i))
-        if i > 0 { cuts.push(section_ns(i)) }
+    for k in 0..SCENES {
+        seq.seek(scene_ns(k))
+        let _ = seq.beat(headline(k))
+        // The scene, then its medium shot and close-up on beats 6 and 11.
+        cuts.push(scene_ns(k))
+        cuts.push(scene_ns(k) + clock().beat_ns(6))
+        cuts.push(scene_ns(k) + clock().beat_ns(11))
     }
-    seq.seek(section_ns(SECTIONS))
-    let dur = section_ns(SECTIONS)
+    seq.seek(finale_ns())
+    let _ = seq.beat("Finale")
+    cuts.push(finale_ns())
+    seq.seek(credits_ns())
+    let _ = seq.beat("Credits")
+    seq.seek(end_ns())
+    let dur = end_ns()
     let clips: Vec<bloodshot.AudioClip> = match path {
         .Some(wav) => {
             bloodshot.write_wav_i16(wav, soundtrack(dur))?
@@ -221,8 +265,8 @@ priv fn build_scene(plate: bloodshot.VideoPlate, path: Option<str>) -> bloodshot
     }
 }
 
-/// Run the film with explicit CLI arguments. The Three.js plate must already exist at
-/// target/nene_plates.mp4; the soundtrack is synthesised to a temp WAV only when audio is used.
+/// Run the film with explicit CLI arguments. The Three.js picture must already exist at
+/// target/nene_plates.mp4; the score is synthesised to a temp WAV only when audio is used.
 pub fn run(args: Vec<str>) -> u8 needs {
     std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
     ui.WindowHost, bloodshot.Host, bloodshot.TextHost

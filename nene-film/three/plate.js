@@ -1,15 +1,12 @@
-// Three.js background plates for the NeNe Leakes memoir film.
-// Ten sections of 5 s each (two bars at 96 BPM). Every frame is a pure function of its
-// frame number, so frames can be rendered in any order and always match.
+// Three.js picture for "NeNe", a 100-second short film about NeNe Leakes's 2009 memoir.
+// Title (5 s), eight scenes of 10 s with three shots each (wide, medium, close), a finale (5 s)
+// and a credits bed (10 s). Every frame is a pure function of its frame number, so frames can
+// be rendered in any order and always match.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export const FPS = 30;
-export const SECTION_S = 5;
-export const SECTIONS = 10;
-export const TOTAL_FRAMES = FPS * SECTION_S * SECTIONS;
-
-const GOLD = 0xe8b04a, PEACH = 0xff9a6b, MAGENTA = 0xd43d8c, INK = 0x07060a;
+const GOLD = 0xe8b04a, MAGENTA = 0xd43d8c, INK = 0x07060a;
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -21,8 +18,10 @@ function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
 const ease = (u) => u * u * (3 - 2 * u);
 const lerp = (a, b, u) => a + (b - a) * u;
+const clamp01 = (u) => Math.max(0, Math.min(1, u));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -41,6 +40,13 @@ function base(bg, fogNear, fogFar, envIntensity = 0.6) {
   scene.environmentIntensity = envIntensity;
   const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 400);
   return { scene, camera };
+}
+
+/** Move the camera from (p0, l0) to (p1, l1) as u goes 0 -> 1. */
+function shoot(camera, p0, p1, l0, l1, u, fov = 35) {
+  camera.fov = fov; camera.updateProjectionMatrix();
+  camera.position.set(lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u), lerp(p0[2], p1[2], u));
+  camera.lookAt(lerp(l0[0], l1[0], u), lerp(l0[1], l1[1], u), lerp(l0[2], l1[2], u));
 }
 
 function glitter(scene, seed, count, spread, color, size = 0.06) {
@@ -177,51 +183,77 @@ function addKeyLights(scene, key = 0xffe2b0, rim = 0xff7ab8) {
   const r = new THREE.DirectionalLight(rim, 2.2); r.position.set(-6, 2, -4); scene.add(r);
 }
 
-// 0 and 9: the diamond.
-function gemSection(seed, big) {
+function mesh(geo, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m;
+}
+const std = (color, roughness = 0.8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+/** Arm swing and a small bounce for a walking figure. */
+function walk(p, t, rate = 3.6, amp = 0.45) {
+  p.L.rotation.x = amp * Math.sin(t * rate); p.R.rotation.x = -amp * Math.sin(t * rate);
+  return 0.04 * Math.abs(Math.sin(t * rate));
+}
+function rest(p) { p.L.rotation.set(0, 0, -0.12); p.R.rotation.set(0, 0, 0.12); p.head.rotation.set(0, 0, 0); p.rotation.z = 0; }
+
+/** A row of dark head-and-shoulder silhouettes: an audience, guests, photographers. */
+function crowd(scene, seed, n, x0, x1, z, y) {
+  const r = rng(seed), m = new THREE.MeshBasicMaterial({ color: 0x050406 });
+  const heads = [];
+  for (let i = 0; i < n; i++) {
+    const x = lerp(x0, x1, (i + 0.5) / n) + (r() - 0.5) * 0.3, yy = y + (r() - 0.5) * 0.3;
+    mesh(new THREE.CapsuleGeometry(0.42, 0.5, 4, 10), m, x, yy - 0.75, z, scene).rotation.z = Math.PI / 2;
+    mesh(new THREE.SphereGeometry(0.33, 14, 10), m, x, yy, z, scene);
+    heads.push([x, yy, z]);
+  }
+  return heads;
+}
+
+// ---- Title, finale and credits ------------------------------------------------------------
+function titleSection() {
   const { scene, camera } = base(INK, 9, 30, 1.0);
   addKeyLights(scene);
-  const gem = diamond();
-  const gx = big ? 3.85 : 2.55, gy = big ? 1.75 : 0.5;
-  gem.position.set(gx, gy, 0);
-  gem.scale.setScalar(big ? 0.62 : 0.95);
-  scene.add(gem);
-  // Title: the star beside her diamond. Finale: the same woman at three ages.
-  const cast = [];
-  if (big) {
-    stageDisc(scene, 2.5, FLOOR, 2.9);
-    const a = girl(); a.position.set(1.3, FLOOR, 0.3); a.rotation.y = 0.25;
-    const b = youngWoman(); b.position.set(2.35, FLOOR, 0); b.rotation.y = 0.1;
-    const c = star(); c.position.set(3.5, FLOOR, 0.2); c.rotation.y = -0.25;
-    cast.push(a, b, c);
-  } else {
-    stageDisc(scene, 4.3, FLOOR, 1.7);
-    const c = star(); c.position.set(4.3, FLOOR, 0); c.rotation.y = -0.45; cast.push(c);
-  }
-  cast.forEach((c) => scene.add(c));
-  const lead = cast[cast.length - 1];
-  const g1 = glitter(scene, seed, 900, [22, 12, 14], 0xffd98a, 0.07);
-  const g2 = glitter(scene, seed + 7, 300, [18, 10, 8], 0xff9ad0, 0.05);
+  const gem = diamond(); gem.scale.setScalar(1.15); gem.position.set(0, 1.25, 0); scene.add(gem);
+  const g1 = glitter(scene, 11, 900, [24, 12, 14], 0xffd98a, 0.07);
   return { scene, camera, update(u, t) {
-    gem.rotation.y = t * 0.7;
-    gem.rotation.z = 0.12 * Math.sin(t * 0.5);
-    gem.position.y = gy + 0.12 * Math.sin(t * 0.9);
-    cast.forEach((c, k) => { c.rotation.z = 0.02 * Math.sin(t * 1.3 + k); });
-    if (big) {
-      lead.R.rotation.z = lerp(0.12, 2.75, ease(Math.min(1, u * 2.2)));   // lifts the diamond
-      cast[0].L.rotation.z = -0.5 - 0.9 * (0.5 + 0.5 * Math.sin(t * 5));  // the girl waves
-    } else {
-      lead.L.rotation.z = -0.75; lead.L.rotation.x = 0.3;                  // hand on hip
-      lead.R.rotation.z = 0.5 + 0.12 * Math.sin(t * 1.5);
-    }
-    camera.position.set(lerp(-0.5, 0.5, u), 0.4, lerp(11.5, 9.6, ease(u)));
-    camera.lookAt(0.1, 0.1, 0);
-    g1(t); g2(t + 3);
+    gem.rotation.y = t * 0.7; gem.rotation.z = 0.1 * Math.sin(t * 0.5);
+    shoot(camera, [0, 0.2, 12.5], [0, 0.2, 10.2], [0, 0.2, 0], [0, 0.2, 0], ease(u));
+    g1(t);
   } };
 }
 
-// 1: Queens, New York, 1967. A night skyline.
-function skyline() {
+function finaleSection() {
+  const { scene, camera } = base(INK, 10, 34, 1.0);
+  addKeyLights(scene);
+  mesh(new THREE.CylinderGeometry(9, 9, 0.1, 64), std(0x14100f, 0.3, 0.5), 0, -0.05, 0, scene);
+  const a = girl(), b = youngWoman(), c = star();
+  scene.add(a, b, c);
+  const gem = diamond(); gem.scale.setScalar(0.55); scene.add(gem);
+  const g1 = glitter(scene, 99, 900, [24, 12, 14], 0xffd98a, 0.07);
+  const g2 = glitter(scene, 106, 300, [18, 10, 8], 0xff9ad0, 0.05);
+  return { scene, camera, update(u, t) {
+    const z = lerp(-5, 0, ease(clamp01(u * 1.5))), moving = u < 0.66;
+    [[a, -1.25], [b, 0], [c, 1.3]].forEach(([p, x], k) => {
+      rest(p); p.position.set(x, moving ? walk(p, t + k) : 0, z + (k === 1 ? -0.2 : 0));
+    });
+    const lift = ease(clamp01((u - 0.55) / 0.35));
+    c.R.rotation.z = lerp(0.12, 2.8, lift);
+    a.L.rotation.z = -lerp(0.12, 2.4, lift);
+    gem.position.set(1.75, lerp(5.2, 4.05, lift), z + 0.1); gem.rotation.y = t * 1.2;
+    shoot(camera, [0, 2.3, 10.5], [0, 2.4, 8.2], [0, 2.1, 0], [0, 2.3, 0], ease(u));
+    g1(t); g2(t + 2);
+  } };
+}
+
+function creditsSection() {
+  const { scene, camera } = base(INK, 9, 30, 0.6);
+  const g1 = glitter(scene, 300, 700, [26, 14, 14], 0xffd98a, 0.06);
+  return { scene, camera, update(u, t) {
+    shoot(camera, [0, 0, 12], [0, 0.6, 11], [0, 0, 0], [0, 0.4, 0], u); g1(t);
+  } };
+}
+
+// ---- 1. Queens, New York, 1967 ---------------------------------------------------------------
+function queens() {
   const { scene, camera } = base(0x070a16, 30, 150, 0.15);
   const r = rng(1967);
   const c = document.createElement('canvas'); c.width = 64; c.height = 256;
@@ -233,11 +265,8 @@ function skyline() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x0c0e18, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.4,
-  });
-  const N = 520;
-  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, N);
-  const m = new THREE.Matrix4();
+    color: 0x0c0e18, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.4 });
+  const N = 520, inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, N), m = new THREE.Matrix4();
   for (let i = 0; i < N; i++) {
     const x = (r() - 0.5) * 190, z = -8 - r() * 110;
     const w = 2.2 + r() * 3.5, h = 4 + r() * r() * 34, d = 2.2 + r() * 3.5;
@@ -245,32 +274,39 @@ function skyline() {
     inst.setMatrixAt(i, m);
   }
   scene.add(inst);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600),
-    new THREE.MeshStandardMaterial({ color: 0x04050a, roughness: 0.35, metalness: 0.6 }));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 16),
-    new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false }));
-  moon.position.set(46, 44, -150); scene.add(moon);
+  const ground = mesh(new THREE.PlaneGeometry(600, 600), std(0x04050a, 0.35, 0.6), 0, 0, 0, scene);
+  ground.rotation.x = -Math.PI / 2;
+  mesh(new THREE.SphereGeometry(5, 32, 16), new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false }), 30, 40, -150, scene);
   scene.add(new THREE.HemisphereLight(0x3a4a80, 0x05050a, 1.2));
-  // A little girl on a rooftop, reaching for the city.
-  const roof = new THREE.Group();
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 4),
-    new THREE.MeshStandardMaterial({ color: 0x15161f, roughness: 0.9 }));
-  slab.position.y = -0.25; roof.add(slab);
-  const kid = girl(); kid.rotation.y = Math.PI - 0.5; roof.add(kid);
-  const lampK = new THREE.PointLight(0xffc98a, 30, 12); lampK.position.set(-1.5, 2.6, 2.2); roof.add(lampK);
-  scene.add(roof);
-  return { scene, camera, update(u, t) {
-    camera.position.set(lerp(-16, 10, u), lerp(9, 12, u), 34);
-    camera.lookAt(lerp(-6, 14, u), 13, -40);
-    roof.position.set(camera.position.x + 3.3 + lerp(-0.4, 0.4, u), camera.position.y - 1.7, 24.5);
-    const reach = ease(Math.min(1, u * 1.8));
-    kid.R.rotation.z = lerp(0.12, 2.6, reach); kid.L.rotation.z = -lerp(0.12, 2.2, reach);
-    kid.position.y = 0.05 * Math.abs(Math.sin(t * 3.2)) * reach;
+  // The rooftop she stands on.
+  mesh(new THREE.BoxGeometry(16, 8, 9), std(0x15161f, 0.9), 0, 4, 22, scene);
+  mesh(new THREE.BoxGeometry(16, 0.5, 0.35), std(0x1d1f2b, 0.9), 0, 8.25, 17.7, scene);
+  // A lower neighbouring roof keeps the foreground dark for the opening slate.
+  mesh(new THREE.BoxGeometry(26, 10.6, 13), std(0x101119, 0.95), -21, 5.3, 25, scene);
+  const tank = mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.2, 16), std(0x2a211c, 0.9), -5.2, 9.9, 20.5, scene);
+  mesh(new THREE.ConeGeometry(1.25, 0.8, 16), std(0x1e1815, 0.9), 0, 1.5, 0, tank);
+  const lamp = new THREE.PointLight(0xffc98a, 60, 16); lamp.position.set(-1.6, 10.6, 23.2); scene.add(lamp);
+  const kid = girl(); scene.add(kid);
+  return { scene, camera, update(u, t, shot, su) {
+    rest(kid); kid.position.set(0, 8, 20.2);
+    if (shot === 0) {
+      kid.rotation.y = Math.PI;
+      shoot(camera, [-9, 12.5, 41], [-6.5, 12, 38], [0, 10.5, 0], [0, 10.5, 0], su);
+    } else if (shot === 1) {
+      kid.rotation.y = Math.PI;
+      const reach = ease(clamp01(su * 1.6));
+      kid.R.rotation.z = lerp(0.12, 2.6, reach); kid.L.rotation.z = -lerp(0.12, 2.3, reach);
+      kid.position.y = 8 + 0.06 * Math.abs(Math.sin(t * 3.2)) * reach;
+      shoot(camera, [1.6, 9.5, 24.6], [1.0, 9.7, 23.6], [2, 12.5, -40], [3, 13, -40], su);
+    } else {
+      kid.rotation.y = lerp(Math.PI, Math.PI * 2 - 0.15, ease(clamp01(su * 2.2)));
+      kid.head.rotation.z = 0.08 * Math.sin(t * 2);
+      shoot(camera, [0.5, 9.5, 23.0], [0.3, 9.52, 22.5], [0, 9.5, 20.2], [0, 9.52, 20.2], su, 28);
+    }
   } };
 }
 
-// 2: Athens, Georgia. One small house at dusk among pines.
+// ---- 2. Athens, Georgia ----------------------------------------------------------------------
 function athens() {
   const { scene, camera } = base(0x1b1220, 18, 90, 0.2);
   const r = rng(30601);
@@ -286,56 +322,56 @@ function athens() {
   const gp = ground.geometry.attributes.position;
   for (let i = 0; i < gp.count; i++) {
     const x = gp.getX(i), y = gp.getY(i);
-    gp.setZ(i, Math.sin(x * 0.07) * 1.1 + Math.cos(y * 0.09 + 1.3) * 0.9 - 0.4);
+    gp.setZ(i, (Math.sin(x * 0.07) * 1.1 + Math.cos(y * 0.09 + 1.3) * 0.9 - 0.4) * clamp01((Math.hypot(x - 2, y - 1) - 9) / 14));
   }
-  ground.geometry.computeVertexNormals();
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  ground.geometry.computeVertexNormals(); ground.rotation.x = -Math.PI / 2; scene.add(ground);
   const house = new THREE.Group();
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(4, 2.4, 3.2),
-    new THREE.MeshStandardMaterial({ color: 0xd9c9a8, roughness: 0.9 }));
-  wall.position.y = 1.2; house.add(wall);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 1.8, 4),
-    new THREE.MeshStandardMaterial({ color: 0x5a2b24, roughness: 0.8, flatShading: true }));
-  roof.position.y = 3.3; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.82); house.add(roof);
+  mesh(new THREE.BoxGeometry(5, 3.0, 4), std(0xd9c9a8, 0.9), 0, 1.5, 0, house);
+  const roof = mesh(new THREE.ConeGeometry(4.3, 2.2, 4), new THREE.MeshStandardMaterial({ color: 0x5a2b24, roughness: 0.8, flatShading: true }), 0, 4.1, 0, house);
+  roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.82);
   const glow = new THREE.MeshBasicMaterial({ color: 0xffc56e, fog: false });
-  for (const x of [-1.1, 1.1]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.9), glow);
-    w.position.set(x, 1.4, 1.61); house.add(w);
-  }
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0x3a2018 }));
-  door.position.set(0, 0.75, 1.61); house.add(door);
-  const lamp = new THREE.PointLight(0xffb866, 40, 18); lamp.position.set(0, 1.6, 3); house.add(lamp);
-  house.position.set(5.5, 0.3, -6); house.rotation.y = -0.45; scene.add(house);
-  const trunk = new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 1 });
-  const leaf = new THREE.MeshStandardMaterial({ color: 0x14301f, roughness: 1, flatShading: true });
+  for (const x of [-1.5, 1.5]) mesh(new THREE.PlaneGeometry(0.95, 1.1), glow, x, 1.8, 2.01, house);
+  mesh(new THREE.PlaneGeometry(1.0, 2.2), std(0x3a2018), 0, 1.1, 2.01, house);
+  mesh(new THREE.BoxGeometry(3.2, 0.2, 1.4), std(0x6a5a48), 0, 0.1, 2.7, house);
+  const lamp = new THREE.PointLight(0xffb866, 70, 22); lamp.position.set(0, 2.4, 3.6); house.add(lamp);
+  house.position.set(5.5, 0, -6); house.rotation.y = -0.45; scene.add(house);
+  const trunk = std(0x2a1a12, 1), leaf = new THREE.MeshStandardMaterial({ color: 0x14301f, roughness: 1, flatShading: true });
   for (let i = 0; i < 90; i++) {
     const x = (r() - 0.5) * 120, z = -4 - r() * 70;
-    if (Math.abs(x - 5.5) < 6 && z > -14) continue;
-    const s = 0.8 + r() * 1.3;
+    if (Math.abs(x - 5.5) < 7 && z > -15) continue;
     const t = new THREE.Group();
-    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6), trunk); a.position.y = 0.6; t.add(a);
-    for (let k = 0; k < 3; k++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.2 - k * 0.3, 1.8, 7), leaf);
-      cone.position.y = 1.8 + k * 1.1; t.add(cone);
-    }
-    t.position.set(x, 0, z); t.scale.setScalar(s); scene.add(t);
+    mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6), trunk, 0, 0.6, 0, t);
+    for (let k = 0; k < 3; k++) mesh(new THREE.ConeGeometry(1.2 - k * 0.3, 1.8, 7), leaf, 0, 1.8 + k * 1.1, 0, t);
+    t.position.set(x, 0, z); t.scale.setScalar(0.8 + r() * 1.3); scene.add(t);
   }
   scene.add(new THREE.HemisphereLight(0xff9a66, 0x10141c, 1.1));
   const sun = new THREE.DirectionalLight(0xff8a4a, 1.6); sun.position.set(-10, 4, -30); scene.add(sun);
-  // Her aunt and the little girl walk up to the house hand in hand.
-  const aunt = person({ h: 0.72, color: 0x3f6ea8, hair: 'bun', skin: SKIN_DEEP });
-  const child = girl(); child.scale.setScalar(0.45);
-  const walkers = new THREE.Group(); walkers.add(aunt, child);
-  aunt.position.x = 0.45; child.position.x = -0.42;
-  aunt.L.rotation.z = -0.55; child.R.rotation.z = 0.9;
-  walkers.rotation.y = 2.5; scene.add(walkers);
-  return { scene, camera, update(u, t) {
-    const e = ease(u);
-    walkers.position.set(lerp(1.2, 3.4, u), 0.28 + 0.03 * Math.abs(Math.sin(t * 4)), lerp(3.2, -1.6, u));
-    aunt.R.rotation.x = 0.35 * Math.sin(t * 4); child.L.rotation.x = -0.5 * Math.sin(t * 4);
-    camera.position.set(lerp(-7, -3.5, e), lerp(3.2, 2.4, e), lerp(17, 11, e));
-    camera.lookAt(0.4, 2.0, -6);
+  const face = new THREE.PointLight(0xffd2a0, 0, 9); scene.add(face);
+  // Her aunt, and the girl with a small suitcase.
+  const aunt = person({ h: 0.78, color: 0x3f6ea8, hair: 'bun', skin: SKIN_DEEP });
+  const child = girl(); child.scale.setScalar(0.5);
+  mesh(new THREE.BoxGeometry(0.2, 0.5, 0.7), std(0x6a3a22, 0.6), 0, -1.2, 0, child.L);
+  const pair = new THREE.Group(); pair.add(aunt, child); aunt.position.x = 0.5; child.position.x = -0.5; scene.add(pair);
+  const A = [-1.5, 0, 6.5], B = [4.0, 0, -2.2], heading = Math.atan2(B[0] - A[0], B[2] - A[2]);
+  return { scene, camera, update(u, t, shot, su) {
+    rest(aunt); rest(child);
+    const k = shot === 2 ? 1 : clamp01(u / 0.66);
+    const px = lerp(A[0], B[0], k), pz = lerp(A[2], B[2], k);
+    pair.rotation.y = heading; pair.position.set(px, 0, pz);
+    face.intensity = 0; lamp.intensity = 70;
+    if (shot < 2) {
+      const bob = walk(aunt, t, 3.6, 0.3); walk(child, t + 0.5, 4.6, 0.4); pair.position.y = bob;
+      aunt.L.rotation.set(0, 0, -0.5); child.R.rotation.set(0, 0, 0.85);
+    }
+    if (shot === 0) shoot(camera, [-9, 3.6, 19], [-7.5, 3.2, 17], [2, 2, -4], [2, 2, -4], su);
+    else if (shot === 1) shoot(camera, [px - 2.2, 2.6, pz + 4.6], [px - 2.0, 2.5, pz + 4.4], [px + 1.4, 1.5, pz - 3], [px + 1.4, 1.5, pz - 3], su);
+    else {
+      // At the porch: the girl looks up; her aunt looks down at her.
+      child.head.rotation.set(-0.38, -0.5, 0); aunt.head.rotation.set(0.3, 0.6, 0);
+      aunt.L.rotation.set(0, 0, -0.5); child.R.rotation.set(0, 0, 0.85);
+      face.position.set(px + 2.6, 2.6, pz - 3.4); face.intensity = 3; lamp.intensity = 2;
+      shoot(camera, [px + 2.3, 1.55, pz - 2.9], [px + 2.0, 1.55, pz - 2.6], [px - 0.1, 1.5, pz], [px - 0.1, 1.5, pz], su, 32);
+    }
   } };
 }
 
@@ -347,262 +383,337 @@ function letterBlock(ch, color) {
   g.fillStyle = '#fff6e0'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(ch, 64, 70);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+  return new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
 }
 
-// 3: college, then a baby. Textbooks under a lamp with alphabet blocks on top.
-function books() {
-  const { scene, camera } = base(0x0b0810, 10, 40, 0.35);
-  const table = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 0.3, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 0.55 }));
-  table.position.set(2.6, -0.15, 0); scene.add(table);
-  const stack = new THREE.Group();
-  const cols = [0x7a1f3a, 0x1f3f6a, 0xb8862f, 0x24523a, 0x4a2f6a];
-  let y = 0;
-  cols.forEach((c, i) => {
-    const h = 0.32 + (i % 2) * 0.1;
-    const b = new THREE.Group();
-    const cover = new THREE.Mesh(new THREE.BoxGeometry(2.3, h, 1.6),
-      new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-    const pages = new THREE.Mesh(new THREE.BoxGeometry(2.2, h * 0.78, 1.52),
-      new THREE.MeshStandardMaterial({ color: 0xf1e7d0, roughness: 0.9 }));
-    pages.position.x = 0.06; b.add(cover); b.add(pages);
-    b.position.y = y + h / 2; b.rotation.y = (i % 2 ? 0.16 : -0.12) + i * 0.05;
-    stack.add(b); y += h;
+// ---- 3. Atlanta: college, then a son ----------------------------------------------------------
+function apartment() {
+  const { scene, camera } = base(0x0b0810, 14, 44, 0.25);
+  const floor = mesh(new THREE.PlaneGeometry(18, 14), std(0x3a2a20, 0.7), 0, 0, 0, scene); floor.rotation.x = -Math.PI / 2;
+  mesh(new THREE.PlaneGeometry(18, 7), std(0x2e2836, 0.95), 0, 3.5, -4, scene);
+  // Window with a night sky.
+  mesh(new THREE.PlaneGeometry(2.4, 2.8), new THREE.MeshBasicMaterial({ color: 0x24407a }), -0.2, 3.7, -3.97, scene);
+  mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), 0.35, 4.4, -3.96, scene);
+  for (const [w, h, x, y] of [[2.6, 0.1, -0.2, 5.1], [2.6, 0.1, -0.2, 2.3], [0.1, 2.9, -1.4, 3.7], [0.1, 2.9, 1.0, 3.7], [0.08, 2.8, -0.2, 3.7], [2.4, 0.08, -0.2, 3.7]])
+    mesh(new THREE.BoxGeometry(w, h, 0.1), std(0xe9dfc8, 0.7), x, y, -3.93, scene);
+  // Desk, textbooks and a lamp.
+  mesh(new THREE.BoxGeometry(3.2, 0.12, 1.4), std(0x5a3d28, 0.6), -3.6, 1.55, -2.8, scene);
+  for (const [x, z] of [[-5.0, -3.3], [-2.2, -3.3], [-5.0, -2.3], [-2.2, -2.3]]) mesh(new THREE.BoxGeometry(0.12, 1.5, 0.12), std(0x4a3020), x, 0.75, z, scene);
+  let y = 1.61;
+  [0x7a1f3a, 0x1f3f6a, 0xb8862f, 0x24523a].forEach((c, i) => {
+    const b = mesh(new THREE.BoxGeometry(1.0, 0.16, 0.72), std(c, 0.5), -4.2, y + 0.08, -2.9, scene); b.rotation.y = (i % 2 ? 0.2 : -0.15); y += 0.16;
   });
-  const b1 = letterBlock('A', '#d43d8c'); b1.position.set(-0.45, y + 0.35, 0.1); b1.rotation.y = 0.3;
-  const b2 = letterBlock('B', '#e8b04a'); b2.position.set(0.4, y + 0.35, -0.1); b2.rotation.y = -0.25;
-  const b3 = letterBlock('C', '#2f8f9a'); b3.position.set(0.0, y + 1.05, 0); b3.rotation.y = 0.6;
-  stack.add(b1, b2, b3);
-  stack.scale.setScalar(0.55); stack.position.set(1.7, 0, 0.4); scene.add(stack);
-  // A young mother rocks her son.
-  const mum = youngWoman(); mum.position.set(3.3, 0, 0); mum.rotation.y = -0.35; scene.add(mum);
-  mum.L.rotation.set(-1.15, 0, 0.35); mum.R.rotation.set(-1.15, 0, -0.35);
+  mesh(new THREE.BoxGeometry(0.9, 0.04, 0.66), std(0xf1e7d0, 0.9), -3.0, 1.63, -2.6, scene).rotation.y = 0.1;
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), std(0x222222, 0.4, 0.8), -2.3, 2.05, -3.2, scene);
+  mesh(new THREE.ConeGeometry(0.28, 0.3, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xd9a441, emissive: 0xffc56e, emissiveIntensity: 0.9, side: THREE.DoubleSide }), -2.3, 2.55, -3.2, scene);
+  const desk = new THREE.PointLight(0xffc98a, 26, 9); desk.position.set(-2.6, 2.6, -2.4); scene.add(desk);
+  // Crib, a mobile, and blocks on the floor.
+  const crib = new THREE.Group(); crib.position.set(3.2, 0, -1.6); scene.add(crib);
+  mesh(new THREE.BoxGeometry(2.2, 0.16, 1.2), std(0xf2ede2, 0.8), 0, 0.95, 0, crib);
+  for (const z of [-0.6, 0.6]) {
+    mesh(new THREE.BoxGeometry(2.2, 0.08, 0.08), std(0xf2ede2, 0.8), 0, 1.75, z, crib);
+    for (let i = 0; i <= 8; i++) mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), std(0xf2ede2, 0.8), -1.1 + i * 0.275, 1.35, z, crib);
+  }
+  for (const x of [-1.1, 1.1]) mesh(new THREE.BoxGeometry(0.1, 1.8, 1.25), std(0xf2ede2, 0.8), x, 0.9, 0, crib);
+  const mobile = new THREE.Group(); mobile.position.set(0, 3.3, 0); crib.add(mobile);
+  [0xe85a9a, 0xe8b04a, 0x2f8f9a, 0xbfe3f2].forEach((c, i) => {
+    const a = i * Math.PI / 2;
+    mesh(new THREE.SphereGeometry(0.12, 12, 10), std(c, 0.5), Math.cos(a) * 0.5, -0.35 - (i % 2) * 0.15, Math.sin(a) * 0.5, mobile);
+  });
+  mesh(new THREE.TorusGeometry(0.5, 0.015, 6, 32), std(0xcfc8b8), 0, 0, 0, mobile).rotation.x = Math.PI / 2;
+  const blocks = [['A', '#d43d8c', 0.9, 0.2, 0.6], ['B', '#e8b04a', 1.4, 0.2, 0.9], ['C', '#2f8f9a', 1.15, 0.6, 0.75]];
+  blocks.forEach(([ch, c, x, yy, z]) => { const b = letterBlock(ch, c); b.position.set(x, yy, z); b.rotation.y = x; scene.add(b); });
+  const soft = new THREE.PointLight(0xffe2c0, 30, 11); soft.position.set(3.4, 3.4, 1.4); scene.add(soft);
+  scene.add(new THREE.HemisphereLight(0x5a5a90, 0x0a0608, 0.7));
+  const mum = youngWoman(); scene.add(mum);
   const baby = new THREE.Group();
-  const wrap = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 12),
-    new THREE.MeshStandardMaterial({ color: 0xbfe3f2, roughness: 0.9 }));
-  wrap.rotation.z = Math.PI / 2; baby.add(wrap);
-  const bh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12),
-    new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.65 }));
-  bh.position.set(0.36, 0.04, 0); baby.add(bh);
-  baby.position.set(0, 1.72, 0.52); mum.add(baby);
-  const spot = new THREE.SpotLight(0xffd9a0, 260, 30, 0.42, 0.6);
-  spot.position.set(4.5, 8, 4); spot.target.position.set(3.0, 1, 0);
-  scene.add(spot, spot.target);
-  scene.add(new THREE.HemisphereLight(0x5a4a80, 0x0a0608, 0.5));
-  return { scene, camera, update(u, t) {
-    stack.rotation.y = lerp(-0.5, 0.25, u);
-    b3.rotation.y = 0.6 + Math.sin(t * 1.2) * 0.06;
-    mum.rotation.z = 0.05 * Math.sin(t * 1.6); baby.rotation.z = 0.12 * Math.sin(t * 1.6);
-    mum.head.rotation.x = 0.12;
-    camera.position.set(lerp(-1.5, 0.3, u), lerp(3.6, 3.0, u), lerp(11, 9.2, ease(u)));
-    camera.lookAt(-0.6, 1.2, 0);
+  const wrap = mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 12), std(0xbfe3f2, 0.9), 0, 0, 0, baby); wrap.rotation.z = Math.PI / 2;
+  mesh(new THREE.SphereGeometry(0.16, 16, 12), std(SKIN, 0.65), 0.36, 0.04, 0, baby);
+  return { scene, camera, update(u, t, shot, su) {
+    rest(mum); mobile.rotation.y = t * 0.6; mobile.visible = shot !== 2;
+    if (shot === 0) {
+      // Studying at the desk while the baby sleeps.
+      mum.position.set(-3.4, 0, -1.5); mum.rotation.y = Math.PI + 0.25;
+      mum.head.rotation.x = 0.35; mum.L.rotation.set(-0.9, 0, 0.1); mum.R.rotation.set(-0.9, 0, -0.1);
+      crib.add(baby); baby.position.set(0, 1.2, 0); baby.rotation.set(0, 0, 0);
+      shoot(camera, [1.2, 3.4, 9.5], [0.6, 3.1, 8.4], [0, 2.0, -2], [0, 2.0, -2], su);
+    } else {
+      // Rocking her son.
+      mum.position.set(3.2, 0, -2.75); mum.rotation.y = -0.15;
+      mum.L.rotation.set(-1.15, 0, 0.35); mum.R.rotation.set(-1.15, 0, -0.35);
+      mum.rotation.z = 0.05 * Math.sin(t * 1.6); mum.head.rotation.x = 0.3;
+      mum.add(baby); baby.position.set(0, 1.72, 0.52); baby.rotation.set(0, 0, 0.12 * Math.sin(t * 1.6));
+      if (shot === 1) shoot(camera, [1.2, 2.7, 4.2], [1.8, 2.6, 3.4], [3.1, 2.0, -2.4], [3.1, 2.0, -2.4], su);
+      else shoot(camera, [3.9, 2.45, 0.9], [3.7, 2.4, 0.5], [3.2, 2.15, -2.6], [3.2, 2.1, -2.6], su, 28);
+    }
   } };
 }
 
-// 4: the way out. A door opens onto light.
+// ---- 4. The way out ---------------------------------------------------------------------------
 function doorway() {
-  const { scene, camera } = base(0x030304, 8, 40, 0.0);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x16131a, roughness: 0.95 });
-  const mk = (w, h, x, y) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat); m.position.set(x, y, 0); scene.add(m);
-  };
-  const DX = 3.4, DW = 2.2, DH = 4.6;
-  mk(40, 12, DX - DW / 2 - 20, 6); mk(40, 12, DX + DW / 2 + 20, 6); mk(DW, 12 - DH, DX, DH + (12 - DH) / 2);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40),
-    new THREE.MeshStandardMaterial({ color: 0x1a1618, roughness: 0.4, metalness: 0.2 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.z = 10; scene.add(floor);
-  const light = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH),
-    new THREE.MeshBasicMaterial({ color: 0xfff0cf, fog: false }));
-  light.position.set(DX, DH / 2, -0.05); scene.add(light);
+  const { scene, camera } = base(0x030304, 10, 44, 0.0);
+  const wallMat = std(0x16131a, 0.95);
+  const DX = 0, DW = 2.4, DH = 5.0;
+  const wall = (w, h, x, y) => mesh(new THREE.PlaneGeometry(w, h), wallMat, x, y, 0, scene);
+  wall(40, 12, DX - DW / 2 - 20, 6); wall(40, 12, DX + DW / 2 + 20, 6); wall(DW, 12 - DH, DX, DH + (12 - DH) / 2);
+  const floor = mesh(new THREE.PlaneGeometry(60, 60), std(0x1a1618, 0.4, 0.2), 0, 0, 0, scene); floor.rotation.x = -Math.PI / 2;
+  mesh(new THREE.PlaneGeometry(DW, DH), new THREE.MeshBasicMaterial({ color: 0xfff0cf, fog: false }), DX, DH / 2, -0.05, scene);
   const hinge = new THREE.Group(); hinge.position.set(DX - DW / 2, 0, 0.02); scene.add(hinge);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(DW, DH, 0.1),
-    new THREE.MeshStandardMaterial({ color: 0x2a1c18, roughness: 0.7 }));
-  door.position.set(DW / 2, DH / 2, 0); hinge.add(door);
-  const spill = new THREE.SpotLight(0xffe2b0, 0, 40, 0.5, 0.9);
-  spill.position.set(DX, 3, -3); spill.target.position.set(DX - 1.5, 0, 12);
-  scene.add(spill, spill.target);
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
-    color: 0xffd9a0, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-  }));
-  beam.rotation.x = -Math.PI / 2; beam.position.set(DX, 0.02, 5); scene.add(beam);
-  // She walks toward the light, seen from behind.
-  const walker = youngWoman(0x7a3046); walker.scale.setScalar(1.12); walker.rotation.y = Math.PI; scene.add(walker);
-  return { scene, camera, update(u, t) {
-    walker.position.set(lerp(1.4, DX - 0.1, ease(u)), 0.04 * Math.abs(Math.sin(t * 3.4)), lerp(9.0, 2.2, u));
-    walker.L.rotation.x = 0.45 * Math.sin(t * 3.4); walker.R.rotation.x = -0.45 * Math.sin(t * 3.4);
-    const open = ease(Math.min(1, u * 1.25));
-    hinge.rotation.y = -open * 1.9;
-    spill.intensity = 30 + open * 900;
-    beam.scale.set(DW * (0.2 + open * 1.6), 10, 1); beam.material.opacity = 0.05 + open * 0.16;
-    camera.position.set(lerp(-2.2, -0.6, u), 2.3, lerp(15, 11.5, ease(u)));
-    camera.lookAt(1.2, 2.2, 0);
+  mesh(new THREE.BoxGeometry(DW, DH, 0.1), std(0x2a1c18, 0.7), DW / 2, DH / 2, 0, hinge);
+  const spill = new THREE.SpotLight(0xffe2b0, 0, 50, 0.55, 0.9);
+  spill.position.set(DX, 3, -4); spill.target.position.set(DX, 1, 12); scene.add(spill, spill.target);
+  const dim = new THREE.PointLight(0x5a6aa8, 260, 30); dim.position.set(-4, 5, 11); scene.add(dim);
+  scene.add(new THREE.HemisphereLight(0x4a55a0, 0x14100e, 1.8));
+  const she = youngWoman(0x7a3046); she.scale.setScalar(1.12); scene.add(she);
+  return { scene, camera, update(u, t, shot, su) {
+    rest(she);
+    const open = shot === 0 ? lerp(0.08, 0.16, su) : shot === 1 ? lerp(0.2, 0.9, ease(su)) : 1;
+    hinge.rotation.y = -open * 1.9; spill.intensity = shot === 2 ? 130 : 60 + open * 1000;
+    if (shot === 0) {
+      she.position.set(-0.3, 0, 9); she.rotation.y = Math.PI; she.head.rotation.x = 0.2;
+      shoot(camera, [-4.5, 2.8, 17], [-3.5, 2.7, 15.5], [0, 2.4, 0], [0, 2.4, 0], su);
+    } else if (shot === 1) {
+      const z = lerp(8.5, 3.2, su);
+      she.position.set(-0.1, walk(she, t, 3.4), z); she.rotation.y = Math.PI;
+      shoot(camera, [-1.3, 3.2, z + 5.2], [-1.1, 3.1, z + 4.8], [0, 2.5, 0], [0, 2.5, 0], su);
+    } else {
+      // Seen from the other side of the door, walking into the light.
+      const z = lerp(2.4, 0.9, su);
+      she.position.set(0, walk(she, t, 3.0, 0.3), z); she.rotation.y = Math.PI;
+      shoot(camera, [0.5, 2.95, -2.6], [0.35, 2.95, -2.9], [0, 2.9, 1.5], [0, 2.9, 1.5], su, 30);
+    }
   } };
 }
 
-// 5: "Silk". A length of satin under stage light.
+// ---- 5. "Silk" --------------------------------------------------------------------------------
 function silk() {
-  const { scene, camera } = base(0x0a040c, 10, 40, 0.5);
-  const geo = new THREE.PlaneGeometry(16, 9, 160, 90);
-  const mat = new THREE.MeshPhysicalMaterial({
+  const { scene, camera } = base(0x0a040c, 14, 44, 0.5);
+  const geo = new THREE.PlaneGeometry(24, 11, 180, 80);
+  const cloth = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
     color: MAGENTA, roughness: 0.32, metalness: 0.15, sheen: 1.0, sheenRoughness: 0.3,
-    sheenColor: new THREE.Color(0xffb0e0), side: THREE.DoubleSide,
-  });
-  const cloth = new THREE.Mesh(geo, mat);
-  cloth.position.set(2.2, 0.4, -1.5); cloth.rotation.set(-0.35, -0.3, 0.12); scene.add(cloth);
+    sheenColor: new THREE.Color(0xffb0e0), side: THREE.DoubleSide }));
+  cloth.position.set(0, 5, -3.5); scene.add(cloth);
   const home = geo.attributes.position.array.slice();
-  const a = new THREE.SpotLight(0xfff0e0, 420, 40, 0.6, 0.8); a.position.set(7, 8, 8); a.target = cloth;
-  const b = new THREE.SpotLight(0x8a5cff, 300, 40, 0.7, 0.9); b.position.set(-8, 3, 6); b.target = cloth;
+  const floor = mesh(new THREE.PlaneGeometry(40, 30), std(0x120810, 0.25, 0.5), 0, 0, 4, scene); floor.rotation.x = -Math.PI / 2;
+  const a = new THREE.SpotLight(0xfff0e0, 500, 40, 0.7, 0.8); a.position.set(8, 9, 8); a.target = cloth;
+  const b = new THREE.SpotLight(0x8a5cff, 380, 40, 0.8, 0.9); b.position.set(-9, 4, 6); b.target = cloth;
   scene.add(a, b);
-  const g = glitter(scene, 55, 260, [20, 10, 8], 0xffc0e8, 0.05);
-  // On stage in a long gown, arms up.
   const dancer = person({ h: 1.1, color: 0xf06ab0, bottom: 'gown', sheen: true, hair: 'afro', earrings: true });
-  dancer.position.set(3.4, -1.95, 2.4); scene.add(dancer);
-  const follow = new THREE.SpotLight(0xfff4e6, 500, 30, 0.32, 0.5);
-  follow.position.set(1.5, 7, 9); follow.target = dancer; scene.add(follow);
-  return { scene, camera, update(u, t) {
+  dancer.position.set(0, 0, 1.5); scene.add(dancer);
+  const follow = new THREE.SpotLight(0xfff4e6, 700, 30, 0.3, 0.5); follow.position.set(0, 9, 10); follow.target = dancer; scene.add(follow);
+  crowd(scene, 5, 9, -6.5, 6.5, 7.6, 1.15);
+  const g = glitter(scene, 55, 300, [20, 9, 8], 0xffc0e8, 0.05);
+  return { scene, camera, update(u, t, shot, su) {
     const p = geo.attributes.position.array;
     for (let i = 0; i < p.length; i += 3) {
       const x = home[i], y = home[i + 1];
-      p[i + 2] = 0.55 * Math.sin(x * 0.9 + t * 1.3) * Math.cos(y * 0.7 - t * 0.8)
-        + 0.3 * Math.sin((x + y) * 1.7 - t * 1.9) + 0.18 * Math.sin(x * 3.1 + y * 0.6 + t * 2.4);
+      p[i + 2] = 0.5 * Math.sin(x * 0.9 + t * 1.3) * Math.cos(y * 0.5 - t * 0.6) + 0.25 * Math.sin(x * 2.2 - t * 1.7);
     }
     geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
-    camera.position.set(lerp(-1.2, 0.8, u), 0.6, lerp(12.5, 10.5, ease(u)));
-    camera.lookAt(0.2, 0.2, 0); g(t);
-    dancer.rotation.y = -0.3 + 0.35 * Math.sin(t * 1.25);
-    dancer.rotation.z = 0.06 * Math.sin(t * 2.5);
+    dancer.rotation.y = 0.45 * Math.sin(t * 1.25); dancer.rotation.z = 0.06 * Math.sin(t * 2.5);
     dancer.L.rotation.z = -2.5 + 0.3 * Math.sin(t * 2.5); dancer.R.rotation.z = 2.5 + 0.3 * Math.sin(t * 2.5 + 1.2);
+    dancer.position.x = 0.5 * Math.sin(t * 0.625);
+    if (shot === 0) shoot(camera, [0, 2.3, 12.5], [0, 2.5, 11.4], [0, 2.7, 0], [0, 2.7, 0], su);
+    else if (shot === 1) shoot(camera, [-3.0, 2.4, 6.6], [-1.8, 2.5, 6.0], [0, 2.3, 1.5], [0, 2.3, 1.5], su);
+    else shoot(camera, [1.8, 2.9, 6.4], [1.3, 2.9, 5.9], [0, 2.75, 1.5], [0, 2.75, 1.5], su, 30);
+    g(t);
   } };
 }
 
-// 6: Gregg, 1997. Two rings.
-function rings() {
-  const { scene, camera } = base(0x0a0806, 9, 34, 1.0);
+// ---- 6. Gregg, 1997 ---------------------------------------------------------------------------
+function wedding() {
+  const { scene, camera } = base(0x0c0908, 12, 40, 0.9);
   addKeyLights(scene, 0xffe8c0, 0xffb060);
+  const floor = mesh(new THREE.PlaneGeometry(40, 30), std(0x1a1512, 0.4, 0.3), 0, 0, 0, scene); floor.rotation.x = -Math.PI / 2;
+  const aisle = mesh(new THREE.PlaneGeometry(2.4, 18), std(0xf2ead8, 0.9), 0, 0.01, 5, scene); aisle.rotation.x = -Math.PI / 2;
+  // A flowered arch.
+  const arch = mesh(new THREE.TorusGeometry(2.9, 0.1, 10, 48, Math.PI), std(0xf6f0e6, 0.6), 0, 1.6, -2.4, scene);
+  for (const x of [-2.9, 2.9]) mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.6, 10), std(0xf6f0e6, 0.6), x, 0.8, -2.4, scene);
+  const r = rng(1997), petals = [0xffd0e0, 0xfff4e8, 0xf6a8c6, 0xffe2a8];
+  for (let i = 0; i < 46; i++) {
+    const a = Math.PI * (i + 0.5) / 46;
+    mesh(new THREE.SphereGeometry(0.16 + r() * 0.1, 10, 8), std(petals[i % 4], 0.7),
+      Math.cos(a) * 2.9 + (r() - 0.5) * 0.25, 1.6 + Math.sin(a) * 2.9 + (r() - 0.5) * 0.25, -2.4 + (r() - 0.5) * 0.3, scene);
+  }
   const mat = new THREE.MeshPhysicalMaterial({ color: 0xf2c15a, metalness: 1.0, roughness: 0.14 });
   const A = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.16, 32, 128), mat);
   const B = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.16, 32, 128), mat);
-  const pair = new THREE.Group(); pair.add(A, B); pair.scale.setScalar(0.42); pair.position.set(3.25, 2.05, 0); scene.add(pair);
-  // The bride and Gregg face each other and join hands.
-  stageDisc(scene, 3.25, FLOOR, 2.3);
+  const stone = diamond(); stone.scale.setScalar(0.32); stone.position.set(0, 1.62, 0); A.add(stone);
+  const rings = new THREE.Group(); rings.add(A, B); rings.scale.setScalar(0.24); rings.position.set(0, 3.42, -1.5); scene.add(rings);
   const bride = person({ h: 0.98, color: 0xf6f0e6, bottom: 'gown', sheen: true, hair: 'crop', hairColor: DARK, earrings: true });
   const groom = person({ h: 1.0, color: 0x23262e, bottom: 'pants', sleeves: true, hair: 'short', hairColor: GREY, skin: SKIN_DEEP });
-  bride.rotation.y = 1.1; groom.rotation.y = -1.1; scene.add(bride, groom);
-  for (const p of [bride, groom]) { p.L.rotation.set(-1.0, 0, 0.1); p.R.rotation.set(-1.0, 0, -0.1); }
-  const stone = diamond(); stone.scale.setScalar(0.32); stone.position.set(0, 1.62, 0); A.add(stone);
-  const g = glitter(scene, 97, 500, [20, 11, 10], 0xffe0a0, 0.06);
-  return { scene, camera, update(u, t) {
-    const join = ease(Math.min(1, u * 1.6));
-    A.position.x = lerp(-2.4, -0.62, join); B.position.x = lerp(2.4, 0.62, join);
-    bride.position.set(lerp(1.7, 2.62, join), FLOOR, 0); groom.position.set(lerp(4.8, 3.88, join), FLOOR, 0);
-    bride.rotation.z = 0.02 * Math.sin(t * 1.4); groom.rotation.z = -0.02 * Math.sin(t * 1.4);
-    A.rotation.set(0.25, t * 0.5, 0); B.rotation.set(Math.PI / 2 + 0.25, 0, t * 0.5);
-    pair.rotation.y = 0.3 * Math.sin(t * 0.4);
-    camera.position.set(lerp(-0.6, 0.4, u), 0.5, lerp(11.5, 9.8, ease(u)));
-    camera.lookAt(0.1, 0.2, 0); g(t);
+  scene.add(bride, groom);
+  crowd(scene, 6, 4, -6.2, -2.0, 4.6, 1.25); crowd(scene, 7, 4, 2.0, 6.2, 4.6, 1.25);
+  const g = glitter(scene, 97, 500, [20, 10, 10], 0xffe0a0, 0.06);
+  return { scene, camera, update(u, t, shot, su) {
+    rest(bride); rest(groom);
+    const join = shot === 0 ? ease(su) : 1;
+    bride.rotation.y = 1.2; groom.rotation.y = -1.2;
+    const bob = shot === 0 && su < 0.95 ? walk(bride, t, 3.2, 0.25) : 0;
+    if (shot === 0 && su < 0.95) walk(groom, t + 1, 3.2, 0.25);
+    bride.position.set(lerp(-3.4, -0.62, join), bob, -1.5); groom.position.set(lerp(3.4, 0.62, join), bob, -1.5);
+    if (join > 0.95) for (const p of [bride, groom]) { p.L.rotation.set(-1.0, 0, 0.1); p.R.rotation.set(-1.0, 0, -0.1); }
+    const meet = shot === 0 ? 0 : shot === 1 ? ease(clamp01(su * 1.5)) : 1;
+    A.position.x = lerp(-2.6, -0.62, meet); B.position.x = lerp(2.6, 0.62, meet);
+    A.rotation.set(0.25, t * 0.6, 0); B.rotation.set(Math.PI / 2 + 0.25, 0, t * 0.6);
+    rings.visible = shot > 0;
+    if (shot === 0) shoot(camera, [0, 3.0, 12], [0, 2.8, 10.4], [0, 2.3, -1.5], [0, 2.3, -1.5], su);
+    else if (shot === 1) shoot(camera, [0.5, 2.7, 5.4], [0.1, 2.75, 4.8], [0, 2.7, -1.5], [0, 2.75, -1.5], su);
+    else shoot(camera, [0.3, 3.42, 1.4], [0, 3.42, 0.9], [0, 3.42, -1.5], [0, 3.42, -1.5], su, 30);
+    g(t);
   } };
 }
 
-// 7: Atlanta, 2008. A Georgia peach.
-function peach() {
-  const { scene, camera } = base(0x120806, 9, 34, 0.7);
+// ---- 7. Atlanta, 2008 ---------------------------------------------------------------------------
+function redCarpet() {
+  const { scene, camera } = base(0x0c0606, 12, 44, 0.7);
   addKeyLights(scene, 0xfff0d8, 0xff6a9a);
-  const geo = new THREE.SphereGeometry(1.5, 96, 64);
-  const p = geo.attributes.position, col = new Float32Array(p.count * 3);
+  const floor = mesh(new THREE.PlaneGeometry(40, 30), std(0x141012, 0.4, 0.3), 0, 0, 0, scene); floor.rotation.x = -Math.PI / 2;
+  const carpet = mesh(new THREE.PlaneGeometry(24, 3.2), std(0x9a1220, 0.85), 0, 0.01, 0, scene); carpet.rotation.x = -Math.PI / 2;
+  mesh(new THREE.PlaneGeometry(26, 6.5), std(0x1a1016, 0.9), 0, 3.25, -2.6, scene);
+  // Rope posts.
+  for (let i = -5; i <= 5; i++) {
+    mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.1, 10), std(0xf2c15a, 0.25, 1), i * 2.1, 0.55, 1.9, scene);
+    mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0xf2c15a, 0.25, 1), i * 2.1, 1.14, 1.9, scene);
+  }
+  // A Georgia peach on a pedestal.
+  const geo = new THREE.SphereGeometry(1.5, 96, 64), p = geo.attributes.position, col = new Float32Array(p.count * 3);
   const c1 = new THREE.Color(0xffb36b), c2 = new THREE.Color(0xe8452f), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const ang = Math.atan2(z, x);
-    const cleft = Math.exp(-(ang * ang) / 0.05) * 0.2 * (1 - Math.abs(y) / 1.6);
-    const dimple = Math.exp(-((1.5 - y) ** 2) / 0.12) * 0.22;
-    const s = 1 - cleft;
-    x *= s; z *= s; y -= dimple; y *= 0.94;
-    p.setXYZ(i, x, y, z);
-    c.copy(c1).lerp(c2, 0.5 + 0.5 * Math.sin(ang * 1.0 + y * 1.2 + 0.8));
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    const ang = Math.atan2(z, x), s = 1 - Math.exp(-(ang * ang) / 0.05) * 0.2 * (1 - Math.abs(y) / 1.6);
+    x *= s; z *= s; y -= Math.exp(-((1.5 - y) ** 2) / 0.12) * 0.22; y *= 0.94; p.setXYZ(i, x, y, z);
+    c.copy(c1).lerp(c2, 0.5 + 0.5 * Math.sin(ang + y * 1.2 + 0.8)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const fruit = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.62, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffe0c0),
-  }));
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.45, 8),
-    new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: 0.9 }));
-  stem.position.y = 1.35;
-  const leafShape = new THREE.Shape();
-  leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.45, 0.35, 1.1, 0); leafShape.quadraticCurveTo(0.45, -0.35, 0, 0);
-  const leaf = new THREE.Mesh(new THREE.ShapeGeometry(leafShape, 16),
-    new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.6, side: THREE.DoubleSide }));
-  leaf.position.set(0.02, 1.5, 0); leaf.rotation.set(-0.5, 0.2, 0.45); leaf.scale.setScalar(1.7);
-  const grp = new THREE.Group(); grp.add(fruit, stem, leaf); grp.scale.setScalar(0.62); grp.position.set(2.2, 0.9, 0); scene.add(grp);
-  // The star arrives, waving, beside a Georgia peach.
-  stageDisc(scene, 3.9, FLOOR, 1.8);
-  const diva = star(0xff9a6b); diva.position.set(3.9, FLOOR, 0); diva.rotation.y = -0.4; scene.add(diva);
-  diva.L.rotation.z = -0.75; diva.L.rotation.x = 0.3;
-  const g = glitter(scene, 2008, 700, [22, 12, 12], 0xffd0a0, 0.07);
-  return { scene, camera, update(u, t) {
-    grp.rotation.y = -1.9 + t * 0.4; grp.rotation.z = 0.1; grp.position.y = 0.9 + 0.1 * Math.sin(t * 1.1);
-    diva.R.rotation.z = 2.3 + 0.4 * Math.sin(t * 5.5); diva.rotation.z = 0.02 * Math.sin(t * 1.3);
-    camera.position.set(lerp(-0.5, 0.5, u), 0.6, lerp(11.5, 9.6, ease(u)));
-    camera.lookAt(0.1, 0.2, 0); g(t);
+  const fruit = new THREE.Group(); fruit.scale.setScalar(0.55); fruit.position.set(3.6, 2.5, -1.4); scene.add(fruit);
+  fruit.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffe0c0) })));
+  mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.45, 8), std(0x4a2f1a, 0.9), 0, 1.35, 0, fruit);
+  const ls = new THREE.Shape(); ls.moveTo(0, 0); ls.quadraticCurveTo(0.45, 0.35, 1.1, 0); ls.quadraticCurveTo(0.45, -0.35, 0, 0);
+  const leaf = mesh(new THREE.ShapeGeometry(ls, 16), new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.6, side: THREE.DoubleSide }), 0.02, 1.5, 0, fruit);
+  leaf.rotation.set(-0.5, 0.2, 0.45); leaf.scale.setScalar(1.7);
+  mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.7, 24), std(0xf2ead8, 0.5), 3.6, 0.85, -1.4, scene);
+  // Photographers and their flashes.
+  const heads = crowd(scene, 8, 9, -7, 7, 5.4, 1.75);
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  const bulbs = heads.map(([x, y, z]) => mesh(new THREE.SphereGeometry(0.16, 10, 8), flashMat, x + 0.25, y + 0.1, z - 0.4, scene));
+  const flash = new THREE.PointLight(0xffffff, 0, 30); flash.position.set(0, 2.6, 5); scene.add(flash);
+  const diva = star(0xff9a6b); scene.add(diva);
+  const g = glitter(scene, 2008, 500, [22, 10, 10], 0xffd0a0, 0.06);
+  // Each bulb fires once every 2.5 s, staggered, so the frame never strobes.
+  const pulse = (t, k) => { const ph = (t + k * 0.277) % 2.5; return ph < 0.12 ? 1 - ph / 0.12 : 0; };
+  return { scene, camera, update(u, t, shot, su) {
+    rest(diva); fruit.rotation.y = t * 0.4;
+    let sum = 0; bulbs.forEach((b, k) => { const v = pulse(t, k); b.scale.setScalar(0.001 + v * 1.6); sum += v; });
+    flash.intensity = Math.min(1, sum) * 45;
+    if (shot === 0) {
+      diva.position.set(lerp(-6.5, -0.4, su), walk(diva, t, 3.2, 0.3), 0); diva.rotation.y = Math.PI / 2 - 0.35;
+      shoot(camera, [0, 2.9, 4.6], [0, 2.8, 4.2], [-0.2, 2.2, 0], [0.3, 2.2, 0], su, 62);
+    } else {
+      diva.position.set(0, 0, 0); diva.rotation.y = 0.12 * Math.sin(t * 0.9);
+      diva.L.rotation.set(0.3, 0, -0.75); diva.R.rotation.z = 2.3 + 0.4 * Math.sin(t * 5.5);
+      if (shot === 1) shoot(camera, [-2.2, 2.4, 4.4], [-1.5, 2.4, 3.9], [0.3, 2.15, 0], [0.3, 2.15, 0], su, 40);
+      else shoot(camera, [0.8, 2.72, 2.7], [0.55, 2.72, 2.4], [0, 2.65, 0], [0, 2.65, 0], su, 28);
+    }
+    g(t);
   } };
 }
 
-// 8: the memoir, 2009. A plain gold-lettered book that opens.
-function memoir() {
-  const { scene, camera } = base(0x08060a, 9, 34, 0.7);
+// ---- 8. The memoir, 2009 ------------------------------------------------------------------------
+function signing() {
+  const { scene, camera } = base(0x08060a, 12, 40, 0.7);
   addKeyLights(scene, 0xfff0d8, 0xd070ff);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 720;
-  const g2 = c.getContext('2d');
-  g2.fillStyle = '#1a0d1c'; g2.fillRect(0, 0, 512, 720);
-  g2.strokeStyle = '#e8b04a'; g2.lineWidth = 6; g2.strokeRect(28, 28, 456, 664);
-  g2.fillStyle = '#e8b04a'; g2.textAlign = 'center'; g2.font = 'bold 54px sans-serif';
-  ['NEVER', 'MAKE THE', 'SAME', 'MISTAKE', 'TWICE'].forEach((w, i) => g2.fillText(w, 256, 200 + i * 76));
-  g2.font = '26px sans-serif'; g2.fillText('A MEMOIR', 256, 630);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const W = 2.0, H = 2.8, T = 0.42;
-  const book = new THREE.Group();
-  const pages = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, H - 0.1, T),
-    new THREE.MeshStandardMaterial({ color: 0xf3ead6, roughness: 0.9 }));
-  const back = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.05),
-    new THREE.MeshStandardMaterial({ color: 0x1a0d1c, roughness: 0.5 }));
-  back.position.z = -T / 2 - 0.025;
-  const hinge = new THREE.Group(); hinge.position.set(-W / 2, 0, T / 2 + 0.03);
-  const plain = new THREE.MeshStandardMaterial({ color: 0x1a0d1c, roughness: 0.45 });
-  const front = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.05),
-    [plain, plain, plain, plain, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }), plain]);
-  front.position.x = W / 2; hinge.add(front);
-  book.add(pages, back, hinge); book.scale.setScalar(0.92); book.position.set(2.4, 0.55, 0); scene.add(book);
-  // The author presents her book.
-  stageDisc(scene, 4.35, FLOOR, 1.7);
-  const author = star(0x8a4fd0); author.position.set(4.35, FLOOR, 0); author.rotation.y = -0.5; scene.add(author);
-  author.L.rotation.z = -0.75; author.L.rotation.x = 0.3;
-  const g = glitter(scene, 2009, 600, [22, 12, 12], 0xffe0a0, 0.06);
-  return { scene, camera, update(u, t) {
-    book.rotation.set(0.12, lerp(-0.75, -0.2, ease(u)), -0.05);
-    hinge.rotation.y = -ease(Math.max(0, (u - 0.55) / 0.45)) * 1.1;
-    book.position.y = 0.55 + 0.08 * Math.sin(t * 0.9);
-    author.L.rotation.set(0, 0, -lerp(0.2, 1.7, ease(Math.min(1, u * 2)))); author.R.rotation.z = 0.35;
-    author.rotation.z = 0.02 * Math.sin(t * 1.3);
-    camera.position.set(lerp(-0.5, 0.4, u), 0.5, lerp(11.5, 9.6, ease(u)));
-    camera.lookAt(0.1, 0.2, 0); g(t);
+  const floor = mesh(new THREE.PlaneGeometry(40, 30), std(0x18121a, 0.4, 0.3), 0, 0, 0, scene); floor.rotation.x = -Math.PI / 2;
+  mesh(new THREE.PlaneGeometry(26, 7), std(0x1c1420, 0.9), 0, 3.5, -3.2, scene);
+  // Bookshelves behind her.
+  const r = rng(2009), spines = [0x7a1f3a, 0x1f3f6a, 0xb8862f, 0x24523a, 0x4a2f6a, 0x8a4a2a, 0xd9c9a8];
+  for (let row = 0; row < 4; row++) {
+    mesh(new THREE.BoxGeometry(22, 0.1, 0.7), std(0x3a2a22, 0.7), 0, 1.3 + row * 1.25, -2.9, scene);
+    let x = -10.5;
+    while (x < 10.5) {
+      const w = 0.12 + r() * 0.16, h = 0.7 + r() * 0.35;
+      mesh(new THREE.BoxGeometry(w, h, 0.5), std(spines[Math.floor(r() * 7)], 0.6), x + w / 2, 1.35 + row * 1.25 + h / 2, -2.9, scene);
+      x += w + 0.015;
+    }
+  }
+  // Signing table with stacks of the book.
+  mesh(new THREE.BoxGeometry(5.6, 1.5, 1.7), std(0x3a1f4a, 0.85), 0.6, 0.75, 0.2, scene);
+  const coverTex = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 720;
+    const g2 = c.getContext('2d');
+    g2.fillStyle = '#1a0d1c'; g2.fillRect(0, 0, 512, 720);
+    g2.strokeStyle = '#e8b04a'; g2.lineWidth = 6; g2.strokeRect(28, 28, 456, 664);
+    g2.fillStyle = '#e8b04a'; g2.textAlign = 'center'; g2.font = 'bold 54px sans-serif';
+    ['NEVER', 'MAKE THE', 'SAME', 'MISTAKE', 'TWICE'].forEach((w, i) => g2.fillText(w, 256, 200 + i * 76));
+    g2.font = '26px sans-serif'; g2.fillText('A MEMOIR', 256, 630);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return tex;
+  })();
+  const plain = std(0x1a0d1c, 0.45), coverM = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.45 });
+  const makeBook = () => {
+    const W = 2.0, H = 2.8, T = 0.42, book = new THREE.Group();
+    mesh(new THREE.BoxGeometry(W - 0.08, H - 0.1, T), std(0xf3ead6, 0.9), 0, 0, 0, book);
+    mesh(new THREE.BoxGeometry(W, H, 0.05), plain, 0, 0, -T / 2 - 0.025, book);
+    const hinge = new THREE.Group(); hinge.position.set(-W / 2, 0, T / 2 + 0.03); book.add(hinge);
+    mesh(new THREE.BoxGeometry(W, H, 0.05), [plain, plain, plain, plain, coverM, plain], W / 2, 0, 0, hinge);
+    return Object.assign(book, { hinge });
+  };
+  for (const [x, n] of [[-1.4, 5], [2.6, 3]]) for (let i = 0; i < n; i++) {
+    const b = makeBook(); b.scale.setScalar(0.3); b.rotation.set(-Math.PI / 2, 0, (i % 2 ? 0.1 : -0.08)); b.position.set(x, 1.57 + i * 0.14, 0.2); scene.add(b);
+  }
+  const hero = makeBook(); hero.scale.setScalar(0.95); hero.position.set(-4.0, 2.4, -0.6); hero.rotation.set(0.05, 0.35, 0); scene.add(hero);
+  mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8), std(0x222222, 0.4, 0.8), -4.0, 0.55, -0.6, scene);
+  const author = star(0x8a4fd0); scene.add(author);
+  const held = makeBook(); held.scale.setScalar(0.28); held.position.set(0, -1.1, 0.1); held.rotation.set(0, 0, Math.PI); author.R.add(held);
+  // Readers waiting in line.
+  const fans = [person({ h: 0.9, color: 0x2f8f9a, hair: 'bun' }), person({ h: 0.95, color: 0x7a5a2a, bottom: 'pants', sleeves: true, hair: 'short' }),
+    person({ h: 0.88, color: 0xd9a441, hair: 'afro', skin: SKIN_DEEP })];
+  fans.forEach((f, i) => { f.position.set(3.4 + i * 1.5, 0, 2.2 + i * 0.25); f.rotation.y = -1.9; scene.add(f); });
+  const g = glitter(scene, 2009, 400, [22, 10, 10], 0xffe0a0, 0.05);
+  return { scene, camera, update(u, t, shot, su) {
+    rest(author); author.position.set(0.6, 0, -1.0); author.rotation.y = 0.15;
+    fans.forEach((f, i) => { f.rotation.z = 0.03 * Math.sin(t * 1.5 + i); f.L.rotation.z = -0.12; });
+    fans[0].L.rotation.z = -1.6 - 0.5 * (0.5 + 0.5 * Math.sin(t * 5));
+    const lift = shot === 0 ? 0 : ease(clamp01(su * 1.8));
+    author.R.rotation.set(0, 0, lerp(0.2, 2.7, shot === 2 ? 1 : lift));
+    author.L.rotation.set(0.3, 0, -0.75);
+    hero.hinge.rotation.y = shot === 2 ? -ease(clamp01((su - 0.2) / 0.7)) * 1.15 : 0;
+    if (shot === 0) shoot(camera, [1.2, 3.1, 10.5], [0.9, 2.9, 9.2], [0.6, 2.1, -1], [0.6, 2.1, -1], su);
+    else if (shot === 1) shoot(camera, [-0.6, 2.7, 4.6], [-0.2, 2.7, 4.0], [0.8, 2.6, -1.0], [0.8, 2.7, -1.0], su);
+    else shoot(camera, [-3.2, 2.45, 4.4], [-3.4, 2.45, 3.6], [-3.9, 2.4, -0.6], [-3.9, 2.4, -0.6], su, 30);
+    g(t);
   } };
 }
 
-const sections = [
-  gemSection(11, false), skyline(), athens(), books(), doorway(),
-  silk(), rings(), peach(), memoir(), gemSection(99, true),
+// ---- Timeline ---------------------------------------------------------------------------------
+const TIMELINE = [
+  [5, titleSection()], [10, queens()], [10, athens()], [10, apartment()], [10, doorway()],
+  [10, silk()], [10, wedding()], [10, redCarpet()], [10, signing()], [5, finaleSection()], [10, creditsSection()],
 ];
+const TOTAL_S = TIMELINE.reduce((a, [d]) => a + d, 0);
+export const TOTAL_FRAMES = FPS * TOTAL_S;
+// Shot changes inside a 10 s scene land on beats 6 and 11 of its 16 beats (96 BPM).
+const SHOTS = [3.75, 6.875, 10];
+const fade = document.getElementById('fade');
+const ramp = (t, a, b) => clamp01((t - a) / (b - a));
 
 window.TOTAL_FRAMES = TOTAL_FRAMES;
 window.renderFrame = (n) => {
   const t = n / FPS;
-  const i = Math.min(SECTIONS - 1, Math.floor(t / SECTION_S));
-  const local = t - i * SECTION_S;
-  const s = sections[i];
-  s.update(local / SECTION_S, local);
+  let i = 0, start = 0;
+  while (i < TIMELINE.length - 1 && t >= start + TIMELINE[i][0]) { start += TIMELINE[i][0]; i++; }
+  const [dur, s] = TIMELINE[i], local = t - start;
+  let shot = 0, su = local / dur;
+  if (dur === 10) {
+    shot = local < SHOTS[0] ? 0 : local < SHOTS[1] ? 1 : 2;
+    const a = shot === 0 ? 0 : SHOTS[shot - 1];
+    su = (local - a) / (SHOTS[shot] - a);
+  }
+  s.update(local / dur, local, shot, su);
   renderer.render(s.scene, s.camera);
+  // Fade in, dip between the title and the first scene, fade to the credits, fade out.
+  const black = Math.max(1 - ramp(t, 0, 1.2), ramp(t, 4.5, 5) * (1 - ramp(t, 5, 5.6)),
+    ramp(t, 89.3, 90) * (1 - ramp(t, 90, 90.8)), ramp(t, TOTAL_S - 1.2, TOTAL_S - 0.1));
+  fade.style.opacity = String(black);
   return i;
 };
 window.renderFrame(0);

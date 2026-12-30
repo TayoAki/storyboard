@@ -1,39 +1,40 @@
 # NeNe
 
-A 50-second typographic film about NeNe Leakes, based on her 2009 memoir
+A 100-second short film about NeNe Leakes, based on her 2009 memoir
 *Never Make the Same Mistake Twice: Lessons on Love and Life Learned the Hard Way*
 (Touchstone, written with Denene Millner).
 
 It is an unofficial tribute. It uses no photographs, footage, or text from the book;
-the on-screen lines are short paraphrases of facts reported about the memoir.
+the subtitles are short paraphrases of facts reported about the memoir.
 
 The people on screen are invented, doll-style figures built from simple 3D shapes: NeNe as a
-girl, as a young mother and as a star, plus her aunt, her baby son and Gregg. They are stylised
-stand-ins, not likenesses.
+girl, as a young mother and as a star, plus her aunt, her baby son, Gregg, and a few extras.
+They are stylised stand-ins, not likenesses.
 
-- `nene.mp4`: the finished film, 1920x1080, 30 fps, with soundtrack.
-- `film/nene.blood`: the film itself, written in Blood for
-  [Bloodshot](https://github.com/anomalyco/bloodshot). It owns the timing, the type,
-  the cuts and the synthesised soundtrack.
-- `three/`: the Three.js scenes that render the 3D background plate
-  (diamond, skyline, house, books, doorway, silk, rings, peach, book) and the figures in them.
+- `nene.mp4`: the finished film, 1920x1080 (2.39:1 picture inside widescreen bars), 30 fps, with score.
+- `film/nene.blood`: the film, written in Blood for
+  [Bloodshot](https://github.com/anomalyco/bloodshot). It owns the timing, the title, chapter
+  slates, subtitles, credits, the cuts and the synthesised score.
+- `three/`: the Three.js sets, figures, lighting and camera work that render the picture.
 
-## The ten sections
+## Structure
 
-Each section is two bars at 96 BPM (five seconds).
+The film runs on a 96 BPM grid. Each scene is four bars (ten seconds) and has three shots:
+a wide shot with the chapter slate, a medium shot, and a close-up, each with one subtitle.
 
-| # | Headline | What it covers |
-|---|---|---|
-| 0 | NENE | Title |
-| 1 | QUEENS | Born in Queens, New York, 1967 |
-| 2 | SENT SOUTH | Raised by her aunt in Athens, Georgia |
-| 3 | SINGLE MOTHER | Two years at Morris Brown College, then a son |
-| 4 | SHE GOT OUT | A violent boyfriend |
-| 5 | SILK | Dancing under the stage name "Silk" |
-| 6 | GREGG | Meets Gregg Leakes; they marry in 1997 |
-| 7 | HOUSEWIFE | The Real Housewives of Atlanta, 2008 |
-| 8 | THE MEMOIR | The book, 2009 |
-| 9 | NO APOLOGIES | The lesson, and the credit |
+| Time | Scene | Wide | Medium | Close-up |
+|---|---|---|---|---|
+| 0:00 | Title | A diamond turns; "NENE" | | |
+| 0:05 | Queens, 1967 | A girl alone on a rooftop | She reaches for the city | She turns and smiles |
+| 0:15 | Sent south | Aunt and girl walk to the house | From behind, toward the porch | The girl looks up at her aunt |
+| 0:25 | Single mother | Studying at a desk, baby in the crib | She rocks her son | Her face over the baby |
+| 0:35 | She got out | A dark room, a line of light | She walks as the door opens | Her face, stepping into the light |
+| 0:45 | Silk | The stage from the audience | She dances | Her face under the spotlight |
+| 0:55 | Gregg, 1997 | Bride and groom meet under an arch | They join hands | Two rings interlock |
+| 1:05 | Housewife, 2008 | She walks the red carpet | She waves beside a Georgia peach | Her face in the flashes |
+| 1:15 | The memoir, 2009 | A book signing | She holds up the book | The cover opens |
+| 1:25 | Finale | The girl, the young woman and the star walk forward together | | |
+| 1:30 | Credits | | | |
 
 ## Rebuild
 
