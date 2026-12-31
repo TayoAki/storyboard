@@ -9,6 +9,13 @@ export const TIER: Record<ActionType, 1 | 2> = {
   reply: 2,
   forward: 2,
   send_lead_email: 2,
+  move_folder: 1,
+  mark_spam: 1,
+  add_to_digest: 1,
+  set_category: 1,
+  // Goes only to a channel the user connected for themselves, so it is not mail to a third party.
+  notify: 1,
+  call_tool: 2,
 };
 
 export type PolicyResult = { verdict: Verdict; reason: string };
@@ -29,7 +36,12 @@ export function decideAction(
   message: Message,
   ctx: PolicyContext,
 ): PolicyResult {
-  const { rule, source, confidence } = plan;
+  // Each action answers to the rule that asked for it, never to a more trusted rule that matched the same email.
+  const owner = action.ruleId ? plan.matches?.find((match) => match.rule.id === action.ruleId) : undefined;
+  if (action.ruleId && !owner && action.ruleId !== plan.rule.id) return ask("The rule behind this action could not be identified");
+  const { rule, source, confidence } = owner ?? plan;
+
+  if (action.dropped) return skip(action.dropped);
 
   if (rule.trustLevel === "suggest") return ask("Rule is in suggest mode");
 

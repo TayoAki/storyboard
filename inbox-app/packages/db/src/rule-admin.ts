@@ -15,11 +15,12 @@ export async function getRule(db: Queryable, accountId: string, id: string): Pro
 export async function updateRule(db: Queryable, accountId: string, id: string, rule: RuleInput): Promise<boolean> {
   const rows = await db.query(
     `update rules set name = $3, enabled = $4, kind = $5, instructions = $6, conditions = $7, match_mode = $8,
-       trust_level = $9, actions = $10, lead_source = $11
+       trust_level = $9, actions = $10, lead_source = $11, continue_matching = $12
      where id = $1 and mail_account_id = $2 returning id`,
     [
       id, accountId, rule.name, rule.enabled, rule.kind, rule.instructions ?? null, JSON.stringify(rule.conditions),
       rule.matchMode, rule.trustLevel, JSON.stringify(rule.actions), rule.leadSource ? JSON.stringify(rule.leadSource) : null,
+      rule.continueMatching ?? false,
     ],
   );
   return rows.length > 0;
@@ -64,8 +65,8 @@ export async function duplicateRule(db: Db, accountId: string, id: string): Prom
 
     const copyId = `rule_${randomUUID()}`;
     await tx.query(
-      `insert into rules (id, mail_account_id, name, enabled, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position)
-       select $3, mail_account_id, $4, false, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position
+      `insert into rules (id, mail_account_id, name, enabled, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching)
+       select $3, mail_account_id, $4, false, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching
        from rules where id = $1 and mail_account_id = $2`,
       [id, accountId, copyId, name],
     );
@@ -88,16 +89,17 @@ export type RuleStats = {
 /** Per-rule counts over the last `days` days, keyed by rule id. Rules with no matches are absent. */
 export async function ruleStats(db: Queryable, accountId: string, days = 7): Promise<Record<string, RuleStats>> {
   const rows = await db.query(
-    `select d.rule_id,
+    // An email that several rules matched counts for each of them, with only that rule's own actions.
+    `select r.rule_id,
        count(*)::int as matches,
        count(*) filter (where exists (
          select 1 from actions_log a where a.decision_id = d.id
-           and a.asked))::int as needed_approval,
+           and coalesce(a.rule_id, r.rule_id) = r.rule_id and a.asked))::int as needed_approval,
        count(*) filter (where exists (
-         select 1 from actions_log a where a.decision_id = d.id and a.status in ('undone', 'rejected')))::int as undone_or_rejected
-     from decisions d
-     where d.mail_account_id = $1 and d.rule_id is not null and d.created_at >= now() - make_interval(days => $2::int)
-     group by d.rule_id`,
+         select 1 from actions_log a where a.decision_id = d.id and coalesce(a.rule_id, r.rule_id) = r.rule_id and a.status in ('undone', 'rejected')))::int as undone_or_rejected
+     from decision_matches r join decisions d on d.id = r.decision_id
+     where d.mail_account_id = $1 and r.rule_id is not null and d.created_at >= now() - make_interval(days => $2::int)
+     group by r.rule_id`,
     [accountId, days],
   );
   return Object.fromEntries(rows.map((row) => [row.rule_id, { matches: row.matches, neededApproval: row.needed_approval, undoneOrRejected: row.undone_or_rejected }]));
@@ -118,12 +120,12 @@ export type RuleDecision = {
 /** The latest emails a rule handled, newest first, with what was done to each. No message text. */
 export async function recentRuleDecisions(db: Queryable, accountId: string, ruleId: string, limit = 25): Promise<RuleDecision[]> {
   const rows = await db.query(
-    `select d.id, d.from_email, d.subject, d.source, d.reason, d.confidence, d.status, d.created_at,
+    `select d.id, d.from_email, d.subject, r.source, r.reason, r.confidence, d.status, d.created_at,
        coalesce((
          select json_agg(json_build_object('type', a.type, 'status', a.status, 'label', a.params->>'label', 'to', a.params->>'to') order by a.position)
-         from actions_log a where a.decision_id = d.id), '[]'::json) as actions
-     from decisions d
-     where d.mail_account_id = $1 and d.rule_id = $2
+         from actions_log a where a.decision_id = d.id and coalesce(a.rule_id, $2) = $2), '[]'::json) as actions
+     from decision_matches r join decisions d on d.id = r.decision_id
+     where d.mail_account_id = $1 and r.rule_id = $2
      order by d.created_at desc limit $3`,
     [accountId, ruleId, limit],
   );

@@ -49,6 +49,8 @@ export type Message = {
   /** A short one-line preview of the body. */
   snippet?: string;
   headers?: MessageHeaders;
+  /** The user's category for this sender ("Customers"). Filled in by the app from its own records, never by the provider. */
+  senderCategory?: string;
 };
 
 /** Tier 1: reversible. Tier 2: outbound, cannot be undone. */
@@ -60,12 +62,31 @@ export type ActionType =
   | "draft_reply"
   | "reply"
   | "forward"
-  | "send_lead_email";
+  | "send_lead_email"
+  | "move_folder"
+  | "mark_spam"
+  | "add_to_digest"
+  | "set_category"
+  | "notify"
+  | "call_tool";
+
+/** What makes a delayed action unnecessary by the time it is due. Checked against the mailbox just before it runs. */
+export type CancelCondition = "replied" | "starred" | "read";
+export const CANCEL_CONDITIONS: readonly CancelCondition[] = ["replied", "starred", "read"];
+/** Longest delay a rule may set: 90 days. */
+export const MAX_DELAY_MINUTES = 90 * 24 * 60;
 
 export type RuleAction = {
   type: ActionType;
-  /** label: {label}; reply: {body}; forward: {to}; draft_reply: {guidance?} */
+  /**
+   * label: {label}; reply: {body}; forward: {to}; draft_reply: {guidance?};
+   * move_folder: {folder}; set_category: {category}; notify: {channelId}; call_tool: {toolId}
+   */
   params?: Record<string, string>;
+  /** Wait this long after the email is processed (or approved). Absent or 0: at once. */
+  delayMinutes?: number;
+  /** Delayed actions only: cancel instead of running when one of these is true at that time. */
+  cancelIf?: CancelCondition[];
 };
 
 export type TrustLevel =
@@ -81,6 +102,14 @@ export type Conditions = {
   to?: string;
   subject?: string;
   body?: string;
+  cc?: string;
+  /** The user's sender category, by name. Alternatives separated by commas. */
+  category?: string;
+  /** "bulk": list and automated mail only. "personal": everything else. Judged from headers. */
+  mailType?: string;
+  /** Exclusions. They always win: over matchMode "any", over the model and over learned patterns. */
+  notFrom?: string;
+  notSubject?: string;
 };
 
 export type LeadSourceConfig = {
@@ -104,6 +133,8 @@ export type Rule = {
   actions: RuleAction[];
   leadSource?: LeadSourceConfig | null;
   position: number;
+  /** After this rule matches, keep checking the rules below it. Default false: the first match ends the search. */
+  continueMatching?: boolean;
 };
 
 export type SenderPattern = {
@@ -129,7 +160,15 @@ export type PlannedAction = {
   params: Record<string, string>;
   /** True when a model wrote text in params (a draft or reply body). */
   generated: boolean;
+  /** The rule that asked for this action. Its trust level decides. Absent: the plan's first rule. */
+  ruleId?: string;
+  delayMinutes?: number;
+  cancelIf?: CancelCondition[];
+  /** Set when an earlier action already covers or contradicts this one. It is recorded as skipped with this reason and never runs. */
+  dropped?: string;
 };
+
+export type RuleMatch = { rule: Rule; source: DecisionSource; reason: string; /** 1 for deterministic matches, the model's score otherwise. */ confidence: number };
 
 export type Plan =
   | { matched: false; reason: string; usage?: ModelUsage }
@@ -140,6 +179,8 @@ export type Plan =
       reason: string;
       /** 1 for deterministic matches, the model's score otherwise. */
       confidence: number;
+      /** Every rule that matched, in rule order. The first is the same as `rule` above. Always set by `planMessage`. */
+      matches?: RuleMatch[];
       actions: PlannedAction[];
       lead?: Lead;
       usage?: ModelUsage;
@@ -151,11 +192,15 @@ export type ClassifyResult = {
   ruleId: string | null;
   confidence: number;
   reason: string;
+  /** Further rules that also apply. Read only when a rule allows several matches. */
+  also?: { ruleId: string; confidence: number; reason: string }[];
   usage?: ModelUsage;
 };
 
 /** Model-backed steps, injected so the planner stays pure and testable. */
 export type PlannerDeps = {
+  /** True when no model may be called now (budget used). Rules already matched without a model still run. */
+  modelOff?: boolean;
   classify(message: Message, candidates: Rule[]): Promise<ClassifyResult>;
   extractLead(message: Message): Promise<{ lead: Lead | null; usage?: ModelUsage }>;
   /**

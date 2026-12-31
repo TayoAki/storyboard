@@ -26,6 +26,8 @@ export const NAV: NavItem[] = [
   { href: "/failures", label: "Failures", icon: "alert", badge: "failures" },
   { href: "/senders", label: "Senders", group: "Mail", icon: "users" },
   { href: "/digest", label: "Daily digest", group: "Mail", icon: "mail" },
+  { href: "/mail/compose", label: "Write an email", group: "Mail", icon: "edit" },
+  { href: "/mail/compose/outbox", label: "Outbox", group: "Mail", icon: "send", badge: "outbox" },
   { href: "/rules", label: "Rules", group: "Automation", icon: "filter" },
   { href: "/templates", label: "Rule templates", group: "Automation", icon: "star" },
   { href: "/assistant", label: "Assistant", group: "Automation", icon: "zap" },
@@ -35,8 +37,10 @@ export const NAV: NavItem[] = [
   { href: "/usage", label: "Usage", group: "Reports", icon: "key" },
   { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home" },
   { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
+  { href: "/accounts", label: "Mailboxes", group: "Account", icon: "inbox" },
   { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox" },
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
+  { href: "/developers", label: "API", group: "Developer", icon: "key" },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */

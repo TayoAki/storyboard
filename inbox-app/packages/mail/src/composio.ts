@@ -294,6 +294,17 @@ export class ComposioGmailProvider implements MailProvider {
     return this.change(messageId, "STARRED", "remove", { op: "star", messageId });
   }
 
+  async markSpam(messageId: string): Promise<Inverse | null> {
+    const current = labelIdsOf(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: messageId, format: "minimal" }));
+    if (current?.includes("SPAM")) return null;
+    await this.modify(messageId, ["SPAM"], ["INBOX"]);
+    return { op: "unmark_spam", messageId };
+  }
+  async unmarkSpam(messageId: string): Promise<Inverse | null> {
+    await this.modify(messageId, ["INBOX"], ["SPAM"]);
+    return null;
+  }
+
   // ---- drafts -------------------------------------------------------------
 
   async createDraft(messageId: string, body: string) {

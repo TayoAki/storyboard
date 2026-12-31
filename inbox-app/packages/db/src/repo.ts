@@ -21,6 +21,7 @@ export function rowToRule(row: any): Rule {
     actions: row.actions ?? [],
     leadSource: row.lead_source,
     position: row.position,
+    continueMatching: row.continue_matching ?? false,
   };
 }
 
@@ -35,15 +36,15 @@ export async function listPatterns(db: Queryable, accountId: string): Promise<Se
 
 export async function upsertRule(db: Queryable, accountId: string, rule: Omit<Rule, "position"> & { position?: number }): Promise<void> {
   await db.query(
-    `insert into rules (id, mail_account_id, name, enabled, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, coalesce($12, (select coalesce(max(position), -1) + 1 from rules where mail_account_id = $2)))
+    `insert into rules (id, mail_account_id, name, enabled, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, coalesce($12, (select coalesce(max(position), -1) + 1 from rules where mail_account_id = $2)), $13)
      on conflict (id) do update set name = excluded.name, enabled = excluded.enabled, kind = excluded.kind,
        instructions = excluded.instructions, conditions = excluded.conditions, match_mode = excluded.match_mode,
-       trust_level = excluded.trust_level, actions = excluded.actions, lead_source = excluded.lead_source`,
+       trust_level = excluded.trust_level, actions = excluded.actions, lead_source = excluded.lead_source, continue_matching = excluded.continue_matching`,
     [
       rule.id, accountId, rule.name, rule.enabled, rule.kind, rule.instructions ?? null, JSON.stringify(rule.conditions),
       rule.matchMode, rule.trustLevel, JSON.stringify(rule.actions), rule.leadSource ? JSON.stringify(rule.leadSource) : null,
-      rule.position ?? null,
+      rule.position ?? null, rule.continueMatching ?? false,
     ],
   );
 }
@@ -52,13 +53,13 @@ const toSandbox = (row: any): SandboxMessage => ({
   id: row.id, threadId: row.thread_id, kind: row.kind, fromName: row.from_name, fromEmail: row.from_email,
   toEmail: row.to_email, subject: row.subject, body: row.body, labels: row.labels, archived: row.archived,
   isRead: row.is_read, starred: row.starred, authPass: row.auth_pass, createdAt: row.created_at,
-  toEmails: row.to_emails ?? [row.to_email], cc: row.cc ?? [], headers: row.headers ?? {}, inReplyTo: row.in_reply_to ?? null,
+  toEmails: row.to_emails ?? [row.to_email], cc: row.cc ?? [], headers: row.headers ?? {}, inReplyTo: row.in_reply_to ?? null, spam: row.spam ?? false,
 });
 
 /** Sandbox columns a patch may change, by SandboxMessage field. */
 const PATCH_COLUMN: Record<keyof SandboxPatch, string> = {
   labels: "labels", archived: "archived", isRead: "is_read", starred: "starred", kind: "kind", toEmail: "to_email",
-  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at",
+  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at", spam: "spam",
 };
 
 /** Postgres-backed storage for the development mailbox. Every query is limited to the one account. */
