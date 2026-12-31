@@ -14,6 +14,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:fast": "scripts/check-fast.sh",
     "check": "pnpm check:boundaries && pnpm typecheck && pnpm test"
   },
   "devDependencies": {

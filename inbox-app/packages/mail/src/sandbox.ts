@@ -30,9 +30,11 @@ export type SandboxMessage = {
   headers?: Record<string, string>;
   /** For a reply or reply draft: the message it answers. */
   inReplyTo?: string | null;
+  /** In the spam folder. Absent means no. */
+  spam?: boolean;
 };
 
-export type SandboxPatch = Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred" | "kind" | "toEmail" | "toEmails" | "cc" | "subject" | "body" | "createdAt">>;
+export type SandboxPatch = Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred" | "kind" | "toEmail" | "toEmails" | "cc" | "subject" | "body" | "createdAt" | "spam">>;
 
 /** Storage for the development mailbox. Implemented by @app/db; in-memory in tests. */
 export interface SandboxStore {
@@ -144,7 +146,7 @@ export class SandboxMailProvider implements MailProvider {
     const after = input.cursor ? decodeCursor(input.cursor) : null;
     const query = input.query?.trim().toLowerCase();
     const groups = new Map<string, SandboxMessage[]>();
-    for (const m of await this.store.listAll()) groups.set(m.threadId, [...(groups.get(m.threadId) ?? []), m]);
+    for (const m of await this.store.listAll()) if (!m.spam) groups.set(m.threadId, [...(groups.get(m.threadId) ?? []), m]);
 
     const threads: ThreadSummary[] = [];
     for (const [threadId, rows] of groups) {
@@ -188,6 +190,16 @@ export class SandboxMailProvider implements MailProvider {
   async getDraft(draftId: string): Promise<Draft | null> {
     const m = await this.store.get(draftId);
     return m?.kind === "draft" ? this.toDraft(m) : null;
+  }
+
+  async markSpam(messageId: string): Promise<Inverse | null> {
+    if ((await this.mustGet(messageId)).spam) return null;
+    await this.store.update(messageId, { spam: true });
+    return { op: "unmark_spam", messageId };
+  }
+  async unmarkSpam(messageId: string): Promise<Inverse | null> {
+    if ((await this.mustGet(messageId)).spam) await this.store.update(messageId, { spam: false });
+    return null;
   }
 
   /** Change one flag; null when it already had that value. */

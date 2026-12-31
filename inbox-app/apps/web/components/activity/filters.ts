@@ -4,6 +4,7 @@ import type { ActivityFilters } from "@app/db";
 export const STATUS_OPTIONS = [
   { value: "applied", label: "Done" },
   { value: "awaiting_approval", label: "Needs approval" },
+  { value: "scheduled", label: "Scheduled" },
   { value: "planned", label: "In progress" },
   { value: "failed", label: "Failed" },
   { value: "no_match", label: "No rule matched" },

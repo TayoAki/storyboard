@@ -1,5 +1,17 @@
 import type { Conditions, Message, Rule, SenderPattern } from "./types";
 
+/** List or automated mail, judged from headers only, so a sender cannot fake it with words in the body. */
+export function isBulkMail(message: Message): boolean {
+  const h = message.headers;
+  return Boolean(h && (h.listId || h.listUnsubscribe || ["bulk", "list", "junk"].includes(h.precedence ?? "") || (h.autoSubmitted && h.autoSubmitted !== "no")));
+}
+
+/** True when one of the rule's "except" conditions applies. Exclusions beat every kind of match. */
+export function isExcluded(rule: Rule, message: Message): boolean {
+  const { notFrom, notSubject } = rule.conditions;
+  return Boolean((notFrom && senderMatches(notFrom, message.from.email)) || (notSubject && textMatches(notSubject, message.subject)));
+}
+
 export type StaticResult = "match" | "no" | "needs_ai";
 
 /** Case-insensitive match of any comma- or pipe-separated alternative. */
@@ -28,6 +40,13 @@ function conditionResults(conditions: Conditions, message: Message): boolean[] {
   if (conditions.to) results.push(message.to.some((to) => senderMatches(conditions.to!, to)));
   if (conditions.subject) results.push(textMatches(conditions.subject, message.subject));
   if (conditions.body) results.push(textMatches(conditions.body, message.bodyText));
+  if (conditions.cc) results.push((message.cc ?? []).some((cc) => senderMatches(conditions.cc!, cc)));
+  if (conditions.category) {
+    const wanted = conditions.category.split(/[,|]/).map((name) => name.trim().toLowerCase());
+    results.push(Boolean(message.senderCategory) && wanted.includes(message.senderCategory!.trim().toLowerCase()));
+  }
+  if (conditions.mailType === "bulk") results.push(isBulkMail(message));
+  if (conditions.mailType === "personal") results.push(!isBulkMail(message));
   return results;
 }
 
@@ -39,6 +58,7 @@ function conditionResults(conditions: Conditions, message: Message): boolean[] {
  * - Only instructions: the model decides.
  */
 export function evaluateRule(rule: Rule, message: Message): StaticResult {
+  if (isExcluded(rule, message)) return "no";
   if (rule.kind === "lead_source" && rule.leadSource) {
     const trusted = rule.leadSource.trustedSenders.some((s) => senderMatches(s, message.from.email));
     if (trusted) return "match";

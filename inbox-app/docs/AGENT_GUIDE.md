@@ -1,6 +1,6 @@
 # Guide for contributors working in parallel
 
-Read `docs/BUILD_PLAN.md` (sections 3, 5.2, 8 and 18), `README.md` and `docs/WAVE2_CONTRACTS.md` (mail provider methods, user-initiated mailbox jobs, draft context, reprocessing) first.
+Read `docs/BUILD_PLAN.md` (sections 3, 5.2, 8 and 18), `README.md` and `docs/WAVE2_CONTRACTS.md` (mail provider methods, user-initiated mailbox jobs, draft context, reprocessing) and `docs/ENGINE_CONTRACTS.md` (several rules per email, delayed actions, adding an action type) first.
 
 ## Ground rules
 
@@ -18,6 +18,7 @@ You own only the paths named in your brief. Do not edit other files, with these 
 | `apps/web/lib/nav.ts` | one `{ href, label, group?, icon?, badge?, only? }` line in `NAV` for a top-level screen; and, only if it needs a new sidebar heading, one line in `NAV_GROUPS` |
 | `apps/web/lib/nav-badges.ts` | one line in `COUNTERS` for a sidebar count (see "Adding a screen") |
 | `packages/*/src/index.ts` | one `export * from "./your-file";` line |
+| `apps/web/lib/rule-actions.ts` | one action line, once the worker can run it |
 | `apps/worker/src/features/index.ts` | one `import "./your-feature";` line (above `export {};`) |
 
 - **Migrations:** add a new file `packages/db/migrations/<NNN>_<name>.sql` using the number range in your brief. Never edit an existing migration.
@@ -58,6 +59,15 @@ Details and examples: `apps/web/components/ui/README.md`, section "Shell".
 - Files stay under 400 lines. Co-locate a feature's components in `apps/web/components/<feature>/`.
 - Tests: unit tests next to the package (`packages/*/test`), integration tests in `apps/worker/test/<feature>.test.ts` using `apps/worker/test/harness.ts`.
 - Web tests live in `apps/web/test/` and may import the web app with `@/…`. Test an API route by calling its handler directly: `import { POST } from "@/app/api/things/route"; const result = await call(POST, { body, params: { id } });` with `call`, `setupDb`, `reset`, `addRule` and `addAction` from `apps/web/test/helpers.ts` (two accounts are created, so "another account's id" is easy to check). For each route cover a refused body, another account's id, and the working case. Web tests must not import the worker.
+
+## Keeping the machine usable
+
+Several engineers share four cores and 15 GB of memory.
+
+- `pnpm check:fast` runs every check of `pnpm check` side by side. Create your four databases first (`inbox_test_<yourname>_s1` to `_s4`, each with `synchronous_commit = off`) and set `TEST_DATABASE_BASE=postgres://inbox:inbox@localhost:5432/inbox_test_<yourname>_s`.
+- While working, run only the test files you are changing; run everything before you commit.
+- Stop your web server and worker whenever you are not using them, and always before you finish.
+- Keep any one command, and any measuring or browser script, to about a minute.
 
 ## Before you finish
 

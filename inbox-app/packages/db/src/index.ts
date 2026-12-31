@@ -23,3 +23,7 @@ export * from "./mailbox";
 export * from "./mail-reader";
 export * from "./auth";
 export * from "./mailboxes";
+export * from "./api-keys";
+export * from "./api-requests";
+export * from "./compose";
+export * from "./compose-send";

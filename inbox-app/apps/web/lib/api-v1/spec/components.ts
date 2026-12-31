@@ -1,0 +1,122 @@
+import { z } from "zod";
+import { ruleSchema } from "@/lib/rule-schema";
+import { approveSchema, bulkSchema, enabledSchema, reorderSchema } from "../schemas";
+
+/** JSON Schema for everything the API sends and accepts. Request shapes are generated from the Zod schemas the routes validate with. */
+
+export type Json = Record<string, unknown>;
+
+const str: Json = { type: "string" };
+const nstr: Json = { type: ["string", "null"] };
+const int: Json = { type: "integer" };
+const num: Json = { type: "number" };
+const nnum: Json = { type: ["number", "null"] };
+const bool: Json = { type: "boolean" };
+const time: Json = { type: "string", format: "date-time" };
+const ntime: Json = { type: ["string", "null"], format: "date-time" };
+const ref = (name: string): Json => ({ $ref: `#/components/schemas/${name}` });
+const arr = (items: Json): Json => ({ type: "array", items });
+/** An object whose every listed field is always present, and nothing else. */
+const obj = (properties: Record<string, Json>, description?: string): Json => ({
+  type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false,
+});
+const free = (description: string): Json => ({ type: "object", description, additionalProperties: true });
+
+const fromZod = (schema: z.ZodType, description?: string): Json => {
+  const { $schema: _draft, ...rest } = z.toJSONSchema(schema, { io: "input" }) as Json;
+  return description ? { description, ...rest } : rest;
+};
+
+const params = free("The action's settings, by name: `label` for a label; `to`, `subject`, `body` for an email. Values are text.");
+const actionCommon = { id: str, position: int, type: str, tier: { ...int, description: "1: reversible. 2 and above: sends email, cannot be undone." }, params, status: str, policyReason: str };
+
+const data = (schema: Json): Json => obj({ data: schema });
+const list = (item: Json): Json => obj({ data: arr(item), nextCursor: { ...nstr, description: "Pass as `cursor` for the next page. Null on the last page." }, hasMore: bool });
+
+export const SCHEMAS: Record<string, Json> = {
+  Error: obj({
+    error: {
+      type: "object",
+      properties: {
+        code: { ...str, description: "Stable, for programs. See the list of error codes." },
+        message: { ...str, description: "For people. May change." },
+        requestId: { ...str, description: "Also sent as the X-Request-Id header." },
+        issues: arr(obj({ path: str, message: str })),
+      },
+      required: ["code", "message", "requestId"],
+      additionalProperties: false,
+    },
+  }),
+
+  RuleInput: fromZod(ruleSchema, "A rule as the rule builder saves it. Checked by the same schema as the web app, including: a rule needs a condition or instructions and at least one action; `forward` takes one fixed address; a lead rule needs trusted senders, a template and a daily cap."),
+  Rule: obj({
+    id: str, name: str, enabled: bool, kind: { type: "string", enum: ["standard", "lead_source"] }, instructions: nstr,
+    conditions: { type: "object", additionalProperties: str },
+    matchMode: { type: "string", enum: ["all", "any"] },
+    trustLevel: { type: "string", enum: ["suggest", "auto_reversible", "auto_all"] },
+    continueMatching: { ...bool, description: "After this rule matches, rules below it are checked too." },
+    actions: arr({ type: "object", properties: {
+      type: str, params: { type: "object", additionalProperties: str },
+      delayMinutes: { ...int, description: "Wait this long before running." }, cancelIf: { ...arr(str), description: "Cancel a delayed action if one is true by then: replied, starred, read." },
+    }, required: ["type"], additionalProperties: false }),
+    leadSource: { type: ["object", "null"], properties: { trustedSenders: arr(str), template: obj({ subject: str, body: str }), dailyCap: int }, required: ["trustedSenders", "template", "dailyCap"], additionalProperties: false },
+    position: int,
+  }),
+  RuleEnabled: fromZod(enabledSchema),
+  RuleOrder: fromZod(reorderSchema, "Every rule id of the account exactly once, first to last."),
+  RuleDeleted: obj({ id: str, deleted: bool }),
+  RuleOrderResult: obj({ ids: arr(str) }),
+
+  Account: obj({
+    id: str, email: str, provider: str, status: str,
+    settings: obj({ displayName: nstr, timezone: str, confidenceThreshold: num, classifyModel: nstr, draftModel: nstr, dailyTokenBudget: nnum }),
+    key: obj({ id: str, name: str, prefix: str, scopes: arr(str), expiresAt: ntime, rateLimitPerMinute: int }, "The key this request was made with."),
+  }),
+
+  Decision: obj({
+    id: str, messageId: str, fromEmail: str, subject: str, ruleId: nstr, ruleName: nstr, source: { ...nstr, description: "static, pattern or model." },
+    reason: str, confidence: nnum, status: str, createdAt: time,
+    actions: arr(obj({ ...actionCommon, error: nstr, undoable: bool })),
+  }),
+  DecisionDetail: obj({
+    id: str, messageId: str, threadId: str, fromEmail: str, subject: str, ruleId: nstr, ruleName: nstr, ruleExists: bool, source: nstr, reason: str,
+    confidence: nnum, model: nstr, tokensIn: int, tokensOut: int, status: str, createdAt: time, receivedAt: ntime,
+    actions: arr(obj({ ...actionCommon, asked: bool, askReason: nstr, error: nstr, undoable: bool, appliedAt: ntime, undoneAt: ntime })),
+    events: arr(obj({ id: str, actionId: nstr, kind: str, actor: nstr, createdAt: time, apiKeyId: { ...nstr, description: "Set when this was done through the API." }, edited: arr(str) })),
+  }),
+
+  ReviewItem: obj({
+    id: { ...str, description: "The action's id. Use it to approve, reject or undo." }, decisionId: str, position: int, type: str, tier: int, params,
+    askReason: { ...str, description: "Why it waits for a person." }, subject: str, fromEmail: str, ruleId: nstr, ruleName: nstr, source: nstr, confidence: nnum, reason: str, createdAt: time,
+  }),
+  ApproveInput: fromZod(approveSchema, "Optional new text. There is no field for the recipient: it always stays what policy checked."),
+  BulkInput: fromZod(bulkSchema),
+  DecisionOutcome: obj({ id: str, outcome: { type: "string", enum: ["approved", "rejected", "already_approved", "already_rejected"] } }),
+  BulkOutcome: obj({
+    done: int, failed: int,
+    results: arr(obj({ id: str, ok: bool, outcome: { ...str, description: "approved, rejected, already_approved, already_rejected, not_found, not_waiting or error." }, message: nstr })),
+  }),
+  UndoOutcome: obj({ id: str, outcome: { type: "string", enum: ["undo_requested"] } }),
+
+  Sender: obj({
+    id: str, email: str, name: nstr, domain: str, firstSeenAt: time, lastSeenAt: time, total: int, recent: { ...int, description: "Emails in the last 30 days." },
+    matched: int, archived: int, neededApproval: int, unsubscribeUrl: nstr, unsubscribeHost: nstr, status: { type: "string", enum: ["new", "kept", "unsubscribed"] }, blocked: bool,
+  }),
+
+  Insights: obj({
+    period: { type: "integer", enum: [7, 30, 90] }, timezone: str, from: time, to: time,
+    days: arr(obj({ day: str, total: int, auto: int, approval: int, noMatch: int, failed: int, other: int, byCondition: int, byPattern: int, byModel: int, noDecision: int })),
+    rules: arr(obj({ key: str, ruleName: str, exists: bool, matches: int, actionsRun: int, neededApproval: int, waiting: int, rejected: int, undone: int, failed: int, undoRate: nnum, rejectRate: nnum })),
+    actions: arr(obj({ type: str, run: int, undone: int, neededApproval: int, failed: int })),
+    leads: obj({ perDay: arr(obj({ day: str, sent: int })), total: int, caps: arr(obj({ ruleName: str, enabled: bool, dailyCap: int })), capTimezone: str }),
+    reliability: obj({
+      eventsReceived: int, eventsProcessed: int, eventsNotProcessed: int, eventsUntracked: int,
+      messages: obj({ total: int, done: int, waiting: int, dead: int, retried: int, extraAttempts: int }),
+      backlog: int, oldestWaitingSince: ntime, deadNow: int,
+    }),
+  }),
+};
+
+export const one = (name: string) => data(ref(name));
+export const many = (name: string) => list(ref(name));
+export const schemaRef = ref;

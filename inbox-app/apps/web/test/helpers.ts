@@ -59,7 +59,8 @@ export async function setupDb(): Promise<Db> {
 
 /** Empties every table, creates the two people with one mailbox each, and signs both in. Call in beforeEach. */
 export async function reset(db: Db, provider = "sandbox") {
-  await db.query("truncate users, jobs cascade");
+  await db.query("delete from users");
+  await db.query("delete from jobs");
   await db.query("insert into users (id, email) values ('user_web', $1), ('user_other', 'them@elsewhere.test')", [OWNER]);
   await db.query(
     `insert into mail_accounts (id, user_id, provider, email, created_at) values
