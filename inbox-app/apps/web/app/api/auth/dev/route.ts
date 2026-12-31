@@ -22,6 +22,5 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   const user = await findOrCreateUserByEmail(getDb(), parsed.data.email, parsed.data.name);
   const response = NextResponse.json({ ok: true, next: safeNextPath(parsed.data.next), created: user.created });
-  await startSession(request, response, { userId: user.id, method: "dev" });
-  return response;
+  return (await startSession(request, response, { userId: user.id, method: "dev" })).response;
 }

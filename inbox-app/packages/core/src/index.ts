@@ -55,3 +55,4 @@ export * from "./report-text";
 export * from "./meeting-mail";
 export * from "./meeting-brief";
 export * from "./meetings";
+export * from "./qr";

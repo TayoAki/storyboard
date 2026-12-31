@@ -34,6 +34,7 @@ async function takenBack(db: Queryable, accountId: string, change: MailChange): 
   if (!action.changed) return nothing("It was already like this before the rule ran, so the rule is not to blame");
   const managed = managedRule(accountId, action.rule_id);
   if (managed?.kind === "blocked") return nothing("This sender is blocked. Unblock them on the Senders screen to change that");
+  if (managed?.kind === "domains") return nothing("This sender’s domain is blocked. Trust the address, or unblock the domain, under Security");
   const what = change.op === "remove_label" ? "took off the label it had added" : change.op === "unmark_spam" ? "took it out of spam" : "moved it back to the inbox";
   return { about: { kind: managed?.kind === "cold" ? "cold" : "rule", ruleId: action.rule_id, categoryId: null, exclude: true }, note: `“${action.rule_name}” was wrong here: you ${what}` };
 }
@@ -64,6 +65,7 @@ async function addedByHand(db: Queryable, account: MailAccount, change: MailChan
   if (rule.matched) return nothing(`“${rule.name}” had already matched this email`);
   if (rule.on_thread) return nothing(`“${rule.name}” had already labelled this conversation`);
   if (managedRule(account.id, rule.id)?.kind === "blocked") return nothing("Senders are blocked on the Senders screen, not by a label");
+  if (managedRule(account.id, rule.id)?.kind === "domains") return nothing("Domains are blocked under Security, not by a label");
   return { about: { kind: rule.id === coldRuleId(account.id) ? "cold" : "rule", ruleId: rule.id, categoryId: null, exclude: false }, note: `“${rule.name}” should have matched: you added its label yourself` };
 }
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  aiSeenTotals,
   addAction, addDecision, addNote, attachMeeting, changeNote, createCalendar, createCalendarEvent, createOwnMeeting, createSandboxStore, deleteCalendar, deleteCalendarEvent, deleteMeeting, eventToInput, getCalendarEvent, getMeeting, getNote,
   latestBrief, listEventPeople, listMeetings, meetingContent, peopleIn, meetingsInReach, requestBrief, requestMeetingFollowUp, saveAgenda, saveMeetingSettings, searchNotes, setNoteDeleted, seriesIn, updateCalendarEvent, listMeetingFollowUps, runUntilEmpty, type Db, type EventInput,
 } from "@app/db";
@@ -229,6 +230,8 @@ describe("preparing a meeting", () => {
     expect(seen).toHaveLength(1);
     expect(seen.join()).not.toMatch(/SECRET/);
     expect(await db.query("select tokens_in, tokens_out from meeting_briefs")).toMatchObject([{ tokens_in: 100, tokens_out: 20 }]);
+    // The page "What the AI has seen" counts it.
+    expect(await aiSeenTotals(db, ACCOUNT)).toMatchObject([{ use: "meetings", calls: 1, tokensIn: 100, tokensOut: 20 }]);
   });
   it("calls no model when there is no mail, when the person is left out, or when the budget is used up", async () => {
     model([]);

@@ -14,7 +14,8 @@ export default function SecurityPage() {
           rows={[
             { term: "No password here", detail: "You sign in with Google. It is asked only for your name and address, not for your mail. A server used for development can also offer a sign-in without a password, which must be off on a public server." },
             { term: "Sessions", detail: <>The database keeps only a fingerprint of each session. A sign-in ends 30 days after you last used it, and after 90 days at the latest. <Link href="/help/sign-in-and-devices">See and end your sessions</Link></> },
-            { term: "Two-step sign-in", detail: "The app has none of its own. Protect your Google account with it instead." },
+            { term: "Two-step sign-in", detail: <>Optional. After Google, the app asks for a code from an authenticator app. Until the code is right there is no session at all, and wrong codes are limited. It needs an encryption key on the server. <Link href="/help/two-step-sign-in">Turn it on</Link></> },
+            { term: "Sign-in history", detail: <>Sign-ins and wrong codes are listed for 12 months, and new devices are pointed out in the app, not by email. IP addresses are not stored. <Link href="/help/sign-in-history">Read your history</Link></> },
           ]}
         />
       </Band>

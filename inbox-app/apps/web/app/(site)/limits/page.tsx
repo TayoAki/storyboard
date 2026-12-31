@@ -28,6 +28,8 @@ export default function LimitsPage() {
             { term: "Meeting minutes", detail: "You take the notes. The app does not join, record or write down a meeting, and does not remind anyone of an action item." },
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
+            { term: "A way back in without codes", detail: "If you turn on two-step sign-in and lose both your phone and your recovery codes, the app cannot let you back in." },
+            { term: "Emails about new sign-ins", detail: "A sign-in from a new device is pointed out inside the app only." },
             { term: "Formatted email", detail: "Emails you write are plain text. Emails you receive can be shown with their design, but without scripts, forms and working links inside, and pictures sent along inside the email itself are not shown." },
             { term: "All mailboxes at once", detail: "One list shows all your inboxes, but you archive, answer and search in one mailbox at a time." },
             { term: "Old email", detail: "Rules act on new email. The test lab can apply them to your latest 200, and a cleanup sees your latest 10,000 conversations." },

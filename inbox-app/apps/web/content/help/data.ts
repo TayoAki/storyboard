@@ -82,6 +82,7 @@ The [documentation](/developers/docs) has every address, with commands to copy.
 - For a cleanup preview: the sender, subject and a short extract of each conversation it found.
 - Your calendar, and your meeting notes, agendas, decisions and action items.
 - For a meeting you prepared: the sentences quoted from your emails, with sender, subject and date. “Delete it” removes them.
+- Your sign-ins and the changes to your account, for 12 months.
 
 ## Not stored
 
@@ -92,14 +93,14 @@ The practice mailbox is different. It lives in the app, so its emails are stored
 
 ## See it for yourself
 
-[Data and privacy](/settings?tab=privacy) counts everything stored for this mailbox. You can download all of it. See [Take your data with you](/help/export-and-delete).
+[Data and privacy](/settings?tab=privacy) counts everything stored for this mailbox. You can download all of it. See [Take your data with you](/help/export-and-delete). You can also [choose how long records are kept](/help/retention-and-ai-record).
 `,
-    related: ["what-the-ai-sees", "export-and-delete"],
+    related: ["what-the-ai-sees", "retention-and-ai-record", "export-and-delete"],
   },
   {
     slug: "what-the-ai-sees", title: "What is sent to the AI", topic: "data",
     summary: "Only emails that need the AI: the sender, the subject and the start of the text. Never attachments.",
-    words: "ai model openai privacy send share training data llm service",
+    words: "ai read reads my email see seen model openai privacy send share training data llm service",
     screens: [{ href: "/settings?tab=model", label: "AI model settings" }],
     body: `
 Emails decided by a rule’s fixed conditions are not sent to the AI to choose a rule. When you ask the app to track replies or look for cold email, it may still send them for that.
@@ -119,6 +120,8 @@ Emails decided by a rule’s fixed conditions are not sent to the AI to choose a
 - **Learning your style.** Short excerpts from your sent mail, once, when you ask.
 
 Attachments are never sent.
+
+[What the AI has seen](/privacy-choices/ai) lists the emails that were sent to a model.
 
 ## Who receives it
 
@@ -140,6 +143,8 @@ Rules with fixed conditions work without it. If no AI service is set up, no emai
 
 Open [Data and privacy](/settings?tab=privacy) and press “Download my data”. You get one JSON file with everything stored for the mailbox you are in. Saved access keys are left out. Do this once for each mailbox.
 
+For everything about you and all mailboxes you own in one file, use [Your data as a file](/privacy-choices/export).
+
 ## Delete the data, keep the mailbox
 
 Press “Delete my data” on the same page and type the words it asks for. Rules, activity, the review queue and settings go. The mailbox stays connected and starts again from nothing.
@@ -154,8 +159,8 @@ On [Mailboxes](/accounts), press “Remove” and type its address. What was sto
 
 ## Close your account
 
-The app has no button yet to delete your sign-in itself. Remove your mailboxes, then ask whoever runs the installation. [Contact](/contact)
+To delete your sign-in as well, open [Close your account](/security/account/close). There is a waiting period of 14 days, and signing in again cancels it. [How closing works](/help/close-your-account)
 `,
-    related: ["what-is-stored", "several-mailboxes", "sign-in-and-devices"],
+    related: ["close-your-account", "what-is-stored", "several-mailboxes"],
   },
 ];
