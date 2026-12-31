@@ -46,7 +46,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   return (
     <WidePage>
       <Suspense fallback={<Skeleton lines={8} />}>
-        <MailClient initial={{ key: filtersKey(filters), page, error }} labels={labels} sandbox={account.provider === "sandbox"} />
+        <MailClient key={account.id} mailbox={account.id} initial={{ key: filtersKey(filters), page, error }} labels={labels} sandbox={account.provider === "sandbox"} />
       </Suspense>
     </WidePage>
   );

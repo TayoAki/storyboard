@@ -12,7 +12,9 @@ export async function GET(request: Request) {
   const input = parseListParams(new URL(request.url).searchParams);
   if (!input) return NextResponse.json({ error: "That view or filter is not valid." }, { status: 400 });
   try {
-    return NextResponse.json(await listMailThreads(getDb(), await requireAccount(), input), { headers: { "cache-control": "no-store" } });
+    const account = await requireAccount();
+    // The mailbox is named so a tab still showing another one (switched elsewhere) can tell.
+    return NextResponse.json({ ...(await listMailThreads(getDb(), account, input)), mailbox: account.id }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return mailError(error);
   }

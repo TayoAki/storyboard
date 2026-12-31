@@ -21,7 +21,7 @@ export type ThreadRow = {
   /** What the app's rules left on it, the most pressing first: see RuleMarker in @app/db. */
   acted: "waiting" | "failed" | "done" | "scheduled" | null;
 };
-export type ThreadPage = { threads: ThreadRow[]; nextCursor: string | null };
+export type ThreadPage = { threads: ThreadRow[]; nextCursor: string | null; /** Which mailbox answered (API only). */ mailbox?: string };
 
 export type MailMessage = {
   id: string;

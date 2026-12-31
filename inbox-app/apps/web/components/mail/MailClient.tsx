@@ -20,13 +20,13 @@ import { useAutoRead, useThread } from "./useThread";
 import { useThreadList, type InitialList } from "./useThreadList";
 import "./mail.css";
 
-type Props = { initial: InitialList; labels: string[]; sandbox: boolean };
+type Props = { /** The id of the mailbox on screen. */ mailbox: string; initial: InitialList; labels: string[]; sandbox: boolean };
 type Target = Pick<ThreadRow, "threadId"> & Partial<ThreadRow>;
 
 const PROBE: ThreadRow = { threadId: "", participants: [], subject: "", snippet: "", latestAt: "", messageCount: 1, unread: false, starred: true, labels: [], hasDraft: false, acted: null };
 
 /** The mail screen: views, list, reader, actions, search, shortcuts and fresh mail, with everything that matters kept in the address. */
-export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
+export function MailClient({ mailbox, initial, labels: initialLabels, sandbox }: Props) {
   const params = useSearchParams();
   const router = useRouter();
   const toast = useToast();
@@ -39,7 +39,7 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
   const listBox = useRef<HTMLDivElement>(null);
   const readerBox = useRef<HTMLDivElement>(null);
   const isScrolled = useCallback(() => (listBox.current?.querySelector(".ui-vlist")?.scrollTop ?? 0) > 4, []);
-  const list = useThreadList(filters, initial, { isScrolled, openThread: threadId });
+  const list = useThreadList(filters, initial, { isScrolled, openThread: threadId, mailbox, onOtherMailbox: () => router.refresh() });
   const { rows } = list;
   const openRow = threadId ? (rows.find((row) => row.threadId === threadId) ?? null) : null;
   // The list brings news of the conversations it holds; one opened from a link has to look for itself.

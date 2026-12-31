@@ -19,7 +19,7 @@ export type InitialList = { key: string; page: ThreadPage | null; error: string 
  * scrolled. Changes still on their way to the mailbox are kept applied on top
  * of whatever the server says, so a row does not flick back.
  */
-export function useThreadList(filters: MailFilters, initial: InitialList, options: { isScrolled: () => boolean; openThread: string | null }) {
+export function useThreadList(filters: MailFilters, initial: InitialList, options: { isScrolled: () => boolean; openThread: string | null; mailbox: string; onOtherMailbox: () => void }) {
   const key = filtersKey(filters);
   const fromServer = initial.key === key ? initial : null;
   const [rows, setRowsState] = useState<ThreadRow[]>(fromServer?.page?.threads ?? []);
@@ -61,6 +61,8 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
       setLoading(false);
       return;
     }
+    // Another mailbox was chosen in another tab: never mix its mail into this list.
+    if (result.data.mailbox && result.data.mailbox !== now.mailbox) return now.onOtherMailbox();
     setError(null);
     setLoading(false);
     const page = { threads: shown(result.data.threads), nextCursor: result.data.nextCursor };
@@ -140,6 +142,10 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
       if (mine !== generation.current) return;
       if (!result.ok) {
         setError(result.error);
+        break;
+      }
+      if (result.data.mailbox && result.data.mailbox !== latest.current.options.mailbox) {
+        latest.current.options.onOtherMailbox();
         break;
       }
       cursor.current = result.data.nextCursor;

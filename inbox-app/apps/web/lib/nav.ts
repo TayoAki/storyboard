@@ -37,6 +37,7 @@ export const NAV: NavItem[] = [
   { href: "/usage", label: "Usage", group: "Reports", icon: "key" },
   { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home" },
   { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
+  { href: "/accounts", label: "Mailboxes", group: "Account", icon: "inbox" },
   { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox" },
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
   { href: "/developers", label: "API", group: "Developer", icon: "key" },

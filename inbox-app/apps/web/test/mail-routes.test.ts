@@ -41,6 +41,10 @@ describe("GET /api/mail/threads", () => {
     expect(result.json.threads[0]).toMatchObject({ subject: "Subject b", unread: false, starred: true, labels: ["Work"], hasDraft: false, acted: null, messageCount: 1 });
     expect(result.json.threads[0].participants).toEqual([{ name: "Dana Whitfield", email: "dana@acme.test" }]);
     expect(result.json.nextCursor).toBeNull();
+    expect(result.json.mailbox).toBe(ACCOUNT);
+    const theirs = await call(threadsRoute, { url: "/api/mail/threads", as: "other" });
+    expect([idsOf(theirs), theirs.json.mailbox]).toEqual([["t_theirs"], OTHER]);
+    expect((await call(threadsRoute, { url: "/api/mail/threads", as: "nobody" })).status).toBe(401);
     expect(idsOf(await list("?view=all"))).toEqual(["t_mine_sent", "t_b", "t_a"]);
     expect(idsOf(await list("?view=sent"))).toEqual(["t_mine_sent"]);
     expect(idsOf(await list("?view=starred"))).toEqual(["t_b"]);
