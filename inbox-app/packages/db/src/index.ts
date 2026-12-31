@@ -70,3 +70,4 @@ export * from "./report-goals";
 export * from "./report-build";
 export * from "./report-saved";
 export * from "./report-sandbox";
+export * from "./help-votes";

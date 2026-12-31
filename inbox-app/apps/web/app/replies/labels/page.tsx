@@ -1,4 +1,5 @@
 import { getDb, getStatusLabelSettings, statusLabelSummary } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { LabelsForm } from "@/components/replies/LabelsForm";
 import { Alert, Badge, Card, LinkButton, PageHeader, ProgressBar, Row, Stack } from "@/components/ui";
@@ -14,7 +15,7 @@ export default async function StatusLabelsPage() {
   return (
     <>
       <AutoRefresh seconds={4} />
-      <PageHeader eyebrow="Replies" title="Status labels in your mailbox" description="See in your own mail app who owes whom an answer. Each tracked conversation carries one label, which changes as the conversation does." actions={<LinkButton href="/replies">Back to replies</LinkButton>} />
+      <PageHeader eyebrow="Replies" title="Status labels in your mailbox" description="See in your own mail app who owes whom an answer. Each tracked conversation carries one label, which changes as the conversation does." actions={<><HelpLink article="status-labels" /><LinkButton href="/replies">Back to replies</LinkButton></>} />
       <Stack gap={5}>
         <Card title={settings.enabled ? "On" : "Off"}>
           <Stack gap={3}>

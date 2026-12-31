@@ -1,5 +1,6 @@
 import { getDb, listDeletedRules } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { describeActor } from "@/components/rules/history";
 import { RestoreDeletedButton } from "@/components/rules/RestoreButtons";
 import { RuleSentence } from "@/components/rules/RuleSummary";
@@ -15,7 +16,7 @@ export default async function DeletedRulesPage() {
   const deleted = await listDeletedRules(getDb(), account.id);
   return (
     <>
-      <PageHeader title="Deleted rules" description="A deleted rule comes back at its old place, with its learned patterns, and switched off so you can look at it first." />
+      <PageHeader title="Deleted rules" description="A deleted rule comes back at its old place, with its learned patterns, and switched off so you can look at it first." actions={<HelpLink article="rule-history" />} />
       <RulesNav current="/rules/deleted" />
       <Stack gap={3}>
         {deleted.length === 0 && <EmptyState icon="trash" title="No deleted rules" description="Rules you delete are kept here, so you can bring them back." action={<LinkButton href="/rules">See your rules</LinkButton>} />}

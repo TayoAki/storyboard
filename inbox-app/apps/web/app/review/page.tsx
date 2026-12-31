@@ -1,4 +1,5 @@
 import { getDb, listReviewItems } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { ReviewQueue } from "@/components/review/ReviewQueue";
 import { EmptyState, LinkButton, PageHeader } from "@/components/ui";
@@ -17,6 +18,7 @@ export default async function ReviewPage() {
       <PageHeader
         title="Review queue"
         description={items.length > 0 ? `${items.length} ${items.length === 1 ? "action is" : "actions are"} waiting. Nothing here runs until you approve it.` : "Actions that will not run until you approve them."}
+        actions={<HelpLink article="review-queue" />}
       />
       {items.length === 0 ? (
         <EmptyState

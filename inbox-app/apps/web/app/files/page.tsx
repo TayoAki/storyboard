@@ -1,6 +1,7 @@
 import { formatBytes } from "@app/core";
 import { getDb, LIBRARY_LIMITS, listLibraryFiles, listRuleFileUses } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AddFiles } from "@/components/files/AddFiles";
 import { UsesTable } from "@/components/files/UsesTable";
 import { Card, DateTime, EmptyState, PageHeader, SimpleTable, Stack } from "@/components/ui";
@@ -17,7 +18,7 @@ export default async function FilesPage() {
   const used = files.reduce((sum, file) => sum + file.size, 0);
   return (
     <>
-      <PageHeader title="Files" description="Files your rules can attach to the replies they draft." />
+      <PageHeader title="Files" description="Files your rules can attach to the replies they draft." actions={<HelpLink article="attach-files" />} />
       <Stack gap={5}>
         <AddFiles maxBytes={LIBRARY_LIMITS.file} />
         <Card flush title="Your files" description={files.length > 0 ? `${files.length} of ${LIBRARY_LIMITS.files} files, ${formatBytes(used)} of ${formatBytes(LIBRARY_LIMITS.total)}` : undefined}>

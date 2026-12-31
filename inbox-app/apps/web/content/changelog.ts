@@ -1,0 +1,54 @@
+/** What was added, newest first, from the project's own history. Dates are the day the work was merged. */
+export type Release = { id: string; date: string; title: string; summary: string; added: { text: string; href?: string }[] };
+
+export const RELEASES: Release[] = [
+  {
+    id: "site", date: "2026-12-31", title: "This site and the help centre",
+    summary: "The app can now explain itself before you sign in.",
+    added: [
+      { text: "Pages about each part of the app, with working examples", href: "/features" },
+      { text: "Help articles with search, linked from the screens they are about", href: "/help" },
+      { text: "Published test results", href: "/accuracy" },
+    ],
+  },
+  {
+    id: "conversations", date: "2026-12-31", title: "Rules that follow a conversation",
+    summary: "Rules know what came before, and can name things for you.",
+    added: [
+      { text: "Choose whether a rule sees every reply, only the first message, or stops once you join in", href: "/help/conversations" },
+      { text: "Labels, folders and notes with a part the AI fills in, within your limits", href: "/help/ai-written-parts" },
+      { text: "Conditions for attached files and calendar mail", href: "/help/conditions" },
+      { text: "Starter rules in English, Spanish, German and French", href: "/help/rule-templates" },
+    ],
+  },
+  {
+    id: "depth", date: "2026-12-31", title: "Smarter rules, and a full mail screen",
+    summary: "More to do with a rule, and fewer reasons to leave the app.",
+    added: [
+      { text: "Several rules on one email, waiting before acting, and exceptions", href: "/help/rule-order" },
+      { text: "Rule sets with dates and hours, rule history, and deleted rules you can bring back", href: "/help/rule-sets" },
+      { text: "Reading, writing and sending email, with ten seconds to undo a send", href: "/features/mail" },
+      { text: "Bulk cleanup of old mail with a preview and one undo", href: "/features/cleanup" },
+      { text: "Sender categories and a filter for cold email", href: "/features/cold-email" },
+      { text: "Writing profile, facts and saved replies for drafts", href: "/features/drafting" },
+      { text: "Digests you can shape, and messages to Slack or Telegram", href: "/features/digests" },
+      { text: "Learning from corrections you make in your own mail program", href: "/help/learn-from-corrections" },
+      { text: "Attachments, and files that go along with drafts", href: "/help/attach-files" },
+      { text: "Sign-in with several mailboxes for each person", href: "/help/several-mailboxes" },
+      { text: "An API with keys you can limit", href: "/help/api-keys" },
+      { text: "A forward now asks first when the sender may be forged. Our own test found that gap." },
+    ],
+  },
+  {
+    id: "first", date: "2026-12-31", title: "The first version",
+    summary: "Rules that act on email, stop before sending, and can be undone.",
+    added: [
+      { text: "Rules, the review queue, and undo", href: "/features/rules" },
+      { text: "Replies to website enquiries, with strict limits", href: "/features/leads" },
+      { text: "The test lab", href: "/features/test-lab" },
+      { text: "Rules from a plain sentence, and an assistant to ask", href: "/features/plain-english" },
+      { text: "Reply tracking and follow-up drafts", href: "/features/replies" },
+      { text: "Senders, insights, usage, settings and guided setup", href: "/help" },
+    ],
+  },
+];
