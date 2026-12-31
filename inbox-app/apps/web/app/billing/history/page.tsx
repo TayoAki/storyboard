@@ -16,7 +16,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <BillingHeader page={page} title="Billing history" description="What happened to the plan of this mailbox, and who did it." actions={before && <LinkButton href="/billing/history">Newest</LinkButton>} />
-      {!entries.length ? <EmptyState icon="clock" title={before ? "Nothing older" : "Nothing yet"} description={page.admin || page.customer ? "Buying, changing and cancelling a plan are listed here." : "Shown to the owner, admins and whoever pays."} /> : (
+      {!entries.length ? <EmptyState icon="clock" title={!(page.admin || page.customer) ? "Shown to the owner, admins and whoever pays" : before ? "Nothing older" : "Nothing yet"} description={page.admin || page.customer ? "Buying, changing and cancelling a plan are listed here." : undefined} /> : (
         <Stack gap={4}>
           <Card>
             <Timeline>

@@ -12,7 +12,7 @@ export function BillingHeader({ page, actions, ...rest }: HeaderProps) {
   const links = [
     { href: "/billing", label: "Overview" }, { href: "/billing/usage", label: "What is used" },
     ...(page.context ? [{ href: "/billing/plans", label: "Plans" }] : []),
-    ...(page.context && money ? [{ href: "/billing/invoices", label: "Invoices" }, { href: "/billing/payment", label: "Payment" }] : []),
+    ...(page.context && money && (page.subscription || page.customer) ? [{ href: "/billing/invoices", label: "Invoices" }, { href: "/billing/payment", label: "Payment" }] : []),
     ...(page.context && page.customer ? [{ href: "/billing/details", label: "Billing details" }] : []),
     ...(page.context && page.admin && page.pays ? [{ href: "/billing/discount", label: "Discount" }] : []),
     ...(page.context && money ? [{ href: "/billing/history", label: "History" }] : []),
@@ -63,12 +63,15 @@ export function OverList({ over, plan }: { over: LimitUse[]; plan: string }) {
   );
 }
 
+/** An amount that stays on one line. */
+export const Money = ({ amount, currency }: { amount: number; currency: string }) => <span style={{ whiteSpace: "nowrap" }}>{moneyText(amount, currency)}</span>;
+
 export type AmountRow = { text: string; amount: number; strong?: boolean };
 export function AmountTable({ caption, lines, totals, currency }: { caption: string; lines: StripeInvoiceLine[]; totals: AmountRow[]; currency: string }) {
   const rows: AmountRow[] = [...lines, ...totals];
   return (
     <SimpleTable caption={caption} columns={[{ header: "What" }, { header: "Amount", align: "right" }]} rows={rows.map((row, index) => ({
-      key: String(index), cells: row.strong ? [<strong key="t">{row.text}</strong>, <strong key="a">{moneyText(row.amount, currency)}</strong>] : [row.text, moneyText(row.amount, currency)],
+      key: String(index), cells: row.strong ? [<strong key="t">{row.text}</strong>, <strong key="a"><Money amount={row.amount} currency={currency} /></strong>] : [row.text, <Money key="a" amount={row.amount} currency={currency} />],
     }))} />
   );
 }

@@ -92,7 +92,7 @@ export class FakeStripe {
       subtotal, total, amount_due: due, amount_paid: 0, amount_remaining: due, total_discount_amounts: discount ? [{ amount: discount }] : [], total_taxes: [], attempt_count: 0, next_payment_attempt: null,
       lines: { data: lines.map((line) => ({ description: line.text, amount: line.amount, period: { start: this.now, end: subscription.items.data[0].current_period_end }, parent: { subscription_item_details: { proration: line.proration ?? false } } })), has_more: false },
       parent: { type: "subscription_details", subscription_details: { subscription: subscription.id } }, receipt_number: null,
-      hosted_invoice_url: `${this.pageBase}/invoice/${id}`, invoice_pdf: `${this.pageBase}/invoice/${id}/pdf`, status_transitions: { finalized_at: this.now, paid_at: null },
+      hosted_invoice_url: `https://pay.example/invoice/${id}`, invoice_pdf: `https://pay.example/invoice/${id}/pdf`, status_transitions: { finalized_at: this.now, paid_at: null },
     };
   }
   private settle(invoice: Raw) {

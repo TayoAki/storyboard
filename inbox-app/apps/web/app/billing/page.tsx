@@ -22,12 +22,12 @@ export default async function BillingOverview() {
       <BillingHeader page={page} title="Plan and billing" description={`The plan of ${page.account.email}, for everyone who uses it.`} actions={context && page.admin && <LinkButton href="/billing/plans" variant={subscription ? "secondary" : "primary"}>{subscription ? "Change plan" : "See the plans"}</LinkButton>} />
       <Stack gap={5}>
         {standing === "grace" && (
-          <Alert tone="warn" title="A payment did not go through" actions={<LinkButton size="sm" href="/billing/payment">See what to do</LinkButton>}>
+          <Alert tone="warn" title="A payment did not go through" actions={(page.admin || page.pays) && <LinkButton size="sm" href="/billing/payment">See what to do</LinkButton>}>
             Nothing has changed yet. {bought!.name} stays until <DateTime value={page.graceUntil!} dateOnly />.
           </Alert>
         )}
         {standing === "ended" && subscription && (
-          <Alert tone="bad" title={`${bought!.name} is on hold because a payment is open`} actions={<LinkButton size="sm" href="/billing/payment">See what to do</LinkButton>}>
+          <Alert tone="bad" title={`${bought!.name} is on hold because a payment is open`} actions={(page.admin || page.pays) && <LinkButton size="sm" href="/billing/payment">See what to do</LinkButton>}>
             Until it is settled, the limits of {plan.name} apply. No mail and no record was lost.
           </Alert>
         )}

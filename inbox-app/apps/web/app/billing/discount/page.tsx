@@ -16,7 +16,7 @@ export default async function DiscountPage() {
   return (
     <>
       <BillingHeader page={page} title="Discount" />
-      {!mine ? <EmptyState icon="tag" title={page.subscription ? "Only the person who pays can use a code" : "Use a code when you buy"} description={page.subscription ? undefined : "There is a field for it before you go to Stripe to pay."} action={!page.subscription && page.admin ? <LinkButton href="/billing/plans">See the plans</LinkButton> : undefined} /> : (
+      {!mine ? <EmptyState icon="tag" title={page.subscription ? page.pays ? "Only an admin can use a code" : "Only the person who pays can use a code" : "Use a code when you buy"} description={page.subscription ? undefined : "There is a field for it before you go to Stripe to pay."} action={!page.subscription && page.admin ? <LinkButton href="/billing/plans">See the plans</LinkButton> : undefined} /> : (
         <Stack gap={5}>
           {current && !current.ok && <StripeProblemNote error={current.error} />}
           {current?.ok && <Card title="On your plan now">{current.discounts.length ? <DescriptionList items={current.discounts.map((entry) => ({ term: entry.name, detail: discountText(entry) }))} /> : <p style={{ margin: 0 }}>No discount.</p>}</Card>}
