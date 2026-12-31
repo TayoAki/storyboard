@@ -10,9 +10,11 @@ const ALLOWED = {
   "packages/mail": ["@app/core"],
   "packages/ai": ["@app/core"],
   "packages/db": ["@app/core", "@app/mail"],
-  "apps/worker": ["@app/core", "@app/mail", "@app/ai", "@app/db"],
+  "packages/evals": ["@app/core", "@app/ai"],
+  "apps/worker": ["@app/core", "@app/mail", "@app/ai", "@app/db", "@app/evals"],
   // The web app never imports the worker or the AI layer, and never calls a mail provider.
-  "apps/web": ["@app/core", "@app/mail", "@app/db"],
+  // Of the eval harness it may read the dataset and the names, never the runner (which calls models).
+  "apps/web": ["@app/core", "@app/mail", "@app/db", "@app/evals/dataset", "@app/evals/view"],
 };
 // The web app's tests (apps/web/test) are part of apps/web: the same imports are allowed and forbidden there.
 // Relative imports must not be a way around the list above.
@@ -36,7 +38,7 @@ for (const [workspace, allowed] of Object.entries(ALLOWED)) {
   for (const file of files(join(root, workspace))) {
     const source = readFileSync(file, "utf8");
     const where = relative(root, file);
-    for (const match of source.matchAll(/from\s+["'](@app\/[a-z]+)["']/g)) {
+    for (const match of source.matchAll(/(?:from|import)\s*\(?\s*["'](@app\/[a-z/-]+)["']/g)) {
       if (!allowed.includes(match[1])) problems.push(`${where}: may not import ${match[1]}`);
     }
     if (workspace === "packages/core" && !where.includes("/test/") && CORE_FORBIDDEN.test(source)) problems.push(`${where}: core must not do I/O`);

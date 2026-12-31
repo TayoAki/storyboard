@@ -29,6 +29,8 @@ import * as key from "@/app/api/developers/keys/[id]/route";
 import * as keys from "@/app/api/developers/keys/route";
 import * as sendDigest from "@/app/api/digest/[id]/send-now/route";
 import * as digest from "@/app/api/digest/[id]/route";
+import * as evalExport from "@/app/api/evals/[id]/export/route";
+import * as evalRun from "@/app/api/evals/[id]/route";
 import * as resolveFailure from "@/app/api/failures/actions/[id]/resolve/route";
 import * as retryFailure from "@/app/api/failures/actions/[id]/retry/route";
 import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
@@ -163,6 +165,7 @@ async function fixtures() {
     fact: (await createFact(db, ACCOUNT, { title: "Private fact", body: "Private price" })).id,
     tryDraft: await put("drafting_playground_runs", { ...mine, status: "ready", with_profile: "Private draft" }),
     styleRun: await put("style_learning_runs", { ...mine, status: "ready", description: "Private style" }),
+    evalRun: await put("eval_runs", { ...mine, suite: "reply", model: "Private model", status: "ready", total: 5 }),
     mailThread: "t_draft",
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
@@ -246,6 +249,11 @@ const ATTEMPTS: Attempt[] = [
   { name: "pause a cleanup", module: cleanupRun, method: "POST", id: "cleanupRun", body: { do: "pause" } },
   { name: "saved cleanup", module: cleanupPreset, method: "PATCH", id: "cleanupPreset", body: { name: "Taken over", schedule: "weekly" } },
   { name: "delete a saved cleanup", module: cleanupPreset, method: "DELETE", id: "cleanupPreset" },
+  { name: "evaluation", module: evalRun, method: "GET", id: "evalRun" },
+  { name: "evaluation download", module: evalExport, method: "GET", id: "evalRun" },
+  { name: "start an evaluation", module: evalRun, method: "POST", id: "evalRun", body: { action: "start" } },
+  { name: "stop an evaluation", module: evalRun, method: "POST", id: "evalRun", body: { action: "cancel" } },
+  { name: "delete an evaluation", module: evalRun, method: "DELETE", id: "evalRun" },
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
   { name: "category", module: category, method: "GET", id: "category" },
   { name: "category edit", module: category, method: "PATCH", id: "category", body: { name: "Taken over" } },

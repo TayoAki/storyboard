@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  transpilePackages: ["@app/core", "@app/db", "@app/mail"],
+  transpilePackages: ["@app/core", "@app/db", "@app/evals", "@app/mail"],
   serverExternalPackages: ["pg"],
   // Lets several dev servers or builds run side by side.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",

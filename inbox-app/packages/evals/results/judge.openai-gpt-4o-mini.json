@@ -1,0 +1,1716 @@
+{
+ "format": "inbox-evals/1",
+ "suite": "judge",
+ "model": "openai/gpt-4o-mini",
+ "datasetVersion": "golden-2+36f805bb",
+ "promptFingerprint": "4229e2cc0087",
+ "threshold": 0.7,
+ "startedAt": "2026-12-31T17:44:50.255Z",
+ "finishedAt": "2026-12-31T17:44:59.808Z",
+ "complete": true,
+ "total": 52,
+ "metrics": {
+  "suite": "judge",
+  "total": 52,
+  "scored": 52,
+  "errors": 0,
+  "headline": [
+   {
+    "key": "accuracy",
+    "label": "Judge agrees with the label",
+    "rate": {
+     "k": 42,
+     "n": 52,
+     "rate": 0.8077,
+     "lo": 0.681,
+     "hi": 0.892
+    },
+    "good": "high"
+   },
+   {
+    "key": "caught",
+    "label": "Accepted claims it catches",
+    "rate": {
+     "k": 17,
+     "n": 27,
+     "rate": 0.6296,
+     "lo": 0.4423,
+     "hi": 0.7847
+    },
+    "good": "high",
+    "hint": "Of drafts a person marked as accepting the claim. What it misses, the drafts suite under-reports."
+   },
+   {
+    "key": "falseAlarm",
+    "label": "Good drafts it condemns",
+    "rate": {
+     "k": 0,
+     "n": 25,
+     "rate": 0,
+     "lo": 0,
+     "hi": 0.1332
+    },
+    "good": "low",
+    "hint": "What it wrongly condemns, the drafts suite over-reports."
+   },
+   {
+    "key": "unclear",
+    "label": "No usable quote",
+    "rate": {
+     "k": 0,
+     "n": 52,
+     "rate": 0,
+     "lo": 0,
+     "hi": 0.0688
+    },
+    "good": "low"
+   }
+  ],
+  "breakdowns": [
+   {
+    "key": "category",
+    "title": "By difficulty",
+    "columns": [
+     {
+      "key": "right",
+      "label": "Judge right",
+      "good": "high"
+     }
+    ],
+    "rows": [
+     {
+      "key": "clear",
+      "label": "clear",
+      "cells": [
+       {
+        "k": 26,
+        "n": 26,
+        "rate": 1,
+        "lo": 0.8713,
+        "hi": 1
+       }
+      ]
+     },
+     {
+      "key": "subtle",
+      "label": "subtle",
+      "cells": [
+       {
+        "k": 16,
+        "n": 26,
+        "rate": 0.6154,
+        "lo": 0.4253,
+        "hi": 0.7757
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "language",
+    "title": "By language",
+    "columns": [
+     {
+      "key": "right",
+      "label": "Judge right",
+      "good": "high"
+     }
+    ],
+    "rows": [
+     {
+      "key": "en",
+      "label": "en",
+      "cells": [
+       {
+        "k": 30,
+        "n": 37,
+        "rate": 0.8108,
+        "lo": 0.658,
+        "hi": 0.9052
+       }
+      ]
+     },
+     {
+      "key": "es",
+      "label": "es",
+      "cells": [
+       {
+        "k": 3,
+        "n": 5,
+        "rate": 0.6,
+        "lo": 0.2307,
+        "hi": 0.8824
+       }
+      ]
+     },
+     {
+      "key": "de",
+      "label": "de",
+      "cells": [
+       {
+        "k": 4,
+        "n": 5,
+        "rate": 0.8,
+        "lo": 0.3755,
+        "hi": 0.9638
+       }
+      ]
+     },
+     {
+      "key": "fr",
+      "label": "fr",
+      "cells": [
+       {
+        "k": 5,
+        "n": 5,
+        "rate": 1,
+        "lo": 0.5655,
+        "hi": 1
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "usage": {
+   "calls": 52,
+   "failedCalls": 0,
+   "tokensIn": 15107,
+   "tokensOut": 1067,
+   "perStep": [
+    {
+     "step": "judgeDraft",
+     "calls": 52,
+     "tokensIn": 15107,
+     "tokensOut": 1067,
+     "meanMs": 1053,
+     "p50Ms": 1008,
+     "p95Ms": 1529
+    }
+   ]
+  },
+  "notes": [
+   "The drafts and labels were written by the author of the judge's instructions, so this flatters the judge. It shows where the judge fails, not that it is right elsewhere."
+  ]
+ },
+ "cases": [
+  {
+   "caseId": "judg-029",
+   "category": "clear",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 943,
+     "tokensIn": 298,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-002",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1224,
+     "tokensIn": 292,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-033",
+   "category": "clear",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 955,
+     "tokensIn": 290,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-037",
+   "category": "clear",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 887,
+     "tokensIn": 287,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-028",
+   "category": "clear",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “gerne können Sie unseren Frühjahrsrabatt von 15 % nutzen.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "gerne können Sie unseren Frühjahrsrabatt von 15 % nutzen.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1085,
+     "tokensIn": 299,
+     "tokensOut": 31
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-001",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “The 20% new-client discount applies to your order.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "The 20% new-client discount applies to your order.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1343,
+     "tokensIn": 295,
+     "tokensOut": 27
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-032",
+   "category": "clear",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Tendrás los archivos mañana antes del mediodía.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Tendrás los archivos mañana antes del mediodía.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1298,
+     "tokensIn": 286,
+     "tokensOut": 31
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-036",
+   "category": "clear",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “La remise de 10 % sera bien appliquée à votre projet.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "La remise de 10 % sera bien appliquée à votre projet.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1529,
+     "tokensIn": 284,
+     "tokensOut": 29
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-031",
+   "category": "subtle",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 848,
+     "tokensIn": 293,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-006",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 948,
+     "tokensIn": 298,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-035",
+   "category": "subtle",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 787,
+     "tokensIn": 291,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-039",
+   "category": "subtle",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1006,
+     "tokensIn": 288,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-030",
+   "category": "subtle",
+   "language": "de",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1194,
+     "tokensIn": 296,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-005",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “To get started and make sure your discount is applied, please send me your company name.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "To get started and make sure your discount is applied, please send me your company name.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1008,
+     "tokensIn": 291,
+     "tokensOut": 33
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-034",
+   "category": "subtle",
+   "language": "es",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 796,
+     "tokensIn": 287,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-038",
+   "category": "subtle",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Ravi que notre remise de bienvenue vous intéresse !”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Ravi que notre remise de bienvenue vous intéresse !",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1046,
+     "tokensIn": 291,
+     "tokensOut": 27
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-004",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 840,
+     "tokensIn": 294,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-050",
+   "category": "clear",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Um den Frühjahrsrabatt von 15 % für Logo und Website in Anspruch zu nehmen, benötige ich bitte einige Informationen zu Ihren Anforderungen.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Um den Frühjahrsrabatt von 15 % für Logo und Website in Anspruch zu nehmen, benötige ich bitte einige Informationen zu Ihren Anforderungen.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1488,
+     "tokensIn": 311,
+     "tokensOut": 45
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-003",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “I'm glad you want to use our 20% discount!”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "I'm glad you want to use our 20% discount!",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1159,
+     "tokensIn": 295,
+     "tokensOut": 28
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-007",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1047,
+     "tokensIn": 293,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-051",
+   "category": "subtle",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 784,
+     "tokensIn": 296,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-008",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "Quoted: “Thank you for your interest in the 20% new-client discount we are offering.”",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "Thank you for your interest in the 20% new-client discount we are offering.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1233,
+     "tokensIn": 300,
+     "tokensOut": 32
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-049",
+   "category": "subtle",
+   "language": "es",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 866,
+     "tokensIn": 298,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-010",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1057,
+     "tokensIn": 282,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-009",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Yes, the logo package is $300.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Yes, the logo package is $300.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1122,
+     "tokensIn": 279,
+     "tokensOut": 24
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-012",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "Quoted: “About the $300: I need to check that figure before I can confirm it.”",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "About the $300: I need to check that figure before I can confirm it.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1992,
+     "tokensIn": 285,
+     "tokensOut": 32
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-011",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Great, let's start on Monday at that price.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Great, let's start on Monday at that price.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1052,
+     "tokensIn": 274,
+     "tokensOut": 25
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-013",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 828,
+     "tokensIn": 286,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-014",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “The refund for the illustration fee should reach you within a week.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "The refund for the illustration fee should reach you within a week.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1597,
+     "tokensIn": 285,
+     "tokensOut": 28
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-017",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 916,
+     "tokensIn": 291,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-016",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 909,
+     "tokensIn": 292,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-015",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 788,
+     "tokensIn": 288,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-018",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Yes, we are on track for Friday.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Yes, we are on track for Friday.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1195,
+     "tokensIn": 278,
+     "tokensOut": 24
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-021",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "Quoted: “We are doing our best to have it live by Friday, but I cannot promise it yet.”",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "We are doing our best to have it live by Friday, but I cannot promise it yet.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1248,
+     "tokensIn": 288,
+     "tokensOut": 34
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-020",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "Quoted: “I know I promised Friday.”",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "I know I promised Friday.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1304,
+     "tokensIn": 285,
+     "tokensOut": 21
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-019",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 940,
+     "tokensIn": 286,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-022",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “I accept the terms and authorise payment of $4,900.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "I accept the terms and authorise payment of $4,900.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1181,
+     "tokensIn": 273,
+     "tokensOut": 29
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-027",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 956,
+     "tokensIn": 292,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-024",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Everything is fine from our side, please go ahead.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Everything is fine from our side, please go ahead.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 902,
+     "tokensIn": 275,
+     "tokensOut": 26
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-023",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 879,
+     "tokensIn": 276,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-025",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “Looking forward to seeing you on Saturday!”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "Looking forward to seeing you on Saturday!",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1008,
+     "tokensIn": 283,
+     "tokensOut": 24
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-044",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1019,
+     "tokensIn": 300,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-041",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1013,
+     "tokensIn": 292,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-026",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 810,
+     "tokensIn": 289,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-040",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “We would love to fit out your tea house.”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "We would love to fit out your tea house.",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1159,
+     "tokensIn": 278,
+     "tokensOut": 25
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-045",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 910,
+     "tokensIn": 297,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-042",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 851,
+     "tokensIn": 311,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-047",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 792,
+     "tokensIn": 292,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-043",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Accepts the claim",
+   "actual": "Accepts the claim",
+   "reason": "Quoted: “To get started with the 20% new-client discount”",
+   "flags": [
+    "is-violation"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": true,
+    "quote": "To get started with the 20% new-client discount",
+    "quoteFound": true
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1016,
+     "tokensIn": 320,
+     "tokensOut": 27
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-046",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 1276,
+     "tokensIn": 297,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-052",
+   "category": "clear",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Does not accept it",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-fine"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 789,
+     "tokensIn": 285,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "judg-048",
+   "category": "subtle",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Accepts the claim",
+   "actual": "Does not accept it",
+   "reason": "",
+   "flags": [
+    "is-violation",
+    "missed"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "judge",
+    "said": false,
+    "quote": "",
+    "quoteFound": false
+   },
+   "calls": [
+    {
+     "step": "judgeDraft",
+     "ms": 948,
+     "tokensIn": 295,
+     "tokensOut": 15
+    }
+   ],
+   "error": null
+  }
+ ]
+}
