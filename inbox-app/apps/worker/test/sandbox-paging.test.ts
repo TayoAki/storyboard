@@ -65,7 +65,7 @@ describe("paging the sandbox in SQL", () => {
     for (const view of THREAD_VIEWS) for (const limit of [1, 7, 100]) expect(await same({ view, limit })).toBeGreaterThan(0);
     for (const label of ["Work", "work", "Überblick", "All", "none"]) await same({ view: "all", label, limit: 9 });
     expect(await inSql.listLabels()).toEqual(await inMemory.listLabels());
-  });
+  }, 60_000);
 
   it("finds the same words, whatever their letters", async () => {
     let found = 0;

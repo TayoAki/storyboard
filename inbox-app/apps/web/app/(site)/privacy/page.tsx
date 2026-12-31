@@ -30,13 +30,14 @@ export default function PrivacyPage() {
         <li>Your tasks: what you write in them, and for a task about an email its sender, its subject and, if the AI suggested it, the sentence it rests on. The same for suggestions.</li>
         <li>What was sent to a tool you connected, and its answer.</li>
         <li>Your calendar: events you add or import, and copies of events from outside calendars you connect.</li>
+        <li>Your meetings: notes with their earlier versions, agendas, decisions and action items, and who they are about. For a meeting you prepared, also the sentences quoted from your emails.</li>
         <li>For each booking: the guest’s name, address, time zone, note and time, and which emails about it were sent.</li>
         <li>A log of account events, such as a mailbox being added or removed, and of your sign-ins with the kind of browser. The log stays after a mailbox is gone, for 12 months.</li>
         <li>If you turn on two-step sign-in: its key, encrypted, and a fingerprint of each recovery code.</li>
         <li>For a cleanup preview: the sender, subject and a short extract of each conversation found.</li>
       </ul>
       <h3>What is not kept</h3>
-      <p>The full text of emails you receive stays in your mailbox. The app reads it when it needs to. The exception is the practice mailbox, which lives inside the app.</p>
+      <p>The full text of emails you receive stays in your mailbox. The app reads it when it needs to, and keeps only the short extracts named above. The exception is the practice mailbox, which lives inside the app.</p>
       <h3>How long</h3>
       <ul>
         <li>Cleanup previews: 7 days, or 60 days if you used them. Old ones are removed when you next start a preview.</li>
@@ -52,7 +53,7 @@ export default function PrivacyPage() {
 
       <h2>Who else receives data</h2>
       <ul>
-        <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
+        <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. When you prepare a meeting: the beginning of up to 24 emails with the people in it. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
         <li><strong>Composio.</strong> If you connect Gmail, your email passes through it and it holds the access. <Blank>Contract, country and safeguards</Blank></li>
         <li><strong>Google.</strong> For signing in and as your mail provider.</li>
         <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>

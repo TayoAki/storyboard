@@ -1,4 +1,4 @@
-import { getTaskSettings, getTaskTemplate, type TemplateInput } from "@app/db";
+import { getTaskSettings, getTaskTemplate, type TaskTemplateInput } from "@app/db";
 import { notFound } from "next/navigation";
 import { TASK_LINKS } from "@/components/tasks/links";
 import { tasksPage } from "@/components/tasks/load";
@@ -6,7 +6,7 @@ import { TemplateForm } from "@/components/tasks/TemplateForm";
 import { Alert, PageHeader, SectionNav, Stack } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
-const EMPTY: TemplateInput = { name: "", title: "", notes: "", priority: "normal", projectId: null, assigneeId: null, dueInDays: null, dueTime: null, remind: "none", minutes: null, steps: [] };
+const EMPTY: TaskTemplateInput = { name: "", title: "", notes: "", priority: "normal", projectId: null, assigneeId: null, dueInDays: null, dueTime: null, remind: "none", minutes: null, steps: [] };
 
 /** One template; /tasks/templates/new makes one. */
 export default async function TemplatePage({ params }: { params: Promise<{ id: string }> }) {
@@ -15,7 +15,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
   const id = decodeURIComponent((await params).id);
   const [found, settings] = await Promise.all([id === "new" ? null : getTaskTemplate(page.db, page.accountId, id), getTaskSettings(page.db, page.accountId)]);
   if (id !== "new" && !found) notFound();
-  const initial: TemplateInput = found
+  const initial: TaskTemplateInput = found
     ? { name: found.name, title: found.title, notes: found.notes, priority: found.priority, projectId: found.projectId, assigneeId: found.assigneeId, dueInDays: found.dueInDays, dueTime: found.dueTime, remind: found.remind, minutes: found.minutes, steps: found.steps }
     : EMPTY;
   const projects = [...page.projectChoices, ...(found?.projectId && !page.projectChoices.some((one) => one.id === found.projectId) ? [{ id: found.projectId, name: `${found.projectName} (closed)` }] : [])];

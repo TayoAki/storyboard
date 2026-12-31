@@ -8,5 +8,6 @@ export * from "./categorize";
 export * from "./cold-email";
 export * from "./style";
 export * from "./fields";
+export * from "./meeting-brief";
 export * from "./translate";
 export * from "./task-suggest";

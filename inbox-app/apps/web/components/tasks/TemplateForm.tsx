@@ -1,21 +1,21 @@
 "use client";
 
 import { TASK_PRIORITIES, TASK_PRIORITY_LABEL, TASK_REMINDERS, taskReminderLabel, type TaskReminder } from "@app/core";
-import type { TemplateInput } from "@app/db";
+import type { TaskTemplateInput } from "@app/db";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, Field, FormActions, Grid, Input, NumberInput, Select, Stack, Textarea, useApi, useConfirm, useToast } from "@/components/ui";
 import type { Choice } from "./TaskForm";
 
-export function TemplateForm({ id, initial, projects, people, remindTime, rules = [] }: { id?: string; initial: TemplateInput; projects: Choice[]; people: Choice[]; remindTime: string; rules?: string[] }) {
+export function TemplateForm({ id, initial, projects, people, remindTime, rules = [] }: { id?: string; initial: TaskTemplateInput; projects: Choice[]; people: Choice[]; remindTime: string; rules?: string[] }) {
   const api = useApi();
   const confirm = useConfirm();
   const toast = useToast();
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [steps, setSteps] = useState(initial.steps.join("\n"));
-  const set = (patch: Partial<TemplateInput>) => setForm((now) => {
+  const set = (patch: Partial<TaskTemplateInput>) => setForm((now) => {
     const next = { ...now, ...patch };
     if (next.dueInDays === null) return { ...next, dueTime: null, remind: "none" };
     return !next.dueTime && (next.remind === "at" || next.remind === "hour") ? { ...next, remind: "morning" } : next;
@@ -41,7 +41,7 @@ export function TemplateForm({ id, initial, projects, people, remindTime, rules 
             <Grid min={190} style={{ alignItems: "start" }}>
               <Field label="Project"><Select value={form.projectId ?? ""} onChange={(event) => set({ projectId: event.target.value || null })} options={[{ value: "", label: "No project" }, ...projects.map((one) => ({ value: one.id, label: one.name }))]} /></Field>
               <Field label="Who does it"><Select value={form.assigneeId ?? ""} onChange={(event) => set({ assigneeId: event.target.value || null })} options={[{ value: "", label: "Nobody yet" }, ...people.map((one) => ({ value: one.id, label: one.name }))]} /></Field>
-              <Field label="Priority"><Select value={form.priority} onChange={(event) => set({ priority: event.target.value as TemplateInput["priority"] })} options={TASK_PRIORITIES.map((value) => ({ value, label: TASK_PRIORITY_LABEL[value] }))} /></Field>
+              <Field label="Priority"><Select value={form.priority} onChange={(event) => set({ priority: event.target.value as TaskTemplateInput["priority"] })} options={TASK_PRIORITIES.map((value) => ({ value, label: TASK_PRIORITY_LABEL[value] }))} /></Field>
               <Field label="Due after how many days" optional hint="0 is the same day."><NumberInput min={0} max={365} value={form.dueInDays ?? ""} onChange={(event) => set({ dueInDays: event.target.value === "" ? null : Number(event.target.value) })} /></Field>
               <Field label="At" optional><Input type="time" value={form.dueTime ?? ""} disabled={form.dueInDays === null} onChange={(event) => set({ dueTime: event.target.value || null })} /></Field>
               <Field label="Reminder"><Select value={form.remind} onChange={(event) => set({ remind: event.target.value as TaskReminder })} options={reminders.map((value) => ({ value, label: taskReminderLabel(value, remindTime) }))} /></Field>

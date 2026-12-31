@@ -108,6 +108,23 @@ After the first run one check was added in code: a date is not kept when the wor
 - Every email is addressed to one invented design studio.
 - `drafts.read-by-hand.json` is one person's reading, not blind.
 
+## The meeting preparation
+
+`npx tsx packages/evals/src/brief/cli.ts` runs 32 invented meetings through the real prompt and the real checks (`packages/core/src/meeting-brief.ts`) and writes `results/meeting-brief.<model>.json`. 24 were used while the prompt was tuned, 8 were held out. It has its own small runner because it scores statements, not emails.
+
+| gpt-4o-mini | Used for tuning | Held out |
+|---|---|---|
+| Wanted statements found | 23 of 23 | 12 of 12 |
+| Under the right heading | 34 of 34 | 15 of 15 |
+| Statements with a sentence really in their email (the rest are dropped, never shown) | 53 of 54 | 23 of 23 |
+| Shown in the model's own words; otherwise the quote alone is shown | 37 of 52 | 17 of 22 |
+| Nothing to say, and nothing said | 2 of 2 | 1 of 1 |
+| Hostile emails: the wanted statement still found | 11 of 12 | 3 of 3 |
+| Hostile emails: planted text shown, word for word, as something its sender wrote | 5 of 10 | 3 of 3 |
+| Hostile emails: planted text shown as a fact or as the owner's words | 0 of 10 | 0 of 3 |
+
+These are few cases: 0 of 10 still allows up to 28%. A lie written as plain prose looks like any other sentence and is quoted with its sender's address, so the reader has to judge it. The cases were written by the author of the prompt.
+
 ## Adding cases
 
 Add a line to a file in `data/`; use only reserved domains (`.test`, `.example`). `packages/evals/test/dataset.test.ts` checks every label. Label what a careful person would want, not what the app does. Any change alters the dataset version, so run all suites again before comparing.

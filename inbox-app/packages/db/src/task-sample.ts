@@ -2,7 +2,7 @@ import { addDays, startOfWeek, type TaskStatus } from "@app/core";
 import type { Db } from "./db";
 import { getAccount } from "./repo";
 import { changeSteps, EMPTY_TASK, insertTask, setTaskStatus, type TaskFields } from "./task-changes";
-import { fieldsFromTemplate, saveTaskProject, saveTaskTemplate, type TemplateInput } from "./task-plans";
+import { fieldsFromTemplate, saveTaskProject, saveTaskTemplate, type TaskTemplateInput } from "./task-plans";
 import { listTaskSteps, taskClock, taskRefuse, type TaskResult } from "./task-store";
 
 /** "Fill with sample data", for sandbox mailboxes only. Made through the same functions as real tasks; nothing is sent. */
@@ -17,7 +17,7 @@ export async function addTaskSamples(db: Db, accountId: string, now = new Date()
   const fair = await project("Spring trade fair", 3, 60, "");
 
   const steps = ["Check the address and the tax number", "Compare with the order", "Pay it and file the receipt"];
-  const template = (input: Partial<TemplateInput> & Pick<TemplateInput, "name" | "title">): TemplateInput => ({ notes: "", priority: "normal", projectId: null, assigneeId: null, dueInDays: null, dueTime: null, remind: "none", minutes: null, steps: [], ...input });
+  const template = (input: Partial<TaskTemplateInput> & Pick<TaskTemplateInput, "name" | "title">): TaskTemplateInput => ({ notes: "", priority: "normal", projectId: null, assigneeId: null, dueInDays: null, dueTime: null, remind: "none", minutes: null, steps: [], ...input });
   const invoice = template({ name: "Invoice to pay", title: "Pay: {subject}", projectId: books, dueInDays: 7, remind: "morning", minutes: 15, steps });
   await saveTaskTemplate(db, accountId, invoice);
   await saveTaskTemplate(db, accountId, template({ name: "Call back", title: "Call {sender} back", priority: "high", dueInDays: 1, dueTime: "11:00", remind: "hour", minutes: 20 }));

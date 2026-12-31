@@ -55,11 +55,11 @@ export async function deleteTaskProject(db: Queryable, accountId: string, id: st
 
 // ---- templates ----
 
-export type TemplateInput = {
+export type TaskTemplateInput = {
   name: string; title: string; notes: string; priority: TaskPriority; projectId: string | null; assigneeId: string | null;
   dueInDays: number | null; dueTime: string | null; remind: TaskReminder; minutes: number | null; steps: string[];
 };
-export type TaskTemplate = TemplateInput & { id: string; projectName: string | null; assigneeName: string | null; /** Rules that use it. */ rules: string[] };
+export type TaskTemplate = TaskTemplateInput & { id: string; projectName: string | null; assigneeName: string | null; /** Rules that use it. */ rules: string[] };
 const TEMPLATES = `select m.*, p.name as project_name, coalesce(nullif(trim(u.name), ''), u.email) as assignee_name,
     coalesce((select array_agg(r.name order by r.position) from rules r where r.mail_account_id = m.mail_account_id and exists (select 1 from jsonb_array_elements(r.actions) x where x->>'type' = 'create_task' and x->'params'->>'templateId' = m.id)), '{}') as rules
   from task_templates m left join task_projects p on p.id = m.project_id left join users u on u.id = m.assignee_id where m.mail_account_id = $1`;
@@ -75,7 +75,7 @@ export async function getTaskTemplate(db: Queryable, accountId: string, id: stri
   return row ? toTemplate(row) : null;
 }
 
-function templateProblem(input: TemplateInput): string | null {
+function templateProblem(input: TaskTemplateInput): string | null {
   if (!notifyText(input.name, 100)) return "Give the template a name.";
   if (input.title.length > 200) return "Keep the title under 200 characters.";
   if (input.notes.length > 10_000) return "Keep the notes under 10,000 characters.";
@@ -88,7 +88,7 @@ function templateProblem(input: TemplateInput): string | null {
   if (input.minutes !== null && !(Number.isInteger(input.minutes) && input.minutes >= 1 && input.minutes <= 6000)) return "The time it takes must be between 1 and 6,000 minutes.";
   return input.steps.length > MAX_TASK_STEPS ? `A template can have at most ${MAX_TASK_STEPS} steps.` : null;
 }
-export async function saveTaskTemplate(db: Db, accountId: string, input: TemplateInput, id?: string): Promise<TaskResult<{ id: string }>> {
+export async function saveTaskTemplate(db: Db, accountId: string, input: TaskTemplateInput, id?: string): Promise<TaskResult<{ id: string }>> {
   const problem = templateProblem(input);
   if (problem) return taskRefuse(problem);
   try {
@@ -116,7 +116,7 @@ export async function deleteTaskTemplate(db: Queryable, accountId: string, id: s
 }
 
 /** A template as the fields of a new task, with its dates counted from today. */
-export function fieldsFromTemplate(template: TemplateInput, today: string, title: string): TaskFields {
+export function fieldsFromTemplate(template: TaskTemplateInput, today: string, title: string): TaskFields {
   return {
     ...EMPTY_TASK, title, notes: template.notes, priority: template.priority, projectId: template.projectId, assigneeId: template.assigneeId, minutes: template.minutes,
     dueDay: template.dueInDays === null ? null : addDays(today, template.dueInDays), dueTime: template.dueInDays === null ? null : template.dueTime, remind: template.dueInDays === null ? "none" : template.remind,

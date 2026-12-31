@@ -25,6 +25,7 @@ export default function LimitsPage() {
           rows={[
             { term: "Outlook", detail: "No Outlook or Microsoft 365 mail. No other mail services either." },
             { term: "Calendar invitations", detail: "There is a calendar and a booking page, but the app does not send invitations, answer them or remind you. It reads outside calendars about every 15 minutes and never changes them." },
+            { term: "Meeting minutes", detail: "You take the notes. The app does not join, record or write down a meeting, and does not remind anyone of an action item." },
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
             { term: "A way back in without codes", detail: "If you turn on two-step sign-in and lose both your phone and your recovery codes, the app cannot let you back in." },

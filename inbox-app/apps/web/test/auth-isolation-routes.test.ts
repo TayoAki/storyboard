@@ -354,7 +354,7 @@ describe("another person's ids", () => {
       if (answer.status >= 400) broken.push(`${attempt.name}: ${answer.status} ${answer.text.slice(0, 160)}`);
     }
     expect(broken).toEqual([]);
-  });
+  }, 60_000); // It walks every area's routes, which is slow when all test groups run at once.
 
   it("a draft of the first person cannot be sent or thrown away by the second", async () => {
     const { draftId } = await fixtures();

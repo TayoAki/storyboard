@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SuggestedTask } from "@app/core";
 import {
   acceptTaskSuggestion, addTaskSamples, aiSeenForMessage, changeSteps, changeTask, createTask, deleteTask, dismissTaskSuggestion, EMPTY_TASK, exportAccountData, getTask, listTaskEvents, listTaskProjects, listTasks, listTaskSteps, listTaskSuggestions,
-  requestUndo, runUntilEmpty, saveTaskProject, saveTaskSettings, saveTaskTemplate, setTaskStatus, tokensUsedToday, updateAccountSettings, type Db, type TaskFields, type TemplateInput,
+  requestUndo, runUntilEmpty, saveTaskProject, saveTaskSettings, saveTaskTemplate, setTaskStatus, tokensUsedToday, updateAccountSettings, type Db, type TaskFields, type TaskTemplateInput,
 } from "@app/db";
 import { setTaskSuggester, type TaskSuggester } from "../src/features/tasks";
 import { ACCOUNT, actionsFor, addRule, deliver, engineFor, fakePlanner, handlersFor, reset, setupDb } from "./harness";
@@ -25,7 +25,7 @@ const channel = async () => {
   expect((await saveTaskSettings(db, ACCOUNT, { suggestions: false, channelId: "ch_1", remindTime: "09:00" })).ok).toBe(true);
 };
 const notes = () => db.query<any>("select * from notifications order by created_at");
-const template = (over: Partial<TemplateInput>): TemplateInput => ({ name: "T", title: "", notes: "", priority: "normal", projectId: null, assigneeId: null, dueInDays: null, dueTime: null, remind: "none", minutes: null, steps: [], ...over });
+const template = (over: Partial<TaskTemplateInput>): TaskTemplateInput => ({ name: "T", title: "", notes: "", priority: "normal", projectId: null, assigneeId: null, dueInDays: null, dueTime: null, remind: "none", minutes: null, steps: [], ...over });
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 const utc = (at: Date) => ({ remindDay: at.toISOString().slice(0, 10), remindTime: at.toISOString().slice(11, 16) });
 
