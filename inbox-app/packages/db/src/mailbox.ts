@@ -205,7 +205,7 @@ export async function requestSaveDraft(db: Db, input: { accountId: string; draft
     ...(draft.draftId ? { draftId: draft.draftId } : {}), ...(draft.threadId ? { threadId: draft.threadId } : {}),
     ...(draft.inReplyToMessageId ? { inReplyToMessageId: draft.inReplyToMessageId } : {}),
     to: draft.to.map((address) => address.trim().toLowerCase()), cc: (draft.cc ?? []).map((address) => address.trim().toLowerCase()),
-    subject: draft.subject, body: draft.body,
+    subject: draft.subject, body: draft.body, ...(draft.from ? { from: { email: draft.from.email.trim().toLowerCase(), ...(draft.from.name ? { name: draft.from.name.slice(0, 80) } : {}) } } : {}),
   };
   return db.tx(async (tx) => {
     const id = `mb_${randomUUID()}`;

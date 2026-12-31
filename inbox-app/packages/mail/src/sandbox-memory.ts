@@ -61,7 +61,15 @@ export class MemorySandboxStore implements SandboxStore {
     this.messages.set(messageId, { ...message, headers: { ...message.headers, [SANDBOX_FILES_HEADER]: JSON.stringify(listed) } });
   }
 
+  /** HTML versions, by message id. */
+  htmlOf = new Map<string, string>();
+  html = async (messageId: string) => this.htmlOf.get(messageId) ?? null;
+
   files: SandboxFiles = {
+    copyToDraft: async (messageId, draftId) => {
+      const listed = JSON.parse(this.messages.get(messageId)?.headers?.[SANDBOX_FILES_HEADER] ?? "[]") as { id: string }[];
+      this.attach(draftId, listed.flatMap((file) => this.content.get(`${messageId}/${file.id}`) ?? []));
+    },
     read: async (messageId, attachmentId) => this.content.get(`${messageId}/${attachmentId}`) ?? null,
     setOnDraft: async (draftId, keep, add) => {
       const draft = this.messages.get(draftId);

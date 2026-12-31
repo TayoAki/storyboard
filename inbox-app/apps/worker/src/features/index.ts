@@ -17,4 +17,7 @@ import "./evals";
 import "./drafting";
 import "./learning";
 import "./attachments";
+import "./mail-snooze";
+import "./mail-vacation";
+import "./mail-translate";
 export {};

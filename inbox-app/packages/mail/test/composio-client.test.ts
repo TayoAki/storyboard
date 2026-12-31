@@ -253,13 +253,13 @@ describe("composio: drafts", () => {
     expect(await provider().saveDraft({ to: ["dana@acme.test", "sam@acme.test"], cc: ["boss@x.test"], subject: "Hello", body: "Text" })).toEqual({
       draftId: "r-9", created: true, inverse: { op: "delete_draft", draftId: "r-9" },
     });
-    expect(calls[0]).toEqual({ tool: "GMAIL_CREATE_EMAIL_DRAFT", args: { recipient_email: "dana@acme.test", extra_recipients: ["sam@acme.test"], cc: ["boss@x.test"], body: "Text", is_html: false, subject: "Hello" } });
+    expect(calls[0]).toEqual({ tool: "GMAIL_CREATE_EMAIL_DRAFT", args: { recipient_email: "dana@acme.test", extra_recipients: ["sam@acme.test"], cc: ["boss@x.test"], body: "Text", is_html: false, include_signature: false, subject: "Hello" } });
   });
 
   it("a draft on a thread sends the thread id and no subject (a subject would start a new thread)", async () => {
     replies.GMAIL_CREATE_EMAIL_DRAFT = { draft: { id: "r-9" } };
     await provider().saveDraft({ threadId: "th1", to: ["dana@acme.test"], subject: "Re: Quote", body: "Text" });
-    expect(calls[0]!.args).toEqual({ recipient_email: "dana@acme.test", body: "Text", is_html: false, thread_id: "th1" });
+    expect(calls[0]!.args).toEqual({ recipient_email: "dana@acme.test", body: "Text", is_html: false, include_signature: false, thread_id: "th1" });
 
     // Given only the message being answered, the thread is looked up from it.
     calls = [];
@@ -271,7 +271,7 @@ describe("composio: drafts", () => {
 
   it("updates an existing draft and maps a missing one to DraftNotFound", async () => {
     expect(await provider().saveDraft({ draftId: "r-1", to: ["dana@acme.test"], subject: "Hello again", body: "Second" })).toEqual({ draftId: "r-1", created: false, inverse: null });
-    expect(calls[0]).toEqual({ tool: "GMAIL_UPDATE_DRAFT", args: { draft_id: "r-1", recipient_email: "dana@acme.test", subject: "Hello again", body: "Second", is_html: false } });
+    expect(calls[0]).toEqual({ tool: "GMAIL_UPDATE_DRAFT", args: { draft_id: "r-1", recipient_email: "dana@acme.test", subject: "Hello again", body: "Second", is_html: false, include_signature: false } });
     replies.GMAIL_UPDATE_DRAFT = () => { throw new Error("Requested entity was not found."); };
     await expect(provider().saveDraft({ draftId: "r-gone", to: ["dana@acme.test"], subject: "s", body: "b" })).rejects.toBeInstanceOf(DraftNotFound);
   });
@@ -287,7 +287,7 @@ describe("composio: drafts", () => {
     replies.GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID = gmailMessage("m1", { subject: "Quote" });
     replies.GMAIL_CREATE_EMAIL_DRAFT = { id: "r-2" };
     expect(await provider().createDraft("m1", "Thanks")).toEqual({ draftId: "r-2", inverse: { op: "delete_draft", draftId: "r-2" } });
-    expect(callsTo("GMAIL_CREATE_EMAIL_DRAFT")[0]!.args).toEqual({ recipient_email: "dana@acme.test", body: "Thanks", is_html: false, thread_id: "th1" });
+    expect(callsTo("GMAIL_CREATE_EMAIL_DRAFT")[0]!.args).toEqual({ recipient_email: "dana@acme.test", body: "Thanks", is_html: false, include_signature: false, thread_id: "th1" });
   });
 
   it("getDraft returns null for a draft that is gone and rethrows anything else", async () => {
