@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { API_ERRORS } from "@/lib/api-v1/errors";
 import { buildOpenApi } from "@/lib/api-v1/spec";
 import { addDecision, api, makeKey } from "./api-v1-helpers";
-import { ACCOUNT, addAction, addRule, call, reset, setupDb, type CallResult } from "./helpers";
+import { ACCOUNT, addAction, addRule, addScheduled, call, reset, setupDb, type CallResult } from "./helpers";
 import { validate } from "./api-v1-json-schema";
 
 /**
@@ -50,7 +50,7 @@ beforeEach(() => reset(db));
 afterAll(() => db.close());
 
 /** A real, successful call for every operation. Bodies come from the document's own examples where it has one. */
-type Fixture = { token: string; rule: string; waiting: string; applied: string; decision: string };
+type Fixture = { token: string; rule: string; waiting: string; applied: string; decision: string; scheduled: string };
 const SCENARIOS: Record<string, (handler: Handler, fixture: Fixture, example: any) => Promise<CallResult>> = {
   "get /account": (handler, f) => api(handler, f.token),
   "get /rules": (handler, f) => api(handler, f.token, { url: "/api/v1/rules?limit=1" }),
@@ -67,6 +67,9 @@ const SCENARIOS: Record<string, (handler: Handler, fixture: Fixture, example: an
   "post /review/{id}/reject": (handler, f) => api(handler, f.token, { params: { id: f.waiting } }),
   "post /review/bulk": (handler, f, example) => api(handler, f.token, { body: { items: [{ ...example.items[0], id: f.waiting }, example.items[1]] } }),
   "post /actions/{id}/undo": (handler, f) => api(handler, f.token, { params: { id: f.applied } }),
+  "get /scheduled": (handler, f) => api(handler, f.token),
+  "post /scheduled/{id}/cancel": (handler, f) => api(handler, f.token, { params: { id: f.scheduled } }),
+  "post /scheduled/{id}/reschedule": (handler, f, example) => api(handler, f.token, { params: { id: f.scheduled }, body: example }),
   "get /senders": (handler, f) => api(handler, f.token),
   "get /insights": (handler, f) => api(handler, f.token, { url: "/api/v1/insights?days=30" }),
   "get /openapi.json": (handler) => call(handler),
@@ -78,10 +81,11 @@ async function fixture(): Promise<Fixture> {
   await addRule(db, ACCOUNT, "Second rule", { kind: "lead_source", conditions: {}, actions: [], leadSource: { trustedSenders: ["forms@tool.test"], template: { subject: "Hi", body: "Thanks" }, dailyCap: 5 } });
   const waiting = await addAction(db, ACCOUNT, { type: "reply", tier: 3, params: { to: "billing@shop.test", subject: "Re: Your receipt", body: "Thanks" } });
   const applied = await addAction(db, ACCOUNT, { status: "applied", inverse: { op: "unarchive", messageId: "m" } });
+  const scheduled = await addScheduled(db, ACCOUNT, { ruleId: rule, ruleName: "Existing rule" });
   await addDecision(db, ACCOUNT, "Newsletter", 3);
   await db.query("update decisions set rule_id = $2, rule_name = 'Existing rule', source = 'static' where id = $1", [applied.decisionId, rule]);
   await recordSenderMessage(db, { accountId: ACCOUNT, messageId: "m_1", from: { email: "news@shop.test", name: "Shop" }, receivedAt: new Date(), unsubscribeUrl: "https://shop.test/unsubscribe", matched: true, archived: true, neededApproval: false });
-  return { token, rule, waiting: waiting.actionId, applied: applied.actionId, decision: waiting.decisionId };
+  return { token, rule, waiting: waiting.actionId, applied: applied.actionId, decision: applied.decisionId, scheduled: scheduled.actionId };
 }
 
 describe("the OpenAPI document and the routes agree", () => {
@@ -147,7 +151,8 @@ describe("the OpenAPI document and the routes agree", () => {
         if ("nextCursor" in (result.json ?? {})) expect(result.json.data.length, "the fixture has a row for every list").toBeGreaterThan(0);
         if (key === "get /insights") for (const part of ["days", "rules", "actions"]) expect(result.json.data[part].length, part).toBeGreaterThan(0);
         if (key === "get /insights") expect(result.json.data.leads.caps.length).toBeGreaterThan(0);
-        if (key === "get /activity/{id}") expect(result.json.data.actions.length).toBeGreaterThan(0);
+        if (key === "get /activity/{id}") for (const part of ["actions", "matches"]) expect(result.json.data[part].length, part).toBeGreaterThan(0);
+        if (key === "get /activity") for (const part of ["actions", "matches"]) expect(result.json.data.some((row: any) => row[part].length > 0), part).toBe(true);
         expect(method === "get" || op.parameters.some((parameter: any) => parameter.name === "Idempotency-Key"), "writes document Idempotency-Key").toBe(true);
       }
     });

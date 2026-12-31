@@ -2,15 +2,17 @@
 
 import type { DetailAction } from "@app/db";
 import { useState } from "react";
-import { Alert, Badge, Button, Card, Grow, LinkButton, Row, Stack, useApi, useConfirm, useToast } from "@/components/ui";
+import { ScheduledControls } from "@/components/scheduled/ScheduledControls";
+import { describePlan } from "@/components/scheduled/text";
+import { Alert, Badge, Button, Card, DateTime, Grow, LinkButton, Row, Stack, useApi, useConfirm, useToast } from "@/components/ui";
 import { actionText, plural, statusText, toneOf } from "./shared";
 import { undoAllMessage, type UndoAllResponse } from "./undo";
 import "./activity.css";
 
-type BulkResponse = { results: { id: string; ok: boolean; message?: string }[] };
+type BulkResponse = { results: { id: string; ok: boolean; message?: string; runAt?: string }[] };
 
 /** What was done to one email, with the buttons that apply now: undo, undo everything, approve, reject. */
-export function DecisionControls({ decisionId, actions, sender }: { decisionId: string; actions: DetailAction[]; sender: string }) {
+export function DecisionControls({ decisionId, actions, sender, severalRules }: { decisionId: string; actions: DetailAction[]; sender: string; severalRules: boolean }) {
   const api = useApi();
   const toast = useToast();
   const confirm = useConfirm();
@@ -53,7 +55,7 @@ export function DecisionControls({ decisionId, actions, sender }: { decisionId: 
       }
       const result = await api.run<BulkResponse>("/api/approvals/bulk", { body: { items: [{ id: action.id, decision }] } });
       const item = result.ok ? result.data.results[0] : null;
-      if (item?.ok) toast.success(decision === "approve" ? "Approved" : "Rejected", decision === "approve" ? "It will run in a moment." : "It will not run.");
+      if (item?.ok) toast.success(decision === "approve" ? "Approved" : "Rejected", decision === "approve" ? (item.runAt ? `It will run ${new Date(item.runAt).toLocaleString()}.` : "It will run in a moment.") : "It will not run.");
       else toast.error("That did not work", item?.message ?? (result.ok ? undefined : result.error));
     });
 
@@ -90,7 +92,16 @@ export function DecisionControls({ decisionId, actions, sender }: { decisionId: 
             <li key={action.id} className="act-action" style={{ borderTop: action.position === actions[0]!.position ? 0 : undefined, paddingTop: action.position === actions[0]!.position ? 0 : undefined }}>
               <Grow>
                 <strong>{actionText(action)}</strong> <Badge tone={toneOf(action.status)}>{statusText(action.status)}</Badge>
-                <div className="ui-muted">{action.error ?? action.policy_reason}</div>
+                <div className="ui-muted">
+                  {action.error ?? action.policy_reason}
+                  {severalRules && action.rule_name && ` · asked for by “${action.rule_name}”`}
+                </div>
+                {action.status === "scheduled" && action.run_at && (
+                  <div className="ui-muted">
+                    Runs <DateTime value={action.run_at} />. Set to run {describePlan(action.delay_minutes, action.cancel_if, "").trim()}.
+                  </div>
+                )}
+                {action.status === "awaiting_approval" && action.delay_minutes > 0 && <div className="ui-muted">{describePlan(action.delay_minutes, action.cancel_if)}, counted from when you approve it.</div>}
               </Grow>
               <Row gap={2}>
                 {action.status === "applied" && action.has_inverse && !action.undone_at && (
@@ -99,6 +110,8 @@ export function DecisionControls({ decisionId, actions, sender }: { decisionId: 
                   </Button>
                 )}
                 {action.status === "applied" && !action.has_inverse && action.tier >= 2 && <span className="ui-muted">Sent, cannot be undone</span>}
+                {action.status === "applied" && !action.has_inverse && action.type === "add_to_digest" && <span className="ui-muted">Its digest was sent</span>}
+                {action.status === "scheduled" && action.run_at && <ScheduledControls action={{ id: action.id, type: action.type, tier: action.tier, params: action.params, runAt: action.run_at, fromEmail: sender }} disabled={busy !== null} />}
                 {action.status === "awaiting_approval" && (
                   <>
                     <Button size="sm" variant="primary" icon="check" loading={busy === `${action.id}:approve`} disabled={busy !== null} onClick={() => decide(action, "approve")}>

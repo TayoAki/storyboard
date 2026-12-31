@@ -9,6 +9,19 @@ export function DigestSections({ sections }: { sections: DigestSection[] }) {
         <div key={section.id}>
           <strong>{section.title}</strong>
           <div className="ui-muted">{section.summary}</div>
+          {section.groups?.map((group) => (
+            <div key={group.title} style={{ marginTop: "var(--s-2)" }}>
+              {group.title}
+              <ul style={{ margin: "var(--s-1) 0 0", paddingLeft: "var(--s-5)" }}>
+                {group.lines.map((line, index) => (
+                  <li key={index} style={{ overflowWrap: "anywhere" }}>
+                    {line}
+                  </li>
+                ))}
+                {group.more > 0 && <li className="ui-muted">and {group.more} more</li>}
+              </ul>
+            </div>
+          ))}
           {section.lines.length > 0 && (
             <ul style={{ margin: "var(--s-2) 0 0", paddingLeft: "var(--s-5)" }}>
               {section.lines.map((line, index) => (

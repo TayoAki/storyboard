@@ -1,5 +1,5 @@
 import type { CancelCondition, TIER } from "@app/core";
-import { getAccount, refreshDecisionStatus, type Db, type Job, type MailAccount } from "@app/db";
+import { enqueue, getAccount, refreshDecisionStatus, type Db, type Job, type MailAccount } from "@app/db";
 import { moveToFolder, type Inverse, type MailProvider } from "@app/mail";
 import { actionImplementation } from "./hooks";
 import type { Engine } from "./pipeline";
@@ -14,7 +14,8 @@ export const isFinalAttempt = (job?: Job) => !job || job.attempts >= job.max_att
  * Run one action. Reversible actions are idempotent and retried on failure.
  * Outbound actions are attempted at most once: if a previous run was
  * interrupted mid-send, the action is marked "unknown" rather than risk a
- * duplicate email.
+ * duplicate email. The claim (`pending` to `executing`) is one guarded update,
+ * so when two jobs hold the same outbound action only one of them sends.
  */
 export async function executeAction(engine: Engine, provider: MailProvider, account: MailAccount, messageId: string, action: ActionRow, finalAttempt: boolean): Promise<void> {
   const { db } = engine;
@@ -27,7 +28,7 @@ export async function executeAction(engine: Engine, provider: MailProvider, acco
     );
 
   if (action.status === "executing" && outbound) {
-    await set("unknown", { error: "Interrupted while sending. Not retried, to avoid sending twice. Check the Sent folder." });
+    await db.query("update actions_log set status = 'unknown', error = 'Interrupted while sending. Not retried, to avoid sending twice. Check the Sent folder.' where id = $1 and status = 'executing'", [action.id]);
     return;
   }
 
@@ -42,11 +43,12 @@ export async function executeAction(engine: Engine, provider: MailProvider, acco
       return rows.length > 0;
     });
     if (!reserved) {
-      await db.query("update actions_log set status = 'skipped', policy_reason = 'This lead was already contacted' where id = $1", [action.id]);
+      await db.query("update actions_log set status = 'skipped', policy_reason = 'This lead was already contacted' where id = $1 and status = 'pending'", [action.id]);
       return;
     }
   } else {
-    await db.query("update actions_log set status = 'executing' where id = $1", [action.id]);
+    const claimed = await db.query("update actions_log set status = 'executing' where id = $1 and (status = 'pending' or (not $2 and status = 'executing')) returning id", [action.id, outbound]);
+    if (claimed.length === 0) return; // another job has it, or it is no longer waiting to run
   }
 
   try {
@@ -133,6 +135,12 @@ async function cancelReason(provider: MailProvider, account: MailAccount, messag
   return null;
 }
 
+/** Due while the mailbox is disconnected: look again in an hour, so the action is late rather than forgotten. */
+async function waitForMailbox(db: Db, actionId: string): Promise<void> {
+  const runAt = new Date(Math.ceil((Date.now() + 1) / 3_600_000) * 3_600_000);
+  await enqueue(db, { type: "run-scheduled-action", key: `sched:${actionId}:wait:${runAt.getTime()}`, payload: { actionId }, runAt });
+}
+
 /**
  * Run a delayed action that has come due. Moving `scheduled` to `pending` is a
  * single guarded update, so an action cancelled at the last moment, moved to a
@@ -145,7 +153,8 @@ export async function runScheduledAction(engine: Engine, payload: { actionId: st
   if (action.status === "scheduled") {
     if (action.run_at && action.run_at.getTime() > Date.now()) return; // moved later; that time has its own job
     const account = await getAccount(db, action.mail_account_id);
-    if (!account || account.status !== "active") return;
+    if (!account) return;
+    if (account.status !== "active") return void (await waitForMailbox(db, action.id));
     let reason: string | null;
     try {
       reason = await cancelReason(engine.providerFor(account), account, action.message_id, action.cancel_if);

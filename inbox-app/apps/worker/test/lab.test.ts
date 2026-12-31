@@ -169,6 +169,49 @@ describe("dry run", () => {
     expect(totals.find((t) => t.ruleName === "Newsletters")).toMatchObject({ matched: 2, wouldRun: 1, wouldAsk: 1, tokens: 360 });
   });
 
+  it("agrees with the real pipeline on several rules per email, delays and dropped actions", async () => {
+    const label = (name: string) => ({ type: "label" as const, params: { label: name } });
+    await addRule(db, { name: "Money", position: 0, continueMatching: true, conditions: { subject: "receipt" }, actions: [label("Money"), { type: "archive", delayMinutes: 2880, cancelIf: ["replied", "starred"] }] });
+    await addRule(db, { name: "Shop", position: 1, continueMatching: true, trustLevel: "suggest", conditions: { from: "@shop.test" }, actions: [label("Money"), label("Shop"), { type: "mark_spam" }, { type: "star", delayMinutes: 60 }] });
+    const ai = await addRule(db, { name: "Judged", position: 2, continueMatching: true, instructions: "Shops", actions: [label("Judged")] });
+    await addRule(db, { name: "Last", position: 3, trustLevel: "auto_all", conditions: { subject: "receipt" }, actions: [{ type: "forward", params: { to: "books@accountant.test" }, delayMinutes: 5 }, { type: "add_to_digest" }] });
+    const model = () => fakePlanner({ classify: async (message) => ({ ruleId: message.id === "m1" ? ai : null, confidence: 0.5, reason: "A shop, maybe", usage: { model: "stub", tokensIn: 10, tokensOut: 1 } }) });
+    await arrive({ id: "m1", from: "billing@shop.test", subject: "Your receipt", body: "x" });
+    await arrive({ id: "m2", from: "news@shop.test", subject: "News", body: "x" });
+    await arrive({ id: "m3", from: "friend@x.test", subject: "Lunch?", body: "x" });
+
+    const { run, results } = await dryRun({ kind: "recent", limit: 10 }, model());
+    for (const id of ["m1", "m2", "m3"]) await push(id);
+    await drain(model());
+
+    for (const result of results) {
+      const id = result.messageId!;
+      const matches = await db.query("select m.* from decision_matches m join decisions d on d.id = m.decision_id where d.message_id = $1 order by m.position", [id]);
+      expect(result.matches, id).toEqual(matches.map((m) => ({ ruleId: m.rule_id, ruleName: m.rule_name, source: m.source, reason: m.reason, confidence: m.confidence })));
+      const actions = await db.query("select a.* from actions_log a join decisions d on d.id = a.decision_id where d.message_id = $1 order by a.position", [id]);
+      const status = (a: (typeof result.actions)[number]) => (a.verdict === "ask" ? "awaiting_approval" : a.verdict === "skip" ? "skipped" : a.delayMinutes ? "scheduled" : "applied");
+      expect(result.actions.map((a) => ({ type: a.type, rule: a.ruleId, name: a.ruleName, status: status(a), reason: a.reason, delay: a.delayMinutes ?? 0, cancelIf: a.cancelIf ?? [] })), id)
+        .toEqual(actions.map((a) => ({ type: a.type, rule: a.rule_id, name: a.rule_name, status: a.status, reason: a.policy_reason, delay: a.delay_minutes, cancelIf: a.cancel_if })));
+    }
+
+    // Spot checks, so the comparison cannot pass by both sides being empty.
+    const first = results.find((r) => r.messageId === "m1")!;
+    expect(first.matches.map((m) => [m.ruleName, m.source])).toEqual([["Money", "static"], ["Shop", "static"], ["Judged", "model"], ["Last", "static"]]);
+    expect(first.actions.filter((a) => a.dropped).map((a) => [a.ruleName, a.type, a.reason])).toEqual([["Shop", "label", "An earlier action already does this"], ["Shop", "mark_spam", "An earlier action already files this email"]]);
+    expect(first.actions.filter((a) => a.delayMinutes).map((a) => [a.type, a.verdict, a.delayMinutes])).toEqual([["archive", "apply", 2880], ["star", "ask", 60], ["forward", "apply", 5]]);
+    expect(results.find((r) => r.messageId === "m3")!.matches).toEqual([]);
+
+    // Every match counts for its own rule, judged by that rule's own actions.
+    expect(run.totals).toMatchObject({ checked: 3, matched: 2 });
+    const totals = Object.fromEntries((await labRuleTotals(db, run.id)).map(({ ruleName, ruleId: _id, ...rest }) => [ruleName, rest]));
+    expect(totals).toEqual({
+      Money: { matched: 1, wouldRun: 1, wouldAsk: 0, delayed: 1, dropped: 0, tokens: 11 },
+      Shop: { matched: 2, wouldRun: 0, wouldAsk: 2, delayed: 2, dropped: 2, tokens: 22 },
+      Judged: { matched: 1, wouldRun: 0, wouldAsk: 1, delayed: 0, dropped: 0, tokens: 11 },
+      Last: { matched: 1, wouldRun: 1, wouldAsk: 0, delayed: 1, dropped: 0, tokens: 11 },
+    });
+  });
+
   it("treats a turned-off rule as on when it is tested alone, and leaves it off", async () => {
     await addRule(db, { name: "Catch all shop mail", position: 0, conditions: { from: "@shop.test" }, actions: [{ type: "star" }] });
     const off = await addRule(db, { name: "Receipts", position: 1, enabled: false, conditions: { subject: "receipt" }, actions: [{ type: "archive" }] });

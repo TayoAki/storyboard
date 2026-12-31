@@ -1,13 +1,14 @@
 /**
- * The daily digest: pure helpers. Builds the digest text from rows the caller
+ * Digests: pure helpers. Builds the digest text from rows the caller
  * loaded, and works out when the next digest is due. No model, no I/O, and the
  * same input always gives the same output.
  */
 
-export const DIGEST_SECTIONS = ["handled", "waiting", "failed", "leads"] as const;
+export const DIGEST_SECTIONS = ["items", "handled", "waiting", "failed", "leads"] as const;
 export type DigestSectionId = (typeof DIGEST_SECTIONS)[number];
 
 export const DIGEST_SECTION_LABEL: Record<DigestSectionId, string> = {
+  items: "Saved for this digest",
   handled: "Handled for you",
   waiting: "Waiting for your approval",
   failed: "Did not work",
@@ -20,6 +21,10 @@ export type DigestData = {
   processed: number;
   /** Of those, how many matched no rule. */
   noMatch: number;
+  /** Emails that rules sent to this digest instead of the inbox, oldest first. */
+  items?: { ruleName: string; from: string; subject: string }[];
+  /** Different emails in `handled`. An email two rules handled is in both their counts but only once here. */
+  handledEmails?: number;
   handled: {
     ruleName: string;
     emails: number;
@@ -35,6 +40,8 @@ export type DigestData = {
 };
 
 export type DigestOptions = {
+  /** The digest's name, which starts the subject line. */
+  title?: string;
   /** The local date the digest is for, YYYY-MM-DD. */
   day: string;
   periodStart: Date;
@@ -43,16 +50,18 @@ export type DigestOptions = {
   sections: readonly DigestSectionId[];
   /** Lines shown per section before "and N more". Default 10. */
   maxLines?: number;
+  /** Emails listed per rule in "items". Higher, because these are not in the inbox. Default 50. */
+  maxItems?: number;
 };
 
-export type DigestSection = { id: DigestSectionId; title: string; summary: string; lines: string[]; more: number };
+export type DigestSection = { id: DigestSectionId; title: string; summary: string; lines: string[]; more: number; /** Lines under a heading each (the items, by rule). */ groups?: { title: string; lines: string[]; more: number }[] };
 
 export type Digest = {
   day: string;
   subject: string;
   text: string;
   sections: DigestSection[];
-  totals: { processed: number; noMatch: number; handled: number; waiting: number; failed: number; leads: number };
+  totals: { processed: number; noMatch: number; items: number; handled: number; waiting: number; failed: number; leads: number };
   /** True when none of the chosen sections has anything to report. */
   empty: boolean;
 };
@@ -66,6 +75,12 @@ const ACTION_PHRASE: Record<string, string> = {
   reply: "replied",
   forward: "forwarded",
   send_lead_email: "lead emailed",
+  move_folder: "moved to a folder",
+  mark_spam: "marked as spam",
+  add_to_digest: "added to a digest",
+  set_category: "sender filed",
+  notify: "notified",
+  call_tool: "sent to a tool",
 };
 
 const ACTION_NAME: Record<string, string> = {
@@ -77,6 +92,12 @@ const ACTION_NAME: Record<string, string> = {
   reply: "Send a reply",
   forward: "Forward",
   send_lead_email: "Email the lead",
+  move_folder: "Move to a folder",
+  mark_spam: "Mark as spam",
+  add_to_digest: "Add to digest",
+  set_category: "Set the sender's category",
+  notify: "Notify me",
+  call_tool: "Use a connected tool",
 };
 
 /** Email text is untrusted: keep it on one line, without control characters, and short. */
@@ -96,16 +117,27 @@ export function buildDigest(data: DigestData, options: DigestOptions): Digest {
   const wanted = DIGEST_SECTIONS.filter((id) => options.sections.includes(id));
 
   const handledRules = [...data.handled].filter((rule) => rule.emails > 0).sort((a, b) => b.emails - a.emails || a.ruleName.localeCompare(b.ruleName));
+  const items = data.items ?? [];
   const totals = {
     processed: data.processed,
     noMatch: data.noMatch,
-    handled: handledRules.reduce((sum, rule) => sum + rule.emails, 0),
+    items: items.length,
+    handled: data.handledEmails ?? handledRules.reduce((sum, rule) => sum + rule.emails, 0),
     waiting: data.waiting.length,
     failed: data.failed.length + data.deadJobs,
     leads: data.leads.length,
   };
 
   const build: Record<DigestSectionId, () => Omit<DigestSection, "id" | "title">> = {
+    items: () => {
+      const byRule = new Map<string, string[]>();
+      for (const item of items) byRule.set(item.ruleName, [...(byRule.get(item.ruleName) ?? []), `“${oneLine(item.subject || "(no subject)", 100)}” from ${oneLine(item.from, 80)}`]);
+      const groups = [...byRule]
+        .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+        .map(([ruleName, lines]) => ({ title: `${oneLine(ruleName, 60)} (${lines.length})`, ...cap(lines, options.maxItems ?? 50) }));
+      const summary = items.length === 0 ? "No emails were saved for this digest." : `${plural(items.length, "email")} your rules sent here instead of the inbox.`;
+      return { summary, lines: [], more: 0, groups };
+    },
     handled: () => {
       const lines = handledRules.map((rule) => {
         const actions = [...rule.actions]
@@ -142,18 +174,19 @@ export function buildDigest(data: DigestData, options: DigestOptions): Digest {
   };
 
   const sections: DigestSection[] = wanted.map((id) => ({ id, title: DIGEST_SECTION_LABEL[id], ...build[id]() }));
-  const empty = sections.every((section) => section.lines.length === 0);
+  const empty = sections.every((section) => section.lines.length === 0 && !section.groups?.length);
 
   const headline = wanted
     .map((id) => ({ id, count: totals[id] }))
     .filter((part) => part.count > 0)
-    .map((part) => `${part.count} ${{ handled: "handled", waiting: "waiting", failed: "failed", leads: part.count === 1 ? "lead emailed" : "leads emailed" }[part.id]}`)
+    .map((part) => `${part.count} ${{ items: "to read", handled: "handled", waiting: "waiting", failed: "failed", leads: part.count === 1 ? "lead emailed" : "leads emailed" }[part.id]}`)
     .join(", ");
   const dayText = formatDay(options.day);
-  const subject = `Your inbox digest for ${dayText}: ${headline || "nothing to report"}`;
+  const title = oneLine(options.title ?? "Your inbox digest", 60);
+  const subject = `${title} for ${dayText}: ${headline || "nothing to report"}`;
 
   const out: string[] = [
-    `Your inbox digest for ${dayText}`,
+    `${title} for ${dayText}`,
     `Covers ${formatInstant(options.periodStart, options.timezone)} to ${formatInstant(options.periodEnd, options.timezone)} (${options.timezone}).`,
     "",
     `${plural(data.processed, "email")} looked at${data.noMatch > 0 ? `; ${data.noMatch} matched no rule and ${data.noMatch === 1 ? "was" : "were"} left alone` : ""}.`,
@@ -162,6 +195,11 @@ export function buildDigest(data: DigestData, options: DigestOptions): Digest {
     out.push("", section.title.toUpperCase(), section.summary);
     for (const line of section.lines) out.push(`- ${line}`);
     if (section.more > 0) out.push(`- and ${section.more} more`);
+    for (const group of section.groups ?? []) {
+      out.push("", group.title);
+      for (const line of group.lines) out.push(`- ${line}`);
+      if (group.more > 0) out.push(`- and ${group.more} more, listed in the app under Digest`);
+    }
   }
   out.push("", "This digest was sent to you by your own inbox rules. Nothing in it was written by AI.");
 
@@ -235,11 +273,36 @@ export function zonedTimeToUtc(day: string, time: string, timezone: string): Dat
   return new Date(guess);
 }
 
-/** The next time the digest is due: today at `time` if that is still ahead, otherwise tomorrow. */
-export function nextDigestRun(now: Date, time: string, timezone: string): { day: string; runAt: Date } {
+/** 0 is Sunday, as in a digest's `weekdays`. */
+export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+export const EVERY_DAY: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
+
+/** "Every day", "Monday to Friday", "Mon and Thu". */
+export function describeWeekdays(weekdays: readonly number[]): string {
+  const days = [1, 2, 3, 4, 5, 6, 0].filter((day) => weekdays.includes(day));
+  if (days.length === 7) return "Every day";
+  if (days.join() === "1,2,3,4,5") return "Monday to Friday";
+  if (days.length === 1) return `Every ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][days[0]!]}`;
+  const names = days.map((day) => WEEKDAYS[day]!);
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** The first allowed weekday on or after a day. */
+export function nextAllowedDay(day: string, weekdays: readonly number[] = EVERY_DAY): string {
+  for (let ahead = 0; ahead < 7; ahead++) if (weekdays.includes(weekdayOf(addDays(day, ahead)))) return addDays(day, ahead);
+  throw new Error("Choose at least one day of the week");
+}
+
+/** How many days lie between a day's digest and the one before it: 1 for a daily digest, 7 for a weekly one. */
+export function digestGapDays(day: string, weekdays: readonly number[]): number {
+  for (let back = 1; back < 7; back++) if (weekdays.includes(weekdayOf(addDays(day, -back)))) return back;
+  return 7;
+}
+
+/** The next time the digest is due: today at `time` if today is one of its days and that is still ahead, otherwise its next day. */
+export function nextDigestRun(now: Date, time: string, timezone: string, weekdays: readonly number[] = EVERY_DAY): { day: string; runAt: Date } {
   const today = localDay(now, timezone);
-  const runAt = zonedTimeToUtc(today, time, timezone);
-  if (runAt.getTime() > now.getTime()) return { day: today, runAt };
-  const tomorrow = addDays(today, 1);
-  return { day: tomorrow, runAt: zonedTimeToUtc(tomorrow, time, timezone) };
+  const first = zonedTimeToUtc(today, time, timezone).getTime() > now.getTime() ? today : addDays(today, 1);
+  const day = nextAllowedDay(first, weekdays);
+  return { day, runAt: zonedTimeToUtc(day, time, timezone) };
 }

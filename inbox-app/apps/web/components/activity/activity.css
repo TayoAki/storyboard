@@ -51,3 +51,11 @@
   .act-fab { width: 44px; height: 44px; padding: 0; justify-content: center; }
   .act-row-body { padding-left: var(--s-4); }
 }
+
+.act-matches { margin: 0; padding-left: var(--s-5); display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
+/* On a phone the badges go under the text, so rule names are not squeezed into a narrow column. */
+@media (max-width: 640px) {
+  .act-row-head { flex-wrap: wrap; }
+  .act-row-main { flex-basis: calc(100% - 16px - var(--s-3)); }
+  .act-row-side { margin-left: calc(16px + var(--s-3)); }
+}

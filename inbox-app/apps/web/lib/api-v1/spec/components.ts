@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ruleSchema } from "@/lib/rule-schema";
-import { approveSchema, bulkSchema, enabledSchema, reorderSchema } from "../schemas";
+import { approveSchema, bulkSchema, enabledSchema, reorderSchema, rescheduleSchema } from "../schemas";
 
 /** JSON Schema for everything the API sends and accepts. Request shapes are generated from the Zod schemas the routes validate with. */
 
@@ -29,6 +29,14 @@ const fromZod = (schema: z.ZodType, description?: string): Json => {
 
 const params = free("The action's settings, by name: `label` for a label; `to`, `subject`, `body` for an email. Values are text.");
 const actionCommon = { id: str, position: int, type: str, tier: { ...int, description: "1: reversible. 2 and above: sends email, cannot be undone." }, params, status: str, policyReason: str };
+const actionRule = {
+  ruleId: { ...nstr, description: "The rule that asked for this action. Null when it has been deleted." }, ruleName: nstr,
+  runAt: { ...ntime, description: "When a delayed action is due, or was. Null for one that runs at once." },
+};
+const matches: Json = {
+  ...arr(obj({ ruleId: nstr, ruleName: str, source: { ...str, description: "static, pattern or model." }, reason: str, confidence: nnum })),
+  description: "Every rule that matched the email, in rule order. ruleId and ruleName above are the first of them.",
+};
 
 const data = (schema: Json): Json => obj({ data: schema });
 const list = (item: Json): Json => obj({ data: arr(item), nextCursor: { ...nstr, description: "Pass as `cursor` for the next page. Null on the last page." }, hasMore: bool });
@@ -76,12 +84,12 @@ export const SCHEMAS: Record<string, Json> = {
   Decision: obj({
     id: str, messageId: str, fromEmail: str, subject: str, ruleId: nstr, ruleName: nstr, source: { ...nstr, description: "static, pattern or model." },
     reason: str, confidence: nnum, status: str, createdAt: time,
-    actions: arr(obj({ ...actionCommon, error: nstr, undoable: bool })),
+    matches, actions: arr(obj({ ...actionCommon, error: nstr, undoable: bool, ...actionRule })),
   }),
   DecisionDetail: obj({
     id: str, messageId: str, threadId: str, fromEmail: str, subject: str, ruleId: nstr, ruleName: nstr, ruleExists: bool, source: nstr, reason: str,
     confidence: nnum, model: nstr, tokensIn: int, tokensOut: int, status: str, createdAt: time, receivedAt: ntime,
-    actions: arr(obj({ ...actionCommon, asked: bool, askReason: nstr, error: nstr, undoable: bool, appliedAt: ntime, undoneAt: ntime })),
+    matches, actions: arr(obj({ ...actionCommon, asked: bool, askReason: nstr, error: nstr, undoable: bool, ...actionRule, appliedAt: ntime, undoneAt: ntime })),
     events: arr(obj({ id: str, actionId: nstr, kind: str, actor: nstr, createdAt: time, apiKeyId: { ...nstr, description: "Set when this was done through the API." }, edited: arr(str) })),
   }),
 
@@ -97,6 +105,15 @@ export const SCHEMAS: Record<string, Json> = {
     results: arr(obj({ id: str, ok: bool, outcome: { ...str, description: "approved, rejected, already_approved, already_rejected, not_found, not_waiting or error." }, message: nstr })),
   }),
   UndoOutcome: obj({ id: str, outcome: { type: "string", enum: ["undo_requested"] } }),
+
+  ScheduledAction: obj({
+    id: { ...str, description: "The action's id. Use it to cancel or reschedule." }, decisionId: str, type: str, tier: int, params, runAt: { ...time, description: "When it is due." },
+    delayMinutes: { ...int, description: "The delay the rule asked for." }, cancelIf: { ...arr(str), description: "It is cancelled instead of run if one is true by then: replied, starred, read." },
+    ruleId: nstr, ruleName: nstr, fromEmail: str, subject: str, receivedAt: time,
+  }),
+  RescheduleInput: fromZod(rescheduleSchema, "A time in the future, at most 90 days ahead."),
+  CancelOutcome: obj({ id: str, outcome: { type: "string", enum: ["cancelled", "already_cancelled"] } }),
+  RescheduleOutcome: obj({ id: str, outcome: { type: "string", enum: ["rescheduled", "unchanged"] }, runAt: time }),
 
   Sender: obj({
     id: str, email: str, name: nstr, domain: str, firstSeenAt: time, lastSeenAt: time, total: int, recent: { ...int, description: "Emails in the last 30 days." },

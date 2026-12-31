@@ -1,6 +1,6 @@
 import { Alert, Badge, CodeBlock, DateTime, DescriptionList, Row, Stack } from "@/components/ui";
 import { ACTION_LABEL, describeAction } from "@/lib/labels";
-import { HOW, number, OUTCOME, outcomeOf, VERDICT, type ResultRow } from "./types";
+import { HOW, number, OUTCOME, outcomeOf, verdictOf, whenOf, type ResultRow } from "./types";
 
 const TIER_TEXT: Record<number, string> = { 1: "Can be undone", 2: "Sends email; cannot be undone" };
 
@@ -32,12 +32,28 @@ export function ResultDetail({ result, showEmail = true }: { result: ResultRow; 
                 ...(result.receivedAt ? [{ term: "Received", detail: <DateTime value={result.receivedAt} /> }] : []),
               ]
             : []),
+          ...(result.matches.length > 1
+            ? [{
+                term: `${result.matches.length} rules matched`,
+                detail: (
+                  <ol style={{ margin: 0, paddingLeft: "var(--s-5)" }}>
+                    {result.matches.map((match) => (
+                      <li key={match.ruleId}>
+                        <strong>{match.ruleName}</strong>{" "}
+                        <span className="ui-muted">{HOW[match.source] ?? match.source}{match.source === "model" ? `, ${Math.round(match.confidence * 100)}% sure` : ""}. {match.reason}</span>
+                      </li>
+                    ))}
+                  </ol>
+                ),
+              }]
+            : [
           { term: "Rule", detail: result.matched ? result.ruleName : "None" },
           ...(result.matched && result.source ? [{ term: "How it matched", detail: HOW[result.source] ?? result.source }] : []),
           ...(result.matched && result.confidence !== null
             ? [{ term: "Confidence", detail: result.source === "model" ? `${Math.round(result.confidence * 100)}% (the AI's own estimate)` : "Certain: no AI was needed to pick the rule" }]
             : []),
           { term: "Reason", detail: result.reason },
+              ]),
           ...(result.lead
             ? [{ term: "Lead found", detail: `${[result.lead.name, result.lead.company].filter(Boolean).join(", ") || "No name"} <${result.lead.email}>, read by ${result.lead.extractedBy === "parser" ? "the form parser" : "the AI"}` }]
             : []),
@@ -50,10 +66,11 @@ export function ResultDetail({ result, showEmail = true }: { result: ResultRow; 
 
       {result.matched && (
         <Stack gap={3}>
-          <strong>What the rule would do</strong>
+          <strong>What {result.matches.length > 1 ? "the rules" : "the rule"} would do</strong>
           {result.actions.length === 0 && <span className="ui-muted">The rule has no actions.</span>}
           {result.actions.map((action, index) => {
-            const verdict = VERDICT[action.verdict] ?? VERDICT.ask!;
+            const verdict = verdictOf(action);
+            const later = whenOf(action);
             const text = action.params.body;
             return (
               <Stack gap={2} key={index}>
@@ -61,8 +78,10 @@ export function ResultDetail({ result, showEmail = true }: { result: ResultRow; 
                   <strong>{ACTION_LABEL[action.type] ? describeAction(action.type, action.params) : action.type}</strong>
                   <Badge tone={verdict.tone}>{verdict.label}</Badge>
                 </Row>
+                {later && <span>{later}.</span>}
                 <span className="ui-muted">
-                  {action.reason}. {TIER_TEXT[action.tier]}.
+                  {result.matches.length > 1 && action.ruleName ? `Asked for by “${action.ruleName}”. ` : ""}
+                  {action.reason}.{action.dropped ? "" : ` ${TIER_TEXT[action.tier]}.`}
                 </span>
                 {text && (
                   <>

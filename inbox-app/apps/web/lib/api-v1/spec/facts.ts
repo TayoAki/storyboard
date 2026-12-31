@@ -5,9 +5,9 @@ import { BULK_MAX } from "../schemas";
 /** The limits and the edges of the API, in one place: the documentation page and the OpenAPI document both print these. */
 
 export const SCOPE_TEXT = {
-  read: { label: "Read", about: "Rules, activity, the review queue, senders, insights and the account." },
+  read: { label: "Read", about: "Rules, activity, the review queue, scheduled actions, senders, insights and the account." },
   "rules:write": { label: "Change rules", about: "Create, edit, turn on or off, reorder and delete rules." },
-  "review:write": { label: "Act on the review queue", about: "Approve or reject waiting actions, and undo actions that can be undone." },
+  "review:write": { label: "Act on the review queue", about: "Approve or reject waiting actions, cancel or move scheduled ones, and undo actions that can be undone." },
 } as const;
 
 export const LIMITS: { name: string; value: string }[] = [

@@ -25,6 +25,7 @@ export const API_ERRORS = {
   name_taken: { status: 409, about: "Another rule already has that name." },
   stale_rule_list: { status: 409, about: "A reorder must name every rule exactly once; the list of rules has changed." },
   not_waiting: { status: 409, about: "The action is no longer waiting for approval." },
+  not_scheduled: { status: 409, about: "The action is not waiting to run: it has already run, was cancelled, or still needs approval." },
   not_undoable: { status: 409, about: "The action cannot be undone: it has not run, was already undone, or is an email that was sent." },
   rate_limited: { status: 429, about: "Too many requests this minute. Retry-After says how long to wait." },
   internal_error: { status: 500, about: "Something went wrong on our side. Quote the requestId when reporting it." },

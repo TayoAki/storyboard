@@ -24,6 +24,7 @@ export const COUNTERS = {
   replies: { label: "waiting for your reply", tone: "info", count: sql("select count(*)::int as n from reply_threads where mail_account_id = $1 and state = 'needs_reply' and (snoozed_until is null or snoozed_until <= now())") },
   mail: { label: "unread conversations in your inbox", tone: "info", count: sql("select count(distinct thread_id)::int as n from sandbox_messages where mail_account_id = $1 and kind = 'inbound' and not is_read and not archived and not spam") },
   outbox: { label: "sent emails to check", tone: "warn", count: sql("select count(*)::int as n from mailbox_batches b left join compose_sends s on s.send_id = b.id where b.mail_account_id = $1 and b.kind = 'send_draft' and b.status = 'unknown' and s.resolution is null") },
+  scheduled: { label: "actions waiting to run", tone: "info", count: sql(`select count(*)::int as n ${OWNED_ACTION} and a.status = 'scheduled'`) },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;

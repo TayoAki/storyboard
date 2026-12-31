@@ -31,3 +31,5 @@ export * from "./api-keys";
 export * from "./api-requests";
 export * from "./compose";
 export * from "./compose-send";
+export * from "./scheduled";
+export * from "./insight-matches";

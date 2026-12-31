@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createSandboxStore, createSession, getDb, migrate, upsertRule, type Db } from "@app/db";
+import { createSandboxStore, enqueueScheduled, createSession, getDb, migrate, upsertRule, type Db } from "@app/db";
 import { NextRequest } from "next/server";
 import { runAs } from "@/lib/auth/context";
 import { sessionCookieName } from "@/lib/auth/policy";
@@ -188,6 +188,16 @@ export async function addAction(
     [actionId, decisionId, action.type ?? "archive", action.tier ?? 1, JSON.stringify(action.params ?? {}), status, action.inverse == null ? null : JSON.stringify(action.inverse), status === "applied" ? new Date() : null],
   );
   return { actionId, decisionId, messageId };
+}
+
+/** An email with one delayed action waiting for its time, one day ahead unless `runAt` says otherwise, with its job in the queue. */
+export async function addScheduled(db: Db, accountId: string, options: { runAt?: Date; type?: string; tier?: number; params?: Record<string, unknown>; ruleId?: string; ruleName?: string } = {}) {
+  const made = await addAction(db, accountId, { status: "scheduled", type: options.type, tier: options.tier, params: options.params });
+  const runAt = options.runAt ?? new Date(Date.now() + 86_400_000);
+  await db.query("update actions_log set run_at = $2, delay_minutes = 1440, cancel_if = '{replied}', rule_id = $3, rule_name = $4 where id = $1", [made.actionId, runAt, options.ruleId ?? null, options.ruleName ?? null]);
+  await db.query("update decisions set status = 'scheduled' where id = $1", [made.decisionId]);
+  await enqueueScheduled(db, made.actionId, runAt);
+  return { ...made, runAt };
 }
 
 export const actionRow = async (db: Db, id: string) => (await db.query("select * from actions_log where id = $1", [id]))[0];

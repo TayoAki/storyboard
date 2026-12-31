@@ -36,11 +36,11 @@ async function ownedActions(db: Queryable, accountId: string, ids: string[]): Pr
 
 export async function recordActionEvent(
   db: Queryable,
-  event: { accountId: string; decisionId: string; actionId: string | null; kind: string; actor?: string | null; detail?: Record<string, unknown> },
+  event: { accountId: string; decisionId: string; actionId: string | null; kind: string; actor?: string | null; detail?: Record<string, unknown>; apiKeyId?: string },
 ): Promise<void> {
   await db.query(
-    "insert into action_events (mail_account_id, decision_id, action_id, kind, actor, detail) values ($1, $2, $3, $4, $5, $6)",
-    [event.accountId, event.decisionId, event.actionId, event.kind, event.actor ?? null, JSON.stringify(event.detail ?? {})],
+    "insert into action_events (mail_account_id, decision_id, action_id, kind, actor, detail, api_key_id) values ($1, $2, $3, $4, $5, $6, $7)",
+    [event.accountId, event.decisionId, event.actionId, event.kind, event.actor ?? null, JSON.stringify(event.detail ?? {}), event.apiKeyId ?? null],
   );
 }
 
@@ -50,6 +50,8 @@ export type BulkResult = {
   ok: boolean;
   /** approved | rejected | already_approved | already_rejected | not_found | not_waiting | error */
   outcome: string;
+  /** Set on an approval whose rule waits before acting: when it will run. */
+  runAt?: string;
   /** Plain words for the user when ok is false. */
   message?: string;
 };
@@ -98,7 +100,8 @@ async function decideOne(db: Db, accountId: string, action: OwnedAction, item: B
       accountId, decisionId: action.decision_id, actionId: action.id, kind: approve ? "approved" : "rejected", actor: action.owner,
       detail: Object.keys(edited).length ? { edited: Object.keys(edited) } : {},
     });
-    return { id: action.id, ok: true, outcome: approve ? "approved" : "rejected" };
+    const [row] = await db.query<{ run_at: Date | null }>("select run_at from actions_log where id = $1", [action.id]);
+    return { id: action.id, ok: true, outcome: approve ? "approved" : "rejected", ...(approve && row?.run_at ? { runAt: row.run_at.toISOString() } : {}) };
   }
 
   // It was not waiting any more. Find out how it was decided, so a repeated request is not an error.
@@ -159,7 +162,7 @@ export async function undoAllForDecision(db: Db, accountId: string, decisionId: 
       else if (outcome === "stuck") result.notUndone.push({ ...brief, reason: "An earlier undo failed after several tries. Retry it from the Failures screen." });
       else result.alreadyUndone++;
     } else if (action.status === "applied") {
-      result.notUndone.push({ ...brief, reason: action.tier >= 2 ? "It was already sent. An email cannot be unsent." : "This kind of action cannot be reversed." });
+      result.notUndone.push({ ...brief, reason: action.tier >= 2 ? "It was already sent. An email cannot be unsent." : action.type === "add_to_digest" ? "The digest that lists it was already sent." : "This kind of action cannot be reversed." });
     } else if (NOT_UNDONE_REASON[action.status]) {
       result.notUndone.push({ ...brief, reason: NOT_UNDONE_REASON[action.status]! });
     }

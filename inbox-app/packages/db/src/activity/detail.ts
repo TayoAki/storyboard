@@ -18,6 +18,23 @@ export type DetailAction = {
   result: Record<string, unknown> | null;
   applied_at: string | null;
   undone_at: string | null;
+  /** The rule that asked for it. */
+  rule_id: string | null;
+  rule_name: string | null;
+  delay_minutes: number;
+  cancel_if: string[];
+  /** When a delayed action is due, or was. */
+  run_at: string | null;
+};
+
+export type DetailMatch = {
+  position: number;
+  rule_id: string | null;
+  rule_name: string;
+  /** static | pattern | model */
+  source: string;
+  reason: string;
+  confidence: number | null;
 };
 
 export type DetailEvent = {
@@ -64,6 +81,8 @@ export type DecisionDetail = {
     status: string;
     created_at: string;
   };
+  /** Every rule that matched, in rule order. */
+  matches: DetailMatch[];
   /** When the provider's push for this email was stored, if it is still on record. */
   received_at: string | null;
   actions: DetailAction[];
@@ -83,10 +102,12 @@ export async function getDecisionDetail(db: Queryable, accountId: string, decisi
   if (!d) return null;
 
   const actions = await db.query(
-    `select id, position, type, tier, params, status, policy_reason, asked, ask_reason, error, (inverse is not null) as has_inverse, result, applied_at, undone_at
+    `select id, position, type, tier, params, status, policy_reason, asked, ask_reason, error, (inverse is not null) as has_inverse, result, applied_at, undone_at,
+       rule_id, rule_name, delay_minutes, cancel_if, run_at
      from actions_log where decision_id = $1 order by position`,
     [decisionId],
   );
+  const matches = await db.query("select position, rule_id, rule_name, source, reason, confidence from decision_matches where decision_id = $1 order by position", [decisionId]);
   const events = await db.query(
     "select id, action_id, kind, actor, detail, created_at from action_events where decision_id = $1 order by created_at, id",
     [decisionId],
@@ -112,13 +133,14 @@ export async function getDecisionDetail(db: Queryable, accountId: string, decisi
       confidence: d.confidence == null ? null : Number(d.confidence), model: d.model,
       tokens_in: d.tokens_in, tokens_out: d.tokens_out, status: d.status, created_at: iso(d.created_at)!,
     },
+    matches: matches.map((m) => ({ ...m, confidence: m.confidence == null ? null : Number(m.confidence) })),
     received_at: iso(received?.at),
-    actions: actions.map((a) => ({ ...a, applied_at: iso(a.applied_at), undone_at: iso(a.undone_at) })),
+    actions: actions.map((a) => ({ ...a, applied_at: iso(a.applied_at), undone_at: iso(a.undone_at), run_at: iso(a.run_at), rule_name: a.rule_name ?? d.rule_name })),
     events: events.map((e) => ({ ...e, id: String(e.id), created_at: iso(e.created_at)! })),
     jobs: jobs.map(({ key, ...j }) => ({
       ...j,
       id: String(j.id),
-      purpose: key.startsWith("msg:") ? "message" : key.startsWith("undo:") ? "undo" : key.startsWith("exec:") ? "action" : "other",
+      purpose: key.startsWith("msg:") ? "message" : key.startsWith("undo:") ? "undo" : key.startsWith("exec:") || key.startsWith("sched:") ? "action" : "other",
       created_at: iso(j.created_at)!, finished_at: iso(j.finished_at), run_at: iso(j.run_at)!,
     })),
   };

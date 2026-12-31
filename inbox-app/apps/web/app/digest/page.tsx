@@ -1,125 +1,88 @@
-import { formatDay } from "@app/core";
-import { composeDigest, getDb, getDigestSettings, listDigests, upcomingDigest } from "@app/db";
+import { describeWeekdays } from "@app/core";
+import { getDb, listDigestDefinitions, listDigests, MAX_DIGESTS, upcomingDigests, waitingDigestItems } from "@app/db";
+import Link from "next/link";
 import { AutoRefresh } from "@/components/Buttons";
-import { Alert, Badge, Card, CodeBlock, Collapsible, DateTime, EmptyState, Grid, Grow, PageHeader, Row, Section, Stack } from "@/components/ui";
-import { DigestSettingsForm, SendNowButton } from "@/components/insights/DigestSettingsForm";
-import { DigestSections, DigestStatus } from "@/components/insights/DigestView";
+import { DigestSwitch, NewDigestButton } from "@/components/digest/controls";
+import { ItemsByRule, RunList } from "@/components/digest/lists";
+import { Alert, Card, DateTime, EmptyState, Grid, Grow, LinkButton, PageHeader, Row, Section, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 
-export default async function DigestPage() {
+export default async function DigestsPage() {
   const account = await currentAccount();
   if (!account) return null;
   const db = getDb();
-  const settings = await getDigestSettings(db, account.id);
-  const [saved] = await db.query("select 1 from digest_settings where mail_account_id = $1", [account.id]);
-  const [next, history, preview] = await Promise.all([upcomingDigest(db, account.id), listDigests(db, account.id, 30), composeDigest(db, account.id, settings)]);
-  const pending = history.some((digest) => digest.status === "queued" || digest.status === "sending");
-  const { digest, period } = preview;
+  const digests = await listDigestDefinitions(db, account.id);
+  const [next, runs, items] = await Promise.all([upcomingDigests(db, account.id), listDigests(db, account.id, 20), waitingDigestItems(db, account.id, digests)]);
+  const homeless = items.filter((item) => item.digestIds.length === 0);
+  const expected = items.filter((item) => item.digestIds.length > 0);
+  const pending = runs.some((run) => run.status === "queued" || run.status === "sending");
+  const create = digests.length < MAX_DIGESTS ? <NewDigestButton suggested={digests.length ? "" : "Daily digest"} /> : undefined;
 
   return (
     <>
       {pending && <AutoRefresh />}
-      <PageHeader title="Daily digest" description="One email a day that sums up what was handled, what is waiting for you and what went wrong. Built from your activity, with no AI." />
+      <PageHeader title="Digests" description="Emails to yourself that sum up what was handled and list what your rules saved for later reading. Built from your activity, with no AI." actions={digests.length ? create : undefined} />
       <Stack gap={6}>
-        <Grid min={320} gap={5}>
-          <Card title="Settings">
-            <DigestSettingsForm settings={settings} saved={Boolean(saved)} />
-          </Card>
-          <Stack gap={4}>
-            <Card title="Delivery">
-              <Stack gap={3}>
-                <div>
-                  <div className="ui-muted">Sent to</div>
-                  <strong style={{ overflowWrap: "anywhere" }}>{account.email}</strong>
-                  <div className="ui-muted">Always your own address. It cannot be changed here or anywhere else.</div>
-                </div>
-                <div>
-                  <div className="ui-muted">Next digest</div>
-                  {next ? (
-                    <strong>
-                      <DateTime value={next.runAt} />
-                    </strong>
-                  ) : (
-                    <strong>{settings.enabled ? "Not scheduled" : "Off"}</strong>
-                  )}
-                  {next && <div className="ui-muted">For {formatDay(next.day)}, at {settings.sendTime} {settings.timezone} time. At most one a day.</div>}
-                </div>
-                {settings.enabled && !next && (
-                  <Alert tone="warn" title="No digest is scheduled">
-                    Save the settings again to schedule the next one.
-                  </Alert>
-                )}
-                <Row>
-                  <SendNowButton recipient={account.email} pending={pending} />
-                </Row>
-                <div className="ui-muted">“Send one now” sends a test covering the last 24 hours. It does not replace today’s digest. The worker must be running to deliver it.</div>
-              </Stack>
-            </Card>
-          </Stack>
-        </Grid>
+        {digests.length === 0 ? (
+          <EmptyState icon="mail" title="No digests yet" description={`A digest goes only to ${account.email}, on the days and at the time you choose.`} action={create} />
+        ) : (
+          <Grid min={300} gap={4}>
+            {digests.map((digest) => {
+              const saved = expected.filter((item) => item.digestIds.includes(digest.id)).length;
+              const run = next.get(digest.id);
+              return (
+                <Card key={digest.id} fill>
+                  <Stack gap={3}>
+                    <Row align="start">
+                      <Grow style={{ overflowWrap: "anywhere" }}>
+                        <Link href={`/digest/${digest.id}`}>
+                          <strong>{digest.name}</strong>
+                        </Link>
+                        <div className="ui-muted">
+                          {describeWeekdays(digest.weekdays)} at {digest.sendTime} ({digest.timezone.replace(/_/g, " ")})
+                        </div>
+                      </Grow>
+                      <DigestSwitch id={digest.id} name={digest.name} enabled={digest.enabled} onlyHome={expected.filter((item) => item.digestIds.length === 1 && item.digestIds[0] === digest.id).length} />
+                    </Row>
+                    <div className="ui-muted">
+                      {digest.ruleScope === "all" ? "All rules" : `${digest.ruleIds.length} chosen ${digest.ruleIds.length === 1 ? "rule" : "rules"}`} · {saved === 0 ? "no emails saved yet" : `${saved} saved ${saved === 1 ? "email" : "emails"}`}
+                      <br />
+                      {run ? <>Next: <DateTime value={run.runAt} /></> : digest.enabled ? "Not scheduled. Save it again to schedule the next one." : "Off, so nothing is scheduled"}
+                    </div>
+                    <Row>
+                      <LinkButton size="sm" href={`/digest/${digest.id}`}>Open</LinkButton>
+                      <LinkButton size="sm" icon="edit" href={`/digest/${digest.id}/edit`}>Edit</LinkButton>
+                    </Row>
+                  </Stack>
+                </Card>
+              );
+            })}
+          </Grid>
+        )}
 
-        <Section title="Preview" description="What the next digest would contain if it were sent right now, with the sections you have saved.">
-          <Card>
-            <Stack gap={4}>
-              <div>
-                <div className="ui-muted">Subject</div>
-                <strong style={{ overflowWrap: "anywhere" }}>{digest.subject}</strong>
-                <div className="ui-muted">
-                  Covers <DateTime value={period.start} /> to <DateTime value={period.end} />. {digest.totals.processed} email{digest.totals.processed === 1 ? "" : "s"} looked at
-                  {digest.totals.noMatch > 0 ? `, ${digest.totals.noMatch} matched no rule` : ""}.
-                </div>
-              </div>
-              {digest.empty && (
-                <Alert tone="info" title="Nothing to report so far">
-                  {settings.sendWhenEmpty ? "The digest would still be sent, because you asked for it even when empty." : "If it stays this way, no email is sent and the day is noted as skipped."}
-                </Alert>
-              )}
-              <DigestSections sections={digest.sections} />
-              <Collapsible title="Show the email as plain text">
-                <CodeBlock>{digest.text}</CodeBlock>
-              </Collapsible>
+        {homeless.length > 0 && (
+          <Section title="Saved, but no digest will list them">
+            <Stack gap={3}>
+              <Alert tone="warn" title={`${homeless.length} ${homeless.length === 1 ? "email has" : "emails have"} no digest to go to`}>
+                A rule saved {homeless.length === 1 ? "it" : "them"} with “Add to digest”, but no digest that is on takes that rule’s emails. Turn a digest on, add the rule to one, or take the emails out here.
+              </Alert>
+              <Card><ItemsByRule items={homeless} canTakeOut /></Card>
             </Stack>
+          </Section>
+        )}
+        <Section title="Saved for the next digest" description="Emails your rules sent to a digest instead of the inbox. You can take one out until its digest is sent.">
+          <Card>
+            {expected.length === 0 ? (
+              <EmptyState compact icon="inbox" title="Nothing saved right now" description="Give a rule the action “Add to digest” to collect emails here." action={<LinkButton size="sm" href="/rules">See your rules</LinkButton>} />
+            ) : (
+              <ItemsByRule items={expected} canTakeOut />
+            )}
           </Card>
         </Section>
-
-        <Section title="History" description="Every digest built, newest first: daily ones and tests.">
-          {history.length === 0 ? (
-            <Card>
-              <EmptyState compact icon="mail" title="No digests yet" description="Turn the digest on, or send one now to see what it looks like." />
-            </Card>
-          ) : (
-            <Stack gap={3}>
-              {history.map((item) => (
-                <Card key={item.id}>
-                  <Row align="start" gap={3}>
-                    <Grow style={{ flexBasis: 260 }}>
-                      <strong>{item.subject ?? `Digest for ${formatDay(item.day)}`}</strong>
-                      <div className="ui-muted">
-                        {item.kind === "test" ? "Test" : `Daily, for ${formatDay(item.day)}`} · to {item.recipient} · <DateTime value={item.sent_at ?? item.created_at} />
-                      </div>
-                      {item.note && <div className="ui-muted">{item.note}</div>}
-                    </Grow>
-                    <Row gap={2}>
-                      {item.kind === "test" && <Badge>Test</Badge>}
-                      <DigestStatus status={item.status} />
-                    </Row>
-                  </Row>
-                  {item.content && (
-                    <div style={{ marginTop: "var(--s-3)" }}>
-                      <Collapsible title="Show what it said">
-                        <Stack gap={4}>
-                          <DigestSections sections={item.content.sections} />
-                          {item.body && <CodeBlock>{item.body}</CodeBlock>}
-                        </Stack>
-                      </Collapsible>
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </Stack>
-          )}
+        <Section title="History" description="The latest digests built, newest first, with tests.">
+          {runs.length === 0 ? <Card><EmptyState compact icon="mail" title="None sent yet" description="Turn a digest on, or open one and send a test." /></Card> : <RunList runs={runs} showName />}
         </Section>
       </Stack>
     </>

@@ -43,7 +43,7 @@ export async function approveAction(db: Db, actionId: string, editedParams?: Rec
   return db.tx(async (tx) => {
     const rows = await tx.query(
       `update actions_log set status = case when delay_minutes > 0 then 'scheduled' else 'pending' end, params = params || $2::jsonb,
-         run_at = case when delay_minutes > 0 then now() + make_interval(mins => delay_minutes) end,
+         run_at = case when delay_minutes > 0 then date_trunc('milliseconds', now()) + make_interval(mins => delay_minutes) end,
          asked = true, ask_reason = coalesce(ask_reason, policy_reason), policy_reason = '${APPROVED_REASON}'
        where id = $1 and status = 'awaiting_approval' returning id, run_at, decision_id`,
       [actionId, JSON.stringify(editedParams ?? {})],

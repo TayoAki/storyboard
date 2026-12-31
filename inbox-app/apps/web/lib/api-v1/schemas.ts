@@ -15,6 +15,8 @@ export const bulkSchema = z.strictObject({
   items: z.array(z.strictObject({ id: z.string().min(1).max(100), decision: z.enum(["approve", "reject"]), edited: editedSchema.optional() })).min(1).max(BULK_MAX),
 });
 
+export const rescheduleSchema = z.strictObject({ runAt: z.iso.datetime({ offset: true, error: "Use a time like 2026-03-10T09:00:00Z." }) });
+
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a day like 2026-03-10.").refine((value) => !Number.isNaN(Date.parse(value)), "That day does not exist.");
 const values = (options: { value: string }[]) => options.map((option) => option.value) as [string, ...string[]];
 

@@ -1,4 +1,4 @@
-import type { AccountSettings, ActivityRow, ApiKey, DecisionDetail, MailAccount, ReviewPageItem, Sender } from "@app/db";
+import type { AccountSettings, ActivityRow, ApiKey, DecisionDetail, MailAccount, ReviewPageItem, ScheduledAction, Sender } from "@app/db";
 import type { Rule } from "@app/core";
 
 /**
@@ -27,27 +27,33 @@ export const toApiAccount = (account: MailAccount, settings: AccountSettings, ke
   key: { id: key.id, name: key.name, prefix: key.prefix, scopes: key.scopes, expiresAt: iso(key.expiresAt), rateLimitPerMinute: key.rateLimit },
 });
 
+type Match = ActivityRow["matches"][number];
+/** Every rule that matched, in rule order. The decision's own ruleId and ruleName are the first. */
+const toApiMatch = (match: Match) => ({ ruleId: match.rule_id, ruleName: match.rule_name, source: match.source, reason: match.reason, confidence: match.confidence });
+
 type RowAction = ActivityRow["actions"][number];
 const toListAction = (action: RowAction) => ({
   id: action.id, position: action.position, type: action.type, tier: action.tier, params: action.params ?? {}, status: action.status,
   policyReason: action.policy_reason, error: action.error, undoable: action.undoable,
+  ruleId: action.rule_id, ruleName: action.rule_name, runAt: action.run_at,
 });
 
 export const toApiDecision = (row: ActivityRow) => ({
   id: row.id, messageId: row.message_id, fromEmail: row.from_email, subject: row.subject, ruleId: row.rule_id, ruleName: row.rule_name,
   source: row.source, reason: row.reason, confidence: row.confidence, status: row.status, createdAt: row.created_at,
-  actions: row.actions.map(toListAction),
+  matches: row.matches.map(toApiMatch), actions: row.actions.map(toListAction),
 });
 
-export const toApiDecisionDetail = ({ decision: d, received_at, actions, events }: DecisionDetail) => ({
+export const toApiDecisionDetail = ({ decision: d, matches, received_at, actions, events }: DecisionDetail) => ({
   id: d.id, messageId: d.message_id, threadId: d.thread_id, fromEmail: d.from_email, subject: d.subject, ruleId: d.rule_id, ruleName: d.rule_name,
   ruleExists: d.rule_exists, source: d.source, reason: d.reason, confidence: d.confidence, model: d.model, tokensIn: d.tokens_in, tokensOut: d.tokens_out,
   status: d.status, createdAt: d.created_at, receivedAt: received_at,
+  matches: matches.map(toApiMatch),
   actions: actions.map((a) => ({
     id: a.id, position: a.position, type: a.type, tier: a.tier, params: a.params ?? {}, status: a.status, policyReason: a.policy_reason,
     asked: a.asked, askReason: a.ask_reason, error: a.error,
     undoable: a.status === "applied" && a.has_inverse && a.undone_at == null,
-    appliedAt: a.applied_at, undoneAt: a.undone_at,
+    ruleId: a.rule_id, ruleName: a.rule_name, runAt: a.run_at, appliedAt: a.applied_at, undoneAt: a.undone_at,
   })),
   // What people (and keys) did to the actions. `apiKeyId` is set when it was done through this API.
   events: events.map((e) => ({
@@ -61,6 +67,11 @@ export const toApiReviewItem = (item: ReviewPageItem) => ({
   id: item.id, decisionId: item.decision_id, position: item.position, type: item.type, tier: item.tier, params: item.params ?? {},
   askReason: item.policy_reason, subject: item.subject, fromEmail: item.from_email, ruleId: item.rule_id, ruleName: item.rule_name,
   source: item.source, confidence: item.confidence, reason: item.reason, createdAt: item.created_at,
+});
+
+export const toApiScheduled = (item: ScheduledAction) => ({
+  id: item.id, decisionId: item.decisionId, type: item.type, tier: item.tier, params: item.params, runAt: item.runAt, delayMinutes: item.delayMinutes, cancelIf: item.cancelIf,
+  ruleId: item.ruleId, ruleName: item.ruleName, fromEmail: item.fromEmail, subject: item.subject, receivedAt: item.receivedAt,
 });
 
 export const toApiSender = (sender: Sender) => ({

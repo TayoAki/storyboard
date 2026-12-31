@@ -21,6 +21,8 @@ import * as keyRequests from "@/app/api/developers/keys/[id]/requests/route";
 import * as rotateKey from "@/app/api/developers/keys/[id]/rotate/route";
 import * as key from "@/app/api/developers/keys/[id]/route";
 import * as keys from "@/app/api/developers/keys/route";
+import * as sendDigest from "@/app/api/digest/[id]/send-now/route";
+import * as digest from "@/app/api/digest/[id]/route";
 import * as resolveFailure from "@/app/api/failures/actions/[id]/resolve/route";
 import * as retryFailure from "@/app/api/failures/actions/[id]/retry/route";
 import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
@@ -114,6 +116,7 @@ async function fixtures() {
     scheduled: await send("queued", draftId),
     toCancel: await send("queued", "draft_other"), // rescheduling replaces a send, so cancelling gets its own
     unresolved: await send("unknown", "draft_third"),
+    digest: await put("digest_definitions", { ...mine, name: "Private digest" }),
     savedReply: (await createSavedReply(db, ACCOUNT, { title: "Private reply", body: "Private words" })).id,
     archivedReply: await put("saved_replies", { ...mine, title: "Private old reply", archived_at: new Date() }),
     fact: (await createFact(db, ACCOUNT, { title: "Private fact", body: "Private price" })).id,
@@ -128,6 +131,7 @@ async function fixtures() {
 type Ids = Awaited<ReturnType<typeof fixtures>>;
 type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; body?: unknown };
 const EDIT = { ...VALID_RULE, name: "Taken over" };
+const DIGEST = { name: "Taken over", enabled: true, sendTime: "09:00", weekdays: [1], timezone: "UTC", sections: ["items"], sendWhenEmpty: false, ruleScope: "all", ruleIds: [] };
 // Reads and refusable changes first, deletions last, so the owner's turn still finds each thing.
 const ATTEMPTS: Attempt[] = [
   { name: "rule", module: rule, method: "GET", id: "ruleId" },
@@ -162,6 +166,10 @@ const ATTEMPTS: Attempt[] = [
   { name: "cancel a send", module: cancelSend, method: "POST", id: "toCancel" },
   { name: "settle a composed send", module: resolveSend, method: "POST", id: "unresolved", body: { outcome: "sent" } },
   { name: "draft save progress", module: draftSave, method: "GET", id: "save", param: "batchId" },
+  { name: "digest settings", module: digest, method: "PUT", id: "digest", body: DIGEST },
+  { name: "digest switch", module: digest, method: "PATCH", id: "digest", body: { enabled: true } },
+  { name: "send a digest now", module: sendDigest, method: "POST", id: "digest" },
+  { name: "delete the digest", module: digest, method: "DELETE", id: "digest" },
   { name: "saved reply", module: savedReply, method: "GET", id: "savedReply" },
   { name: "saved reply edit", module: savedReply, method: "PUT", id: "savedReply", body: { title: "Taken over", body: "x" } },
   { name: "saved reply copy", module: copyReply, method: "POST", id: "savedReply" },
