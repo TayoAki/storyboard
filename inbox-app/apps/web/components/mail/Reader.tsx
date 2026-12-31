@@ -15,6 +15,7 @@ type Props = {
   onClose: () => void;
   onAction: (action: MailAction) => void;
   onLabel: () => void;
+  onSnooze: () => void;
   onNavigate: (href: string) => void;
   /** The address of this screen, for coming back from the writing screen. */
   returnTo: string;
@@ -26,7 +27,7 @@ type Props = {
 export const replyTarget = (messages: MailMessage[]) => [...messages].reverse().find((message) => !message.isOutbound) ?? messages[messages.length - 1] ?? null;
 
 /** The reading pane: one conversation, every message in order, with its actions and what the app did. */
-export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onNavigate, returnTo, alone }: Props) {
+export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onSnooze, onNavigate, returnTo, alone }: Props) {
   if (!threadId) {
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100%", padding: "var(--s-5)" }}>
@@ -79,9 +80,11 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
           {state.hasReceived && (state.inInbox
             ? <Button size="sm" icon="archive" onClick={() => onAction({ op: "archive" })}>Archive</Button>
             : <Button size="sm" icon="inbox" onClick={() => onAction({ op: "unarchive" })}>Move to inbox</Button>)}
+          {state.hasReceived && state.inInbox && <Button size="sm" icon="clock" onClick={onSnooze}>Snooze</Button>}
           {state.hasReceived && <Button size="sm" icon="mail" onClick={() => onAction({ op: "mark_unread" })}>Mark unread</Button>}
           <Button size="sm" icon="star" aria-pressed={state.starred} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })}>{state.starred ? "Remove star" : "Star"}</Button>
           <Button size="sm" icon="tag" onClick={onLabel}>Labels</Button>
+          <Button size="sm" icon="download" onClick={() => onNavigate(`${threadHref(threadId)}/print`)}>Print</Button>
         </Row>
       </header>
 

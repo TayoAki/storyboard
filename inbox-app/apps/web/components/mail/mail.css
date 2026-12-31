@@ -19,3 +19,20 @@
 @container (max-width: 430px) {
   .mail-row-labels { display: none; }
 }
+
+/* Inbox tabs: one line that scrolls sideways when there are many. */
+.mail-tabs { display: flex; gap: var(--s-1); overflow-x: auto; margin-bottom: var(--s-3); border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.mail-tabs a { flex: none; padding: var(--s-2) var(--s-3); color: var(--muted); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
+.mail-tabs a:hover { color: var(--ink); }
+.mail-tabs a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.mail-tabs .mail-tabs-edit { margin-left: auto; font-size: var(--text-sm); align-self: center; }
+
+/* A conversation on paper: the email only, without the app around it. */
+.mail-print article { break-inside: auto; border-top: 1px solid var(--line); padding: var(--s-4) 0; }
+.mail-print header { break-after: avoid; }
+@media print {
+  .ui-sidebar, .ui-topbar, .ui-skip, .mail-no-print, .ui-toasts { display: none !important; }
+  .ui-shell, .ui-main { margin: 0 !important; padding: 0 !important; max-width: none !important; background: #fff !important; }
+  .mail-print { color: #000 !important; background: #fff !important; }
+  .mail-print * { color: #000 !important; }
+}

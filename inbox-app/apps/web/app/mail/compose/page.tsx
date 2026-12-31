@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { getComposeSettings, getDb, listOutbox, mailReaderFor } from "@app/db";
+import { getComposeSettings, getDb, listIdentities, listOutbox, listSignatures, mailReaderFor } from "@app/db";
 import type { MailReader } from "@app/mail";
 import type { ReactNode } from "react";
 import { Composer } from "@/components/compose/Composer";
 import { forwardPrefill, parseToParam, replyPrefill, safeReturnTo, type ComposeMode } from "@/components/compose/prefill";
 import { conversationDomains } from "@/components/compose/server";
+import { withSignature } from "@/components/compose/signature";
 import { OUTBOX_URL, type ComposerInitial } from "@/components/compose/types";
 import { Alert, DateTime, ErrorState, LinkButton, PageHeader, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -48,8 +49,14 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   } catch {
     return problem("The mailbox is not connected", "This account's mailbox cannot be read right now, so an email cannot be written here.");
   }
-  const { undoSeconds } = await getComposeSettings(db, account.id);
-  const base = { composerId: randomUUID(), mode, returnTo, undoSeconds, provider: account.provider };
+  const [{ undoSeconds }, identities, signatures] = await Promise.all([getComposeSettings(db, account.id), listIdentities(db, account.id), listSignatures(db, account.id)]);
+  const writeAs = identities.find((entry) => entry.isDefault) ?? null;
+  /** The text to start with, under the signature the user chose for this kind of email. */
+  const signed = (body: string) => withSignature(body, (signatures.find((entry) => entry.id === writeAs?.signatureId) ?? signatures.find((entry) => (mode === "new" ? entry.forNew : entry.forReplies)))?.body ?? null);
+  const base = { composerId: randomUUID(), mode, returnTo, undoSeconds, provider: account.provider, identityId: writeAs?.id ?? null,
+    identities: identities.map((entry) => ({ id: entry.id, label: entry.name ? `${entry.name} <${entry.email}>` : entry.email, signatureId: entry.signatureId })),
+    signatures: signatures.map(({ id, name, body }) => ({ id, name, body })),
+  };
   let initial: ComposerInitial;
   let description: string;
   let warning: ReactNode = null;
@@ -74,23 +81,25 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       );
     }
     const domains = await conversationDomains(reader, draft.threadId, account.email);
-    initial = { ...base, draftId, to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, threaded: domains !== undefined, threadDomains: domains };
+    const from = draft.from && identities.find((entry) => entry.email === draft.from!.email && entry.name === (draft.from!.name ?? ""));
+    initial = { ...base, identityId: from?.id ?? null, draftId, to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, threaded: domains !== undefined, threadDomains: domains };
     description = domains ? "A reply you started. It saves as you type." : "An email you started. It saves as you type.";
   } else if (source?.id) {
     const message = await reader.getMessage(source.id).catch(() => null);
     if (!message) return problem("That email was not found", "It may have been deleted, or it belongs to another mailbox.");
     if (source.mode === "forward") {
-      initial = { ...base, draftId: null, ...forwardPrefill(message), threaded: false };
+      const prefill = forwardPrefill(message);
+      initial = { ...base, draftId: null, ...prefill, body: signed(prefill.body), threaded: false, ...(message.attachments?.length ? { bring: { messageId: message.id, files: message.attachments.map(({ id, name, size }) => ({ id, name, size })) } } : {}) };
       description = `Forwarding “${message.subject || "(no subject)"}” from ${message.from.name ?? message.from.email}.`;
     } else {
       const prefill = replyPrefill(message, account.email, source.mode === "replyAll");
       const domains = await conversationDomains(reader, message.threadId, account.email);
-      initial = { ...base, draftId: null, ...prefill, threaded: true, threadDomains: domains ?? [] };
+      initial = { ...base, draftId: null, ...prefill, body: signed(prefill.body), threaded: true, threadDomains: domains ?? [] };
       description = `${message.isOutbound ? "Following up on your email" : `Answering ${message.from.name ?? message.from.email}`}: “${message.subject || "(no subject)"}”.`;
       if (prefill.to.length === 0) warning = <Alert tone="warn" title="Nobody to reply to">The original has no usable sender address. Add a recipient yourself.</Alert>;
     }
   } else {
-    initial = { ...base, draftId: null, to: parseToParam(params.to), cc: [], subject: "", body: "", threaded: false };
+    initial = { ...base, draftId: null, to: parseToParam(params.to), cc: [], subject: "", body: signatures.length > 0 ? signed("") : "", threaded: false };
     description = "It is saved to Drafts as you type, once it has a recipient.";
   }
 

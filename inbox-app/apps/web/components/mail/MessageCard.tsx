@@ -3,12 +3,18 @@
 import { useState } from "react";
 import { Avatar, Badge, DateTime, DropdownMenu, IconButton, Row } from "@/components/ui";
 import { AttachmentList } from "./AttachmentList";
+import { FormattedBody } from "./FormattedBody";
+import { useMailPrefs } from "./MailPrefs";
 import { MessageBody } from "./MessageBody";
-import { COMPOSE, type MailMessage } from "./types";
+import { COMPOSE, messageHref, type MailMessage } from "./types";
+import { useBlockSender } from "./useBlockSender";
 
 /** One message of a conversation. Older, read messages start folded to a single line. */
 export function MessageCard({ message, startOpen, returnTo, onNavigate }: { message: MailMessage; startOpen: boolean; returnTo: string; onNavigate: (href: string) => void }) {
   const [open, setOpen] = useState(startOpen);
+  const prefs = useMailPrefs();
+  const [formatted, setFormatted] = useState(prefs.bodyFormat === "formatted");
+  const block = useBlockSender();
   const sender = message.isOutbound ? "You" : (message.from.name ?? message.from.email);
   const preview = message.snippet ?? message.bodyText.replace(/\s+/g, " ").slice(0, 140);
   return (
@@ -45,6 +51,11 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
             { label: "Reply", icon: "reply", onSelect: () => onNavigate(COMPOSE.reply(message.id, returnTo)) },
             { label: "Reply all", icon: "users", onSelect: () => onNavigate(COMPOSE.replyAll(message.id, returnTo)) },
             { label: "Forward", icon: "arrow-right", onSelect: () => onNavigate(COMPOSE.forward(message.id, returnTo)) },
+            { type: "separator" },
+            { label: formatted ? "Show as plain text" : "Show formatted", icon: "eye", onSelect: () => { setOpen(true); setFormatted(!formatted); } },
+            { label: `Translate to ${prefs.translateTo}`, icon: "copy", onSelect: () => onNavigate(`${messageHref(message.id)}/translate`) },
+            { label: "Open this message", icon: "external", onSelect: () => onNavigate(messageHref(message.id)) },
+            ...(message.isOutbound ? [] : [{ type: "separator" } as const, { label: "Block this sender", icon: "shield", danger: true, onSelect: () => void block(message.from.email) } as const]),
           ]}
         />
       </div>
@@ -58,7 +69,7 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
               )}
             </Row>
           )}
-          <MessageBody body={message.bodyText} />
+          {formatted ? <FormattedBody messageId={message.id} onPlain={() => setFormatted(false)} /> : <div style={{ zoom: prefs.textSize / 100 }}><MessageBody body={message.bodyText} /></div>}
           <AttachmentList messageId={message.id} files={message.attachments} />
         </div>
       )}

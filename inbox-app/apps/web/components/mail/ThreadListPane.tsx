@@ -22,6 +22,7 @@ type Props = {
   /** A change for the selected conversations. */
   onBulk: (action: MailAction) => void;
   onLabel: () => void;
+  onSnooze: () => void;
   onClearFilters: () => void;
   progress: Progress;
   /** Wraps the scrolling list, so the screen can tell whether it is scrolled. */
@@ -31,7 +32,7 @@ type Props = {
 };
 
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
-export function ThreadListPane({ list, filters, density, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onBulk, onLabel, onClearFilters, progress, boxRef, emptyAction }: Props) {
+export function ThreadListPane({ list, filters, density, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
   const { rows } = list;
   const picked = selectedRows.length;
   const allPicked = rows.length > 0 && picked >= rows.length;
@@ -71,6 +72,7 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
             {filters.view === "archived"
               ? <Tooltip content="Move to inbox" decorative><IconButton size="sm" icon="inbox" label="Move to inbox" onClick={() => onBulk({ op: "unarchive" })} /></Tooltip>
               : <Tooltip content="Archive" decorative><IconButton size="sm" icon="archive" label="Archive" onClick={() => onBulk({ op: "archive" })} /></Tooltip>}
+            <Tooltip content="Snooze" decorative><IconButton size="sm" icon="clock" label="Snooze" onClick={onSnooze} /></Tooltip>
             <Tooltip content="Mark read" decorative><IconButton size="sm" icon="eye" label="Mark read" onClick={() => onBulk({ op: "mark_read" })} /></Tooltip>
             <Tooltip content="Mark unread" decorative><IconButton size="sm" icon="mail" label="Mark unread" onClick={() => onBulk({ op: "mark_unread" })} /></Tooltip>
             <Tooltip content={anyUnstarred ? "Star" : "Remove star"} decorative><IconButton size="sm" icon="star" label={anyUnstarred ? "Star" : "Remove star"} onClick={() => onBulk({ op: anyUnstarred ? "star" : "unstar" })} /></Tooltip>

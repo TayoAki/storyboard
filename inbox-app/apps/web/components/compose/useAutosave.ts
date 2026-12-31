@@ -31,7 +31,7 @@ type Options = {
 const POLL_MS = 350;
 const POLL_LIMIT_MS = 30_000;
 const BUSY_RETRIES = 40;
-const key = (content: Content) => JSON.stringify([content.to, content.cc, content.subject, content.body]);
+const key = (content: Content) => JSON.stringify([content.to, content.cc, content.subject, content.body, content.identityId]);
 
 /**
  * Autosaves the composer's text as a draft.
