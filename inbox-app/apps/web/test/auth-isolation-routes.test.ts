@@ -17,6 +17,12 @@ import * as savedReplyUsed from "@/app/api/drafting/snippets/[id]/used/route";
 import * as snippets from "@/app/api/drafting/snippets/route";
 import * as styleRun from "@/app/api/drafting/style/[id]/route";
 import * as undoDecision from "@/app/api/decisions/[id]/undo-all/route";
+import * as cleanupPreset from "@/app/api/cleanup/presets/[id]/route";
+import * as cleanupRunItems from "@/app/api/cleanup/runs/[id]/items/route";
+import * as cleanupRun from "@/app/api/cleanup/runs/[id]/route";
+import * as cancelCleanupScan from "@/app/api/cleanup/scans/[id]/cancel/route";
+import * as cleanupMatches from "@/app/api/cleanup/scans/[id]/matches/route";
+import * as cleanupScan from "@/app/api/cleanup/scans/[id]/route";
 import * as keyRequests from "@/app/api/developers/keys/[id]/requests/route";
 import * as rotateKey from "@/app/api/developers/keys/[id]/rotate/route";
 import * as key from "@/app/api/developers/keys/[id]/route";
@@ -118,6 +124,10 @@ async function fixtures() {
     await put("compose_sends", { ...mine, send_id: id, draft_id: draft, subject: "Private send" });
     return id;
   };
+  const cleanupCriteria = JSON.stringify({ scope: "inbox", mode: "all", conditions: [{ kind: "from", value: "secret@supplier.test" }], excludeStarred: true, excludeReplied: true, safetyDays: 7 });
+  const cleanup = { ...mine, criteria: cleanupCriteria, action: JSON.stringify({ kind: "archive" }) };
+  const cleanupRunId = await put("cleanup_runs", { ...cleanup, status: "running", total: 1 });
+  await put("cleanup_run_items", { run_id: cleanupRunId, position: 0, thread_id: "t_c", sender: "secret@supplier.test", subject: "Private cleanup" });
   return {
     ruleId, waiting: waiting.actionId, applied: applied.actionId, appliedDecision: applied.decisionId, failed: failed.actionId, unknown: unknown.actionId, job: String(job.id), run, chat, senderId, conversation, draftId,
     ruleDraft: await put("rule_drafts", { ...mine, request: "Private request", status: "ready" }),
@@ -130,6 +140,9 @@ async function fixtures() {
     scheduled: await send("queued", draftId),
     toCancel: await send("queued", "draft_other"), // rescheduling replaces a send, so cancelling gets its own
     unresolved: await send("unknown", "draft_third"),
+    cleanupRun: cleanupRunId,
+    cleanupScan: await put("cleanup_scans", { ...cleanup, status: "scanning", scan_cap: 10 }),
+    cleanupPreset: await put("cleanup_presets", { ...cleanup, name: "Private cleanup" }),
     channel: slack,
     telegram: await channelOf("telegram", "Private Telegram"),
     spareChannel: await channelOf("slack", "Private spare Slack"),
@@ -215,6 +228,14 @@ const ATTEMPTS: Attempt[] = [
   { name: "mail conversation", module: mailThread, method: "GET", id: "mailThread" },
   { name: "mail change", module: mailBatch, method: "GET", id: "batch" },
   { name: "undo a mail change", module: batchUndo, method: "POST", id: "batch" },
+  { name: "cleanup preview", module: cleanupScan, method: "GET", id: "cleanupScan" },
+  { name: "cleanup preview list", module: cleanupMatches, method: "GET", id: "cleanupScan" },
+  { name: "stop a cleanup preview", module: cancelCleanupScan, method: "POST", id: "cleanupScan" },
+  { name: "cleanup run", module: cleanupRun, method: "GET", id: "cleanupRun" },
+  { name: "cleanup run list", module: cleanupRunItems, method: "GET", id: "cleanupRun" },
+  { name: "pause a cleanup", module: cleanupRun, method: "POST", id: "cleanupRun", body: { do: "pause" } },
+  { name: "saved cleanup", module: cleanupPreset, method: "PATCH", id: "cleanupPreset", body: { name: "Taken over", schedule: "weekly" } },
+  { name: "delete a saved cleanup", module: cleanupPreset, method: "DELETE", id: "cleanupPreset" },
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
   { name: "category", module: category, method: "GET", id: "category" },
   { name: "category edit", module: category, method: "PATCH", id: "category", body: { name: "Taken over" } },

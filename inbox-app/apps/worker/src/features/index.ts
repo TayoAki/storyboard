@@ -6,6 +6,7 @@ import "./senders";
 import "./digest";
 import "./assistant";
 import "./mailbox";
+import "./cleanup";
 import "./notify";
 import "./notify-telegram";
 import "./status-labels";
