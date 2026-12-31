@@ -59,6 +59,8 @@ export * from "./learning";
 export * from "./learning-items";
 export * from "./draft-files";
 export * from "./file-library";
+export * from "./actor";
+export * from "./team";
 export * from "./report-facts";
 export * from "./report-scan";
 export * from "./report-range";

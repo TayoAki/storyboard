@@ -27,6 +27,7 @@ export * from "./fill";
 export * from "./filler";
 export * from "./template-words";
 export * from "./attachments";
+export * from "./access";
 export * from "./report-waits";
 export * from "./report-stats";
 export * from "./report-time";

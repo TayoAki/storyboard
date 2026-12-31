@@ -1,5 +1,6 @@
 import { getDb, type Queryable } from "@app/db";
 import { countSuggestedItems } from "@app/db";
+import { countMyMentions } from "./team";
 
 /**
  * The numbers shown beside screens in the sidebar, the phone menu and the
@@ -30,6 +31,7 @@ export const COUNTERS = {
   scheduled: { label: "actions waiting to run", tone: "info", count: sql(`select count(*)::int as n ${OWNED_ACTION} and a.status = 'scheduled'`) },
   categorySuggestions: { label: "category suggestions", tone: "info", count: sql("select count(*)::int as n from sender_category_suggestions where mail_account_id = $1 and status = 'open'") },
   learning: { label: "learning suggestions", tone: "info", count: countSuggestedItems },
+  mentions: { label: "comments that mention you", tone: "info", count: countMyMentions },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;
