@@ -111,7 +111,7 @@ describe("lib/nav.ts", () => {
     expect(hrefs(false, true)).not.toContain("/kit");
     expect(hrefs(false, true)).toContain("/sandbox");
     expect(hrefs(true, false)).not.toContain("/sandbox");
-    expect(hrefs(false, false)).toHaveLength(NAV.length - 2);
+    expect(hrefs(false, false)).toHaveLength(NAV.filter((item) => !item.only).length);
   });
 });
 

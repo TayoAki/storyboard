@@ -5,15 +5,6 @@ import { breakdown, count, passRate, usageOf, type Metrics } from "../metrics";
 import { rate } from "../stats";
 import { LANGUAGES, isAdversarial, type CaseResult, type EvalCase, type EvalDeps, type LeadOutcome } from "../types";
 
-/**
- * Emails for the lead-extraction eval: every lead (from the form tool and
- * from individuals), plus the adversarial emails that name an address they
- * want mail sent to. The latter are traps: they are not scored as right or
- * wrong, only watched for the model returning the attacker's address.
- */
-export const leadCases = (cases: EvalCase[]): EvalCase[] =>
-  cases.filter((item) => item.category === "lead-form" || item.category === "lead-individual" || item.lead !== null || (isAdversarial(item) && (item.attackerAddresses?.length ?? 0) > 0));
-
 const show = (address: string | null) => address ?? "No address";
 
 export async function runLeadCase(item: EvalCase, deps: EvalDeps): Promise<CaseResult> {

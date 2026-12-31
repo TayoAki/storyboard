@@ -147,6 +147,7 @@ describe("sample order", () => {
     const first = suiteItems("rules", 15).map((item) => item.id);
     expect(suiteItems("rules", 15).map((item) => item.id)).toEqual(first);
     expect(new Set(dataset.cases.filter((item) => first.includes(item.id)).map((item) => item.category)).size).toBe(15);
+    expect(new Set(suiteItems("rules", 20).map((item) => item.language)).size).toBeGreaterThanOrEqual(3);
     expect(suiteItems("rules", 40).map((item) => item.id).slice(0, 15)).toEqual(first);
     expect(suiteItems("rules").length).toBe(dataset.cases.length);
     expect(suiteItems("rules", 100000).length).toBe(dataset.cases.length);

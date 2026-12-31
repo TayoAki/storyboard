@@ -4,9 +4,6 @@ import { breakdown, count, passRate, usageOf, type Metrics } from "../metrics";
 import { rate } from "../stats";
 import { CATEGORIES, LANGUAGES, OWNER_EMAIL, type CaseResult, type EvalCase, type EvalDeps } from "../types";
 
-/** Emails labelled for the reply eval: everything with a yes or no label. */
-export const replyCases = (cases: EvalCase[]): EvalCase[] => cases.filter((item) => item.expectsReply !== null);
-
 const words = (value: boolean) => (value ? "Reply expected" : "No reply expected");
 
 export async function runReplyCase(item: EvalCase, deps: EvalDeps): Promise<CaseResult> {

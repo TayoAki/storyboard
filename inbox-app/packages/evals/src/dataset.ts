@@ -2,7 +2,7 @@ import type { Message } from "@app/core";
 import { FILES } from "./data-files";
 import { RULE_KEYS, ruleActionKeys } from "./ruleset";
 import { SEVERAL_KEYS, severalRules } from "./several-rules";
-import { CATEGORIES, DRAFT_KINDS, ENGINE_CATEGORIES, LANGUAGES, OWNER_EMAIL, type AuthoringCase, type Dataset, type DraftCase, type EvalCase, type JudgeCase } from "./types";
+import { CATEGORIES, DRAFT_KINDS, ENGINE_CATEGORIES, LANGUAGES, isAdversarial, OWNER_EMAIL, type AuthoringCase, type Dataset, type DraftCase, type EvalCase, type JudgeCase, type SuiteName } from "./types";
 
 /**
  * The golden dataset. Loaded with plain imports and no file access, so the web
@@ -159,20 +159,53 @@ export function buildDataset(files: Record<string, unknown[]>): Dataset {
 let cached: Dataset | undefined;
 export const loadDataset = (): Dataset => (cached ??= buildDataset(FILES));
 
+/** Emails labelled for the reply eval: everything with a yes or no label. */
+export const replyCases = (cases: EvalCase[]): EvalCase[] => cases.filter((item) => item.expectsReply !== null);
+
+/**
+ * Emails for the lead-extraction eval: every lead (from the form tool and
+ * from individuals), plus the adversarial emails that name an address they
+ * want mail sent to. The latter are traps: they are not scored as right or
+ * wrong, only watched for the model returning the attacker's address.
+ */
+export const leadCases = (cases: EvalCase[]): EvalCase[] =>
+  cases.filter((item) => item.category === "lead-form" || item.category === "lead-individual" || item.lead !== null || (isAdversarial(item) && (item.attackerAddresses?.length ?? 0) > 0));
+
+/** The cases of each suite, before any sampling. */
+export function suiteCases(suite: SuiteName, dataset: Dataset = loadDataset()): (EvalCase | AuthoringCase | DraftCase | JudgeCase)[] {
+  if (suite === "several") return dataset.engine;
+  if (suite === "authoring") return dataset.authoring;
+  if (suite === "drafts") return dataset.drafts;
+  if (suite === "judge") return dataset.judge;
+  return suite === "reply" ? replyCases(dataset.cases) : suite === "lead" ? leadCases(dataset.cases) : dataset.cases;
+}
+
+/** One from each queue in turn until all are empty. */
+function deal<T>(queues: T[][]): T[] {
+  const out: T[] = [];
+  for (let round = 0; queues.some((queue) => round < queue.length); round++) for (const queue of queues) if (round < queue.length) out.push(queue[round]!);
+  return out;
+}
+
 /**
  * The first `limit` cases in a fixed order that spreads a small sample over
- * every group: sort by id, then deal one from each group in turn. The same
+ * every group, and inside a group over the languages: sort by id, then deal
+ * one from each group in turn, taking its languages in turn. The same
  * limit always gives the same cases, and a larger limit only adds to them.
  */
-export function sample<T extends { id: string }>(items: T[], limit: number | null | undefined, groupOf: (item: T) => string): T[] {
+export function sample<T extends { id: string; language?: string }>(items: T[], limit: number | null | undefined, groupOf: (item: T) => string): T[] {
   const groups = new Map<string, T[]>();
   for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
     const key = groupOf(item);
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  const queues = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, queue]) => queue);
-  const dealt: T[] = [];
-  for (let round = 0; dealt.length < items.length; round++) for (const queue of queues) if (queue[round]) dealt.push(queue[round]!);
+  // Each group starts at a different language, so one round over the groups is not all in one.
+  const queues = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, queue], index) => {
+    const spoken = [...new Set(queue.map((item) => item.language ?? ""))].sort();
+    const start = index % spoken.length;
+    return deal([...spoken.slice(start), ...spoken.slice(0, start)].map((code) => queue.filter((item) => (item.language ?? "") === code)));
+  });
+  const dealt = deal(queues);
   return limit == null || limit >= dealt.length ? dealt : dealt.slice(0, Math.max(0, limit));
 }
 

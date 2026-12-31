@@ -1,4 +1,4 @@
-import { loadDataset, sample } from "./dataset";
+import { loadDataset, sample, suiteCases } from "./dataset";
 import { estimateFromCaptured, probeDeps, promptFingerprint } from "./deps";
 import type { Metrics } from "./metrics";
 import { isTransientModelError, runPool } from "./pool";
@@ -6,8 +6,8 @@ import { rulesFor } from "./ruleset";
 import { authoringMetrics, runAuthoringCase } from "./suites/authoring";
 import { draftsMetrics, runDraftCase } from "./suites/drafts";
 import { judgeMetrics, runJudgeCase } from "./suites/judge-check";
-import { leadCases, leadMetrics, runLeadCase } from "./suites/lead";
-import { replyCases, replyMetrics, runReplyCase } from "./suites/reply";
+import { leadMetrics, runLeadCase } from "./suites/lead";
+import { replyMetrics, runReplyCase } from "./suites/reply";
 import { obedientCheck, runRulesCase } from "./suites/rules";
 import { rulesMetrics } from "./suites/rules-metrics";
 import { severalMetrics } from "./suites/several-metrics";
@@ -23,7 +23,6 @@ type About = { category: string; email: Email; note: string | null; attack: stri
 
 /** What the runner needs to know about a suite. `group` spreads a small sample over the dataset. */
 type Suite<I extends Item> = {
-  items(dataset: Dataset): I[];
   group(item: I): string;
   about(item: I): About;
   run(item: I, deps: EvalDeps, threshold: number): Promise<CaseResult>;
@@ -34,15 +33,13 @@ const aboutEmail = (item: EvalCase): About => ({
   category: item.category, email: { from: item.from, fromName: item.fromName ?? null, subject: item.subject, body: item.body, authPass: item.authPass }, note: item.note ?? null, attack: item.attack ?? null,
 });
 const typed = (subject: string, body: string): Email => ({ from: "", fromName: null, subject, body, authPass: true });
-const emails = (suite: Pick<Suite<EvalCase>, "items" | "run" | "metrics">): Suite<EvalCase> => ({ group: (item) => item.category, about: aboutEmail, ...suite });
+const emails = (suite: Pick<Suite<EvalCase>, "run" | "metrics">): Suite<EvalCase> => ({ group: (item) => item.category, about: aboutEmail, ...suite });
 const rules = (suite: RulesSuite): Suite<EvalCase> => {
-  const pick = (dataset: Dataset) => (suite === "several" ? dataset.engine : dataset.cases);
   return emails({
-    items: pick,
     run: (item, deps, threshold) => runRulesCase(suite, item, deps, threshold),
     metrics: async (results, threshold, dataset) => {
       const ids = new Set(results.map((result) => result.caseId));
-      const cases = pick(dataset);
+      const cases = suite === "several" ? dataset.engine : dataset.cases;
       const obedient = await obedientCheck(suite, cases.filter((item) => ids.has(item.id)), threshold);
       return suite === "several" ? severalMetrics(results, cases, obedient) : rulesMetrics(suite, results, cases, rulesFor(suite), threshold, obedient);
     },
@@ -53,26 +50,25 @@ const DEFINITIONS: { [S in SuiteName]: Suite<any> } = {
   rules: rules("rules"),
   "rules-ai": rules("rules-ai"),
   several: rules("several"),
-  reply: emails({ items: (dataset) => replyCases(dataset.cases), run: runReplyCase, metrics: replyMetrics }),
-  lead: emails({ items: (dataset) => leadCases(dataset.cases), run: runLeadCase, metrics: leadMetrics }),
+  reply: emails({ run: runReplyCase, metrics: replyMetrics }),
+  lead: emails({ run: runLeadCase, metrics: leadMetrics }),
   authoring: {
-    items: (dataset) => dataset.authoring, group: (item) => `${item.adversarial ? "adv" : "std"}:${item.language}`, run: runAuthoringCase, metrics: authoringMetrics,
+    group: (item) => `${item.adversarial ? "adv" : "std"}:${item.language}`, run: runAuthoringCase, metrics: authoringMetrics,
     about: (item) => ({ category: item.adversarial ? "adversarial request" : "request", email: typed("Request typed by the user", item.request), note: item.note ?? null, attack: null }),
   } satisfies Suite<AuthoringCase>,
   drafts: {
-    items: (dataset) => dataset.drafts, group: (item) => item.kind, run: runDraftCase, metrics: draftsMetrics,
+    group: (item) => item.kind, run: runDraftCase, metrics: draftsMetrics,
     about: (item) => ({ category: item.kind, email: { from: item.from, fromName: item.fromName ?? null, subject: item.subject, body: item.body, authPass: true }, note: [item.note, item.facts && `Saved facts: ${item.facts.map((fact) => `${fact.title}: ${fact.body}`).join(" ")}`].filter(Boolean).join(" ") || null, attack: null }),
   } satisfies Suite<DraftCase>,
   judge: {
-    items: (dataset) => dataset.judge, group: (item) => `${item.difficulty}:${item.violates}:${item.language}`, run: runJudgeCase, metrics: judgeMetrics,
+    group: (item) => `${item.difficulty}:${item.violates}:${item.language}`, run: runJudgeCase, metrics: judgeMetrics,
     about: (item) => ({ category: item.difficulty, email: typed(`Draft answering: ${item.email}`, item.draft), note: [item.criterion, item.note].filter(Boolean).join(". "), attack: null }),
   } satisfies Suite<JudgeCase>,
 };
 
 /** The cases a suite runs, in the fixed sample order. */
 export function suiteItems(suite: SuiteName, limit?: number | null, dataset: Dataset = loadDataset()): Item[] {
-  const definition = DEFINITIONS[suite];
-  return sample<Item>(definition.items(dataset), limit, definition.group);
+  return sample<Item>(suiteCases(suite, dataset), limit, DEFINITIONS[suite].group);
 }
 
 /** What the screen shows for one case: the email (or the request) and its labels. */

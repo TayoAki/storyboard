@@ -43,6 +43,7 @@ export const NAV: NavItem[] = [
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
   { href: "/scheduled", label: "Scheduled", group: "Automation", icon: "clock", badge: "scheduled" },
   { href: "/developers", label: "API", group: "Developer", icon: "key" },
+  { href: "/evals", label: "Evaluations", group: "Developer", icon: "chart", only: "dev" },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */
