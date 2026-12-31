@@ -262,9 +262,9 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
             }
           }}
           panes={[
-            { id: "folders", title: "Folders", size: 176, minSize: 140, maxSize: 300, content: <FolderPane filters={filters} labels={labels} onGo={(next) => { setFoldersOpen(false); go(next); }} /> },
+            { id: "folders", title: "Folders", size: 164, minSize: 140, maxSize: 300, content: <FolderPane filters={filters} labels={labels} onGo={(next) => { setFoldersOpen(false); go(next); }} /> },
             {
-              id: "list", title: listTitle(filters), size: 400, minSize: 280, maxSize: 760,
+              id: "list", title: listTitle(filters), size: 330, minSize: 280, maxSize: 760,
               content: (
                 <ThreadListPane
                   list={list} filters={filters} density={density} selection={selection} selectedRows={selectedRows} onSelect={onSelect}

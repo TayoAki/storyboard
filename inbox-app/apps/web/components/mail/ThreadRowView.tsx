@@ -18,13 +18,23 @@ const noop = () => () => {};
 /** False on the server and during the first browser render, so dates start in UTC and then switch to the reader's time zone. */
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
 
+/** Making a date formatter is slow, and a scrolling list needs several per row: keep them. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function format(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) formatters.set(key, (formatter = new Intl.DateTimeFormat(locale, options)));
+  return formatter.format(date);
+}
+
 /** "14:05" today, "12 Dec" this year, "12 Dec 2025" before that. */
 export function shortDate(iso: string, now: Date, timeZone?: string): string {
   const date = new Date(iso);
-  const day = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);
-  if (day(date) === day(now)) return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(date);
-  const sameYear = day(date).slice(0, 4) === day(now).slice(0, 4);
-  return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
+  const day = (value: Date) => format(value, "en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  const today = day(now);
+  const that = day(date);
+  if (that === today) return format(date, "en-GB", { timeZone, hour: "2-digit", minute: "2-digit" });
+  return format(date, "en-GB", { timeZone, day: "numeric", month: "short", ...(that.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
 }
 
 const ONE_LINE: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 };
