@@ -1,4 +1,5 @@
 import { countAccountData, getAccountSettings, getDb, getOnboarding, SETTINGS_LIMITS, tokensUsedToday } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AboutPanel } from "@/components/settings/AboutPanel";
 import { AccountPanel } from "@/components/settings/AccountPanel";
 import { AutomationPanel } from "@/components/settings/AutomationPanel";
@@ -63,7 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Settings" description="Your account, how much the app may do on its own, and your data." />
+      <PageHeader title="Settings" description="Your account, how much the app may do on its own, and your data." actions={<HelpLink article="settings" />} />
       <SettingsTabs
         initial={tab ?? "account"}
         panels={[

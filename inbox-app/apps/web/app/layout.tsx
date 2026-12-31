@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
+import { SiteFrame } from "@/components/site/SiteFrame";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
 import { getDb, listMailboxes } from "@app/db";
 import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
@@ -11,6 +12,7 @@ import { SignedOutFrame } from "@/components/accounts/SignedOutFrame";
 import { currentAccount, currentSession } from "@/lib/account";
 import { devPagesEnabled, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
 import { navBadges } from "@/lib/nav-badges";
+import { SITE_FRAME_HEADER } from "@/lib/site/frame";
 import "./globals.css";
 import "@/components/ui/styles/index.css";
 
@@ -37,6 +39,19 @@ export const dynamic = "force-dynamic";
  * Pass a component to <AppShell accountMenu={...} topbarActions={...}> to fill one.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The public site (app/(site)) has a frame of its own. proxy.ts sets this header; a visitor cannot.
+  if ((await headers()).get(SITE_FRAME_HEADER) === "site") {
+    return (
+      <html lang="en" suppressHydrationWarning>
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        </head>
+        <body>
+          <SiteFrame signedIn={(await currentSession().catch(() => null)) !== null}>{children}</SiteFrame>
+        </body>
+      </html>
+    );
+  }
   // Signed out, only the sign-in screen is reachable (proxy.ts sees to that): it gets a bare frame, not the app's navigation.
   const session = await currentSession().catch(() => null);
   const account = session ? await currentAccount().catch(() => null) : null;

@@ -1,5 +1,6 @@
 import { RULE_TEMPLATES } from "@app/core";
 import { getDb, listRules } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { TemplateGallery } from "@/components/onboarding/templates/TemplateGallery";
 import { Alert, LinkButton, PageHeader, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -17,9 +18,7 @@ export default async function TemplatesPage() {
         title="Rule templates"
         description={`${RULE_TEMPLATES.length} starter rules. Add one with a click, then change it on the Rules screen whenever you like.`}
         actions={
-          <LinkButton href="/rules" iconEnd="arrow-right">
-            Your rules ({rules.length})
-          </LinkButton>
+          <><HelpLink article="rule-templates" /><LinkButton href="/rules" iconEnd="arrow-right">Your rules ({rules.length})</LinkButton></>
         }
       />
       <Stack gap={5}>

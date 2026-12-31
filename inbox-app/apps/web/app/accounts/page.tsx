@@ -1,5 +1,6 @@
 import { getDb, latestConnections, listMailboxes } from "@app/db";
 import { redirect } from "next/navigation";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AddMailbox } from "@/components/accounts/AddMailbox";
 import { MailboxList, type MailboxRow } from "@/components/accounts/MailboxList";
 import { Alert, EmptyState, LinkButton, PageHeader, Section, Stack } from "@/components/ui";
@@ -48,7 +49,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Mailboxes"
         description="The mailboxes this app works on for you. Switch between them from the menu at the bottom of the sidebar."
-        actions={<LinkButton href="/accounts/sessions" icon="shield">Signed-in devices</LinkButton>}
+        actions={<><HelpLink article="several-mailboxes" /><LinkButton href="/accounts/sessions" icon="shield">Signed-in devices</LinkButton></>}
       />
       <Stack gap={6}>
         {note && <Alert tone={note.tone} title={note.title}>{note.text}</Alert>}

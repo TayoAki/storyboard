@@ -1,5 +1,6 @@
 import { profileHasContent } from "@app/core";
 import { getDb, getWritingProfile, listFacts, listRules, listSavedReplies } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { DraftingNav } from "@/components/drafting/DraftingNav";
 import { Playground, type GuidanceOption } from "@/components/drafting/Playground";
 import { PageHeader } from "@/components/ui";
@@ -22,7 +23,7 @@ export default async function PlaygroundPage() {
 
   return (
     <>
-      <PageHeader title="Try a draft" description="Paste an email and see the reply the app would draft with your profile, next to the one it would write without it." />
+      <PageHeader title="Try a draft" description="Paste an email and see the reply the app would draft with your profile, next to the one it would write without it." actions={<HelpLink article="reply-drafts" />} />
       <DraftingNav current="playground" />
       <Playground guidance={guidance} profileOn={profile.enabled} hasProfile={profileHasContent(profile) || hasLibrary} />
     </>

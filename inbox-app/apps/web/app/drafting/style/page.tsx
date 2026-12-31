@@ -1,4 +1,5 @@
 import { getDb, getOpenStyleRun, getWritingProfile } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { DraftingNav } from "@/components/drafting/DraftingNav";
 import { StyleLearner } from "@/components/drafting/StyleLearner";
 import { PageHeader } from "@/components/ui";
@@ -15,7 +16,7 @@ export default async function LearnStylePage() {
 
   return (
     <>
-      <PageHeader title="Learn my style" description="Let the app read a few emails you sent and describe how you write. You see and edit the description before any draft uses it." />
+      <PageHeader title="Learn my style" description="Let the app read a few emails you sent and describe how you write. You see and edit the description before any draft uses it." actions={<HelpLink article="learn-my-style" />} />
       <DraftingNav current="style" />
       <StyleLearner
         mailbox={account.email}

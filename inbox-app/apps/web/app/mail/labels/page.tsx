@@ -1,6 +1,7 @@
 import { countLabels, getDb, mailReaderFor, type LabelCounts } from "@app/db";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HelpLink } from "@/components/help/HelpLink";
 import { mailHref } from "@/components/mail/types";
 import { Card, EmptyState, ErrorState, Icon, LinkButton, PageHeader, SimpleTable, Skeleton } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -17,7 +18,7 @@ export default async function LabelsPage() {
   if (!account) return null;
   return (
     <>
-      <PageHeader eyebrow="Mail" title="Labels" description="Open a label to see its conversations. To add one, press l on a conversation." actions={<LinkButton href="/mail" icon="arrow-left">Back to mail</LinkButton>} />
+      <PageHeader eyebrow="Mail" title="Labels" description="Open a label to see its conversations. To add one, press l on a conversation." actions={<><HelpLink article="mail-labels" /><LinkButton href="/mail" icon="arrow-left">Back to mail</LinkButton></>} />
       <Suspense fallback={<Card><Skeleton lines={6} /></Card>}>
         <LabelTable load={async () => countLabels(mailReaderFor(getDb(), account), { maxPages: account.provider === "sandbox" ? PAGES.sandbox : PAGES.other })} />
       </Suspense>
