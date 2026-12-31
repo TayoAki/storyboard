@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Collapsible, DateTime, LinkButton, RelativeTime, Row, Stack, type Tone } from "@/components/ui";
-import { describeAction, SOURCE_TEXT, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
+import { describeAction, matchedBy, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
 import type { Decision, DecisionAction, DecisionMatch, MailMessage } from "./types";
 
 const tone = (status: string): Tone => (STATUS_TONE[status] as Tone) || "neutral";
@@ -9,7 +9,7 @@ const URGENT = ["awaiting_approval", "failed", "unknown"];
 /** Statuses whose reason is worth reading: something the rule asked for did not simply happen. */
 const EXPLAINED = ["awaiting_approval", "skipped", "cancelled", "rejected"];
 
-const how = (match: DecisionMatch) => `Matched by ${SOURCE_TEXT[match.source] ?? match.source}${match.source === "model" && match.confidence !== null ? ` (${Math.round(match.confidence * 100)}% sure)` : ""}`;
+const how = (match: DecisionMatch) => `Matched by ${matchedBy(match)}`;
 
 function ActionLine({ action, nameRule }: { action: DecisionAction; nameRule: boolean }) {
   const why = action.error ?? (EXPLAINED.includes(action.status) ? action.note : null);

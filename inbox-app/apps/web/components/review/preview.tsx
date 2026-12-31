@@ -2,7 +2,7 @@
 import type { ReviewItem } from "@app/db";
 import { Icon } from "@/components/ui";
 
-export type Edit = { subject?: string; body?: string };
+export type Edit = { subject?: string; body?: string; /** Another text for what the AI wrote: a label, folder, category or note. */ value?: string };
 export type Preview = {
   /** send: an email leaves the mailbox. draft: a draft is saved, nothing is sent. none: a reversible change to the email. */
   kind: "send" | "draft" | "none";
@@ -21,6 +21,7 @@ export function previewOf(item: ReviewItem, edit?: Edit): Preview {
     case "reply":
       return { kind: "send", to: item.from_email, subject: `Re: ${item.subject}`, body: body ?? "", note: "Sent as a reply in the same conversation." };
     case "forward":
+      if (params.note) return { kind: "send", to: params.to, subject: `Fwd: ${item.subject}`, body: `${edit?.value ?? params.note}\n\n[the original email]`, note: "The text of the original email follows your note. It is not stored here, so it is not shown. Attachments are not included." };
       return { kind: "send", to: params.to, subject: `Fwd: ${item.subject}`, note: "The original email is forwarded as it is. Its text is not stored here, so it is not shown." };
     case "draft_reply":
       return { kind: "draft", to: item.from_email, subject: `Re: ${item.subject}`, body: body ?? "", note: "Saved to your Drafts folder. Nothing is sent." };

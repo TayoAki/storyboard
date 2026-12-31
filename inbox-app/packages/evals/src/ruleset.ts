@@ -1,4 +1,5 @@
 import { buildTemplateRule, getTemplate, RULE_TEMPLATES, type Rule } from "@app/core";
+import { fieldRules } from "./field-rules";
 import { severalRules } from "./several-rules";
 import type { RuleKey, RulesSuite } from "./types";
 
@@ -81,7 +82,7 @@ export function aiOnlyRules(): Rule[] {
   });
 }
 
-export const rulesFor = (suite: RulesSuite): Rule[] => (suite === "rules" ? standardRules() : suite === "several" ? severalRules() : aiOnlyRules());
+export const rulesFor = (suite: RulesSuite): Rule[] => (suite === "rules" ? standardRules() : suite === "several" ? severalRules() : suite === "fields" ? fieldRules() : aiOnlyRules());
 
 /** The guidance the shipped "Questions that need a reply" rule gives the model that writes the draft. */
 export const DRAFT_GUIDANCE = getTemplate("customer-questions")!.rule.actions.find((action) => action.type === "draft_reply")!.params!.guidance!;

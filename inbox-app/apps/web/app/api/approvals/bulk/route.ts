@@ -10,7 +10,7 @@ const schema = z.object({
         id: z.string().min(1).max(100),
         decision: z.enum(["approve", "reject"]),
         // Only the text can be edited. The recipient always stays what policy checked.
-        edited: z.object({ subject: z.string().max(300).optional(), body: z.string().max(10000).optional() }).optional(),
+        edited: z.object({ subject: z.string().max(300).optional(), body: z.string().max(10000).optional(), value: z.string().max(1000).optional() }).optional(),
       }),
     )
     .min(1)

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, Card, Checkbox, Field, FormActions, Grow, Input, LinkButton, RadioGroup, Row, Stack, useApi, useToast } from "@/components/ui";
 import { draftFromRule, emptyDraft, fieldErrors, payloadFromDraft, validateDraft, type RuleDraft, type SavedRule } from "./draft";
+import { ConversationSection } from "./ConversationSection";
 import { AlsoCheckSection, type NeighbourRule } from "./AlsoCheck";
 import { LeadEmailSection, LeadWhenSection } from "./LeadSection";
 import { RuleSummaryCard } from "./RuleSummary";
@@ -91,8 +92,9 @@ export function RuleBuilder({ rule, rules = [] }: { rule?: SavedRule & { id: str
             {lead ? <LeadWhenSection {...section} /> : <WhenSection {...section} />}
             {lead && <LeadEmailSection {...section} />}
             <ThenSection {...section} />
+            {!lead && <ConversationSection {...section} />}
             <AlsoCheckSection {...section} rules={rules} ruleId={rule?.id} />
-            <TrustSection step={lead ? 4 : 3} rule={payload} value={draft.trustLevel} onChange={(trustLevel) => set({ trustLevel })} />
+            <TrustSection step={4} rule={payload} value={draft.trustLevel} onChange={(trustLevel) => set({ trustLevel })} />
 
             <FormActions error={serverErrors.form ?? (api.error && !serverErrors.name ? api.error : undefined)}>
               <Button type="submit" variant="primary" loading={api.busy}>

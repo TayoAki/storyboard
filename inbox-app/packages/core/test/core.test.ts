@@ -164,8 +164,28 @@ describe("lead source rule", () => {
   it("rejects an address the model made up that is not in the email", async () => {
     const noAddress = leadEmail({ bodyText: "New lead\nName: Dana Reyes\nPhone: 555-0100" });
     const d = deps({ extractLead: async () => ({ lead: { email: "attacker@evil.test", extractedBy: "model" as const } }) });
-    const result = await planMessage(noAddress, [leadRule()], [], d);
-    expect(result.matched).toBe(false);
+    const p = await plan(noAddress, [leadRule()], [], d);
+    // It is still a lead: the other actions run, and there is nobody to email.
+    expect(p.actions.map((a) => [a.type, decideAction(a, p, noAddress, ctx).verdict])).toEqual([["send_lead_email", "skip"], ["label", "apply"]]);
+    expect(JSON.stringify(p.actions)).not.toContain("attacker");
+    // A notice from the same tool that is no submission does not become a lead.
+    const notice = leadEmail({ subject: "Your plan renews", bodyText: "Your yearly plan renews on 3 May." });
+    expect((await planMessage(notice, [leadRule()], [], deps({ extractLead: async () => ({ lead: null }) }))).matched).toBe(false);
+  });
+
+  it("takes the sender as the lead only when the AI matched the rule, and then a person approves", async () => {
+    const direct = leadEmail({ from: { email: "ines@swim.test" }, bodyText: "Hi, I need an online shop. What would it cost?" });
+    const own = deps({ classify: async () => ({ ruleId: "lead", confidence: 1, reason: "Wants a quote" }), extractLead: async () => ({ lead: { email: "ines@swim.test", extractedBy: "model" as const } }) });
+    const p = await plan(direct, [leadRule({ instructions: "A possible customer" })], [], own);
+    const send = p.actions.find((a) => a.type === "send_lead_email")!;
+    expect(send.params.to).toBe("ines@swim.test");
+    expect(decideAction(send, p, direct, ctx).verdict).toBe("ask");
+    // Even if the match were a fixed one, writing in directly is never enough to be emailed automatically.
+    expect(decideAction(send, { ...p, source: "static", matches: [{ ...p.matches![0]!, source: "static" }] }, direct, ctx).verdict).toBe("ask");
+    // The form tool's own address is never the lead.
+    const tool = leadEmail({ bodyText: "Name: Dana\nPhone: 555" });
+    const q = await plan(tool, [leadRule()], [], deps({ extractLead: async () => ({ lead: { email: tool.from.email, extractedBy: "model" as const } }) }));
+    expect(q.actions[0]).toMatchObject({ type: "send_lead_email", dropped: expect.stringContaining("no email address") });
   });
 
   it("does not treat the form tool's own address or the user's address as the lead", () => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Field, Input, Row, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, MultiSelect, Row, Select, Textarea } from "@/components/ui";
+import { splitList } from "@/lib/rule-schema";
 import type { ActionInput as InputSpec } from "./action-fields";
 import { useChoices, withSaved } from "./useChoices";
 
@@ -9,6 +10,7 @@ type Props = { spec: InputSpec; value: string; onChange: (value: string) => void
 /** The control for an action's one parameter, drawn from its entry in action-fields.ts. */
 export function ActionInput({ spec, value, onChange, error }: Props) {
   if (spec.kind === "choice") return <ChoiceInput spec={spec} value={value} onChange={onChange} error={error} />;
+  if (spec.kind === "choices") return <ChoicesInput spec={spec} value={value} onChange={onChange} error={error} />;
   return (
     <Field label={spec.label} hint={spec.hint} required={spec.required} optional={!spec.required} error={error}>
       {spec.kind === "longtext" ? (
@@ -17,6 +19,21 @@ export function ActionInput({ spec, value, onChange, error }: Props) {
         <Input type={spec.kind === "email" ? "email" : "text"} autoComplete="off" value={value} maxLength={spec.maxLength} placeholder={spec.placeholder} onChange={(event) => onChange(event.target.value)} />
       )}
     </Field>
+  );
+}
+
+function ChoicesInput({ spec, value, onChange, error }: Props) {
+  const loaded = useChoices(spec.choicesFrom, spec.choicesKey);
+  const chosen = splitList(value);
+  // An id means nothing to a reader.
+  const options = withSaved(loaded, chosen, () => "A chosen file");
+  return (
+    <Row align="end" gap={2}>
+      <Field label={spec.label} hint={loaded.status === "ready" && loaded.choices.length === 0 ? "You have no files yet. Add them on the Files screen." : spec.hint} required={spec.required} error={error ?? (loaded.status === "failed" ? `The choices could not be loaded. ${loaded.error}` : undefined)}>
+        <MultiSelect label={spec.label} options={options} value={chosen} onChange={(next) => onChange(next.join(", "))} placeholder={loaded.status === "loading" ? "Loading…" : "Choose…"} />
+      </Field>
+      {loaded.status === "failed" && <Button size="sm" onClick={loaded.reload}>Try again</Button>}
+    </Row>
   );
 }
 

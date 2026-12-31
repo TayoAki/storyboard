@@ -1,3 +1,4 @@
+import { calendarMark } from "./calendar";
 import { isValidEmail } from "./lead";
 import type { Message, MessageHeaders } from "./types";
 
@@ -33,7 +34,8 @@ export function parseListUnsubscribe(raw: string | null | undefined): { url?: st
 
 /**
  * Build the typed `Message.headers` from raw header name/value pairs. Names
- * are matched case-insensitively; when a header repeats, the first wins.
+ * are matched case-insensitively; when a header repeats, the first wins, except
+ * that every `Content-Type` is looked at for a calendar part.
  * Returns undefined when none of the headers the app reads is present, so a
  * plain person-to-person email carries no `headers` at all.
  */
@@ -60,6 +62,8 @@ export function parseMessageHeaders(raw: Iterable<{ name: string; value: string 
   if (precedence) headers.precedence = precedence.toLowerCase().slice(0, 40);
   const autoSubmitted = get("auto-submitted");
   if (autoSubmitted) headers.autoSubmitted = autoSubmitted.split(";")[0]!.trim().toLowerCase().slice(0, 40);
+  const calendar = calendarMark(pairs);
+  if (calendar) headers.calendar = calendar;
   return Object.keys(headers).length > 0 ? headers : undefined;
 }
 

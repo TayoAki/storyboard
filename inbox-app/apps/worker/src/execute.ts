@@ -69,7 +69,7 @@ export async function executeAction(engine: Engine, provider: MailProvider, acco
       case "reply":
         return void (await set("applied", { result: await provider.reply(messageId, params.body ?? "") }));
       case "forward":
-        return void (await set("applied", { result: await provider.forward(messageId, params.to!) }));
+        return void (await set("applied", { result: params.note?.trim() ? await forwardWithNote(provider, messageId, params.to!, params.note) : await provider.forward(messageId, params.to!) }));
       case "move_folder":
         if (!params.folder) throw new Error("The rule does not say which folder");
         return void (await set("applied", { inverse: await moveToFolder(provider, messageId, params.folder) }));
@@ -95,6 +95,18 @@ export async function executeAction(engine: Engine, provider: MailProvider, acco
     await set("pending", { error: message });
     throw error; // the job retries with backoff
   }
+}
+
+/**
+ * Forward with a note above the email. A provider's own forward takes no text,
+ * so this sends a new email that quotes the original. Attachments stay behind,
+ * and the note control in the rule builder says so.
+ */
+async function forwardWithNote(provider: MailProvider, messageId: string, to: string, note: string): Promise<{ messageId: string }> {
+  const original = await provider.getMessage(messageId);
+  const from = original.from.name ? `${original.from.name} <${original.from.email}>` : original.from.email;
+  const head = ["---------- Forwarded message ----------", `From: ${from}`, `Date: ${original.receivedAt.toUTCString()}`, `Subject: ${original.subject}`, `To: ${original.to.join(", ")}`];
+  return provider.send({ to, subject: /^fwd?:/i.test(original.subject) ? original.subject : `Fwd: ${original.subject}`, body: `${note.trim()}\n\n${head.join("\n")}\n\n${original.bodyText}` });
 }
 
 /** Reversed by the feature that ran the action, not by the mail provider. */

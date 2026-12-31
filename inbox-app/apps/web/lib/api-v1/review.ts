@@ -40,6 +40,7 @@ export async function decideOneViaApi(context: ApiContext, item: BulkItem) {
   const [result] = await decideViaApi(context, [item]);
   if (!result || result.outcome === "not_found") throw new ApiError("not_found", "No action with that id in this account.");
   if (result.outcome === "not_waiting") throw new ApiError("not_waiting", result.message);
+  if (result.outcome === "invalid_edit") throw new ApiError("validation_failed", result.message);
   if (!result.ok) throw new Error(result.message ?? "The decision could not be recorded.");
   return { id: result.id, outcome: result.outcome };
 }

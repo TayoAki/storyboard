@@ -137,7 +137,8 @@ describe("standard rule set", () => {
     const ai = aiOnlyRules();
     expect(ai.map((rule) => [rule.id, rule.trustLevel, rule.actions])).toEqual(standard.map((rule) => [rule.id, rule.trustLevel, rule.actions]));
     const probe = toMessage(makeCase({ id: "aaa-001", subject: "Your receipt", body: "unsubscribe" }));
-    for (const rule of ai) expect(evaluateRule(rule, probe), rule.id).toBe("needs_ai");
+    // Calendar data is a fixed mark of its own; it has no plain-English twin.
+    for (const rule of ai) expect(evaluateRule(rule, probe), rule.id).toBe(rule.id === "rule_meeting-changes" ? "no" : "needs_ai");
     expect(evaluateRule(ai.find((rule) => rule.id === "rule_lead-source")!, { ...probe, from: { email: "notifications@forms.example" } })).toBe("match");
   });
 });

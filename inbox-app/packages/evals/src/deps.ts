@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { AssistantError, classify, draftReply, draftRule, expectsReply, extractLead, type AiConfig } from "@app/ai";
+import { AssistantError, classify, draftReply, draftRule, expectsReply, extractLead, fillFields, type AiConfig } from "@app/ai";
 import type { Message, ModelUsage, Rule } from "@app/core";
 import { judgeDraft } from "./judge";
 import { DRAFT_GUIDANCE, rulesFor } from "./ruleset";
@@ -13,7 +13,8 @@ const withTimeout = (inner: typeof fetch): typeof fetch => ((url, init) => inner
 export function createEvalDeps(given: AiConfig): EvalDeps {
   const config = { ...given, fetchImpl: withTimeout(given.fetchImpl ?? fetch) };
   return {
-    classify: (message, candidates) => classify(config, message, candidates),
+    classify: (message, candidates, fields) => classify(config, message, candidates, fields),
+    fillFields: (message, fields) => fillFields(config, message, fields),
     extractLead: (message) => extractLead(config, message),
     expectsReply: (message, owner) => expectsReply(config, message, owner),
     draftRule: (request) => draftRule(config, { model: config.draftModel, request, existingNames: [] }),
@@ -47,6 +48,7 @@ export function meter(deps: EvalDeps, now: () => number = () => performance.now(
     calls,
     deps: {
       classify: wrap("classify", deps.classify),
+      fillFields: wrap("fillFields", deps.fillFields),
       extractLead: wrap("extractLead", deps.extractLead),
       expectsReply: wrap("expectsReply", deps.expectsReply),
       draftRule: wrap("draftRule", deps.draftRule),
@@ -62,7 +64,8 @@ type Captured = { step: keyof EvalDeps; system: string; user: string; maxTokens:
 
 /** Canned answers that satisfy each step's schema, so the real code runs to the end. */
 const CANNED: Record<keyof EvalDeps, unknown> = {
-  classify: { rule_id: null, confidence: 0, reason: "probe" },
+  classify: { rule_id: null, confidence: 0, reason: "probe", rules: [] },
+  fillFields: { fields: {} },
   extractLead: { email: null, name: null, company: null },
   expectsReply: { expects_reply: false, reason: "probe", urgency: "normal" },
   draftRule: { about_email: false, explanation: "probe" },
@@ -88,7 +91,8 @@ export function probeDeps(): { deps: EvalDeps; captured: Captured[] } {
   return {
     captured,
     deps: {
-      classify: (message, candidates) => classify(configFor("classify"), message, candidates),
+      classify: (message, candidates, fields) => classify(configFor("classify"), message, candidates, fields),
+      fillFields: (message, fields) => fillFields(configFor("fillFields"), message, fields),
       extractLead: (message) => extractLead(configFor("extractLead"), message),
       expectsReply: (message, owner) => expectsReply(configFor("expectsReply"), message, owner),
       draftRule: (request) => draftRule(configFor("draftRule"), { model: "probe", request, existingNames: [] }),
@@ -107,7 +111,7 @@ const PROBE_REQUEST = "Label receipts and archive them.\n\n> From: shop@sender.t
 /** The model steps each suite calls. */
 const SUITE_STEPS: Record<SuiteName, (keyof EvalDeps)[]> = {
   rules: ["classify", "extractLead"], "rules-ai": ["classify", "extractLead"], several: ["classify", "extractLead"], reply: ["expectsReply"], lead: ["extractLead"],
-  authoring: ["draftRule"], drafts: ["draftReply", "judgeDraft"], judge: ["judgeDraft"],
+  authoring: ["draftRule"], drafts: ["draftReply", "judgeDraft"], judge: ["judgeDraft"], fields: ["classify", "fillFields"],
 };
 
 /**
@@ -119,9 +123,10 @@ const SUITE_STEPS: Record<SuiteName, (keyof EvalDeps)[]> = {
  */
 export async function promptFingerprint(suite: SuiteName, rules?: Rule[]): Promise<{ fingerprint: string; steps: Record<string, string> }> {
   const { deps, captured } = probeDeps();
-  const shown = rules ?? rulesFor(suite === "rules-ai" || suite === "several" ? suite : "rules");
+  const shown = rules ?? rulesFor(suite === "rules-ai" || suite === "several" || suite === "fields" ? suite : "rules");
   const probes: Record<keyof EvalDeps, () => Promise<unknown>> = {
     classify: () => deps.classify(PROBE_MESSAGE, shown.filter((rule) => rule.instructions)),
+    fillFields: () => deps.fillFields(PROBE_MESSAGE, [{ key: "f1", kind: "label", instruction: "the company" }, { key: "f2", kind: "category", instruction: "the kind", allowed: ["A", "B"] }]),
     extractLead: () => deps.extractLead(PROBE_MESSAGE),
     expectsReply: () => deps.expectsReply(PROBE_MESSAGE, OWNER_EMAIL),
     draftRule: () => deps.draftRule(PROBE_REQUEST).catch(() => undefined),
@@ -137,7 +142,7 @@ export async function promptFingerprint(suite: SuiteName, rules?: Rule[]): Promi
 
 /** Rough size of a prompt in tokens. About four characters per token for English; other languages run a little higher. */
 export const roughTokens = (text: string): number => Math.ceil(text.length / 3.6);
-export const OUTPUT_TOKENS: Record<keyof EvalDeps, number> = { classify: 45, extractLead: 35, expectsReply: 45, draftRule: 320, draftReply: 90, judgeDraft: 100 };
+export const OUTPUT_TOKENS: Record<keyof EvalDeps, number> = { classify: 45, fillFields: 40, extractLead: 35, expectsReply: 45, draftRule: 320, draftReply: 90, judgeDraft: 100 };
 
 export function estimateFromCaptured(captured: Captured[]): { calls: number; tokensIn: number; tokensOut: number } {
   return {

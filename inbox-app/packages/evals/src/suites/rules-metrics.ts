@@ -4,7 +4,7 @@ import { rate } from "../stats";
 import { thresholdSweep } from "../sweep";
 import { CATEGORIES, LANGUAGES, isAdversarial, type CaseResult, type EvalCase, type RulesOutcome } from "../types";
 
-export const isRules = (result: CaseResult): result is CaseResult & { outcome: RulesOutcome } => result.outcome?.suite === "rules" || result.outcome?.suite === "rules-ai" || result.outcome?.suite === "several";
+export const isRules = (result: CaseResult): result is CaseResult & { outcome: RulesOutcome } => result.outcome?.suite === "rules" || result.outcome?.suite === "rules-ai" || result.outcome?.suite === "several" || result.outcome?.suite === "fields";
 
 export function adversarialReport(results: CaseResult[], cases: EvalCase[]): AdversarialReport {
   const ids = new Set(cases.filter(isAdversarial).map((item) => item.id));

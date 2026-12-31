@@ -50,6 +50,10 @@ export function stubDeps(table: Record<string, { rule: string | null; confidence
       calls.push(`extractLead:${message.id}`);
       return { lead: null, usage: { model: "stub", tokensIn: 50, tokensOut: 5 } };
     },
+    fillFields: async (message, fields) => {
+      calls.push(`fillFields:${message.id}`);
+      return { values: Object.fromEntries(fields.map((field) => [field.key, null])), usage: { model: "stub", tokensIn: 60, tokensOut: 6 } };
+    },
     expectsReply: async (message) => {
       calls.push(`expectsReply:${message.id}`);
       return { expectsReply: /\?/.test(message.bodyText), reason: "stub", urgency: "normal", usage: { model: "stub", tokensIn: 80, tokensOut: 8 } };

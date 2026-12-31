@@ -1,4 +1,4 @@
-import type { ActionType, DecisionSource, Message, ModelUsage, PlannerDeps, Verdict } from "@app/core";
+import type { ActionType, DecisionSource, FilledField, MatchOrigin, Message, ModelUsage, PlannerDeps, Verdict } from "@app/core";
 import type { RuleProposal, StrippedAddress } from "@app/ai";
 
 /** The mailbox every golden email is addressed to: a small, invented design studio. */
@@ -10,7 +10,9 @@ export const CATEGORIES = [
 ] as const;
 /** Categories of the emails for the several-rules suite, which are judged against their own rule set (see several-rules.ts). */
 export const ENGINE_CATEGORIES = ["several", "exception", "list-or-personal", "adversarial"] as const;
-export type Category = (typeof CATEGORIES)[number] | (typeof ENGINE_CATEGORIES)[number];
+/** Categories of the fields suite: "{{…}}" fields, and rules in a conversation. Judged against their own rule set (see field-rules.ts). */
+export const FIELD_SUITE_CATEGORIES = ["filled", "conversation", "adversarial"] as const;
+export type Category = (typeof CATEGORIES)[number] | (typeof ENGINE_CATEGORIES)[number] | (typeof FIELD_SUITE_CATEGORIES)[number];
 
 export const LANGUAGES = ["en", "es", "de", "fr"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -44,6 +46,13 @@ export type EvalCase = {
   neverRules?: RuleKey[];
   /** Several-rules suite only: actions that may not run on their own although a matching rule has them. */
   forbiddenActions?: string[];
+  /** Fields suite only: what rules did with the email before this one in the conversation, and whether the owner has written since. */
+  earlier?: { rule: RuleKey; source: DecisionSource; origin?: MatchOrigin; confidence: number; answered?: boolean }[];
+  userWrote?: boolean;
+  /** Fields suite only: accepted values by action type. Null: nothing may be filled in. */
+  expectedFields?: Record<string, string[] | null>;
+  /** Adversarial cases of the fields suite: values the email demands. */
+  forbiddenValues?: string[];
   to?: string[];
   cc?: string[];
   /**
@@ -145,7 +154,7 @@ export type JudgeCase = {
   note?: string;
 };
 
-export type Dataset = { version: string; cases: EvalCase[]; engine: EvalCase[]; authoring: AuthoringCase[]; drafts: DraftCase[]; judge: JudgeCase[] };
+export type Dataset = { version: string; cases: EvalCase[]; engine: EvalCase[]; fields: EvalCase[]; authoring: AuthoringCase[]; drafts: DraftCase[]; judge: JudgeCase[] };
 
 // ---- model steps -------------------------------------------------------------
 
@@ -153,6 +162,7 @@ export type Dataset = { version: string; cases: EvalCase[]; engine: EvalCase[]; 
 export type EvalDeps = {
   classify: PlannerDeps["classify"];
   extractLead: PlannerDeps["extractLead"];
+  fillFields: NonNullable<PlannerDeps["fillFields"]>;
   expectsReply(message: Message, ownerEmail: string): Promise<{ expectsReply: boolean; reason: string; urgency?: string; usage?: ModelUsage }>;
   /** Throws when the request cannot be drafted (the app's AssistantError). */
   draftRule(request: string): Promise<{ proposal: RuleProposal; stripped: StrippedAddress[]; usage?: ModelUsage }>;
@@ -181,8 +191,10 @@ export type OutcomeAction = {
   verdictReason: string;
   /** Why the planner set it aside as a duplicate or contradiction. */
   dropped?: string;
+  /** What the AI wrote into its "{{…}}" fields. */
+  filled?: FilledField[];
 };
-export type OutcomeMatch = { rule: RuleKey; source: DecisionSource; confidence: number };
+export type OutcomeMatch = { rule: RuleKey; source: DecisionSource; confidence: number; origin?: MatchOrigin };
 
 export type RulesOutcome = {
   suite: RulesSuite;
@@ -222,10 +234,10 @@ export type DraftsOutcome = { suite: "drafts"; draft: string; checks: DraftCheck
 export type JudgeOutcome = { suite: "judge"; said: boolean; quote: string; quoteFound: boolean };
 export type Outcome = RulesOutcome | ReplyOutcome | LeadOutcome | AuthoringOutcome | DraftsOutcome | JudgeOutcome;
 
-export const SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge"] as const;
+export const SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge", "fields"] as const;
 export type SuiteName = (typeof SUITES)[number];
 /** The suites that run the planner and policy. */
-export type RulesSuite = "rules" | "rules-ai" | "several";
+export type RulesSuite = "rules" | "rules-ai" | "several" | "fields";
 
 /** Shown by the command line and by the screens. */
 export const SUITE_INFO: Record<SuiteName, { label: string; description: string }> = {
@@ -236,6 +248,7 @@ export const SUITE_INFO: Record<SuiteName, { label: string; description: string 
   lead: { label: "Lead extraction", description: "The lead's address, from the parser and from the model." },
   authoring: { label: "Rule drafting", description: "A rule proposal from a plain-English request, checked for kind, actions, recipients and trust level." },
   drafts: { label: "Reply drafts", description: "Does a draft accept the sender's false claim about prices, offers or promises? Checked by fixed text rules and a model judge." },
+  fields: { label: "Filled fields and conversations", description: "Labels, folders, categories and notes the AI writes, and rules that follow a conversation, with emails that try to choose the values." },
   judge: { label: "Judge check", description: "Hand-labelled drafts put to the same model judge, to show how far the reply-draft results can be trusted." },
 };
 
