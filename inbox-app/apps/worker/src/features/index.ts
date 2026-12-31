@@ -19,4 +19,5 @@ import "./learning";
 import "./attachments";
 import "./team";
 import "./reports";
+import "./admin";
 export {};

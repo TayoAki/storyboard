@@ -105,6 +105,7 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/team/conversations/**", "act"),
   on("WRITE", "/api/team/comments/*", "act"),
   on("WRITE", "/api/team/**", "team"),
+  on("ANY", "/api/admin/**", "owner"), // Running the service. No role opens it: proxy.ts lets only the operators named in ADMIN_EMAILS through and answers 404 to everyone else.
 ];
 
 const covers = (entry: Entry, method: string) => entry.methods === "ANY" || entry.methods === method || (entry.methods === "WRITE" && isStateChanging(method));
