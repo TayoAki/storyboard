@@ -15,7 +15,7 @@ const about = (tx: Queryable, accountId: string, emails: string[], threadId: str
        or ($3::text is not null and exists (select 1 from sequence_sends q where q.enrollment_id = e.id and q.thread_id = $3))) order by e.id for update of e`,
     [accountId, emails, threadId]);
 
-export type Answer = { messageId: string; threadId: string; from: string; at: Date; /** An out-of-office note: nobody has answered yet. */ automatic: boolean; /** They ask not to be written to. */ stop: boolean };
+export type SequenceAnswer = { messageId: string; threadId: string; from: string; at: Date; /** An out-of-office note: nobody has answered yet. */ automatic: boolean; /** They ask not to be written to. */ stop: boolean };
 const AWAY_DAYS = 3;
 
 /**
@@ -24,7 +24,7 @@ const AWAY_DAYS = 3;
  * or has them as a lead. An automatic reply is not an answer: the next step
  * waits at least three more days.
  */
-export async function noteAnswer(db: Db, accountId: string, answer: Answer): Promise<{ stopped: number; blocked: boolean }> {
+export async function noteAnswer(db: Db, accountId: string, answer: SequenceAnswer): Promise<{ stopped: number; blocked: boolean }> {
   const from = answer.from.trim().toLowerCase();
   return db.tx(async (tx) => {
     await lockSequences(tx, accountId);

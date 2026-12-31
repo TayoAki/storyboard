@@ -184,8 +184,7 @@ async function fixtures() {
     mailThread: "t_draft",
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
-    ...(await fileAndLearningFixtures(ruleId)),
-    ...(await peopleFixtures(db)),
+    ...(await fileAndLearningFixtures(ruleId)), ...(await peopleFixtures(db)),
   };
 }
 
@@ -311,8 +310,7 @@ const ATTEMPTS: Attempt[] = [
   { name: "library file rules", module: libraryRules, method: "PUT", id: "file", body: { ruleIds: [] } },
   { name: "library file delete", module: libraryFile, method: "DELETE", id: "file" },
   { name: "learn a suggestion", module: learningItem, method: "POST", id: "learning", body: { decision: "accept" } },
-  { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } },
-  ...PEOPLE_ATTEMPTS,
+  { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } }, ...PEOPLE_ATTEMPTS,
   { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
