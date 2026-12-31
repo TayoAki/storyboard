@@ -15,15 +15,21 @@ export type ContextInput = { db: Db; account: MailAccount; message: Message; mai
 export async function withContext({ db, account, message, mail, retry }: ContextInput): Promise<Message> {
   return {
     ...message, conversation: conversationSource(db, account.id, message, mail, { retry }),
-    ...(message.senderCategory && (await categoryIsFilled(db, account.id, message.from.email)) ? { senderCategoryFilled: true } : {}),
+    ...(message.senderCategory && (await categoryIsModels(db, account.id, message.from.email)) ? { senderCategoryFilled: true } : {}),
   };
 }
 
-/** The category came from a rule's "{{…}}" field, and no person approved it. */
-async function categoryIsFilled(db: Db, accountId: string, email: string): Promise<boolean> {
+/**
+ * The category rests on a model's word and no person confirmed it: the AI
+ * sorted the sender, or a rule set it where the model chose the rule or wrote
+ * the value. (Accepting a suggestion makes it the user's own.)
+ */
+async function categoryIsModels(db: Db, accountId: string, email: string): Promise<boolean> {
   const rows = await db.query(
-    `select 1 from senders s join sender_category_assignments c on c.sender_id = s.id join actions_log a on a.id = c.action_id
-     where s.mail_account_id = $1 and s.email = $2 and c.source = 'rule' and a.filled is not null and a.policy_reason <> '${APPROVED_REASON}'`,
+    `select 1 from senders s join sender_category_assignments c on c.sender_id = s.id left join actions_log a on a.id = c.action_id
+     where s.mail_account_id = $1 and s.email = $2 and (c.source = 'ai' or (c.source = 'rule' and a.policy_reason is distinct from '${APPROVED_REASON}' and (
+       a.id is null or a.filled is not null
+       or exists (select 1 from decision_matches m where m.decision_id = a.decision_id and m.rule_id = a.rule_id and m.source in ('model', 'thread')))))`,
     [accountId, email.trim().toLowerCase()],
   );
   return rows.length > 0;

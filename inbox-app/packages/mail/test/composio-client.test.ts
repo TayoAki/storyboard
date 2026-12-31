@@ -93,6 +93,11 @@ describe("composio: messages", () => {
   });
 
   it("a message in Sent is outbound and never counts as archived", () => {
+    // A calendar part deep inside marks the email; one inside an attached email does not, and no other header of a part is read.
+    const calendar = { mimeType: "text/calendar", headers: [{ name: "Content-Type", value: "text/calendar; charset=UTF-8; method=REQUEST" }, { name: "List-Id", value: "<x.test>" }] };
+    const mailWith = (parts: unknown[]) => toMessage({ id: "m3", threadId: "t", payload: { headers: [{ name: "From", value: "a@b.test" }], parts }, internalDate: "1777626000000" }, OWNER);
+    expect(mailWith([{ mimeType: "multipart/alternative", parts: [{ mimeType: "text/plain" }, calendar] }]).headers).toEqual({ calendar: { method: "request" } });
+    expect(mailWith([{ mimeType: "text/plain" }, { mimeType: "message/rfc822", parts: [calendar] }]).headers).toBeUndefined();
     expect(toMessage(gmailMessage("s", { sender: "Someone Else <alias@x.test>", labelIds: ["SENT"] }), OWNER)).toMatchObject({ isOutbound: true, isArchived: false, isRead: true });
   });
 });

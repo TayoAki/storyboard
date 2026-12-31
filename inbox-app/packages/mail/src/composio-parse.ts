@@ -33,6 +33,24 @@ export function parseAddressList(raw: unknown): string[] {
   return parts.map((part) => parseAddress(part).email).filter((email) => email.includes("@"));
 }
 
+/**
+ * The Content-Type of every part of this email, so a calendar part is seen. Not
+ * of an email attached to it: that one's invitation is not this email's. Only
+ * the type is taken, never another header a part might carry.
+ */
+export function partTypes(payload: any): { name: string; value: string }[] {
+  const types: { name: string; value: string }[] = [];
+  const walk = (part: any, depth: number) => {
+    if (!part || depth > 10 || types.length >= 100) return;
+    const header = Array.isArray(part.headers) ? part.headers.find((h: any) => String(h?.name ?? "").toLowerCase() === "content-type") : undefined;
+    const value = String(header?.value ?? part.mimeType ?? "");
+    if (value) types.push({ name: "Content-Type", value });
+    if (!/^message\//i.test(value) && Array.isArray(part.parts)) for (const child of part.parts) walk(child, depth + 1);
+  };
+  for (const part of Array.isArray(payload?.parts) ? payload.parts : []) walk(part, 0);
+  return types;
+}
+
 export function decodeBody(payload: any): string {
   const parts: any[] = [];
   const walk = (part: any) => {
@@ -83,7 +101,7 @@ export function toMessage(data: any, ownerEmail: string, labelName: (id: string)
     authPass: /dmarc=pass/.test(authResults),
     cc,
     snippet: String(data.snippet ?? data.preview?.body ?? "") || makeSnippet(body),
-    headers: parseMessageHeaders(Array.isArray(payload.headers) ? payload.headers : null),
+    headers: parseMessageHeaders([...(Array.isArray(payload.headers) ? payload.headers : []), ...partTypes(payload)]),
     ...(attachments ? { attachments } : {}),
     // Flags are only stated when Gmail told us the labels; otherwise they stay "not reported".
     ...(ids

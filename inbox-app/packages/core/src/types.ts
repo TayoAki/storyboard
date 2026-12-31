@@ -66,7 +66,7 @@ export type Message = {
   attachments?: MessageAttachment[];
   /** The user's category for this sender ("Customers"). Filled in by the app from its own records, never by the provider. */
   senderCategory?: string;
-  /** True when that category was written by the AI through a rule's "{{…}}" field, so it may not stand in for the user's own choice. */
+  /** True when that category rests on the AI's word (it sorted the sender, chose the rule, or wrote the value), so it may not stand in for the user's own choice. */
   senderCategoryFilled?: boolean;
   /** What came before it in the same conversation. Read only when a rule needs it. Absent: not known. */
   conversation?: ConversationSource;
