@@ -12,11 +12,6 @@ import "@/components/activity/activity.css";
 type GroupBy = "rule" | "sender" | "none";
 type BulkResponse = { done: number; failed: number; results: { id: string; ok: boolean; outcome: string; message?: string }[] };
 
-/** A ticked checkbox keeps focus, and shortcuts are off while a field has focus. After a click (not a key press) let go of it. */
-const releaseAfterClick = (event: React.ChangeEvent<HTMLInputElement>) => {
-  if ((event.nativeEvent as MouseEvent).detail > 0) event.target.blur();
-};
-
 /** The review queue: grouped cards, multi-select with bulk approve and reject, and a keyboard workflow. */
 export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string }) {
   const api = useApi();
@@ -140,11 +135,7 @@ export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string
           </ButtonGroup>
         }
       >
-        <Checkbox label={`Select all ${items.length}`} checked={allSelected} onChange={(event) => {
-            releaseAfterClick(event);
-            setSelected(event.target.checked ? new Set(items.map((item) => item.id)) : new Set());
-          }}
-        />
+        <Checkbox label={`Select all ${items.length}`} checked={allSelected} onChange={(event) => setSelected(event.target.checked ? new Set(items.map((item) => item.id)) : new Set())} />
         <span className="ui-muted act-key-hints">
           <Kbd>j</Kbd> <Kbd>k</Kbd> move · <Kbd>a</Kbd> approve · <Kbd>r</Kbd> reject · <Kbd>e</Kbd> edit · <Kbd>x</Kbd> select · <Kbd>?</Kbd> all shortcuts
         </span>
@@ -163,10 +154,7 @@ export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string
                   ref={(input) => {
                     if (input) input.indeterminate = chosen > 0 && chosen < ids.length;
                   }}
-                  onChange={(event) => {
-                    releaseAfterClick(event);
-                    ids.forEach((id) => toggle(id, event.target.checked));
-                  }}
+                  onChange={(event) => ids.forEach((id) => toggle(id, event.target.checked))}
                 />
                 <span className="ui-muted">{plural(ids.length, "action")}</span>
               </Row>

@@ -83,6 +83,37 @@ function trustSentence(rule: RuleDraft): string {
   return "Anything it sends waits for your approval; the rest runs by itself and can be undone.";
 }
 
+const TRUST_LABEL: Record<string, string> = Object.fromEntries(TRUST_CHOICES.map((choice) => [choice.value, choice.label]));
+
+/**
+ * Every setting of a rule, one per line, in a fixed order. Two rules written
+ * this way can be compared line by line to show exactly what a change touches.
+ */
+export function ruleLines(rule: RuleDraft): string {
+  const lines = [`Name: ${rule.name.trim()}`, `Type: ${rule.kind === "lead_source" ? "Lead source" : "Standard rule"}`, `On: ${rule.enabled ? "yes" : "no"}`];
+  if (rule.kind === "lead_source") {
+    lines.push(`Trusted senders: ${rule.leadSource?.trustedSenders.join(", ") || "(none)"}`);
+    if (rule.instructions?.trim()) lines.push(`Also catch leads described as: ${rule.instructions.trim()}`);
+    lines.push(`Email subject: ${rule.leadSource?.template.subject ?? ""}`);
+    for (const line of (rule.leadSource?.template.body ?? "").split("\n")) lines.push(`Email text: ${line}`);
+    lines.push(`Daily cap: ${rule.leadSource?.dailyCap ?? ""}`);
+  } else {
+    const list = (label: string, value?: string | null) => splitList(value).length && lines.push(`${label}: ${splitList(value).join(", ")}`);
+    list("From", rule.conditions.from);
+    list("Sent to", rule.conditions.to);
+    list("Subject contains", rule.conditions.subject);
+    list("Text contains", rule.conditions.body);
+    if (rule.instructions?.trim()) lines.push(`The AI decides: ${rule.instructions.trim()}`);
+    lines.push(`Conditions: ${rule.matchMode === "any" ? "one is enough" : "all must hold"}`);
+  }
+  for (const action of rule.actions) {
+    const text = action.type === "reply" ? `send this reply: ${action.params?.body ?? ""}` : actionPhrase(action);
+    lines.push(`Then: ${text.replace(/\s*\n\s*/g, " / ")}`);
+  }
+  lines.push(`Trust: ${TRUST_LABEL[rule.trustLevel] ?? rule.trustLevel}`);
+  return lines.join("\n");
+}
+
 /** What still has to be fixed before the rules API will accept this rule. Empty when it is ready. */
 export function problems(rule: RuleDraft): string[] {
   const found: string[] = [];
@@ -103,7 +134,7 @@ export function problems(rule: RuleDraft): string[] {
   return [...new Set(found)];
 }
 
-/** The body for POST /api/rules. */
+/** The body for POST /api/rules (create) and PUT /api/rules/[id] (change in place). */
 export function toPayload(rule: RuleDraft) {
   const conditions: Record<string, string> = {};
   if (rule.kind === "standard") for (const [key, value] of Object.entries(rule.conditions)) if (value?.trim()) conditions[key] = value.trim();

@@ -14,12 +14,16 @@ const ALLOWED = {
   // The web app never imports the worker or the AI layer, and never calls a mail provider.
   "apps/web": ["@app/core", "@app/mail", "@app/db"],
 };
+// The web app's tests (apps/web/test) are part of apps/web: the same imports are allowed and forbidden there.
+// Relative imports must not be a way around the list above.
+const WEB_RELATIVE_FORBIDDEN = /from\s+["'](?:\.\.\/)+(?:apps\/)?worker\/|from\s+["'](?:\.\.\/)+(?:\.\.\/)*packages\/ai\//;
 // Only the worker may construct a provider that can change a real mailbox.
 const WEB_FORBIDDEN = /\b(ComposioGmailProvider|SandboxMailProvider)\b/;
 const CORE_FORBIDDEN = /from\s+["'](node:(fs|net|http|https|child_process)|pg|next\/.*)["']|\bfetch\(/;
 
 function* files(dir) {
   for (const name of readdirSync(dir)) {
+    // Build output: .next, and the per-engineer .next-<name> folders.
     if (name === "node_modules" || name.startsWith(".next")) continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) yield* files(path);
@@ -37,9 +41,13 @@ for (const [workspace, allowed] of Object.entries(ALLOWED)) {
     }
     if (workspace === "packages/core" && !where.includes("/test/") && CORE_FORBIDDEN.test(source)) problems.push(`${where}: core must not do I/O`);
     if (workspace === "apps/web" && WEB_FORBIDDEN.test(source)) problems.push(`${where}: the web app must not construct a mail provider`);
+    if (workspace === "apps/web" && WEB_RELATIVE_FORBIDDEN.test(source)) problems.push(`${where}: the web app (and its tests) must not import the worker or the AI layer, by any path`);
     if (source.split("\n").length > 400) problems.push(`${where}: over 400 lines`);
   }
 }
+
+// Guard against the walk silently missing the web tests (a renamed folder would otherwise pass unchecked).
+if (![...files(join(root, "apps/web"))].some((file) => relative(root, file).startsWith("apps/web/test/"))) problems.push("apps/web/test: no test files found, so the web tests are not being checked");
 
 if (problems.length) {
   console.error(problems.join("\n"));

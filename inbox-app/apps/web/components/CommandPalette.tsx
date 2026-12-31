@@ -2,12 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { apiRequest, Badge, Dialog, Icon, Input, Kbd, Stack, useHotkeys, type IconName } from "@/components/ui";
+import { Dialog, Icon, Input, Kbd, NavCount, Stack, useHotkeys, useShell, type IconName, type ShellBadge, type ShellNavItem } from "@/components/ui";
 import "@/components/activity/activity.css";
 
-type NavItem = { href: string; label: string; group?: string; icon?: string };
-type Command = { id: string; group: string; label: string; icon: string; keywords?: string; count?: number; run: () => void };
-type Counts = { review: number; failures: number; running: number };
+type Command = { id: string; group: string; label: string; icon: IconName; keywords?: string; badge?: ShellBadge; run: () => void };
 
 function setTheme(choice: "light" | "dark" | "system") {
   try {
@@ -54,13 +52,14 @@ const SHORTCUTS: { title: string; keys: [string[], string][] }[] = [
  * keyboard shortcuts. A small button in the corner opens the same list, so it
  * works without a keyboard.
  */
-export function CommandPalette({ nav }: { nav: NavItem[] }) {
+export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [help, setHelp] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const [counts, setCounts] = useState<Counts | null>(null);
+  // The same counters as the sidebar (lib/nav-badges.ts), from the shell.
+  const { badges, refreshBadges } = useShell();
   const listId = useId();
   const list = useRef<HTMLUListElement>(null);
 
@@ -74,7 +73,7 @@ export function CommandPalette({ nav }: { nav: NavItem[] }) {
       "mod+k": () => {
         if (open) setOpen(false);
         // Do not stack on top of another dialog the user is in the middle of.
-        else if (!document.querySelector(".ui-overlay")) show();
+        else if (!document.querySelector('.ui-overlay:not([data-state="closing"])')) show();
       },
     },
     { allowInInputs: true, allowInDialogs: true },
@@ -83,15 +82,8 @@ export function CommandPalette({ nav }: { nav: NavItem[] }) {
 
   // Fresh numbers each time the list opens.
   useEffect(() => {
-    if (!open) return;
-    let current = true;
-    void apiRequest<Counts>("/api/failures/count", { method: "GET" }).then((result) => {
-      if (current && result.ok) setCounts(result.data);
-    });
-    return () => {
-      current = false;
-    };
-  }, [open]);
+    if (open) refreshBadges();
+  }, [open, refreshBadges]);
 
   const commands = useMemo(() => {
     const go = (href: string) => () => router.push(href);
@@ -101,7 +93,7 @@ export function CommandPalette({ nav }: { nav: NavItem[] }) {
     };
     const result: Command[] = nav.map((item) => ({
       id: `nav:${item.href}`, group: "Go to", label: item.label, icon: item.icon ?? "dot", keywords: `${item.group ?? ""} open go`,
-      count: item.href === "/review" ? counts?.review : item.href === "/failures" ? counts?.failures : undefined,
+      badge: item.badge ? badges[item.badge] : undefined,
       run: go(item.href),
     }));
     const text = query.trim();
@@ -126,7 +118,7 @@ export function CommandPalette({ nav }: { nav: NavItem[] }) {
       const haystack = `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase();
       return command.id === "search" || words.every((word) => haystack.includes(word));
     }).sort((a, b) => Number(a.id === "search") - Number(b.id === "search")); // real matches first, free-text search last
-  }, [nav, counts, query, router]);
+  }, [nav, badges, query, router]);
 
   const active = Math.min(index, commands.length - 1);
   const optionId = (position: number) => `${listId}-${position}`;
@@ -191,9 +183,9 @@ export function CommandPalette({ nav }: { nav: NavItem[] }) {
                 onPointerMove={() => position !== active && setIndex(position)}
                 onClick={() => run(command)}
               >
-                <Icon name={command.icon as IconName} size={16} />
+                <Icon name={command.icon} size={16} />
                 <span>{command.label}</span>
-                {command.count ? <Badge tone={command.id === "nav:/failures" ? "bad" : "warn"}>{command.count}</Badge> : null}
+                <NavCount badge={command.badge} />
               </div>
             </li>
           ))}

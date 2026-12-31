@@ -238,10 +238,15 @@ export function LineChart({ labels, series, label, title, height = 200, format =
   );
 }
 
-/** The same numbers as a table, for screen readers. */
+/**
+ * The same numbers as a table, for screen readers. A table does not obey
+ * width: 1px, so it sits inside a clipped box; on its own it grew as wide as
+ * its columns and made pages scroll sideways on phones.
+ */
 function DataTable({ label, head, rows }: { label: string; head: string[]; rows: string[][] }) {
   return (
-    <table className="ui-sr-only">
+    <div className="ui-sr-only">
+    <table>
       <caption>{label}</caption>
       <thead>
         <tr>{head.map((text, index) => <th key={index} scope="col">{text}</th>)}</tr>
@@ -252,6 +257,7 @@ function DataTable({ label, head, rows }: { label: string; head: string[]; rows:
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

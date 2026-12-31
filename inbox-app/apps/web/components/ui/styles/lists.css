@@ -1,0 +1,25 @@
+/* VirtualList: only the rows in view exist; the sizer keeps the scrollbar honest. */
+.ui-vlist { position: relative; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); contain: content; }
+.ui-vlist:focus-visible { box-shadow: var(--ring); }
+.ui-vlist-empty { display: grid; place-items: center; overflow: hidden; contain: none; }
+.ui-vlist-sizer { position: relative; }
+.ui-vlist-window { position: absolute; inset: 0 0 auto 0; will-change: transform; }
+.ui-vlist-row { display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-3); border-bottom: 1px solid var(--line); overflow: hidden; cursor: default; }
+.ui-vlist-row > * { min-width: 0; }
+.ui-vlist-row:hover { background: color-mix(in srgb, var(--panel-2) 55%, transparent); }
+.ui-vlist-row[aria-selected="true"] { background: var(--good-bg); }
+.ui-vlist-row[data-active] { box-shadow: inset 3px 0 0 var(--accent); background: var(--panel-2); }
+.ui-vlist-row[data-active][aria-selected="true"] { background: var(--good-bg); }
+
+/* SplitPanes */
+.ui-panes { display: flex; min-height: 320px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.ui-pane { min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.ui-pane-flex { flex: 1 1 0; }
+.ui-pane-divider { position: relative; flex: none; width: 9px; margin: 0 -4px; z-index: 1; cursor: col-resize; touch-action: none; }
+.ui-pane-divider::before { content: ""; position: absolute; inset: 0 4px; background: var(--line); transition: background-color 0.12s; }
+.ui-pane-divider:hover::before, .ui-pane-divider:active::before { inset: 0 3px; background: var(--field-line); }
+.ui-pane-divider:focus-visible { box-shadow: none; }
+.ui-pane-divider:focus-visible::before { inset: 0 3px; background: var(--accent); }
+.ui-panes-stacked { flex-direction: column; }
+.ui-panes-stacked > .ui-pane { flex: 1 1 0; min-height: 0; }
+.ui-panes-back { flex: none; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--line); background: var(--panel-2); }

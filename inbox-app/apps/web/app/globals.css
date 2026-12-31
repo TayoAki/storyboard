@@ -2,109 +2,62 @@
  * Design tokens and base element styles. Component styles live in
  * components/ui/styles/*.css (all classes there are prefixed "ui-").
  *
- * Theme: light by default. Dark applies when <html data-theme="dark"> is set
- * (the toggle), or when the system prefers dark and no choice was made.
- * data-theme also works on any subtree (used by the /kit preview).
+ * Theme: follows the system unless <html data-theme="light|dark"> is set (the
+ * toggle). data-theme also works on any subtree (used by the /kit preview).
  */
+/*
+ * Every colour is written once, as light-dark(light, dark). Which side applies
+ * follows the element's color-scheme: the system setting by default, or the
+ * choice in data-theme (on <html>, or on any subtree such as the /kit preview).
+ * To change a colour, change it here and nowhere else.
+ */
+:root { color-scheme: light dark; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+/* Declared on [data-theme] as well as :root, so a themed subtree works its colours out again for its own scheme.
+   (The build also rewrites light-dark() for browsers without it, and that rewrite needs this to switch a subtree.) */
 :root,
-[data-theme="light"] {
-  color-scheme: light;
+[data-theme] {
   /* Surfaces and text */
-  --bg: #f7f5f0;
-  --panel: #ffffff;
-  --panel-2: #f1eee6; /* sunken or hovered surface */
-  --ink: #1d1f1c;
-  --muted: #5f645b;
-  --line: #e3dfd5; /* decorative borders */
-  --field-line: #8a8f85; /* borders of controls (3:1 on panel) */
+  --bg: light-dark(#f7f5f0, #151714);
+  --panel: light-dark(#ffffff, #1e211d);
+  --panel-2: light-dark(#f1eee6, #262a25); /* sunken or hovered surface */
+  --ink: light-dark(#1d1f1c, #ecebe6);
+  --muted: light-dark(#5f645b, #a6ab9f);
+  --line: light-dark(#e3dfd5, #33372f); /* decorative borders */
+  --field-line: light-dark(#8a8f85, #7d8377); /* borders of controls (3:1 on panel) */
   /* Accent (green) */
-  --accent: #1f6f54; /* text, icons, borders */
-  --accent-solid: #1f6f54; /* filled buttons */
-  --accent-solid-hover: #185a44;
+  --accent: light-dark(#1f6f54, #62c9a1); /* text, icons, borders */
+  --accent-solid: light-dark(#1f6f54, #23795c); /* filled buttons */
+  --accent-solid-hover: light-dark(#185a44, #2a8a69);
   --accent-ink: #ffffff; /* text on accent-solid */
-  --good-bg: #e2f1ea;
+  --good-bg: light-dark(#e2f1ea, #1c3a2f);
   /* Status */
-  --warn: #8a5100;
-  --warn-bg: #fdf1dc;
-  --bad: #a32a2a;
-  --bad-solid: #a32a2a;
-  --bad-bg: #fbe6e3;
-  --info: #2a5b8f;
-  --info-bg: #e4eef8;
-  /* Chart series (validated for both themes, see components/ui/charts.tsx) */
-  --series-1: #1f8a68;
-  --series-2: #8a5fd6;
-  --series-3: #d9731f;
-  --series-4: #3f7fd1;
-  --overlay: rgba(29, 31, 28, 0.45);
-  --shadow-sm: 0 1px 2px rgba(29, 31, 28, 0.06);
-  --shadow: 0 4px 14px rgba(29, 31, 28, 0.1);
-  --shadow-lg: 0 16px 40px rgba(29, 31, 28, 0.18);
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #151714;
-  --panel: #1e211d;
-  --panel-2: #262a25;
-  --ink: #ecebe6;
-  --muted: #a6ab9f;
-  --line: #33372f;
-  --field-line: #7d8377;
-  --accent: #62c9a1;
-  --accent-solid: #23795c;
-  --accent-solid-hover: #2a8a69;
-  --accent-ink: #ffffff;
-  --good-bg: #1c3a2f;
-  --warn: #f0b660;
-  --warn-bg: #3a2c12;
-  --bad: #f29a94;
-  --bad-solid: #a83a34;
-  --bad-bg: #40201e;
-  --info: #8fbdea;
-  --info-bg: #1b2c3f;
-  --series-1: #3fae88;
-  --series-2: #a585ea;
-  --series-3: #d97a2e;
-  --series-4: #5b9be6;
-  --overlay: rgba(0, 0, 0, 0.6);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
-}
-
-/* Same dark values when the system prefers dark and the user has not chosen. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --bg: #151714;
-    --panel: #1e211d;
-    --panel-2: #262a25;
-    --ink: #ecebe6;
-    --muted: #a6ab9f;
-    --line: #33372f;
-    --field-line: #7d8377;
-    --accent: #62c9a1;
-    --accent-solid: #23795c;
-    --accent-solid-hover: #2a8a69;
-    --accent-ink: #ffffff;
-    --good-bg: #1c3a2f;
-    --warn: #f0b660;
-    --warn-bg: #3a2c12;
-    --bad: #f29a94;
-    --bad-solid: #a83a34;
-    --bad-bg: #40201e;
-    --info: #8fbdea;
-    --info-bg: #1b2c3f;
-    --series-1: #3fae88;
-    --series-2: #a585ea;
-    --series-3: #d97a2e;
-    --series-4: #5b9be6;
-    --overlay: rgba(0, 0, 0, 0.6);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
-  }
+  --warn: light-dark(#8a5100, #f0b660);
+  --warn-bg: light-dark(#fdf1dc, #3a2c12);
+  --bad: light-dark(#a32a2a, #f29a94);
+  --bad-solid: light-dark(#a32a2a, #a83a34);
+  --bad-bg: light-dark(#fbe6e3, #40201e);
+  --info: light-dark(#2a5b8f, #8fbdea);
+  --info-bg: light-dark(#e4eef8, #1b2c3f);
+  /* Chart series (validated for both themes, see components/ui/Charts.tsx) */
+  --series-1: light-dark(#1f8a68, #3fae88);
+  --series-2: light-dark(#8a5fd6, #a585ea);
+  --series-3: light-dark(#d9731f, #d97a2e);
+  --series-4: light-dark(#3f7fd1, #5b9be6);
+  /* Diff marks */
+  --diff-add-bg: light-dark(#d9f0e3, #1f4534);
+  --diff-del-bg: light-dark(#fbdcd8, #4d2522);
+  /* Code tokens */
+  --code-key: light-dark(#2a5b8f, #8fbdea);
+  --code-string: light-dark(#1f6f54, #62c9a1);
+  --code-number: light-dark(#8a5100, #f0b660);
+  --code-literal: light-dark(#7a3fb8, #c3a6f2);
+  --overlay: light-dark(rgba(29, 31, 28, 0.45), rgba(0, 0, 0, 0.6));
+  --shadow-sm: 0 1px 2px light-dark(rgba(29, 31, 28, 0.06), rgba(0, 0, 0, 0.4));
+  --shadow: 0 4px 14px light-dark(rgba(29, 31, 28, 0.1), rgba(0, 0, 0, 0.45));
+  --shadow-lg: 0 16px 40px light-dark(rgba(29, 31, 28, 0.18), rgba(0, 0, 0, 0.6));
 }
 
 :root {
@@ -140,6 +93,8 @@
   /* Sizes */
   --control-h: 36px;
   --sidebar-w: 248px;
+  --rail-w: 64px;
+  --topbar-h: 56px;
   --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { placeFloating, type Placement } from "./place";
 
 /** Internal plumbing shared by Dialog, Drawer, DropdownMenu, Popover and Tooltip. */
 
@@ -18,6 +19,38 @@ export function Portal({ children }: { children: ReactNode }) {
     setMounted(true);
   }, []);
   return mounted ? createPortal(children, document.body) : null;
+}
+
+export const EXIT_MS = 140;
+
+/**
+ * Keeps something mounted for a moment after `open` turns false, so CSS can
+ * play an exit animation: render while `mounted`, put `data-state={state}`
+ * ("open" | "closing") on the element, and key it with `opening`. With reduced
+ * motion it unmounts at once.
+ */
+export function usePresence(open: boolean, exitMs = EXIT_MS): { mounted: boolean; state: "open" | "closing"; opening: number } {
+  const [lingering, setLingering] = useState(false);
+  // Counts openings. Used as a React key, so reopening during the exit animation still starts with fresh content.
+  const opening = useRef(0);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) opening.current += 1;
+  wasOpen.current = open;
+  useEffect(() => {
+    if (open) {
+      setLingering(true);
+      return;
+    }
+    if (!lingering) return;
+    const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) {
+      setLingering(false);
+      return;
+    }
+    const timer = setTimeout(() => setLingering(false), exitMs);
+    return () => clearTimeout(timer);
+  }, [open, lingering, exitMs]);
+  return { mounted: open || lingering, state: open ? "open" : "closing", opening: opening.current };
 }
 
 // Open layers, oldest first. Escape only closes the newest one.
@@ -127,11 +160,12 @@ export function useOutsidePress(active: boolean, refs: RefObject<HTMLElement | n
   }, [active]);
 }
 
-export type Placement = "bottom-start" | "bottom-end" | "bottom" | "top-start" | "top-end" | "top";
+export { placeFloating, type Placement } from "./place";
 
 /**
  * Positions a floating element next to its anchor using fixed coordinates.
- * Flips above/below when there is no room and stays inside the viewport.
+ * Flips to the other side when there is no room and stays inside the viewport.
+ * Pass `matchWidth` to make the floating element as wide as its anchor (listboxes).
  */
 export function useAnchored(anchor: RefObject<HTMLElement | null>, floating: RefObject<HTMLElement | null>, open: boolean, placement: Placement = "bottom-start", gap = 6): CSSProperties {
   const [style, setStyle] = useState<CSSProperties>({ position: "fixed", top: 0, left: 0, opacity: 0, pointerEvents: "none" });
@@ -141,16 +175,7 @@ export function useAnchored(anchor: RefObject<HTMLElement | null>, floating: Ref
       const a = anchor.current?.getBoundingClientRect();
       const f = floating.current?.getBoundingClientRect();
       if (!a || !f) return;
-      const margin = 8;
-      const [side, align = "center"] = placement.split("-");
-      const roomBelow = window.innerHeight - a.bottom - gap - margin;
-      const roomAbove = a.top - gap - margin;
-      const below = side === "bottom" ? f.height <= roomBelow || roomBelow >= roomAbove : !(f.height <= roomAbove || roomAbove >= roomBelow);
-      let top = below ? a.bottom + gap : a.top - gap - f.height;
-      let left = align === "start" ? a.left : align === "end" ? a.right - f.width : a.left + a.width / 2 - f.width / 2;
-      left = Math.max(margin, Math.min(left, window.innerWidth - f.width - margin));
-      top = Math.max(margin, Math.min(top, window.innerHeight - f.height - margin));
-      setStyle({ position: "fixed", top: Math.round(top), left: Math.round(left) });
+      setStyle({ position: "fixed", ...placeFloating(a, f, { width: window.innerWidth, height: window.innerHeight }, placement, gap) });
     };
     update();
     window.addEventListener("resize", update);
@@ -160,5 +185,6 @@ export function useAnchored(anchor: RefObject<HTMLElement | null>, floating: Ref
       window.removeEventListener("scroll", update, true);
     };
   }, [open, placement, gap, anchor, floating]);
-  return open ? style : { position: "fixed", top: 0, left: 0, opacity: 0, pointerEvents: "none" };
+  // Closed: keep the last position (so an exit animation plays in place) but let presses through.
+  return open ? style : { ...style, pointerEvents: "none" };
 }

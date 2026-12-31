@@ -55,16 +55,18 @@ export type CardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   footer?: ReactNode;
   /** Remove the body padding, for tables and lists that run edge to edge. */
   flush?: boolean;
+  /** Take the full height of the grid row and stretch the body, so the footers of cards in one row line up. Use it for cards in a Grid. */
+  fill?: boolean;
   /** Tints the left edge to flag a state. */
   tone?: "warn" | "bad" | "good";
   as?: ElementType;
 };
 
 /** A bordered panel. With `title`, `actions` or `footer` it grows a header and footer; without them it is just a padded box. */
-export function Card({ title, description, actions, footer, flush, tone, as, className, children, ...rest }: CardProps) {
+export function Card({ title, description, actions, footer, flush, fill, tone, as, className, children, ...rest }: CardProps) {
   const Tag = as ?? "div";
   return (
-    <Tag className={cx("ui-card", tone && `ui-card-${tone}`, className)} {...rest}>
+    <Tag className={cx("ui-card", fill && "ui-card-fill", tone && `ui-card-${tone}`, className)} {...rest}>
       {(title || actions) && (
         <div className="ui-card-head">
           <div className="ui-grow">
@@ -120,6 +122,11 @@ export function PageHeader({ title, description, actions, eyebrow, className }: 
       {actions && <div className="ui-row">{actions}</div>}
     </header>
   );
+}
+
+/** Wrap a page's content in this to use the full width of the window instead of the usual reading width (a mail client, a wide table). */
+export function WidePage({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cx("ui-page-wide", className)} {...rest} />;
 }
 
 /** A bar of controls above a list or table: children on the left, `end` on the right. */

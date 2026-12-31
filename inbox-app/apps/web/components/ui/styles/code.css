@@ -1,0 +1,54 @@
+/* Banner: page-level state */
+.ui-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-5); padding: var(--s-3) var(--s-4); border-radius: var(--radius); background: var(--tone-bg); color: var(--ink); border: 1px solid var(--tone-line); font-size: 14px; }
+.ui-banner > svg { color: var(--tone-ink); }
+.ui-banner-text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ui-banner-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ui-banner-sticky { position: sticky; top: var(--s-2); z-index: var(--z-sticky); box-shadow: var(--shadow); }
+@media (max-width: 899px) { .ui-banner-sticky { top: calc(var(--topbar-h) + var(--s-2)); } }
+
+/* ShortcutHint */
+.ui-shortcut { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+.ui-shortcut-combo { display: inline-flex; align-items: center; gap: 3px; }
+.ui-shortcut-or { margin: 0 2px; }
+.ui-shortcut-text { white-space: normal; }
+/* No keyboard on a touch-only device, so the hint would only be noise. */
+@media (hover: none) and (pointer: coarse) { .ui-shortcut { display: none; } }
+
+/* CodeView */
+.ui-codeview { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.ui-codeview-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-1) var(--s-2) var(--s-1) var(--s-3); border-bottom: 1px solid var(--line); background: var(--panel-2); font-size: var(--text-sm); }
+.ui-codeview-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ui-codeview-actions { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-left: auto; }
+.ui-codeview-body { margin: 0; padding: var(--s-3); overflow: auto; font: var(--text-sm) / 1.55 var(--font-mono); tab-size: 2; counter-reset: line; }
+.ui-codeview-body code { display: block; padding: 0; background: none; border-radius: 0; font-size: inherit; }
+.ui-codeview-body:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.ui-codeview-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ui-codeview-numbered .ui-codeview-line { display: block; padding-left: 3.5em; position: relative; }
+.ui-codeview-numbered .ui-codeview-line::before { counter-increment: line; content: counter(line); position: absolute; left: 0; width: 2.5em; text-align: right; color: var(--muted); user-select: none; }
+.ui-tok-key { color: var(--code-key); }
+.ui-tok-string { color: var(--code-string); }
+.ui-tok-number { color: var(--code-number); }
+.ui-tok-literal { color: var(--code-literal); font-weight: 600; }
+
+/* DiffView */
+.ui-diff { min-width: 0; }
+.ui-diff-words { line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ui-diff-add { background: var(--diff-add-bg); color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; border-radius: 3px; padding: 1px 2px; }
+.ui-diff-del { background: var(--diff-del-bg); color: var(--ink); text-decoration: line-through; text-decoration-color: var(--bad); border-radius: 3px; padding: 1px 2px; }
+.ui-diff-lines { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.ui-diff-summary { padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.ui-diff-table { width: 100%; border-collapse: collapse; font: var(--text-sm) / 1.5 var(--font-mono); table-layout: fixed; }
+.ui-diff-table td { padding: 1px var(--s-2); vertical-align: top; }
+.ui-diff-col-num { width: 3.2em; }
+.ui-diff-col-sign { width: 1.6em; }
+.ui-diff-num { text-align: right; color: var(--muted); user-select: none; font-variant-numeric: tabular-nums; }
+.ui-diff-sign { text-align: center; font-weight: 700; user-select: none; }
+.ui-diff-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ui-diff-row-add { background: var(--diff-add-bg); }
+.ui-diff-row-remove { background: var(--diff-del-bg); }
+.ui-diff-row-add .ui-diff-sign { color: var(--accent); }
+.ui-diff-row-remove .ui-diff-sign { color: var(--bad); }
+.ui-diff-fold td { padding: 0; background: var(--panel-2); border-block: 1px solid var(--line); }
+.ui-diff-fold button { width: 100%; padding: 2px var(--s-3); border: 0; background: transparent; color: var(--muted); font: var(--text-xs) var(--font-sans); text-align: left; cursor: pointer; }
+.ui-diff-fold button:hover { color: var(--ink); }
+@media (max-width: 480px) { .ui-diff-col-num { width: 2.2em; } .ui-diff-table td { padding-inline: 4px; } }
