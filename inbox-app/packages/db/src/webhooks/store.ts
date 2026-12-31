@@ -3,6 +3,7 @@ import { WEBHOOK_EVENT_NAMES, WEBHOOK_TEST, type WebhookEvent } from "@app/core"
 import type { Db, Queryable } from "../db";
 import { canEncrypt, decryptSecret, encryptSecret, EncryptionKeyMissing } from "../notify/secrets";
 import { checkAddress } from "../outbound";
+import { planLimitProblem } from "../billing/limits";
 import { enqueue } from "../queue";
 import type { ToolResult } from "../tools/connections";
 
@@ -68,6 +69,8 @@ export async function createWebhook(db: Db, accountId: string, input: WebhookInp
     await tx.query("select 1 from mail_accounts where id = $1 for update", [accountId]);
     const [held] = await tx.query<{ n: number }>("select count(*)::int as n from webhooks where mail_account_id = $1", [accountId]);
     if ((held?.n ?? 0) >= MAX_WEBHOOKS) return { ok: false as const, error: `You can have up to ${MAX_WEBHOOKS} webhooks. Remove one first.` };
+    const full = await planLimitProblem(tx, accountId, "webhooks");
+    if (full) return { ok: false as const, error: full };
     const id = `wh_${randomUUID()}`;
     const secret = newSecret();
     await tx.query("insert into webhooks (id, mail_account_id, name, url, events, secret_enc, secret_hint) values ($1,$2,$3,$4,$5,$6,$7)", [id, accountId, checked.name, checked.url, checked.events, encryptSecret(secret, id), secret.slice(-5)]);

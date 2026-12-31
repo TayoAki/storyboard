@@ -28,4 +28,5 @@ import "./calendar";
 import "./team";
 import "./reports";
 import "./security";
+import "./billing";
 export {};

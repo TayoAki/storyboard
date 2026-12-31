@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Db } from "@app/db";
 
 /**
@@ -10,8 +11,8 @@ type Column = { table: string; column: string; type: string; notNull: boolean; h
 type Key = { table: string; column: string; parent: string; parentColumn: string };
 type Schema = { columns: Map<string, Column[]>; keys: Key[]; checks: Map<string, string[]> };
 
-/** Hold nothing about a person: the migration list, and anonymous counts. */
-export const NOT_PERSONAL = ["schema_migrations", "help_votes"];
+/** Hold nothing about a person: the migration list, anonymous counts, ids of events, and ids of subscriptions still to be ended at Stripe. */
+export const NOT_PERSONAL = ["schema_migrations", "help_votes", "billing_events", "billing_endings"];
 const quote = (name: string) => `"${name}"`;
 
 export async function readSchema(db: Db): Promise<Schema> {
@@ -35,6 +36,9 @@ export async function readSchema(db: Db): Promise<Schema> {
 function candidates(column: Column, checks: string[], mark: string): unknown[] {
   const about = checks.filter((text) => new RegExp(`\\b${column.column}\\b`).test(text));
   const listed = about.flatMap((text) => [...text.matchAll(/'([^']*)'::text/g)].map((match) => match[1]!));
+  // "left"(id, 4) = 'sub_': an id another service gave, known by its beginning. Its own for every row, and without the mark: it is not a word about the person.
+  const beginnings = about.flatMap((text) => [...text.matchAll(/"left"\((\w+), \d+\) = '([^']*)'::text/g)].filter((match) => match[1] === column.column).map((match) => match[2]!));
+  if (beginnings.length) return [`${beginnings[0]}${randomUUID().replace(/-/g, "")}`];
   if (/^(text|character varying.*)\[\]$/.test(column.type)) return listed.length ? [[listed[0]]] : [[mark]];
   if (/^text|^character/.test(column.type)) return listed.length ? [...new Set(listed)] : [mark];
   if (/^json/.test(column.type)) return [JSON.stringify({ about: mark })];

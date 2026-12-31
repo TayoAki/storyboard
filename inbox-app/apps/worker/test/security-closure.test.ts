@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  addComment, cancelClosure, connectSandboxCalendar, countStopped, createApiKey, createSession, enqueue, findPublicPage, findSession, getClosure, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
+  addComment, BILLING_ENDINGS_JOB, cancelClosure, connectSandboxCalendar, countStopped, createApiKey, createSession, enqueue, findPublicPage, findSession, getClosure, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
 } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { composioDisconnect, setDisconnect } from "../src/features/security";
@@ -217,10 +217,11 @@ describe("the deletion", () => {
     expect(await requestClosure(db, USER)).toMatchObject({ ok: true });
     await overdue();
     expect(await runClosure(db, USER, nothing)).toBe("deleted");
-    await db.query("delete from jobs where type = $1", [SECURITY_TICK]);
+    await db.query("delete from jobs where type = any($1)", [[SECURITY_TICK, BILLING_ENDINGS_JOB]]);
     expect(await findText(db, texts)).toEqual({});
     // Its own rows aside: mail_accounts, mailbox_members and users had one for this person before the filling.
-    expect(await countRows(db)).toEqual({ ...before, users: 1, mail_accounts: 1, mailbox_members: 1 });
+    // Two are meant to stay until Stripe confirms: the ids of the subscription and of the open purchase, without which nobody could stop a charge.
+    expect(await countRows(db)).toEqual({ ...before, users: 1, mail_accounts: 1, mailbox_members: 1, billing_endings: before.billing_endings! + 2 });
     expect(await runClosure(db, USER, nothing)).toBe("gone");
   });
 

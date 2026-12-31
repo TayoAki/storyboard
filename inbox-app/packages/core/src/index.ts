@@ -53,3 +53,4 @@ export * from "./report-stats";
 export * from "./report-time";
 export * from "./report-text";
 export * from "./qr";
+export * from "./plans";

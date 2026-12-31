@@ -4,6 +4,7 @@ import type { Actor } from "../actor";
 import { normalizeEmail, type AuthUser } from "../auth";
 import type { Db, Queryable } from "../db";
 import { memberAccess } from "../mailboxes";
+import { planLimitProblem } from "../billing/limits";
 import { recordTeamEvent } from "./events";
 import { lockTeam, teamRefused, type TeamResult } from "./members";
 
@@ -57,6 +58,8 @@ export async function createInvitation(
     }
     const [open] = await tx.query<{ n: number }>("select count(*)::int as n from team_invitations where mail_account_id = $1 and accepted_at is null and revoked_at is null and expires_at > now()", [actor.accountId]);
     if (open!.n >= MAX_OPEN_INVITATIONS) return { ok: false as const, code: "invalid" as const, error: "There are too many open invitations. Withdraw some first." };
+    const full = await planLimitProblem(tx, actor.accountId, "people", open!.n);
+    if (full) return { ok: false as const, code: "invalid" as const, error: full };
     const id = `inv_${randomUUID()}`;
     const token = randomBytes(32).toString("base64url");
     const [row] = await tx.query(
@@ -124,6 +127,7 @@ export async function acceptInvitation(db: Db, token: string, user: AuthUser): P
     if (await memberAccess(tx, user.id, accountId)) return { ok: false as const, code: "invalid" as const, error: "You are already in this team." };
     const [size] = await tx.query<{ n: number }>("select count(*)::int as n from mailbox_members where mailbox_id = $1", [accountId]);
     if (size!.n >= MAX_MEMBERS) return { ok: false as const, code: "invalid" as const, error: "This team is full." };
+    if (await planLimitProblem(tx, accountId, "people")) return { ok: false as const, code: "invalid" as const, error: "This team has as many people as its plan allows. Ask whoever invited you." };
     const added = await tx.query(
       `insert into mailbox_members (user_id, mailbox_id, role, is_default) values ($1, $2, $3, not exists (select 1 from mailbox_members where user_id = $1 and is_default))
        on conflict do nothing returning user_id`,

@@ -3,6 +3,7 @@ import { may, scopeNeed } from "@app/core";
 import { currentActor, type Actor } from "./actor";
 import type { Db, Queryable } from "./db";
 import { memberAccess } from "./mailboxes";
+import { planLimitProblem } from "./billing/limits";
 
 /**
  * API keys for the developer API. A key is shown once, when it is made; the
@@ -103,6 +104,9 @@ async function insertKey(tx: Queryable, accountId: string, input: NewApiKey, rot
   await tx.query("select id from mail_accounts where id = $1 for update", [accountId]);
   const [held] = await tx.query<{ n: number }>("select count(*)::int as n from api_keys where mail_account_id = $1 and revoked_at is null", [accountId]);
   if ((held?.n ?? 0) >= MAX_API_KEYS) throw new ApiKeyError("limit", `An account can have at most ${MAX_API_KEYS} keys. Revoke one you no longer use first.`);
+  // Replacing a key adds none.
+  const full = rotatedFrom ? null : await planLimitProblem(tx, accountId, "apiKeys");
+  if (full) throw new ApiKeyError("limit", full);
   const made = generateApiKey();
   const [row] = await tx.query(
     `insert into api_keys (id, mail_account_id, name, prefix, key_hash, scopes, rate_limit, expires_at, rotated_from, created_by)
