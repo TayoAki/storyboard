@@ -27,6 +27,8 @@ export type RuleDraft = {
   notFrom: string[];
   notSubject: string[];
   continueMatching: boolean;
+  /** Actions this version of the app does not offer. Kept exactly as saved, so editing a rule never drops one. */
+  otherActions: SavedRule["actions"];
   /** Delays by `timingKey`. An action with no entry runs at once. */
   timing: Record<string, Timing>;
   trustedSenders: string[];
@@ -37,6 +39,8 @@ export type RuleDraft = {
 
 /** Each label can have a delay of its own; every other action is in a rule once. */
 export const timingKey = (type: string, value = "") => (type === "label" ? `label:${value.trim().toLowerCase()}` : type);
+
+const isOffered = (type: string) => (OFFERED as string[]).includes(type);
 
 /** A saved rule, as the API and the database return it. */
 export type SavedRule = {
@@ -57,7 +61,7 @@ export function emptyDraft(): RuleDraft {
   return {
     name: "", enabled: true, kind: "standard", instructions: "", from: [], to: [], subject: [], body: [], matchMode: "all",
     trustLevel: "suggest", labels: [], chosen: {}, cc: [], category: [], mailType: "", notFrom: [], notSubject: [],
-    continueMatching: false, timing: {}, trustedSenders: [],
+    continueMatching: false, timing: {}, otherActions: [], trustedSenders: [],
     templateSubject: "Thanks for getting in touch, {{first_name}}",
     templateBody: "Hi {{first_name}},\n\nThanks for reaching out. I will be in touch shortly.",
     dailyCap: 20,
@@ -79,13 +83,14 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
     matchMode: rule.matchMode,
     trustLevel: rule.trustLevel,
     labels: rule.actions.filter((action) => action.type === "label").map(valueOf).filter(Boolean),
-    chosen: Object.fromEntries(rule.actions.filter((action) => action.type !== "label").map((action) => [action.type, valueOf(action)])),
+    chosen: Object.fromEntries(rule.actions.filter((action) => action.type !== "label" && isOffered(action.type)).map((action) => [action.type, valueOf(action)])),
     cc: splitList(rule.conditions.cc),
     category: splitList(rule.conditions.category),
     mailType: (rule.conditions.mailType as MailType | undefined) ?? "",
     notFrom: splitList(rule.conditions.notFrom),
     notSubject: splitList(rule.conditions.notSubject),
     continueMatching: rule.continueMatching ?? false,
+    otherActions: rule.actions.filter((action) => !isOffered(action.type)),
     timing: Object.fromEntries(rule.actions.flatMap((action) => (action.delayMinutes ? [[timingKey(action.type, valueOf(action)), { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] }]] : []))),
     trustedSenders: rule.leadSource?.trustedSenders ?? [],
     templateSubject: rule.leadSource?.template.subject ?? base.templateSubject,
@@ -124,7 +129,7 @@ export function payloadFromDraft(draft: RuleDraft): RulePayload {
     matchMode: draft.matchMode,
     trustLevel: draft.trustLevel,
     continueMatching: draft.continueMatching,
-    actions,
+    actions: [...actions, ...(draft.otherActions as typeof actions)],
     leadSource: lead
       ? { trustedSenders: draft.trustedSenders, template: { subject: draft.templateSubject, body: draft.templateBody }, dailyCap: draft.dailyCap }
       : null,

@@ -41,3 +41,11 @@ export function actionSentence(action: ActionLike): string {
   const field = fieldFor(action.type);
   return fill(field.does ?? field.phrase.charAt(0).toUpperCase() + field.phrase.slice(1), action) + describeTiming(action);
 }
+
+export type Choice = { value: string; label: string };
+/** The choices in an API answer: `{ choices: [{ value, label }] }`, or a list of things with an id and a name under `key`. Null when it is neither. */
+export function choicesIn(data: Record<string, unknown> | null | undefined, key?: string): Choice[] | null {
+  const list = data?.[key ?? "choices"];
+  if (!Array.isArray(list)) return null;
+  return key ? list.map((entry) => ({ value: String(entry.id), label: String(entry.name) })) : (list as Choice[]);
+}

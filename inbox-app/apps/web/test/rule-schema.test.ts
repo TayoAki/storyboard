@@ -2,7 +2,7 @@ import { decideAction, TIER, type Message, type Plan, type PlannedAction, type R
 import { describe, expect, it } from "vitest";
 import { draftFromRule, emptyDraft, payloadFromDraft, validateDraft, type SavedRule } from "@/components/rules/draft";
 import { describeRule } from "@/components/rules/summary";
-import { actionPhrase, fieldFor, OFFERED } from "@/components/rules/actions";
+import { actionPhrase, choicesIn, fieldFor, OFFERED } from "@/components/rules/actions";
 import { delayNote, explainTrust } from "@/components/rules/trust";
 import { ACTION_TYPES } from "@/lib/rule-actions";
 import { parseRule, unknownPlaceholders } from "@/lib/rule-schema";
@@ -85,6 +85,18 @@ describe("rule builder helpers", () => {
     expect(result.ok && result.rule).toEqual(saved);
     for (const delayMinutes of [Number.NaN, 0]) expect(validateDraft({ ...draft, timing: { archive: { delayMinutes, cancelIf: [] } } })).toEqual({ "action.archive": expect.stringContaining("how long to wait") });
     expect(validateDraft({ ...draft, timing: { archive: { delayMinutes: 200_000, cancelIf: [] } } })["action.archive"]).toContain("90 days");
+  });
+
+  it("keeps an action it does not offer exactly as saved, delay included", () => {
+    const extra = { type: "from_a_later_version", params: { x: "1" }, delayMinutes: 30 };
+    const draft = draftFromRule({ name: "R", enabled: true, kind: "standard", conditions: { subject: "x" }, matchMode: "all", trustLevel: "suggest", actions: [{ type: "archive" }, extra] });
+    expect(payloadFromDraft(draft).actions).toEqual([{ type: "archive" }, extra]);
+  });
+
+  it("reads the choices of an action in either form an API answers", () => {
+    expect(choicesIn({ choices: [{ value: "a", label: "A" }] })).toEqual([{ value: "a", label: "A" }]);
+    expect(choicesIn({ channels: [{ id: "c1", name: "Team", kind: "slack" }] }, "channels")).toEqual([{ value: "c1", label: "Team" }]);
+    expect(choicesIn({ error: "x" }, "channels")).toBeNull();
   });
 
   it("names a folder that was left empty", () => {

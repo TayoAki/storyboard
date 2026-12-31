@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Field, Input, Row, Select, Textarea, apiRequest } from "@/components/ui";
 import type { ActionInput as InputSpec } from "./action-fields";
+import { choicesIn, type Choice } from "./actions";
 
-type Choice = { value: string; label: string };
 type Loaded = { status: "loading" } | { status: "ready"; choices: Choice[] } | { status: "failed"; error: string };
 type Props = { spec: InputSpec; value: string; onChange: (value: string) => void; error?: string };
 
@@ -25,13 +25,15 @@ export function ActionInput({ spec, value, onChange, error }: Props) {
 function ChoiceInput({ spec, value, onChange, error }: Props) {
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const path = spec.choicesFrom;
+  const key = spec.choicesKey;
   const load = useCallback(async () => {
     if (!path) return setLoaded({ status: "ready", choices: [] });
     setLoaded({ status: "loading" });
-    const result = await apiRequest<{ choices?: Choice[] }>(path, { method: "GET" });
-    if (result.ok && Array.isArray(result.data?.choices)) setLoaded({ status: "ready", choices: result.data.choices });
+    const result = await apiRequest<Record<string, unknown>>(path, { method: "GET" });
+    const choices = result.ok ? choicesIn(result.data, key) : null;
+    if (choices) setLoaded({ status: "ready", choices });
     else setLoaded({ status: "failed", error: result.ok ? "The list came back in an unexpected form." : result.error });
-  }, [path]);
+  }, [path, key]);
   useEffect(() => void load(), [load]);
 
   const choices = loaded.status === "ready" ? loaded.choices : [];
