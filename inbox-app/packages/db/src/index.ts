@@ -21,3 +21,5 @@ export * from "./assistant";
 export * from "./assistant-facts";
 export * from "./mailbox";
 export * from "./mail-reader";
+export * from "./api-keys";
+export * from "./api-requests";
