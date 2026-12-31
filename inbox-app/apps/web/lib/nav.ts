@@ -35,6 +35,8 @@ export const NAV: NavItem[] = [
   { href: "/cleanup", label: "Clean up", group: "Mail", icon: "archive", badge: "cleanup" },
   { href: "/digest", label: "Digests", group: "Mail", icon: "mail" },
   { href: "/mail/compose", label: "Write an email", group: "Mail", icon: "edit" },
+  { href: "/mail/search", label: "Search mail", group: "Mail", icon: "search" },
+  { href: "/mail/settings", label: "Mail settings", group: "Mail", icon: "settings" },
   { href: "/mail/compose/outbox", label: "Outbox", group: "Mail", icon: "send", badge: "outbox" },
   { href: "/rules", label: "Rules", group: "Automation", icon: "filter" },
   { href: "/templates", label: "Rule templates", group: "Automation", icon: "star" },

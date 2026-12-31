@@ -36,3 +36,21 @@
   .mail-print { color: #000 !important; background: #fff !important; }
   .mail-print * { color: #000 !important; }
 }
+
+/* A plain list of conversations, for pages without the reading pane. */
+.mail-results { list-style: none; margin: 0; padding: 0; }
+.mail-results li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4); border-top: 1px solid var(--line); }
+.mail-results li:first-child { border-top: 0; }
+.mail-results li:hover { background: var(--panel-2); }
+.mail-results input[type="checkbox"] { width: 16px; height: 16px; flex: none; accent-color: var(--accent-solid); }
+.mail-results li > a, .mail-results li > button { flex: 1; min-width: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); align-items: baseline; color: var(--ink); text-decoration: none; text-align: left; background: none; border: 0; padding: 4px 0; font: inherit; cursor: pointer; }
+.mail-results-who, .mail-results-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-results-what strong { font-weight: 400; }
+.mail-results li[data-unread] .mail-results-who, .mail-results li[data-unread] strong { font-weight: 700; }
+.mail-results-when { white-space: nowrap; font-size: var(--text-sm); }
+@media (max-width: 760px) {
+  .mail-results li { padding: var(--s-2) var(--s-3); }
+  .mail-results li > a, .mail-results li > button { grid-template-columns: minmax(0, 1fr) auto; }
+  .mail-results-what { grid-column: 1 / -1; grid-row: 2; }
+  .mail-results li > .ui-badge { display: none; }
+}

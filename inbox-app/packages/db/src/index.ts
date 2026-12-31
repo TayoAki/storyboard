@@ -67,3 +67,4 @@ export * from "./mail-absences";
 export * from "./mail-translations";
 export * from "./mail-blocked";
 export * from "./sandbox-threads";
+export * from "./mail-client-samples";

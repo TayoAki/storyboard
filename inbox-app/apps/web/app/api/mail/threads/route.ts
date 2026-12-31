@@ -15,8 +15,8 @@ export async function GET(request: Request) {
     const account = await requireAccount();
     // The mailbox is named so a tab still showing another one (switched elsewhere) can tell.
     const { tab, ...list } = input;
-    // A tab that was deleted in another window: the whole inbox is the honest answer.
-    const page = (tab && (await listTabThreads(getDb(), account, tab, list))) || (await listMailThreads(getDb(), account, list));
+    const page = tab ? await listTabThreads(getDb(), account, tab, list) : await listMailThreads(getDb(), account, list);
+    if (!page) return NextResponse.json({ error: "This inbox tab does not exist any more." }, { status: 404 });
     return NextResponse.json({ ...page, mailbox: account.id }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return mailError(error);

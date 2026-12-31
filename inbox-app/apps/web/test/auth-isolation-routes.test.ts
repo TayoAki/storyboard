@@ -79,6 +79,7 @@ import * as learningItem from "@/app/api/learning/items/[id]/route";
 import * as attachment from "@/app/api/mail/attachments/[messageId]/[attachmentId]/route";
 import * as draftFiles from "@/app/api/mail/draft-files/[draftId]/route";
 import * as upload from "@/app/api/mail/uploads/[id]/route";
+import { MAIL_ATTEMPTS, mailFixtures } from "./mail-attempts";
 import { ACCOUNT, OTHER, OWNER, VALID_RULE, addAction, addRule, call, reset, setupDb } from "./helpers";
 
 /**
@@ -179,6 +180,7 @@ async function fixtures() {
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
     ...(await fileAndLearningFixtures(ruleId)),
+    ...(await mailFixtures(db, ACCOUNT, OWNER)),
   };
 }
 
@@ -289,6 +291,7 @@ const ATTEMPTS: Attempt[] = [
   { name: "cold-email result", module: coldResult, method: "GET", id: "coldResult" },
   { name: "correct a cold-email result", module: coldResult, method: "POST", id: "coldResult", body: { cold: false } },
   { name: "judge a sender again", module: coldAllowed, method: "DELETE", id: "coldAllowed" },
+  ...MAIL_ATTEMPTS,
   { name: "attachment", module: attachment, method: "GET", id: "attached", param: "messageId", params: { attachmentId: "att_0" } },
   { name: "files on a draft", module: draftFiles, method: "GET", id: "draftWithFiles", param: "draftId" },
   { name: "change the files on a draft", module: draftFiles, method: "PUT", id: "draftWithFiles", param: "draftId", body: { keep: [] } },
