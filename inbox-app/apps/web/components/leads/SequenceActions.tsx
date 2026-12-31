@@ -21,7 +21,7 @@ export function SequenceActions({ sequence }: { sequence: SequenceSummary }) {
   };
   return (
     <>
-      {sequence.status === "active" ? <Button loading={busy} onClick={() => set("paused", "Paused. Everybody stays where they are.")}>Pause</Button> : <Button variant="primary" loading={busy} onClick={on}>{sequence.status === "archived" ? "Use again" : "Switch on"}</Button>}
+      {sequence.status === "active" ? <Button loading={busy} onClick={() => save(`/api/sequences/${sequence.id}/pause`, { method: "POST", done: "Paused. Everybody stays where they are.", toastErrors: true })}>Pause</Button> : <Button variant="primary" loading={busy} onClick={on}>{sequence.status === "archived" ? "Use again" : "Switch on"}</Button>}
       {sequence.status !== "archived" && <LinkButton icon="plus" href={`/leads/sequences/${sequence.id}/add`}>Add people</LinkButton>}
       <DropdownMenu label="More" trigger={<IconButton icon="more" label="More" variant="secondary" />} items={[
         { label: "Edit", icon: "edit", onSelect: () => router.push(`/leads/sequences/${sequence.id}/edit`) },
@@ -59,5 +59,5 @@ export function EnrollmentActions({ person, sends }: { person: EnrollmentDetail[
 export function StopButton({ id, name }: { id: string; name: string }) {
   const confirm = useConfirm();
   const { save, busy } = useSave();
-  return <Button loading={busy} onClick={async () => { if (await confirm({ title: `Take ${name} out?`, message: "They get nothing more from this sequence. A draft it left stays in your drafts.", confirmLabel: "Take out" })) await save(`/api/sequences/people/${id}`, { body: { do: "stop" }, done: "Taken out", toastErrors: true }); }}>Take out</Button>;
+  return <Button loading={busy} onClick={async () => { if (await confirm({ title: `Take ${name} out?`, message: "They get nothing more from this sequence. A draft it left stays in your drafts.", confirmLabel: "Take out" })) await save(`/api/sequences/people/${id}/stop`, { method: "POST", done: "Taken out", toastErrors: true }); }}>Take out</Button>;
 }

@@ -29,9 +29,10 @@ async function whyNot(tx: Queryable, accountId: string, sequenceId: string, cont
  * Start people in a sequence. Nobody gets two sequences at once, or the same
  * one twice. For a lead from a trusted form tool the address is the one the
  * tool reported; for everybody else it is their main address, and every step
- * only makes a draft.
+ * only makes a draft. `by` is remembered: a step goes out by itself only
+ * while whoever started it may still send.
  */
-export async function enrollPeople(db: Db, accountId: string, sequenceId: string, people: { contactId: string; leadId?: string | null }[], opts: { userId?: string | null; by?: "user" | "rule" } = {}): Promise<EnrollResult> {
+export async function enrollPeople(db: Db, accountId: string, sequenceId: string, people: { contactId: string; leadId?: string | null }[], by: { userId: string | null } | "rule"): Promise<EnrollResult> {
   if (people.length === 0) throw new PeopleError("Choose at least one person.");
   if (people.length > SEQUENCE_LIMITS.enrollAtOnce) throw new PeopleError(`Add up to ${SEQUENCE_LIMITS.enrollAtOnce} people at a time.`);
   return db.tx(async (tx) => {
@@ -51,8 +52,8 @@ export async function enrollPeople(db: Db, accountId: string, sequenceId: string
       if (reason) { result.refused.push({ contactId, name: person.name ?? email, reason }); continue; }
       const id = newId("en");
       const now = new Date();
-      await tx.query("insert into sequence_enrollments (id, mail_account_id, sequence_id, contact_id, lead_id, email, next_step_id, started_at) values ($1, $2, $3, $4, $5, $6, $7, $8)", [id, accountId, sequenceId, contactId, lead?.id ?? null, email, first.id, now]);
-      await recordPeopleEvent(tx, { accountId, contactId, leadId: lead?.id, enrollmentId: id, kind: "sequence_started", text: `Started in the sequence “${sequence.name}”${opts.by === "rule" ? " by the lead rule" : ""}`, userId: opts.userId });
+      await tx.query("insert into sequence_enrollments (id, mail_account_id, sequence_id, contact_id, lead_id, email, next_step_id, started_at, started_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [id, accountId, sequenceId, contactId, lead?.id ?? null, email, first.id, now, by === "rule" ? null : by.userId ?? ""]);
+      await recordPeopleEvent(tx, { accountId, contactId, leadId: lead?.id, enrollmentId: id, kind: "sequence_started", text: `Started in the sequence “${sequence.name}”${by === "rule" ? " by the lead rule" : ""}`, userId: by === "rule" ? null : by.userId });
       await goToStep(tx, accountId, { id, sequence_id: sequenceId, contact_id: contactId, lead_id: lead?.id ?? null }, first, now);
       result.started.push(id);
     }
@@ -64,7 +65,7 @@ export async function enrollPeople(db: Db, accountId: string, sequenceId: string
 export async function enrollFromRule(db: Db, accountId: string, ruleId: string, contactId: string, leadId: string): Promise<number> {
   const rows = await db.query<{ id: string }>("select id from sequences where mail_account_id = $1 and enroll_rule_id = $2 and status = 'active' order by created_at", [accountId, ruleId]);
   let started = 0;
-  for (const { id } of rows) started += (await enrollPeople(db, accountId, id, [{ contactId, leadId }], { by: "rule" })).started.length;
+  for (const { id } of rows) started += (await enrollPeople(db, accountId, id, [{ contactId, leadId }], "rule")).started.length;
   return started;
 }
 

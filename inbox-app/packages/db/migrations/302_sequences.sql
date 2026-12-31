@@ -26,6 +26,10 @@ create table sequences (
   send_until text not null default '17:00',
   closing_line text,                                 -- how to say "stop", added under every step
   enroll_rule_id text references rules(id) on delete set null,   -- new leads from this lead rule start by themselves
+  -- The person who last wrote it, changed it or switched it on. It sends by itself only while they may send
+  -- from this mailbox. No reference to users: somebody who is gone must not turn into "nobody asked".
+  responsible_user_id text,
+  paused_reason text,                                -- why the app paused it
   version int not null default 1,                    -- goes up with every edit; a step written from an older version is not sent
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -49,6 +53,7 @@ create table sequence_enrollments (
   sequence_id text not null references sequences(id) on delete cascade,
   contact_id text not null references contacts(id) on delete cascade,
   lead_id text references leads(id) on delete set null,
+  started_by text,                                   -- who put them in, checked like the person above. Null: the lead rule did
   email text not null,                               -- fixed when they start; a merge or an edit never redirects it
   -- active   waiting for run_at, or a step is being prepared
   -- drafted  a draft waits for the user; the next wait starts when it is sent

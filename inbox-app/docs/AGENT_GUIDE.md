@@ -63,6 +63,16 @@ Details and examples: `apps/web/components/ui/README.md`, section "Shell".
 - Tests: unit tests next to the package (`packages/*/test`), integration tests in `apps/worker/test/<feature>.test.ts` using `apps/worker/test/harness.ts`.
 - Web tests live in `apps/web/test/` and may import the web app with `@/…`. Test an API route by calling its handler directly: `import { POST } from "@/app/api/things/route"; const result = await call(POST, { body, params: { id } });` with `call`, `setupDb`, `reset`, `addRule` and `addAction` from `apps/web/test/helpers.ts` (two people with one mailbox each are created and signed in; `call(POST, { as: "other" })` calls as the second one, `as: "nobody"` signed out). For a route that takes an id, add a line to `ATTEMPTS` in `apps/web/test/auth-isolation-routes.test.ts`. For each route cover a refused body, another account's id, and the working case. Web tests must not import the worker.
 
+## Roles
+
+People can share a mailbox as owner, admin, member or viewer. `requireAccount()` and the proxy check the role for you, but:
+
+- Add one line to `ROUTES` in `apps/web/lib/auth/access.ts` for each new route that changes something. `access-routes.test.ts` prints the line. Anything that sends, or sets up something that sends by itself, is `send`.
+- Use `requireMember()` when a route needs to know the person, and queue work through the existing `request…` commands so the worker checks the role again.
+- A route that changes rules, or when they run, is wrapped in `ruleChange()` (`apps/web/lib/rule-refusal.ts`) and writes through `rulesDb()`; anything that affects a rule from the side calls `assertMayChangeRules()`.
+- `bulkDecide` can answer `needs_second` or `not_allowed`, and `approveAction` can throw `ApprovalHeld`.
+- `auth-isolation-routes.test.ts` is full: put your attempts in a file of your own, as `team-attempts.ts` does.
+
 ## Keeping the machine usable
 
 Several engineers share four cores and 15 GB of memory.

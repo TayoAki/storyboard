@@ -27,8 +27,8 @@ export const SEQUENCE: SequenceInput = {
   ],
 };
 export async function startSequence(db: Db, extra: Partial<SequenceInput> = {}) {
-  const id = await createSequence(db, ACCOUNT, { ...SEQUENCE, ...extra });
-  await setSequenceStatus(db, ACCOUNT, id, "active");
+  const id = await createSequence(db, ACCOUNT, { ...SEQUENCE, ...extra }, "user_test");
+  await setSequenceStatus(db, ACCOUNT, id, "active", "user_test");
   return id;
 }
 /** A lead from the trusted form, in the pipeline and in a sequence that may send. */
@@ -38,7 +38,7 @@ export async function leadInSequence(db: Db, extra: Partial<SequenceInput> = {})
   await run(db);
   const sequenceId = await startSequence(db, extra);
   const [lead] = await db.query("select id, contact_id from leads");
-  const { started } = await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId: lead.contact_id, leadId: lead.id }]);
+  const { started } = await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId: lead.contact_id, leadId: lead.id }], { userId: "user_test" });
   return { sequenceId, leadId: lead.id as string, contactId: lead.contact_id as string, enrollmentId: started[0]! };
 }
 /** Let time pass: everybody's next step is due. What happened so far lies `hours` further back. */

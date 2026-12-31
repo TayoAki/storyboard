@@ -75,6 +75,8 @@ export * from "./sequence-enroll";
 export * from "./sequence-views";
 export * from "./people-scan";
 export * from "./people-sample";
+export * from "./actor";
+export * from "./team";
 export * from "./report-facts";
 export * from "./report-scan";
 export * from "./report-range";

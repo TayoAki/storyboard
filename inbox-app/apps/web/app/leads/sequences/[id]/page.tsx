@@ -10,7 +10,8 @@ import { sequenceFormData } from "@/components/leads/sequence-data";
 import { one, type Params } from "@/components/people/filter";
 import { plural } from "@/components/people/format";
 import { pageOf, timezoneOf } from "@/components/people/page-data";
-import { Badge, Card, Grid, LinkButton, PageHeader, Pagination, Row, Stack, StatCard, Timeline, TimelineItem } from "@/components/ui";
+import { RightsNotice } from "@/components/people/RightsNotice";
+import { Alert, Badge, Card, Grid, LinkButton, PageHeader, Pagination, Row, Stack, StatCard, Timeline, TimelineItem } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ export default async function SequencePage({ params, searchParams }: { params: P
       {sequence.status === "active" && counts.active > 0 && <AutoRefresh seconds={10} />}
       <PageHeader eyebrow={<Link href="/leads/sequences">Sequences</Link>} title={sequence.name} description={<><SequenceBadge status={sequence.status} />{" "}{sends ? <Badge tone="accent" icon="zap">May send by itself</Badge> : <Badge>Drafts only</Badge>}</>} actions={<SequenceActions sequence={sequence} />} />
       <Stack gap={5}>
+        <RightsNotice need="send">You can pause this sequence and take people out of it, but not change it, switch it on or add anybody.</RightsNotice>
+        {sequence.status === "paused" && sequence.pausedReason && <Alert tone="warn" title="The app paused this sequence">{sequence.pausedReason}</Alert>}
         <Grid min={150}>
           <StatCard label="In it now" value={counts.active + counts.drafted + counts.held} hint={`${counts.started} ever`} /><StatCard label="Wait for you" value={counts.drafted + counts.held} /><StatCard label="Emails sent" value={counts.sent} hint={counts.failed ? `${counts.failed} went wrong` : undefined} /><StatCard label="Replied" value={counts.replied} hint={counts.started ? `of ${plural(counts.started, "person", "people")}` : undefined} />
         </Grid>

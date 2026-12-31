@@ -113,7 +113,7 @@ export async function fillPeopleSample(db: Db, account: MailAccount, userId: str
   }
 
   const leads = await db.tx((tx) => sampleLeads(tx, accountId, contacts, userId, ago, now));
-  const sequences = await sampleSequences(db, accountId, contacts, leads, ago, now);
+  const sequences = await sampleSequences(db, accountId, userId, contacts, leads, ago, now);
   return { people: contacts.length, leads: leads.length, sequences };
 }
 
@@ -148,7 +148,7 @@ async function sampleLeads(tx: Queryable, accountId: string, contacts: { id: str
   return out;
 }
 
-async function sampleSequences(db: Db, accountId: string, contacts: { id: string; email: string; thread: string }[], leads: { id: string; person: number }[], ago: (days: number) => Date, now: Date): Promise<number> {
+async function sampleSequences(db: Db, accountId: string, userId: string | null, contacts: { id: string; email: string; thread: string }[], leads: { id: string; person: number }[], ago: (days: number) => Date, now: Date): Promise<number> {
   const base = { dailyCap: 10, sendDays: [1, 2, 3, 4, 5], sendFrom: "09:00", sendUntil: "17:00", closingLine: DEFAULT_CLOSING_LINE };
   const taken = await db.query("select 1 from sequences where mail_account_id = $1 and lower(name) in ('after an enquiry', 'after an offer')", [accountId]);
   if (taken.length > 0) return 0;
@@ -158,9 +158,9 @@ async function sampleSequences(db: Db, accountId: string, contacts: { id: string
       { waitHours: 96, mode: "draft", subject: "", body: "Hi {{first_name}},\n\nI wondered if this is still on your list at {{company}}. A one-line answer is plenty." },
       { waitHours: 168, mode: "draft", subject: "", body: "Hi {{first_name}},\n\nI will leave it here. If the time comes, just reply to this email." },
     ],
-  });
-  await createSequence(db, accountId, { ...base, name: "After an offer", autoSend: true, dailyCap: 5, steps: [{ waitHours: 72, mode: "send", subject: "Any questions about the offer?", body: "Hi {{first_name}},\n\nDid you have a chance to look at the offer? I am happy to change it." }] });
-  await setSequenceStatus(db, accountId, enquiry, "active");
+  }, userId);
+  await createSequence(db, accountId, { ...base, name: "After an offer", autoSend: true, dailyCap: 5, steps: [{ waitHours: 72, mode: "send", subject: "Any questions about the offer?", body: "Hi {{first_name}},\n\nDid you have a chance to look at the offer? I am happy to change it." }] }, userId);
+  await setSequenceStatus(db, accountId, enquiry, "active", userId);
   const steps = await sequenceSteps(db, enquiry);
   // person, status, step they are on, stop code, reason, started days ago
   const rows: [number, string, number, string | null, string | null, number][] = [

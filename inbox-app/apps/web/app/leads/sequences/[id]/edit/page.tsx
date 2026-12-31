@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sequenceFormData } from "@/components/leads/sequence-data";
 import { SequenceForm } from "@/components/leads/SequenceForm";
-import { PageHeader } from "@/components/ui";
+import { RightsNotice } from "@/components/people/RightsNotice";
+import { PageHeader, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,10 @@ export default async function EditSequencePage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader eyebrow={<Link href={`/leads/sequences/${sequence.id}`}>{sequence.name}</Link>} title="Edit sequence" />
-      <SequenceForm sequence={sequence} people={counts.reduce((sum, entry) => sum + entry.total, 0)} {...await sequenceFormData(account.id)} />
+      <Stack gap={5}>
+        <RightsNotice need="send">A sequence can send, so this form is for them.</RightsNotice>
+        <SequenceForm sequence={sequence} people={counts.reduce((sum, entry) => sum + entry.total, 0)} {...await sequenceFormData(account.id)} />
+      </Stack>
     </>
   );
 }

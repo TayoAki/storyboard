@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { MAIL_OP_NAMES, type MailOpName, type SaveDraftInput } from "@app/mail";
+import { actorProblem, currentActor } from "./actor";
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
 
@@ -56,6 +57,8 @@ function checkOp(op: any, index: number): string | null {
  */
 export async function requestMailboxOps(db: Db, input: { accountId: string; ops: MailboxOp[]; label?: string }): Promise<MailboxRequest> {
   const { ops } = input;
+  const refused = actorProblem(input.accountId, "act");
+  if (refused) return { ok: false, error: refused };
   if (!Array.isArray(ops) || ops.length === 0) return { ok: false, error: "Nothing was selected." };
   if (ops.length > MAX_MAILBOX_OPS) return { ok: false, error: `At most ${MAX_MAILBOX_OPS} changes can be made at once.` };
   for (const [index, op] of ops.entries()) {
@@ -64,7 +67,7 @@ export async function requestMailboxOps(db: Db, input: { accountId: string; ops:
   }
   return db.tx(async (tx) => {
     const id = `mb_${randomUUID()}`;
-    await tx.query("insert into mailbox_batches (id, mail_account_id, kind, label, total) values ($1, $2, 'ops', $3, $4)", [id, input.accountId, input.label?.slice(0, 200) ?? null, ops.length]);
+    await tx.query("insert into mailbox_batches (id, mail_account_id, kind, label, total, requested_by) values ($1, $2, 'ops', $3, $4, $5)", [id, input.accountId, input.label?.slice(0, 200) ?? null, ops.length, currentActor()?.userId ?? null]);
     await tx.query(
       `insert into mailbox_batch_items (batch_id, position, op, label, target_kind, target_id)
        select $1, t.position - 1, t.op, t.label, t.target_kind, t.target_id
@@ -87,6 +90,7 @@ export async function requestMailboxOps(db: Db, input: { accountId: string; ops:
  * back to "done" with the failed items still marked, so it can be asked again.
  */
 export async function requestBatchUndo(db: Db, input: { accountId: string; batchId: string }): Promise<boolean> {
+  if (actorProblem(input.accountId, "act")) return false;
   return db.tx(async (tx) => {
     const rows = await tx.query(
       "update mailbox_batches set status = 'undoing' where id = $1 and mail_account_id = $2 and kind = 'ops' and status = 'done' returning id",
@@ -198,7 +202,7 @@ function checkDraft(draft: SaveDraftInput): string | null {
  * existing draft is repeatable and is retried.
  */
 export async function requestSaveDraft(db: Db, input: { accountId: string; draft: SaveDraftInput }): Promise<MailboxRequest> {
-  const problem = checkDraft(input.draft);
+  const problem = actorProblem(input.accountId, "act") ?? checkDraft(input.draft);
   if (problem) return { ok: false, error: problem };
   const { draft } = input;
   const clean: SaveDraftInput = {
@@ -209,7 +213,7 @@ export async function requestSaveDraft(db: Db, input: { accountId: string; draft
   };
   return db.tx(async (tx) => {
     const id = `mb_${randomUUID()}`;
-    await tx.query("insert into mailbox_batches (id, mail_account_id, kind, draft_id, draft_input) values ($1, $2, 'save_draft', $3, $4)", [id, input.accountId, clean.draftId ?? null, JSON.stringify(clean)]);
+    await tx.query("insert into mailbox_batches (id, mail_account_id, kind, draft_id, draft_input, requested_by) values ($1, $2, 'save_draft', $3, $4, $5)", [id, input.accountId, clean.draftId ?? null, JSON.stringify(clean), currentActor()?.userId ?? null]);
     await enqueue(tx, { type: MAILBOX_JOBS.saveDraft, key: `${MAILBOX_JOBS.saveDraft}:${id}`, payload: { accountId: input.accountId, batchId: id } });
     return { ok: true as const, batchId: id };
   });
@@ -218,11 +222,13 @@ export async function requestSaveDraft(db: Db, input: { accountId: string; draft
 /** Queue deleting an unsent draft. Deleting cannot be undone. A draft that is already gone counts as deleted. */
 export async function requestDeleteDraft(db: Db, input: { accountId: string; draftId: string }): Promise<MailboxRequest> {
   if (typeof input.draftId !== "string" || !input.draftId || input.draftId.length > MAX_ID_LENGTH) return { ok: false, error: "That draft was not found." };
+  const refused = actorProblem(input.accountId, "act");
+  if (refused) return { ok: false, error: refused };
   return db.tx(async (tx) => {
     const sending = await tx.query("select 1 from mailbox_batches where mail_account_id = $1 and draft_id = $2 and kind = 'send_draft' and status in ('queued', 'sending')", [input.accountId, input.draftId]);
     if (sending.length > 0) return { ok: false as const, error: "This draft is about to be sent. Cancel the send first." };
     const id = `mb_${randomUUID()}`;
-    await tx.query("insert into mailbox_batches (id, mail_account_id, kind, draft_id) values ($1, $2, 'delete_draft', $3)", [id, input.accountId, input.draftId]);
+    await tx.query("insert into mailbox_batches (id, mail_account_id, kind, draft_id, requested_by) values ($1, $2, 'delete_draft', $3, $4)", [id, input.accountId, input.draftId, currentActor()?.userId ?? null]);
     await enqueue(tx, { type: MAILBOX_JOBS.deleteDraft, key: `${MAILBOX_JOBS.deleteDraft}:${id}`, payload: { accountId: input.accountId, batchId: id } });
     return { ok: true as const, batchId: id };
   });
@@ -289,14 +295,16 @@ const toSend = (row: any): DraftSendStatus => ({
  */
 export async function requestSendDraft(db: Db, input: { accountId: string; draftId: string; sendAfter?: Date }): Promise<{ ok: true; sendId: string } | { ok: false; error: string }> {
   if (typeof input.draftId !== "string" || !input.draftId || input.draftId.length > MAX_ID_LENGTH) return { ok: false, error: "That draft was not found." };
+  const refused = actorProblem(input.accountId, "send");
+  if (refused) return { ok: false, error: refused };
   const sendAfter = input.sendAfter ?? null;
   if (sendAfter && (Number.isNaN(sendAfter.getTime()) || sendAfter.getTime() - Date.now() > MAX_SEND_DELAY_MS)) return { ok: false, error: "A send can be delayed by at most 24 hours." };
   return db.tx(async (tx) => {
     const id = `ms_${randomUUID()}`;
     const rows = await tx.query(
-      `insert into mailbox_batches (id, mail_account_id, kind, draft_id, send_after) values ($1, $2, 'send_draft', $3, $4)
+      `insert into mailbox_batches (id, mail_account_id, kind, draft_id, send_after, requested_by) values ($1, $2, 'send_draft', $3, $4, $5)
        on conflict (mail_account_id, draft_id) where kind = 'send_draft' and status in ('queued', 'sending', 'sent') do nothing returning id`,
-      [id, input.accountId, input.draftId, sendAfter],
+      [id, input.accountId, input.draftId, sendAfter, currentActor()?.userId ?? null],
     );
     if (rows.length === 0) return { ok: false as const, error: "This draft is already being sent, or was sent." };
     // One attempt only: the handler never throws for a send, and a job that dies is not sent again (see the worker).

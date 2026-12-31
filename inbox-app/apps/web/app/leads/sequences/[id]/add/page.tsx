@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { EnrollForm, type Candidate } from "@/components/leads/EnrollForm";
 import { one, type Params } from "@/components/people/filter";
 import { personName } from "@/components/people/format";
+import { RightsNotice } from "@/components/people/RightsNotice";
 import { Alert, LinkButton, PageHeader, Row, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -40,6 +41,7 @@ export default async function AddToSequencePage({ params, searchParams }: { para
     <>
       <PageHeader eyebrow={<Link href={`/leads/sequences/${sequence.id}`}>{sequence.name}</Link>} title="Add people" description={segment ? `From the segment “${segment.name}”.` : everybody ? "Everybody in your people." : "People with an open lead."} />
       <Stack gap={4}>
+        <RightsNotice need="send">Adding somebody to a sequence lets it write to them.</RightsNotice>
         <Row gap={2}><LinkButton size="sm" href={base} variant={!segment && !everybody ? "primary" : "secondary"}>Open leads</LinkButton><LinkButton size="sm" href={`${base}?who=all`} variant={everybody ? "primary" : "secondary"}>Everybody</LinkButton><LinkButton size="sm" href="/people/segments" variant={segment ? "primary" : "secondary"}>{segment ? segment.name : "A segment…"}</LinkButton></Row>
         {sequence.status === "paused" && <Alert tone="info">This sequence is paused. People you add wait until you switch it on.</Alert>}
         <EnrollForm key={`${segmentId ?? ""}${everybody}`} sequenceId={sequence.id} candidates={candidates} more={Math.max(0, total - people.length)} on={sequence.status === "active"} />

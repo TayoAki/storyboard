@@ -7,7 +7,7 @@ import { sequenceSchema } from "./_schema";
 export async function POST(request: Request) {
   const denied = devAccessDenied();
   if (denied) return denied;
-  return peopleRoute(async ({ db, accountId }) => {
-    return { id: await createSequence(db, accountId, await body(request, sequenceSchema, "Something in the form is not right.")) };
+  return peopleRoute(async ({ db, accountId, userId }) => {
+    return { id: await createSequence(db, accountId, await body(request, sequenceSchema, "Something in the form is not right."), userId) };
   });
 }

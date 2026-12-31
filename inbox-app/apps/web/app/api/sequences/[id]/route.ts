@@ -10,8 +10,8 @@ const statusSchema = z.object({ status: z.enum(["active", "paused", "archived"])
 export async function PUT(request: Request, { params }: IdContext) {
   const denied = devAccessDenied();
   if (denied) return denied;
-  return peopleRoute(async ({ db, accountId }) => {
-    await updateSequence(db, accountId, (await params).id, await body(request, sequenceSchema, "Something in the form is not right."));
+  return peopleRoute(async ({ db, accountId, userId }) => {
+    await updateSequence(db, accountId, (await params).id, await body(request, sequenceSchema, "Something in the form is not right."), userId);
     return {};
   });
 }
@@ -20,8 +20,8 @@ export async function PUT(request: Request, { params }: IdContext) {
 export async function PATCH(request: Request, { params }: IdContext) {
   const denied = devAccessDenied();
   if (denied) return denied;
-  return peopleRoute(async ({ db, accountId }) => {
-    await setSequenceStatus(db, accountId, (await params).id, (await body(request, statusSchema, "Choose on, paused or archived.")).status);
+  return peopleRoute(async ({ db, accountId, userId }) => {
+    await setSequenceStatus(db, accountId, (await params).id, (await body(request, statusSchema, "Choose on, paused or archived.")).status, userId);
     return {};
   });
 }

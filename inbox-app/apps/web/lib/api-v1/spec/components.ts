@@ -109,10 +109,10 @@ export const SCHEMAS: Record<string, Json> = {
   }),
   ApproveInput: fromZod(approveSchema, "Optional new text. `value` replaces what the AI wrote into a label, folder, category or note, within the rule's own limits. There is no field for the recipient: it always stays what policy checked."),
   BulkInput: fromZod(bulkSchema),
-  DecisionOutcome: obj({ id: str, outcome: { type: "string", enum: ["approved", "rejected", "already_approved", "already_rejected"] } }),
+  DecisionOutcome: obj({ id: str, outcome: { type: "string", enum: ["approved", "rejected", "needs_second", "already_approved", "already_rejected"], description: "needs_second: this approval is recorded, and one more person has to approve before it runs." } }),
   BulkOutcome: obj({
     done: int, failed: int,
-    results: arr(obj({ id: str, ok: bool, outcome: { ...str, description: "approved, rejected, already_approved, already_rejected, not_found, not_waiting, invalid_edit or error." }, message: nstr })),
+    results: arr(obj({ id: str, ok: bool, outcome: { ...str, description: "approved, rejected, needs_second, already_approved, already_rejected, not_allowed, not_found, not_waiting, invalid_edit or error." }, message: nstr })),
   }),
   UndoOutcome: obj({ id: str, outcome: { type: "string", enum: ["undo_requested"] } }),
 

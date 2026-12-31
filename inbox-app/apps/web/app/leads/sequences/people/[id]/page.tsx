@@ -7,6 +7,7 @@ import { EnrollmentBadge, SendBadge } from "@/components/leads/bits";
 import { EnrollmentActions, StopButton } from "@/components/leads/SequenceActions";
 import { dayTime } from "@/components/people/format";
 import { timezoneOf } from "@/components/people/page-data";
+import { RightsNotice } from "@/components/people/RightsNotice";
 import { Alert, Badge, Card, Collapsible, PageHeader, Row, Stack, Timeline, TimelineItem } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -30,6 +31,7 @@ export default async function SequencePersonPage({ params }: { params: Promise<{
         actions={<>{person.leadId && <Link href={`/leads/${person.leadId}`}>The lead</Link>}<Link href={`/people/${person.contactId}`}>The person</Link>{live && <StopButton id={person.id} name={person.name ?? person.email} />}</>}
       />
       <Stack gap={5}>
+        <RightsNotice need="send">You can take this person out, but not decide how the sequence goes on.</RightsNotice>
         <EnrollmentActions person={person} sends={problem} />
         {person.status === "active" && <Alert tone="info" title={person.sequenceStatus === "paused" ? "The sequence is paused" : `Next: step ${person.position}, ${dayTime(person.runAt, tz)} at the earliest`}>{person.sequenceStatus === "paused" ? "They wait here until you switch it on." : "Any answer before then ends it."}</Alert>}
         {person.status === "stopped" && <Alert tone="info" title={`Left ${dayTime(person.endedAt, tz)}`}>{person.reason}</Alert>}

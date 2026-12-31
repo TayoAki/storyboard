@@ -298,7 +298,7 @@ describe("the account's data", () => {
     const counts = await countAccountData(db, ME);
     expect(rows.filter((row) => row.table_name !== "leads_contacted" && (counts.find((entry) => entry.table === row.table_name)?.rows ?? 0) === 0)).toEqual([]);
 
-    await createSequence(db, THEM, { name: "Theirs", autoSend: false, dailyCap: 1, sendDays: [1], sendFrom: "09:00", sendUntil: "10:00", steps: [{ waitHours: 1, mode: "draft", subject: "a", body: "b" }] });
+    await createSequence(db, THEM, { name: "Theirs", autoSend: false, dailyCap: 1, sendDays: [1], sendFrom: "09:00", sendUntil: "10:00", steps: [{ waitHours: 1, mode: "draft", subject: "a", body: "b" }] }, "u1");
     await deleteAccountData(db, ME);
     expect((await countAccountData(db, ME)).filter((entry) => entry.rows > 0)).toEqual([]);
     expect(await db.query("select 1 from sequences where mail_account_id = $1", [THEM])).toHaveLength(1);

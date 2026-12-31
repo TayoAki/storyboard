@@ -57,7 +57,7 @@ describe("leads from the lead rule", () => {
     await leadMail(db);
     await run(db);
     expect(await enrollment(db)).toMatchObject({ status: "active", email: LEAD, sequence_id: sequenceId });
-    await setSequenceStatus(db, ACCOUNT, sequenceId, "paused");
+    await setSequenceStatus(db, ACCOUNT, sequenceId, "paused", "user_test");
     await leadMail(db, "lee@other.test");
     await run(db);
     expect(await db.query("select 1 from sequence_enrollments")).toHaveLength(1);
@@ -185,7 +185,7 @@ describe("what ends it", () => {
     await nothingMore("unsubscribe");
     expect(await db.query("select value, source from do_not_contact")).toEqual([{ value: LEAD, source: "unsubscribe" }]);
     const other = await startSequence(db, { name: "Another" });
-    expect((await enrollPeople(db, ACCOUNT, other, [{ contactId }])).refused).toMatchObject([{ reason: expect.stringContaining("do-not-contact") }]);
+    expect((await enrollPeople(db, ACCOUNT, other, [{ contactId }], { userId: "user_test" })).refused).toMatchObject([{ reason: expect.stringContaining("do-not-contact") }]);
   });
 
   it("our own words quoted below their answer are not a wish to stop", async () => {
@@ -238,9 +238,9 @@ describe("what ends it", () => {
     await nothingMore("closed");
     expect((await getLead(db, ACCOUNT, leadId))!.closedAt).not.toBeNull();
 
-    const again = (await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }])).started[0]!;
+    const again = (await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }], { userId: "user_test" })).started[0]!;
     expect(await stopEnrollments(db, ACCOUNT, [again], null)).toBe(1);
-    const third = (await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }])).started[0]!;
+    const third = (await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }], { userId: "user_test" })).started[0]!;
     await due(db);
     // Written in another mail program: only the mailbox knows about it.
     await db.query("insert into sandbox_messages (id, mail_account_id, thread_id, kind, from_email, to_email, subject, body) values ('own', $1, 't_own', 'sent', $2, $3, 'Thanks for the call', 'x')", [ACCOUNT, OWNER, LEAD]);
@@ -255,7 +255,7 @@ describe("steps that only make a draft", () => {
     const contactId = await createContact(db, ACCOUNT, { name: "Lee Park", emails: ["lee@park.test"] });
     await createLead(db, ACCOUNT, { contactId }, null);
     const sequenceId = await startSequence(db);
-    await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }]);
+    await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }], { userId: "user_test" });
     await due(db);
     await run(db);
     return { contactId, sequenceId };
@@ -296,12 +296,12 @@ describe("steps that only make a draft", () => {
 describe("a sequence that is changed while people are in it", () => {
   it("pausing holds everybody, and switching it on goes on where they were", async () => {
     const { sequenceId } = await leadInSequence(db);
-    await setSequenceStatus(db, ACCOUNT, sequenceId, "paused");
+    await setSequenceStatus(db, ACCOUNT, sequenceId, "paused", "user_test");
     await due(db);
     await run(db);
     expect(await sends(db)).toEqual([]);
     expect(await enrollment(db)).toMatchObject({ status: "active" });
-    await setSequenceStatus(db, ACCOUNT, sequenceId, "active");
+    await setSequenceStatus(db, ACCOUNT, sequenceId, "active", "user_test");
     await run(db);
     expect(await wentOut(db)).toHaveLength(1);
   });
@@ -313,8 +313,8 @@ describe("a sequence that is changed while people are in it", () => {
     const now = (await getSequence(db, ACCOUNT, sequenceId))!;
     const [first, second] = now.steps;
     // The second step goes; the first moves to the end; a new one comes in between.
-    await updateSequence(db, ACCOUNT, sequenceId, { ...SEQUENCE, version: now.version, steps: [{ waitHours: 24, mode: "send", subject: "New start", body: "New" }, { ...first!, waitHours: 24 }, { waitHours: 24, mode: "send", subject: "Last", body: "Bye" }] });
-    await expect(updateSequence(db, ACCOUNT, sequenceId, { ...SEQUENCE, version: now.version })).rejects.toThrow("changed somewhere else");
+    await updateSequence(db, ACCOUNT, sequenceId, { ...SEQUENCE, version: now.version, steps: [{ waitHours: 24, mode: "send", subject: "New start", body: "New" }, { ...first!, waitHours: 24 }, { waitHours: 24, mode: "send", subject: "Last", body: "Bye" }] }, "user_test");
+    await expect(updateSequence(db, ACCOUNT, sequenceId, { ...SEQUENCE, version: now.version }, "user_test")).rejects.toThrow("changed somewhere else");
     expect(second).toBeDefined();
     const after = (await getSequence(db, ACCOUNT, sequenceId))!;
     expect(await enrollment(db)).toMatchObject({ status: "active", position: 3, next_step_id: after.steps[2]!.id }); // what follows the step they had
@@ -325,7 +325,7 @@ describe("a sequence that is changed while people are in it", () => {
     await reset(db);
     const again = await leadInSequence(db);
     const old = (await getSequence(db, ACCOUNT, again.sequenceId))!;
-    await updateSequence(db, ACCOUNT, again.sequenceId, { ...SEQUENCE, steps: [old.steps[1]!, { ...old.steps[0]!, body: "Changed text" }].map((step, i) => ({ ...step, subject: step.subject || "Opening", waitHours: 24 * (i + 1) })) });
+    await updateSequence(db, ACCOUNT, again.sequenceId, { ...SEQUENCE, steps: [old.steps[1]!, { ...old.steps[0]!, body: "Changed text" }].map((step, i) => ({ ...step, subject: step.subject || "Opening", waitHours: 24 * (i + 1) })) }, "user_test");
     expect(await enrollment(db)).toMatchObject({ next_step_id: old.steps[0]!.id, position: 2 });
     await due(db);
     await run(db);

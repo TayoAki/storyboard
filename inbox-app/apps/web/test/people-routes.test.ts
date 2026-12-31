@@ -21,12 +21,13 @@ import * as person from "@/app/api/people/[id]/route";
 import * as sequences from "@/app/api/sequences/route";
 import * as enroll from "@/app/api/sequences/[id]/people/route";
 import * as decide from "@/app/api/sequences/people/[id]/route";
+import * as takeOut from "@/app/api/sequences/people/[id]/stop/route";
 import * as sequence from "@/app/api/sequences/[id]/route";
 import { leadFilterFromParams, paramsFromLeadFilter } from "@/components/leads/filter";
 import { filterFromParams, paramsFromFilter } from "@/components/people/filter";
 import { navBadges } from "@/lib/nav-badges";
 import { cleanPeopleFilter } from "@app/core";
-import { ACCOUNT, call, jobsOfType, OTHER, reset, setupDb } from "./helpers";
+import { ACCOUNT, call, jobsOfType, OTHER, reset, setupDb, USER } from "./helpers";
 
 let db: Db;
 beforeAll(async () => { db = await setupDb(); });
@@ -150,7 +151,7 @@ describe("sequences", () => {
   });
 
   it("starts people, explains who cannot, and never one of another mailbox", async () => {
-    const id = await createSequence(db, ACCOUNT, SEQUENCE);
+    const id = await createSequence(db, ACCOUNT, SEQUENCE, USER);
     const [a, theirs] = [await add("Ann"), await add("Theirs", OTHER)];
     const leadId = await createLead(db, ACCOUNT, { contactId: a }, null);
     expect((await call(enroll.POST, { params: { id }, body: { people: [{ contactId: a, leadId }, { contactId: theirs }] } })).json).toMatchObject({ started: 1, refused: [{ reason: "This person was not found" }] });
@@ -160,11 +161,11 @@ describe("sequences", () => {
   });
 
   it("takes an answer only when there is a question", async () => {
-    const id = await createSequence(db, ACCOUNT, SEQUENCE);
-    await setSequenceStatus(db, ACCOUNT, id, "active");
-    const { started: [enrollmentId] } = await enrollPeople(db, ACCOUNT, id, [{ contactId: await add("Ann") }]);
+    const id = await createSequence(db, ACCOUNT, SEQUENCE, USER);
+    await setSequenceStatus(db, ACCOUNT, id, "active", USER);
+    const { started: [enrollmentId] } = await enrollPeople(db, ACCOUNT, id, [{ contactId: await add("Ann") }], { userId: USER });
     for (const what of ["went_out", "try_again", "skip", "draft_sent", "draft_skip"]) expect((await call(decide.POST, { params: { id: enrollmentId! }, body: { do: what } })).status, what).toBe(409);
     expect((await call(decide.POST, { params: { id: enrollmentId! }, body: { do: "send" } })).status).toBe(400);
-    expect((await call(decide.POST, { params: { id: enrollmentId! }, body: { do: "stop" } })).status).toBe(200);
+    expect((await call(takeOut.POST, { params: { id: enrollmentId! } })).status).toBe(200);
   });
 });

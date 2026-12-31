@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
+import { may, refusal, scopeNeed } from "@app/core";
 import {
-  abandonIdempotent, asRuleActor, beginIdempotent, finishIdempotent, getAccount, getDb, logApiRequest, pruneApiRecords, takeApiRateLimit, verifyApiKey,
-  type ApiKey, type ApiScope, type Db, type MailAccount, type RateLimitState,
+  abandonIdempotent, asRuleActor, beginIdempotent, finishIdempotent, getAccount, getDb, isRuleLocked, isRuleRefused, logApiRequest, pruneApiRecords, ruleLockProblem, takeApiRateLimit, verifyApiKey,
+  withActor, type Actor, type ApiKey, type ApiScope, type Db, type MailAccount, type RateLimitState,
 } from "@app/db";
 import type { z } from "zod";
+import { ruleTouched } from "../auth/access";
 import { ApiError, errorBody, type ApiIssue } from "./errors";
 
 /**
@@ -20,6 +22,8 @@ const IDEMPOTENCY_KEY = /^[\x21-\x7e]{1,200}$/;
 export type ApiContext = {
   db: Db;
   key: ApiKey;
+  /** The person who made the key, with their role today. Everything the request does is done as them. */
+  actor: Actor;
   account: MailAccount;
   requestId: string;
   query: URLSearchParams;
@@ -54,13 +58,13 @@ const rateHeaders = (rate: RateLimitState): Record<string, string> => ({
   ...(rate.allowed ? {} : { "retry-after": String(rate.resetSeconds) }),
 });
 
-async function authenticate(db: Db, request: Request): Promise<ApiKey> {
+async function authenticate(db: Db, request: Request): Promise<{ key: ApiKey; actor: Actor }> {
   const header = request.headers.get("authorization");
   if (!header) throw new ApiError("missing_credentials");
   const match = /^Bearer +(\S+)$/i.exec(header.trim());
   if (!match) throw new ApiError("malformed_credentials");
   const check = await verifyApiKey(db, match[1]!);
-  if (check.ok) return check.key;
+  if (check.ok) return check;
   throw new ApiError(check.reason === "malformed" ? "malformed_credentials" : check.reason === "revoked" ? "key_revoked" : check.reason === "expired" ? "key_expired" : "invalid_key");
 }
 
@@ -97,13 +101,21 @@ export function endpoint(scope: ApiScope, run: (context: ApiContext) => Promise<
     let errorCode: string | undefined;
 
     try {
-      key = await authenticate(db, request);
+      const caller = await authenticate(db, request);
+      const { actor } = caller;
+      key = caller.key;
       const rate = await takeApiRateLimit(db, key);
       Object.assign(headers, rateHeaders(rate));
       if (!rate.allowed) throw new ApiError("rate_limited", `This key may make ${rate.limit} requests a minute. Try again in ${rate.resetSeconds} seconds.`);
+      // The scopes here are already cut down to what the person who made the key may do.
+      if (!key.scopes.includes(scope) && !may(actor, scopeNeed(scope))) throw new ApiError("not_permitted", `${refusal(actor, scopeNeed(scope))} A key can do no more than the person who made it.`);
       if (!key.scopes.includes(scope)) throw new ApiError("insufficient_scope", `This key does not have the “${scope}” scope. Make a key that does on the developers screen.`);
       const account = await getAccount(db, key.accountId);
       if (!account) throw new ApiError("invalid_key");
+
+      const rule = ruleTouched(request.method, url.pathname);
+      const locked = rule ? await ruleLockProblem(db, actor, rule === "all" ? undefined : rule) : null;
+      if (locked) throw new ApiError("rule_locked", locked);
 
       const write = WRITE_METHODS.has(request.method);
       const sent = write ? await readBody(request) : { text: "", value: undefined };
@@ -125,7 +137,9 @@ export function endpoint(scope: ApiScope, run: (context: ApiContext) => Promise<
 
       if (!replayed) {
         try {
-          const result = await run({ db: scope === "rules:write" ? asRuleActor(db, { kind: "api", label: key.name }) : db, key, account, requestId, query: url.searchParams, params: await context.params, body: sent.value });
+          const acting = key;
+          const params = await context.params;
+          const result = await withActor(actor, () => run({ db: scope === "rules:write" ? asRuleActor(db, { kind: "api", label: acting.name }) : db, key: acting, actor, account, requestId, query: url.searchParams, params, body: sent.value }));
           status = result.status ?? 200;
           body = result.body;
           resource = result.resource;
@@ -140,8 +154,8 @@ export function endpoint(scope: ApiScope, run: (context: ApiContext) => Promise<
         idem = null;
       }
     } catch (error) {
-      const known = error instanceof ApiError ? error : new ApiError("internal_error");
-      if (!(error instanceof ApiError)) console.error(`[api v1] ${requestId} ${request.method} ${url.pathname}`, error);
+      const known = error instanceof ApiError ? error : isRuleLocked(error) ? new ApiError("rule_locked") : isRuleRefused(error) ? new ApiError("not_permitted", error.message) : new ApiError("internal_error");
+      if (known.status >= 500) console.error(`[api v1] ${requestId} ${request.method} ${url.pathname}`, error);
       if (idem) await abandonIdempotent(db, idem).catch(() => {});
       status = known.status;
       body = errorBody(known, requestId);

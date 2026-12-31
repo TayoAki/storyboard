@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createSandboxStore, enqueueScheduled, createSession, getDb, migrate, upsertRule, type Db } from "@app/db";
 import { NextRequest } from "next/server";
+import { NotAllowedError } from "@/lib/account";
+import { classifyRequest, type RouteNeed } from "@/lib/auth/access";
 import { runAs } from "@/lib/auth/context";
 import { sessionCookieName } from "@/lib/auth/policy";
 import { proxy } from "@/proxy";
@@ -86,6 +88,8 @@ export type CallOptions = {
   headers?: Record<string, string>;
   /** Who is calling. Default: the signed-in owner of ACCOUNT. */
   as?: Caller;
+  /** What the request does. Default: what the address in `url` does, or for a bare handler "read" for GET and "act" for the rest. */
+  need?: RouteNeed;
 };
 export type CallResult = { status: number; json: any; text: string; headers: Headers };
 
@@ -98,8 +102,17 @@ export async function call(handler: Handler, options: CallOptions = {}): Promise
     headers: { ...(hasBody ? { "content-type": "application/json" } : {}), ...options.headers },
     body: options.raw ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
   });
-  const response = await runAs(tokenOf(options.as), () => handler(request, { params: Promise.resolve(options.params ?? {}) }));
-  return read(response);
+  return run(handler, request, options, options.need ?? classifyRequest(request.method, request.nextUrl.pathname).need);
+}
+
+/** Runs a handler as the caller. A refusal that lib/account.ts throws (the second check, behind the proxy) is read as the 403 it stands for. */
+async function run(handler: Handler, request: NextRequest, options: Pick<CallOptions, "as" | "params">, need: RouteNeed): Promise<CallResult> {
+  try {
+    return await read(await runAs(tokenOf(options.as), () => handler(request, { params: Promise.resolve(options.params ?? {}) }), need));
+  } catch (error) {
+    if (!(error instanceof NotAllowedError)) throw error;
+    return read(Response.json({ error: error.message, thrown: true }, { status: 403 }));
+  }
 }
 
 async function read(response: Response): Promise<CallResult> {
@@ -147,8 +160,7 @@ export async function callThroughProxy(handler: Handler, options: ProxyCallOptio
   const request = proxyRequest(options);
   const gate = await proxy(request);
   if (!passed(gate)) return read(gate);
-  const response = await runAs(tokenOf(options.as), () => handler(request, { params: Promise.resolve(options.params ?? {}) }));
-  return read(response);
+  return run(handler, request, options, classifyRequest(request.method, request.nextUrl.pathname).need);
 }
 
 export const VALID_RULE = { name: "Receipts", conditions: { subject: "receipt, invoice" }, actions: [{ type: "label", params: { label: "Receipts" } }, { type: "archive" }] };

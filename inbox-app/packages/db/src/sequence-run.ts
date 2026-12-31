@@ -1,6 +1,7 @@
 import { DAY_MS, decideStep, nextSendTime, renderStep, type StepVerdict } from "@app/core";
 import type { Db, Queryable } from "./db";
 import { doNotContactMatch } from "./do-not-contact";
+import { memberMay } from "./mailboxes";
 import { lockSequences, newId, recordPeopleEvent } from "./people";
 import { rowToRule } from "./repo";
 import { goToStep, queueStep, rowToSequence, sendWindow, SEQUENCE_JOBS, sequenceSteps, stepAfter, type Sequence, type SequenceStep } from "./sequences";
@@ -11,6 +12,7 @@ import { enqueue } from "./queue";
  * the transaction that claims the send. Both ask the same function, and both
  * hold `lockSequences`, as does everything that could change the answer: a
  * reply, a bounce, "stop", the do-not-contact list, a merge, an edit, a pause.
+ * Roles are not under that lock; they are read in the same transaction.
  *
  *   saving → ready → sending → sent         sends by itself
  *   saving → drafted → sent_by_user         only makes a draft
@@ -22,13 +24,15 @@ import { enqueue } from "./queue";
  */
 
 export type StopCode = "reply" | "bounce" | "unsubscribe" | "do_not_contact" | "wrote" | "user" | "closed" | "merged" | "archived" | "draft_gone";
-export type EnrollmentRow = { id: string; mail_account_id: string; sequence_id: string; contact_id: string; lead_id: string | null; email: string; status: string; next_step_id: string | null; position: number; anchor_at: Date; run_at: Date | null; started_at: Date };
+export type EnrollmentRow = { id: string; mail_account_id: string; sequence_id: string; contact_id: string; lead_id: string | null; email: string; status: string; next_step_id: string | null; position: number; anchor_at: Date; run_at: Date | null; started_at: Date; started_by: string | null };
 export type SendRow = { id: string; enrollment_id: string; step_id: string; step_number: number; sequence_version: number; mode: "draft" | "send"; mode_reason: string | null; status: string; to_email: string; subject: string; body: string; draft_id: string | null; thread_id: string | null; message_id: string | null; job_id: string | null; claimed_at: Date | null; created_at: Date };
 
 type Gate =
   | { go: "nothing" }
   /** Another job is on it, or the sequence is paused. */
   | { go: "wait"; until: Date; why: string }
+  /** Nobody who may send stands behind it any more. */
+  | { go: "pause"; reason: string }
   | { go: "stop"; code: StopCode; reason: string }
   | { go: "write"; verdict: Extract<StepVerdict, { mode: "send" | "draft" }>; enrollment: EnrollmentRow; sequence: Sequence; step: SequenceStep; addresses: string[] };
 
@@ -82,11 +86,21 @@ async function gate(tx: Queryable, enrollmentId: string, now: Date): Promise<Gat
     sequence, step, email: enrollment.email, lead: lead ? { trusted: lead.trusted, trustedEmail: lead.trusted_email } : null, rule: rule ? rowToRule(rule) : null, sentBySequence: sent.by_sequence, sentByAll: sent.by_all,
   });
   if (verdict.mode === "draft") return { go: "write", verdict, enrollment, sequence, step, addresses };
+  if (!(await stillMaySend(tx, accountId, [row.responsible_user_id ?? "", ...(enrollment.started_by === null ? [] : [enrollment.started_by])]))) return { go: "pause", reason: LOST_RIGHT };
   const window = await sendWindow(tx, accountId, sequence);
   if (verdict.mode === "later") return { go: "wait", until: nextSendTime(new Date(Math.max(now.getTime() + 60_000, new Date(sent.oldest ?? now).getTime() + DAY_MS + 1000)), window), why: verdict.reason };
   const allowed = nextSendTime(now, window);
   return allowed > now ? { go: "wait", until: allowed, why: "Outside the hours it may send" } : { go: "write", verdict, enrollment, sequence, step, addresses };
 }
+
+const LOST_RIGHT = "The person who set this up may no longer send email from this mailbox. Somebody who may send can check it and switch it on again.";
+/** A sequence must not do for somebody what they may not do by hand. */
+async function stillMaySend(tx: Queryable, accountId: string, userIds: string[]): Promise<boolean> {
+  for (const userId of new Set(userIds)) if (!(await memberMay(tx, userId, accountId, "send"))) return false;
+  return true;
+}
+const pause = (tx: Queryable, sequenceId: string, reason: string) =>
+  tx.query("update sequences set status = 'paused', paused_reason = $2, updated_at = now() where id = $1 and status = 'active'", [sequenceId, reason]);
 
 export async function stopEnrollment(tx: Queryable, enrollment: Pick<EnrollmentRow, "id" | "mail_account_id" | "contact_id" | "lead_id">, code: StopCode, reason: string, userId: string | null = null): Promise<boolean> {
   const rows = await tx.query("update sequence_enrollments set status = 'stopped', stop_code = $2, reason = $3, run_at = null, ended_at = now() where id = $1 and status in ('active', 'drafted', 'held') returning id", [enrollment.id, code, reason]);
@@ -131,6 +145,7 @@ export async function prepareStep(db: Db, accountId: string, enrollmentId: strin
       if (answer.go === "nothing") return { do: "nothing" as const };
       const { enrollment } = (await load(tx, enrollmentId))!;
       if (answer.go === "wait") await queueStep(tx, accountId, enrollmentId, answer.until);
+      else if (answer.go === "pause") await pause(tx, enrollment.sequence_id, answer.reason);
       else await stopEnrollment(tx, enrollment, answer.code, answer.reason);
       return { do: "nothing" as const };
     }
@@ -204,6 +219,11 @@ export async function claimStep(db: Db, accountId: string, sendId: string, opts:
     if (answer.go === "wait") {
       await drop(tx, sendId, answer.why);
       await queueStep(tx, accountId, send.enrollment_id, answer.until);
+      return "drop";
+    }
+    if (answer.go === "pause") {
+      await drop(tx, sendId, answer.reason);
+      await pause(tx, (await load(tx, send.enrollment_id))!.enrollment.sequence_id, answer.reason);
       return "drop";
     }
     if (answer.go === "nothing") return (await drop(tx, sendId, "It was stopped, paused or moved")) || "drop";

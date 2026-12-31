@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getDb, listRules, upsertRule } from "@app/db";
 import { NextResponse } from "next/server";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+import { ruleChange } from "@/lib/rule-refusal";
 import { parseRule } from "@/lib/rule-schema";
 import { nameTaken, rulesDb } from "./shared";
 
@@ -12,7 +13,7 @@ export async function GET() {
 }
 
 /** Create a rule. It goes to the bottom of the list. */
-export async function POST(request: Request) {
+export const POST = ruleChange(async (request: Request) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const body = await request.json().catch(() => null);
@@ -27,4 +28,4 @@ export async function POST(request: Request) {
     throw error;
   }
   return NextResponse.json({ ok: true, id });
-}
+});

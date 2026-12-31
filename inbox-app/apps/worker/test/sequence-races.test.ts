@@ -129,7 +129,7 @@ describe("two workers", () => {
     for (let i = 0; i < 5; i++) {
       const contactId = await createContact(db, ACCOUNT, { name: `Person ${i}`, emails: [`p${i}@firm${i}.test`] });
       await db.query(`insert into leads (id, mail_account_id, contact_id, title, stage_id, source_rule_id, trusted, trusted_email) select $1, $2, $3, 'x', (select id from lead_stages where kind = 'open' limit 1), 'rule_leads', true, $4`, [`l${i}`, ACCOUNT, contactId, `p${i}@firm${i}.test`]);
-      await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }]);
+      await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId }], { userId: "user_test" });
     }
     await due(db);
     await Promise.all([run(db), run(db), run(db)]);
@@ -192,9 +192,9 @@ describe("an interrupted or refused send", () => {
 
 describe("a sequence edited, paused or stopped while a step is being written", () => {
   it.each([
-    ["edited", async (id: string) => { const now = (await getSequence(db, ACCOUNT, id))!; await updateSequence(db, ACCOUNT, id, { ...SEQUENCE, steps: [{ ...now.steps[0]!, waitHours: 1, body: "Newer words" }] }); }],
-    ["paused", (id: string) => setSequenceStatus(db, ACCOUNT, id, "paused")],
-    ["archived", (id: string) => setSequenceStatus(db, ACCOUNT, id, "archived")],
+    ["edited", async (id: string) => { const now = (await getSequence(db, ACCOUNT, id))!; await updateSequence(db, ACCOUNT, id, { ...SEQUENCE, steps: [{ ...now.steps[0]!, waitHours: 1, body: "Newer words" }] }, "user_test"); }],
+    ["paused", (id: string) => setSequenceStatus(db, ACCOUNT, id, "paused", "user_test")],
+    ["archived", (id: string) => setSequenceStatus(db, ACCOUNT, id, "archived", "user_test")],
     ["stopped", async () => { await stopEnrollments(db, ACCOUNT, [(await enrollment(db)).id], null); }],
   ])("%s: the old text never goes out", async (what, change) => {
     const { sequenceId } = await leadInSequence(db);
@@ -207,7 +207,7 @@ describe("a sequence edited, paused or stopped while a step is being written", (
     if (what === "edited") expect(out[0].body).toContain("Newer words");
     expect(await draftsLeft(db)).toEqual([]);
     if (what === "paused") {
-      await setSequenceStatus(db, ACCOUNT, sequenceId, "active");
+      await setSequenceStatus(db, ACCOUNT, sequenceId, "active", "user_test");
       await run(db);
       expect(await wentOut(db)).toHaveLength(1);
     }
@@ -243,7 +243,7 @@ describe("two entries merged while one of them is in a sequence", () => {
   it("in the same sequence twice: one goes on, one email per step", async () => {
     const { sequenceId, contactId, enrollmentId } = await leadInSequence(db);
     const other = await second();
-    await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId: other }]);
+    await enrollPeople(db, ACCOUNT, sequenceId, [{ contactId: other }], { userId: "user_test" });
     await db.query("update leads set trusted = trusted");
     await due(db);
     await db.query("update jobs set run_at = now() + interval '1 day' where payload->>'enrollmentId' <> $1 and type = 'sequence-step'", [enrollmentId]);
