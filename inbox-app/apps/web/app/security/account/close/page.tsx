@@ -26,7 +26,7 @@ export default async function ClosePage() {
   const [stops, cancelled] = await Promise.all([countStopped(db, own.map((mailbox) => mailbox.id)), listAccountEvents(db, session.user.id, { kind: "closure_cancelled", limit: 1 })]);
   const stopping = [
     stops.sends && plural(stops.sends, "email waiting to be sent", "emails waiting to be sent"), stops.actions && plural(stops.actions, "waiting action"),
-    stops.keys && plural(stops.keys, "API key"), stops.channels && plural(stops.channels, "channel"),
+    stops.keys && plural(stops.keys, "API key"), stops.channels && plural(stops.channels, "channel"), stops.webhooks && plural(stops.webhooks, "webhook"),
   ].filter(Boolean);
   const last = cancelled.rows[0];
   const justCancelled = last && last.at.getTime() >= session.createdAt.getTime() - 60_000 ? last : null;

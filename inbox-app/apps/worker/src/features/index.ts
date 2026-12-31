@@ -17,6 +17,8 @@ import "./evals";
 import "./drafting";
 import "./learning";
 import "./attachments";
+import "./tools";
+import "./webhooks";
 import "./mail-snooze";
 import "./mail-vacation";
 import "./mail-translate";

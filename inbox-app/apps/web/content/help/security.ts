@@ -71,10 +71,11 @@ The page reads the state each time you open it. It changes nothing by itself.
     words: "connected apps oauth revoke access permission slack telegram composio key",
     screens: [{ href: "/security/account/apps", label: "Connections" }, { href: "/security/account/api-keys", label: "API keys" }],
     body: `
-[Connections](/security/account/apps) lists your connected mailboxes and the Slack or Telegram channels that get messages, with what each may do.
+[Connections](/security/account/apps) lists your connected mailboxes, the Slack or Telegram channels that get messages, outside calendars, tool servers and webhooks, with what each may do.
 
 - “End access” stops the app from reading and changing a mailbox, for everyone who shares it. Only its owner can do this. The rules and records here stay.
-- “Remove” deletes a channel and its saved address.
+- “Remove” deletes a channel, a tool server or a webhook with its saved key or address. A tool server that a rule still uses has to be taken out of that rule first.
+- “Disconnect” deletes the key to a calendar and the copies of its events.
 
 If the mail service does not answer, the app says so. Then also remove the access in your Google account.
 
@@ -141,11 +142,11 @@ What was removed is listed under [Past removals](/privacy-choices/retention/hist
 
 ## What happens
 
-- **At once:** you are signed out everywhere. No rule runs in your own mailboxes. Emails waiting to be sent are cancelled and API keys are revoked.
+- **At once:** you are signed out everywhere. No rule runs in your own mailboxes. Emails waiting to be sent are cancelled and API keys are revoked. Your booking page goes offline.
 - **For 14 days:** nothing is deleted. Sign in and your account is open again. What was cancelled stays cancelled, and mail that came in meanwhile is not handled later.
 - **Then:** your sign-in, your own mailboxes in the app and the records about you are deleted. This cannot be undone.
 
-The emails at your mail provider stay as they are.
+The emails at your mail provider stay as they are. Guests who booked a time are not told, so cancel those meetings yourself first.
 
 ## Mailboxes you share
 

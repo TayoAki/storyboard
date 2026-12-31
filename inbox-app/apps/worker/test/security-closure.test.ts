@@ -84,17 +84,26 @@ describe("asking for closure", () => {
     expect(await stateOf(planned)).toBe("cancelled");
   });
 
-  it("takes the booking page offline and stops reading outside calendars, and undoes both", async () => {
+  it("takes the booking page offline and stops outside calendars, webhooks and tool calls, and puts back what only waited", async () => {
     await db.query("insert into booking_pages (mail_account_id, handle, host_name, enabled) values ($1, 'closing-host', 'Host', true)", [ACCOUNT]);
     const connected = await connectSandboxCalendar(db, ACCOUNT);
     expect(connected.ok).toBe(true);
     const reads = async () => (await db.query("select 1 from jobs where type = 'calendar-sync' and status = 'queued'")).length;
     expect([await reads(), (await findPublicPage(db, "closing-host")) !== null]).toEqual([1, true]);
     expect((await countStopped(db, [ACCOUNT])).booking_pages).toBe(1);
+    const hook = (id: string, state: string, reason: string | null) => db.query("insert into webhooks (id, mail_account_id, name, url, events, status, paused_by, paused_reason, secret_enc, secret_hint) values ($1, $2, $1, 'https://hooks.example/x', '{action.done}', $3, 'user', $4, 'x', 'y')", [id, ACCOUNT, state, reason]);
+    await hook("wh_on", "active", null);
+    await hook("wh_off", "paused", "You paused it.");
+    await db.query("insert into webhook_deliveries (id, webhook_id, mail_account_id, event, payload) values ('whd_1', 'wh_on', $1, 'action.done', '{}')", [ACCOUNT]);
+    await db.query("insert into tool_calls (id, mail_account_id, connection_name, url, tool_name, tool_fingerprint, arguments_text, digest, status) values ('tcl_1', $1, 'T', 'https://tools.example/x', 't', 'f', '{}', 'd', 'approved')", [ACCOUNT]);
+    const hooks = async () => (await db.query("select status from webhooks order by id")).map((row) => row.status);
     expect((await requestClosure(db, USER)).ok).toBe(true);
     expect([await reads(), await findPublicPage(db, "closing-host")]).toEqual([0, null]);
+    expect(await hooks()).toEqual(["paused", "paused"]);
+    expect((await db.query("select (select status from webhook_deliveries) as delivery, (select status from tool_calls) as call"))[0]).toEqual({ delivery: "cancelled", call: "rejected" });
     expect(await cancelClosure(db, USER)).toBe("cancelled");
     expect([await reads(), (await findPublicPage(db, "closing-host")) !== null]).toEqual([1, true]);
+    expect(await hooks()).toEqual(["paused", "active"]); // wh_off, wh_on
   });
 
   it("puts back the status and only the channels it had paused", async () => {

@@ -26,6 +26,7 @@ export default function PrivacyPage() {
         <li>For reply tracking: who a conversation is with, its subject, and one line on why an answer is due.</li>
         <li>Addresses of people who were sent a first reply to an enquiry, so nobody gets it twice.</li>
         <li>Files you add to the app.</li>
+        <li>What was sent to a tool you connected, and its answer.</li>
         <li>Your calendar: events you add or import, and copies of events from outside calendars you connect.</li>
         <li>For each booking: the guest’s name, address, time zone, note and time, and which emails about it were sent.</li>
         <li>A log of account events, such as a mailbox being added or removed, and of your sign-ins with the kind of browser. The log stays after a mailbox is gone, for 12 months.</li>
@@ -55,6 +56,8 @@ export default function PrivacyPage() {
         <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>
         <li><strong>Your guests.</strong> Your booking page shows the name you chose and your free times.</li>
         <li><strong>Slack or Telegram.</strong> Only if you connect them: the sender, the subject and the reason for a notification.</li>
+        <li><strong>Services you connect as tools.</strong> Only if you connect them: the values you approve, one call at a time. They can include a sender, a subject or words the AI wrote from an email. Webhooks you make send ids, states and names of rules, and nothing from an email.</li>
+        <li><strong>AI tools you give a key.</strong> They can read senders, subjects and what your rules did.</li>
         <li><strong>Hosting.</strong> <Blank>Provider and country</Blank></li>
       </ul>
 

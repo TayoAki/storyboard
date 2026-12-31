@@ -6,7 +6,7 @@ import type { Queryable } from "./db";
  * Nothing is estimated: a feature that does not record a model is not listed,
  * and AI_NOT_LISTED says which those are.
  */
-export type AiUse = "rules" | "cold" | "followup" | "lab" | "playground" | "style" | "categories" | "assistant" | "authoring";
+export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "playground" | "style" | "categories" | "assistant" | "authoring";
 
 /** What was sent, in plain words. Must stay true to packages/ai/src (emailBlock and the callers of it). */
 export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boolean }> = {
@@ -14,6 +14,8 @@ export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boo
   cold: { title: "Cold email check", sent: "The sender’s name and address, the subject and the first 2,500 characters of the text.", perEmail: true },
   followup: { title: "Writing a follow-up", sent: "An email you sent that got no answer: its subject and the first 3,000 characters, and the recipient’s name.", perEmail: true },
   lab: { title: "Test lab", sent: "The sender’s name and address, the subject and the first 4,000 characters of the text.", perEmail: true },
+  tools: { title: "Values for a connected tool", sent: "The sender’s name and address, the subject and the first 4,000 characters of the text, with your own words for each value. Not what the tool’s maker wrote about it.", perEmail: true },
+  translate: { title: "Translation you asked for", sent: "The subject and the first 12,000 characters of the text.", perEmail: true },
   playground: { title: "Drafting try-out", sent: "The email you typed or pasted, and your writing notes.", perEmail: false },
   style: { title: "Learning your writing style", sent: "Short excerpts of emails you sent, without the names of the people you wrote to.", perEmail: false },
   categories: { title: "Sorting senders", sent: "Senders’ names and addresses with up to five recent subjects each. No text of emails.", perEmail: false },
@@ -29,7 +31,11 @@ const EMAILS = `
   union all
   select 'followup', f.id, t.last_outbound_message_id, t.contact_email, t.subject, f.model, f.tokens_in, f.tokens_out, f.created_at from reply_followups f join reply_threads t on t.id = f.reply_thread_id where f.mail_account_id = $1 and f.model is not null
   union all
-  select 'lab', x.id::text, x.message_id, x.from_email, x.subject, x.model, x.tokens_in, x.tokens_out, r.created_at from lab_results x join lab_runs r on r.id = x.run_id where r.mail_account_id = $1 and x.model is not null`;
+  select 'lab', x.id::text, x.message_id, x.from_email, x.subject, x.model, x.tokens_in, x.tokens_out, r.created_at from lab_results x join lab_runs r on r.id = x.run_id where r.mail_account_id = $1 and x.model is not null
+  union all
+  select 'tools', c.id, d.message_id, d.from_email, d.subject, c.model, c.tokens_in, c.tokens_out, c.created_at from tool_calls c join actions_log a on a.id = c.action_id join decisions d on d.id = a.decision_id where c.mail_account_id = $1 and c.model is not null
+  union all
+  select 'translate', t.id, t.message_id, '', t.subject, t.model, t.tokens_in, t.tokens_out, t.created_at from mail_translations t where t.mail_account_id = $1 and t.model is not null`;
 
 const OTHERS = `
   select 'playground' as use, model, tokens_in, tokens_out, created_at as at from drafting_playground_runs where mail_account_id = $1 and model is not null

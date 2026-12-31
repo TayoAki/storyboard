@@ -1,4 +1,4 @@
-import { getChannel, getMailboxForUser, listCalendarConnections, memberAccess, removeCalendarConnection, removeChannel, setMailboxStatus } from "@app/db";
+import { getChannel, getConnection, getMailboxForUser, getWebhook, listCalendarConnections, memberAccess, removeCalendarConnection, removeChannel, removeConnection, removeWebhook, setMailboxStatus } from "@app/db";
 import { NextResponse } from "next/server";
 import { connectorFromEnv } from "@/lib/connect/composio";
 import { audit, bad, requirePersonWithMailbox, roleRefused } from "@/lib/security/person";
@@ -9,7 +9,8 @@ const NOT_FOUND = "That connection was not found.";
  * Withdraw one connection. `id` is "mailbox:<id>" (the app loses access to the
  * mail; its own records stay), "channel:<id>" (nothing is sent there any
  * more and the saved address is deleted) or "calendar:<id>" (the app forgets
- * its key and the copies of those calendars).
+ * its key and the copies of those calendars). "tool:<id>" and "webhook:<id>"
+ * are the connected tools: nothing more is sent to that server or address.
  */
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const person = await requirePersonWithMailbox();
@@ -37,6 +38,19 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     await audit(person, "calendar_revoked", { calendar: calendar.label, mailbox: account.email });
     const service = calendar.provider === "google" ? "Google" : calendar.provider === "microsoft" ? "Microsoft" : null;
     return NextResponse.json({ ok: true, note: service && `The app has deleted its key and its copies. ${service} still lists the permission: remove it in your ${service} account too.` });
+  }
+
+  if (kind === "tool" || kind === "webhook") {
+    const found = kind === "tool" ? await getConnection(db, account.id, id) : await getWebhook(db, account.id, id);
+    if (!found) return bad(NOT_FOUND, 404);
+    const refused = roleRefused(person.actor, "mailbox");
+    if (refused) return refused;
+    if (kind === "tool") {
+      const result = await removeConnection(db, account.id, id);
+      if (!result.ok) return bad(result.error, 409);
+    } else if (!(await removeWebhook(db, account.id, id))) return bad(NOT_FOUND, 404);
+    await audit(person, "tool_revoked", { name: found.name, kind, mailbox: account.email });
+    return NextResponse.json({ ok: true, note: null });
   }
 
   const mailbox = kind === "mailbox" ? await getMailboxForUser(db, userId, id) : null;

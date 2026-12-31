@@ -54,7 +54,8 @@ export async function planClosure(db: Queryable, userId: string): Promise<Closur
   return rows.map((row) => ({ id: row.id, email: row.email, provider: row.provider, others: row.others, outcome: !row.owner ? "leave" : row.others > 0 ? "blocked" : "delete" }));
 }
 
-export type StopCounts = { sends: number; actions: number; keys: number; channels: number; booking_pages: number; bookings: number };
+const WEBHOOK_PAUSED = "Paused because the account is being closed.";
+export type StopCounts = { sends: number; actions: number; keys: number; channels: number; webhooks: number; booking_pages: number; bookings: number };
 
 /** What would stop at once, for the confirmation screen. */
 export async function countStopped(db: Queryable, mailboxIds: string[]): Promise<StopCounts> {
@@ -63,6 +64,7 @@ export async function countStopped(db: Queryable, mailboxIds: string[]): Promise
             (select count(*)::int from actions_log a join decisions d on d.id = a.decision_id where d.mail_account_id = any($1) and a.status in ('pending', 'scheduled', 'awaiting_approval')) as actions,
             (select count(*)::int from api_keys where mail_account_id = any($1) and revoked_at is null) as keys,
             (select count(*)::int from notify_channels where mail_account_id = any($1) and status = 'active') as channels,
+            (select count(*)::int from webhooks where mail_account_id = any($1) and status = 'active') as webhooks,
             (select count(*)::int from booking_pages where mail_account_id = any($1) and enabled) as booking_pages,
             (select count(*)::int from bookings where mail_account_id = any($1) and status = 'confirmed' and starts_at > now()) as bookings`,
     [mailboxIds],
@@ -104,6 +106,7 @@ async function stopMailbox(tx: Queryable, userId: string, mailboxId: string): Pr
      on conflict (mail_account_id) do nothing`,
     [mailboxId, userId, channels.map((channel) => channel.id)],
   );
+  await tx.query("update webhooks set status = 'paused', paused_by = 'user', paused_reason = $2 where mail_account_id = $1 and status = 'active'", [mailboxId, WEBHOOK_PAUSED]);
   await tx.query("update mail_accounts set status = $2 where id = $1", [mailboxId, CLOSING]);
   await tx.query("update api_keys set revoked_at = now() where mail_account_id = $1 and revoked_at is null", [mailboxId]);
   await tx.query("update notify_button_tokens set expires_at = now() where mail_account_id = $1 and used_at is null and expires_at > now()", [mailboxId]);
@@ -122,6 +125,9 @@ async function cancelWaiting(tx: Queryable, mailboxId: string): Promise<void> {
     [mailboxId, STOPPED],
   );
   for (const id of new Set(rows.map((row) => row.decision_id))) await refreshDecisionStatus(tx, id);
+  // A tool call tried by hand has no action; one a rule asked for was withdrawn with its action above.
+  await tx.query("update tool_calls set status = 'rejected', finished_at = now() where mail_account_id = $1 and status in ('waiting', 'blocked', 'approved')", [mailboxId]);
+  await tx.query("update webhook_deliveries set status = 'cancelled', next_try_at = null, finished_at = now() where mail_account_id = $1 and status = 'queued'", [mailboxId]);
   await stopCalendarReads(tx, mailboxId);
 }
 
@@ -136,6 +142,8 @@ export async function cancelClosure(db: Db, userId: string): Promise<"none" | "c
       await cancelWaiting(tx, mailbox.mail_account_id);
       await tx.query("update mail_accounts set status = $2 where id = $1 and status = $3", [mailbox.mail_account_id, mailbox.previous_status, CLOSING]);
       await tx.query("update notify_channels set status = 'active', paused_by = null, paused_reason = null where id = any($1) and mail_account_id = $2 and status = 'paused'", [mailbox.paused_channels, mailbox.mail_account_id]);
+      // Their owner may have paused some; those carry another reason.
+      await tx.query("update webhooks set status = 'active', paused_by = null, paused_reason = null where mail_account_id = $1 and status = 'paused' and paused_reason = $2", [mailbox.mail_account_id, WEBHOOK_PAUSED]);
       for (const calendar of await tx.query<{ id: string }>("select id from calendar_connections where mail_account_id = $1", [mailbox.mail_account_id])) await queueCalendarSync(tx, mailbox.mail_account_id, calendar.id);
     }
     await tx.query("delete from account_closures where user_id = $1", [userId]);

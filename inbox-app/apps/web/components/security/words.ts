@@ -6,7 +6,7 @@ export const plural = (count: number, one: string, many = `${one}s`) => `${count
 export const METHOD: Record<string, string> = { dev: "Development sign-in", google: "Google" };
 export const AREA: Record<string, string> = { account: "Account", team: "Team", rules: "Rules", mail: "Mail" };
 export const SCOPE: Record<string, string> = { read: "Look at everything", "rules:write": "Change rules", "review:write": "Approve and reject" };
-export const AI_USE_ORDER: AiUse[] = ["rules", "cold", "followup", "lab"];
+export const AI_USE_ORDER: AiUse[] = ["rules", "cold", "followup", "lab", "tools", "translate"];
 
 type Words = { title: string; detail?: string; tone: Exclude<Tone, "accent">; icon: IconName };
 const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
@@ -30,6 +30,7 @@ function accountWords(kind: string, detail: Record<string, unknown>): Words {
     case "mailbox_removed": return { title: "You removed a mailbox and its records", tone: "warn", icon: "trash" };
     case "mailbox_access_revoked": return { title: `You withdrew the app’s access to ${box}`, detail: detail.confirmed ? undefined : "The mail provider had not confirmed it.", tone: "warn", icon: "link" };
     case "channel_revoked": return { title: `You removed the channel “${text(detail.channel)}”`, detail: box, tone: "warn", icon: "link" };
+    case "tool_revoked": return { title: `You removed the ${detail.kind === "webhook" ? "webhook" : "tool server"} “${text(detail.name)}”`, detail: box, tone: "warn", icon: "link" };
     case "calendar_revoked": return { title: `You removed the calendar connection “${text(detail.calendar)}”`, detail: box, tone: "warn", icon: "link" };
     case "api_key_revoked": return { title: `You revoked the API key “${text(detail.key)}”`, detail: box, tone: "warn", icon: "key" };
     case "domain_blocked": return { title: `You blocked ${text(detail.domain)}`, detail: box, tone: "info", icon: "shield" };

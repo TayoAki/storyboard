@@ -110,6 +110,13 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/security/retention/**", "mailbox"),
   on("POST", "/api/security/sample", "mailbox"),
   on("ANY", "/api/security/**", "self"),
+  // Connected tools: what leaves for another service is sending; which services there are is the mailbox's own business.
+  on("POST", "/api/tools/definitions/*/try", "send"),
+  on("POST", "/api/tools/calls/*/decide", "send"),
+  on("POST", "/api/tools/prepare", "act"),
+  on("PATCH", "/api/tools/server/keys/*", "act"), // one's own key, or any as an admin
+  on("WRITE", "/api/tools/steps/**", "rules"), // a step is what a rule does
+  on("WRITE", "/api/tools/**", "mailbox"),
   // Calendar and booking. The guests' own routes (/api/book) are public and not listed here.
   on("GET", "/api/calendar/connect/*", "mailbox"), // the way to Google or Microsoft and back: it ends in a connection
   on("WRITE", "/api/calendar/connections/**", "mailbox"),

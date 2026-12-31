@@ -1,4 +1,5 @@
-import { getDb, listCalendarConnections, listChannels, listMailboxes } from "@app/db";
+import { getDb, listCalendarConnections, listChannels, listConnections, listMailboxes, listWebhooks } from "@app/db";
+import Link from "next/link";
 import { may } from "@app/core";
 import { HelpLink } from "@/components/help/HelpLink";
 import { RevokeButton } from "@/components/security/Actions";
@@ -16,7 +17,7 @@ export default async function AppsPage() {
   if (!session) return null;
   const db = getDb();
   const member = await currentMember();
-  const [mailboxes, channels, calendars] = await Promise.all([listMailboxes(db, session.user.id), member ? listChannels(db, member.account.id) : [], member ? listCalendarConnections(db, member.account.id) : []]);
+  const [mailboxes, channels, calendars, servers, webhooks] = await Promise.all([listMailboxes(db, session.user.id), member ? listChannels(db, member.account.id) : [], member ? listCalendarConnections(db, member.account.id) : [], member ? listConnections(db, member.account.id) : [], member ? listWebhooks(db, member.account.id) : []]);
   const connected = mailboxes.filter((mailbox) => mailbox.provider === "composio" && mailbox.externalId && mailbox.status !== "disconnected");
   const mayChannels = member ? may(member.actor, "mailbox") : false;
   return (
@@ -60,6 +61,22 @@ export default async function AppsPage() {
               {calendars.map((calendar) => (
                 <Card key={calendar.id} title={calendar.label} actions={mayChannels ? <RevokeButton url={`/api/security/apps/${encodeURIComponent(`calendar:${calendar.id}`)}`} label="Disconnect" title={`Disconnect ${calendar.label}?`} message="The app deletes its key and its copies of these calendars. Times that were busy there become free on your booking page." done="Calendar disconnected" /> : undefined}>
                   <DescriptionList items={[{ term: "May do", detail: "Read events. Nothing else." }, { term: "Last read", detail: calendar.lastSyncedAt ? <DateTime value={calendar.lastSyncedAt} /> : "Not yet" }]} />
+                </Card>
+              ))}
+            </Stack>
+          </Section>
+        )}
+        {member && servers.length + webhooks.length > 0 && (
+          <Section title="Tool servers and webhooks" description={<>Addresses outside that this mailbox talks to. Settings are under <Link href="/tools">Connected tools</Link>.</>}>
+            <Stack gap={3}>
+              {servers.map((server) => (
+                <Card key={server.id} title={<span style={{ overflowWrap: "anywhere" }}>{server.name}</span>} actions={mayChannels ? <RevokeButton url={`/api/security/apps/${encodeURIComponent(`tool:${server.id}`)}`} label="Remove" title={`Remove ${server.name}?`} message="Its saved key and its tools are deleted here. If a rule still uses one of them, change that rule first." done="Tool server removed" /> : undefined}>
+                  <DescriptionList items={[{ term: "Address", detail: <span style={{ overflowWrap: "anywhere" }}>{server.host}</span> }, { term: "Gets", detail: "Only what a person has read and approved, call by call." }, { term: "Tools allowed", detail: `${server.allowed} of ${server.tools}` }]} />
+                </Card>
+              ))}
+              {webhooks.map((webhook) => (
+                <Card key={webhook.id} title={<span style={{ overflowWrap: "anywhere" }}>{webhook.name}</span>} actions={mayChannels ? <RevokeButton url={`/api/security/apps/${encodeURIComponent(`webhook:${webhook.id}`)}`} label="Remove" title={`Remove ${webhook.name}?`} message="Nothing is sent there any more. Its signing key and the list of what was sent are deleted." done="Webhook removed" /> : undefined}>
+                  <DescriptionList items={[{ term: "Address", detail: <span style={{ overflowWrap: "anywhere" }}>{webhook.host}</span> }, { term: "Gets", detail: "Which rule matched and what was done, by itself. No sender, subject or text." }, { term: "State", detail: webhook.status === "active" ? "On" : "Paused" }]} />
                 </Card>
               ))}
             </Stack>

@@ -75,7 +75,7 @@ Press “Remove” beside the mailbox and type its address. The app deletes what
 
 ## Other mail services
 
-There is no connection for Outlook, Microsoft 365 or any other service.
+There is no connection for Outlook, Microsoft 365 or any other mail service. [Connected tools](/tools) are something else: they let a rule use a service that is not about mail.
 `,
     related: ["trust-levels", "what-is-stored", "several-mailboxes"],
   },
