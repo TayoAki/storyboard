@@ -51,7 +51,7 @@ create table admin_flags (
   updated_at timestamptz not null default now()
 );
 create table admin_flag_targets (
-  flag_key text not null references admin_flags(key) on delete cascade,
+  flag_key text not null,                            -- admin_flags.key; flags.ts deletes both together
   mail_account_id text not null references mail_accounts(id) on delete cascade,
   is_on boolean not null,
   primary key (flag_key, mail_account_id)

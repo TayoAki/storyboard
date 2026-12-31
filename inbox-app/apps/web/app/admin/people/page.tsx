@@ -1,4 +1,4 @@
-import { getDb, listPeople, PER_PAGE } from "@app/db";
+import { getDb, listCustomers, PER_PAGE } from "@app/db";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { Ago, Filters, PersonLink } from "@/components/admin/Bits";
 import { one, pageOf, requireOperator, type Search } from "@/components/admin/server";
@@ -12,7 +12,7 @@ export default async function AdminPeoplePage({ searchParams }: { searchParams: 
   await requireOperator();
   const params = await searchParams;
   const [search, page] = [one(params.search), pageOf(params.page)];
-  const data = await listPeople(getDb(), { search, page });
+  const data = await listCustomers(getDb(), { search, page });
   return (
     <>
       <AdminHeader title="People" description="Everyone with an account. Opening one asks why, and is written in the log." />

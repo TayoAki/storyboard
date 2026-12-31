@@ -9,7 +9,7 @@ const like = (text: string | undefined) => (text?.trim() ? `%${text.trim().slice
 const offset = (page: number | undefined) => (Math.max(1, page ?? 1) - 1) * PER_PAGE;
 
 export type CustomerRow = { id: string; email: string; name: string | null; created_at: Date; mailboxes: number; last_seen: Date | null };
-export async function listPeople(db: Queryable, input: { search?: string; page?: number } = {}): Promise<{ rows: CustomerRow[]; total: number }> {
+export async function listCustomers(db: Queryable, input: { search?: string; page?: number } = {}): Promise<{ rows: CustomerRow[]; total: number }> {
   const where = "where ($1::text is null or u.email ilike $1 or u.name ilike $1 or u.id ilike $1)";
   const [rows, [count]] = await Promise.all([
     adminQuery<CustomerRow>(

@@ -89,6 +89,7 @@ export async function resetFlag(db: Db, by: Operator, key: string, reason: strin
     await tx.query("select pg_advisory_xact_lock(hashtext('admin-flag:' || $1))", [key]);
     const before = (await listFlags(tx)).find((flag) => flag.key === key)!;
     if (!before.changed) return { ok: true, already: true };
+    await tx.query("delete from admin_flag_targets where flag_key = $1", [key]);
     await tx.query("delete from admin_flags where key = $1", [key]);
     await logAdmin(tx, by, { action: "flag_changed", targetKind: "flag", targetId: key, reason, detail: { before: describe(before), after: "default" } });
     return { ok: true };
