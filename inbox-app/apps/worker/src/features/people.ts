@@ -1,7 +1,7 @@
-import type { Message } from "@app/core";
+import { decideAction, type Message, type Plan, type PlannedAction } from "@app/core";
 import { createLeadFromRule, enrollFromRule, failPeopleScan, getAccount, PEOPLE_JOBS, recordPeopleMessage, runPeopleScan } from "@app/db";
 import { readOnly } from "@app/mail";
-import { onMessage, registerHandler, type MessageContext } from "../hooks";
+import { onMessage, registerHandler } from "../hooks";
 
 /** People and leads: notes who each email was with, and turns what a lead rule found into a lead. Reads the mailbox, never changes it. */
 
@@ -10,25 +10,22 @@ onMessage("people", async ({ engine, account, message }) => {
 });
 
 /**
- * May sequences send to this lead by themselves? The same conditions as the
- * lead rule's own email: a rule allowed to send, matched by its fixed
- * conditions, on an email whose sender was verified.
+ * May sequences send to this lead by themselves? Exactly when the policy would
+ * let the lead rule's own email go out unasked. Whether they had one before,
+ * and today's count, are not a matter of trust: each step checks its own.
  */
-function trustedLead(plan: MessageContext["plan"], message: Message, ruleId: string): boolean {
-  if (!plan?.matched) return false;
-  const match = (plan.matches ?? [plan]).find((entry) => entry.rule.id === ruleId);
-  return Boolean(match && match.source === "static" && match.rule.trustLevel === "auto_all" && message.authPass);
-}
+const trustedLead = (plan: Extract<Plan, { matched: true }>, message: Message, action: PlannedAction): boolean =>
+  decideAction(action, plan, message, { confidenceThreshold: 1, leadsSentToday: 0, leadAlreadyContacted: false }).verdict === "apply";
 
 onMessage("leads", async ({ engine, account, message, plan }) => {
   if (message.isOutbound || !plan?.matched || !plan.lead) return;
   const { lead } = plan;
   // The rule whose lead it is: the one that asked for the lead email, also when that email is not sent.
-  const ruleId = plan.actions.find((action) => action.type === "send_lead_email" && action.params.to?.toLowerCase() === lead.email.toLowerCase())?.ruleId;
-  const rule = (plan.matches ?? [plan]).find((entry) => entry.rule.id === ruleId)?.rule;
+  const action = plan.actions.find((entry) => entry.type === "send_lead_email" && entry.params.to?.toLowerCase() === lead.email.toLowerCase());
+  const rule = action && (plan.matches ?? [plan]).find((entry) => entry.rule.id === action.ruleId)?.rule;
   if (!rule || lead.email.toLowerCase() === account.email.toLowerCase()) return;
   const made = await createLeadFromRule(engine.db, account.id, {
-    messageId: message.id, email: lead.email, name: lead.name, company: lead.company, ruleId: rule.id, ruleName: rule.name, at: message.receivedAt, trusted: trustedLead(plan, message, rule.id),
+    messageId: message.id, email: lead.email, name: lead.name, company: lead.company, ruleId: rule.id, ruleName: rule.name, at: message.receivedAt, trusted: trustedLead(plan, message, action),
   });
   if (made.made) await enrollFromRule(engine.db, account.id, rule.id, made.contactId, made.leadId);
 });

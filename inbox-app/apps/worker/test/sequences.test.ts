@@ -3,7 +3,7 @@ import {
   addDoNotContact, createContact, createLead, enrollPeople, getEnrollment, getLead, getSequence, moveLead, requestSendDraft, saveNotifySettings, DEFAULT_NOTIFY_SETTINGS, setSequenceStatus, stopEnrollments, updateSequence, type Db,
 } from "@app/db";
 import { ACCOUNT, deliver, OWNER, reset, setupDb } from "./harness";
-import { draftsLeft, due, enrollment, LEAD, leadInSequence, leadMail, leadRule, run, sends, SEQUENCE, startSequence, statuses, wentOut } from "./sequence-helpers";
+import { draftsLeft, due, enrollment, FORM, LEAD, leadInSequence, leadMail, leadRule, run, sends, SEQUENCE, startSequence, statuses, wentOut } from "./sequence-helpers";
 
 let db: Db;
 beforeAll(async () => { db = await setupDb(); });
@@ -36,6 +36,19 @@ describe("leads from the lead rule", () => {
     await leadMail(db);
     await run(db);
     expect((await db.query("select trusted from leads"))[0]).toEqual({ trusted: false });
+  });
+
+  it("trusts a rule that goes by the sender's category only when the category is not the AI's word", async () => {
+    for (const source of ["user", "ai"]) {
+      await reset(db);
+      await db.query("insert into sender_categories (id, mail_account_id, name) values ('cat', $1, 'Form tools')", [ACCOUNT]);
+      await db.query("insert into senders (id, mail_account_id, email, domain, first_seen_at, last_seen_at) values ('snd', $1, $2, 'forms.example', now(), now())", [ACCOUNT, FORM]);
+      await db.query("insert into sender_category_assignments (sender_id, mail_account_id, category_id, source) values ('snd', $1, 'cat', $2)", [ACCOUNT, source]);
+      await leadRule(db, { conditions: { category: "Form tools" } });
+      await leadMail(db);
+      await run(db);
+      expect(await db.query("select trusted from leads")).toEqual([{ trusted: source === "user" }]);
+    }
   });
 
   it("starts the sequence chosen for the rule, by itself, unless it is paused", async () => {
