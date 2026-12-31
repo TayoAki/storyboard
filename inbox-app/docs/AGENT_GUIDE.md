@@ -33,6 +33,7 @@ You own only the paths named in your brief. Do not edit other files, with these 
 - Run `pnpm install` once in your checkout.
 - Web dev server: `cd apps/web && NEXT_DIST_DIR=.next-<yourname> pnpm next dev --port <your port>`. Stop only the processes you started.
 - Model calls (only if your brief needs them): `LLM_API_KEY=sk-or-v1-dummy NODE_USE_ENV_PROXY=1`, default model `openai/gpt-4o-mini` via OpenRouter. Keep calls few.
+- The scratchpad folder is shared: keep your scripts, logs and screenshots in your own subfolder named after you, and stop only processes whose working directory is your checkout.
 - A browser is available: `require('playwright')` works with `chromium.launch()`. Do not install Playwright.
 
 ## Conventions

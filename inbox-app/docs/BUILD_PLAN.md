@@ -478,31 +478,32 @@ Open the HTML files in a browser; they work offline.
 
 ---
 
-## 18. Build status (updated 2026-12-31)
+## 18. Build status (updated 2026-12-31, after the first agent-team wave)
 
-Code lives in `inbox-app/`. "Verified" means covered by an automated test or exercised in a live run.
+Code lives in `inbox-app/`. "Verified" means covered by an automated test or exercised in a live run. The combined suite is 335 tests; all 18 screens load at 1280px and 390px with no console errors.
 
-| Area | State | Evidence |
+| Area | State | Notes |
 |---|---|---|
-| Monorepo, module boundaries enforced by script | Built | `pnpm check:boundaries` |
-| Decision core: matching, planner, policy, lead rule | Built, verified | 19 unit tests |
-| Database schema, migrations, Postgres job queue | Built, verified | Integration tests on PostgreSQL 16 |
-| Durable ingestion, idempotent processing, retries, dead-letter | Built, verified | Tests for duplicate push, provider failure, exhausted retries, two workers |
-| Executor with inverse log, undo | Built, verified | Tests and live run |
-| Risk tiers, review queue, approve / edit / reject | Built, verified | Tests and live run |
-| Lead source rule | Built, verified | Tests for trusted, spoofed, untrusted, duplicate, cap, interrupted send |
-| AI layer: classify, lead extraction, draft | Built, verified live for classify and extraction | Live run through OpenRouter with `openai/gpt-4o-mini`; drafting covered by tests with a stub only |
-| Sandbox mailbox | Built, verified | Tests and live run |
-| Web app: activity, review queue, rules, sandbox inbox | Built, verified in a browser | Approve and undo clicked through; no console errors |
-| Composio Gmail adapter and webhook endpoint | Written from docs, **not run against a live Composio project** | Signature check is unit tested; needs a Composio API key to verify the rest |
+| Decision core, policy, lead rule | Built, verified | Unchanged by the team wave |
+| Durable ingestion, queue, retries, dead-letter, undo | Built, verified | |
+| Saved account settings applied by the worker (threshold, models, daily AI budget) | Built, verified | Over budget: AI-dependent mail is recorded as not checked; fixed rules keep running |
+| UI kit, app shell, dark mode, phone layout | Built, verified in Chromium only | `/kit` reference page ships in the nav and should be gated before launch |
+| Rule builder: create, edit, reorder, duplicate, per-rule counts | Built, verified | No drag-and-drop; no unsaved-changes warning |
+| Learned patterns and suggestions | Built, verified | An accepted "always match" pattern lets a fixed reply or forward run on its own under "auto, including sending" |
+| Test lab: dry run and backfill | Built, verified | Mail already recorded as "no rule matched" cannot be backfilled yet |
+| Rules from plain English, assistant chat | Built, verified live on a small sample | Proposals only, never direct changes. "Change rule" creates a copy instead of editing in place |
+| Reply tracking | Built, verified live on 8 emails | Follow-up drafts do not work on conversations the user started |
+| Senders, unsubscribe, stop seeing them, bulk archive with undo | Built, verified | Unsubscribe links found in the body only (no headers yet) |
+| Insights, usage and cost, daily digest | Built, verified | Cost shown only for models the user has priced |
+| Settings, data export and delete, rule templates, guided setup | Built, verified | Delete keeps the account row until sign-in exists |
+| Activity filters and search, decision detail, bulk review, failures, command palette | Built, verified | Search is unindexed; failures count is not in the sidebar |
+| Composio Gmail adapter and webhook endpoint | Written from docs, **not run against a live Composio project** | |
 | Sign-in (Google / Microsoft) | **Not built** | App runs as one seeded dev account and refuses to serve in production without `ALLOW_NO_AUTH=1` |
-| Connect-mailbox flow (Composio connect link, trigger creation) | Not built | |
-| Eval harness and golden set | Not built | Phase 2 item still open; confidence threshold 0.7 is untuned |
-| Plain-English rule authoring, dry run, backfill | Not built | |
-| Learned patterns from approvals and rejections | Table and matching built; nothing writes patterns yet | |
-| First-20-matches suggest mode, per-account token budgets | Not built | |
-| Reply tracking, bulk unsubscribe, daily digest | Not built | |
-| Direct Gmail and Outlook adapters | Not built | |
-| Billing, privacy pages, Google verification | Not built | |
+| Connect-mailbox flow | Not built | |
+| Eval harness and golden set | Not built | Live checks so far are smoke tests of 6 to 12 examples |
+| First-20-matches suggest mode | Not built | New rules default to "ask me first" in the builder |
+| Direct Gmail and Outlook adapters, billing, privacy pages, Google verification | Not built | |
 
-**Next, in order:** sign-in and connect-mailbox through Composio (needs your Composio API key and a test Gmail account); eval harness; dry run and backfill; rule authoring from plain English.
+**Open integration items:** let a draft be addressed to an explicit recipient (unblocks follow-ups on conversations the user started); allow reprocessing of "no rule matched" mail for backfill; point the assistant's "change rule" at `PUT /api/rules/[id]`; carry list and auto-reply headers on `Message`; a badge slot in the sidebar; keep the original policy reason when an action is approved; HTTP-level tests for API routes.
+
+**Next, in order:** sign-in and connect-mailbox through Composio (needs a Composio API key and a test Gmail account); the open integration items; an eval harness.

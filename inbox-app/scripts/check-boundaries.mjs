@@ -20,7 +20,7 @@ const CORE_FORBIDDEN = /from\s+["'](node:(fs|net|http|https|child_process)|pg|ne
 
 function* files(dir) {
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === ".next") continue;
+    if (name === "node_modules" || name.startsWith(".next")) continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) yield* files(path);
     else if (/\.(ts|tsx|mjs)$/.test(name)) yield path;
