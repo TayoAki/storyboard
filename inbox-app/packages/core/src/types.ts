@@ -1,4 +1,5 @@
 /** Shared domain types. This package has no I/O: no network, no database. */
+import type { MessageAttachment } from "./attachments";
 
 export type Address = { name?: string; email: string };
 
@@ -49,6 +50,8 @@ export type Message = {
   /** A short one-line preview of the body. */
   snippet?: string;
   headers?: MessageHeaders;
+  /** What is attached: names, types and sizes, never content. An empty list means "none"; absent means "not reported". */
+  attachments?: MessageAttachment[];
   /** The user's category for this sender ("Customers"). Filled in by the app from its own records, never by the provider. */
   senderCategory?: string;
   /**

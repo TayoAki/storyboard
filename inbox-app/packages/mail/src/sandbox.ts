@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { makeSnippet, parseMessageHeaders, type Address, type Message } from "@app/core";
+import { cleanFileName, cleanMediaType, makeSnippet, parseMessageHeaders, type Address, type Message, type MessageAttachment } from "@app/core";
+import { ChangesTooOld, comparePositions, isPosition, type MailChange, type MailChangePage } from "./changes";
+import { AttachmentNotFound, AttachmentTooLarge, type AttachmentContent, type DraftFilesInput, type OutgoingFile } from "./files";
 import {
   applyStateInverse, DraftNotFound, pageLimit,
   type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
@@ -36,6 +38,13 @@ export type SandboxMessage = {
 
 export type SandboxPatch = Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred" | "kind" | "toEmail" | "toEmails" | "cc" | "subject" | "body" | "createdAt" | "spam">>;
 
+/**
+ * The header under which the sandbox's storage lists a message's attachments
+ * (a JSON array of id, name, type and size). Kept by the storage itself, never
+ * delivered by anyone: a header of this name on incoming mail is overwritten.
+ */
+export const SANDBOX_FILES_HEADER = "X-Sandbox-Attachments";
+
 /** Storage for the development mailbox. Implemented by @app/db; in-memory in tests. */
 export interface SandboxStore {
   get(id: string): Promise<SandboxMessage | null>;
@@ -48,6 +57,35 @@ export interface SandboxStore {
   listAll(): Promise<SandboxMessage[]>;
   /** Every message of one conversation, in any order. */
   listThread(threadId: string): Promise<SandboxMessage[]>;
+  /** Attachments with their content. Absent: this storage holds none. */
+  files?: SandboxFiles;
+  /** The mailbox's own log of changes. Absent: this storage keeps none. */
+  history?: SandboxHistory;
+}
+
+export interface SandboxFiles {
+  read(messageId: string, attachmentId: string): Promise<AttachmentContent | null>;
+  /** Keep only these files on a draft (null: keep all) and add the new ones, in one step. False when it is not a draft any more. */
+  setOnDraft(draftId: string, keep: string[] | null, add: OutgoingFile[]): Promise<boolean>;
+}
+export interface SandboxHistory {
+  /** The newest position handed out, and the oldest one still kept (both 0 when nothing ever changed). */
+  range(): Promise<{ newest: string; oldest: string }>;
+  /** Changes after `since`, oldest first. */
+  after(since: string, limit: number): Promise<MailChange[]>;
+}
+
+/** Attachments as listed by the storage. Anything that is not a proper entry is left out. */
+function listedFiles(headers: Record<string, string> | undefined): MessageAttachment[] {
+  const raw = headers?.[SANDBOX_FILES_HEADER];
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list.filter((file) => file && typeof file.id === "string").map((file) => ({ id: file.id, name: cleanFileName(file.name), type: cleanMediaType(file.type), size: Math.max(0, Number(file.size) || 0) }));
+  } catch {
+    return [];
+  }
 }
 
 const lower = (list: string[] | undefined) => [...new Set((list ?? []).map((address) => address.trim().toLowerCase()).filter(Boolean))];
@@ -65,6 +103,9 @@ function decodeCursor(cursor: string): { time: number; threadId: string } {
   }
   throw new Error("Invalid cursor");
 }
+
+/** What is attached to a stored sandbox message, without the content. */
+export const sandboxFiles = (message: Pick<SandboxMessage, "headers">): MessageAttachment[] => listedFiles(message.headers);
 
 /** A fake mailbox that behaves like a real provider, for development and tests. */
 export class SandboxMailProvider implements MailProvider {
@@ -97,11 +138,12 @@ export class SandboxMailProvider implements MailProvider {
       isStarred: m.starred,
       snippet: makeSnippet(m.body),
       headers: parseMessageHeaders(m.headers),
+      attachments: listedFiles(m.headers),
     };
   }
 
   private toDraft(m: SandboxMessage): Draft {
-    return { draftId: m.id, threadId: m.threadId, inReplyToMessageId: m.inReplyTo ?? null, to: recipients(m), cc: m.cc ?? [], subject: m.subject, body: m.body, updatedAt: m.createdAt };
+    return { draftId: m.id, threadId: m.threadId, inReplyToMessageId: m.inReplyTo ?? null, to: recipients(m), cc: m.cc ?? [], subject: m.subject, body: m.body, updatedAt: m.createdAt, attachments: listedFiles(m.headers) };
   }
 
   async getMessage(id: string): Promise<Message> {
@@ -279,6 +321,43 @@ export class SandboxMailProvider implements MailProvider {
     if (draft?.kind === "draft") await this.store.remove(draftId);
   }
 
+  async setDraftFiles(draftId: string, files: DraftFilesInput): Promise<MessageAttachment[]> {
+    if (!this.store.files) throw new Error("This mailbox cannot hold attachments");
+    const done = await this.store.files.setOnDraft(draftId, files.keep === "all" ? null : files.keep.map((file) => file.id), files.add);
+    const draft = done ? await this.store.get(draftId) : null;
+    if (draft?.kind !== "draft") throw new DraftNotFound(draftId);
+    return listedFiles(draft.headers);
+  }
+
+  async readAttachment(messageId: string, attachmentId: string, maxBytes: number): Promise<AttachmentContent> {
+    const listed = listedFiles((await this.store.get(messageId))?.headers).find((file) => file.id === attachmentId);
+    if (!listed) throw new AttachmentNotFound();
+    if (listed.size > maxBytes) throw new AttachmentTooLarge();
+    const file = await this.store.files?.read(messageId, attachmentId);
+    if (!file) throw new AttachmentNotFound();
+    return file;
+  }
+
+  private get history(): SandboxHistory {
+    if (!this.store.history) throw new Error("This mailbox keeps no history of changes");
+    return this.store.history;
+  }
+
+  async changePosition(): Promise<string> {
+    return (await this.history.range()).newest;
+  }
+
+  async listChanges({ since, limit = 200 }: { since: string; limit?: number }): Promise<MailChangePage> {
+    if (!isPosition(since)) throw new ChangesTooOld(since);
+    const { newest, oldest } = await this.history.range();
+    // Something after `since` has been thrown away, or the position is from another mailbox.
+    if (comparePositions(since, newest) > 0 || (BigInt(oldest) > 0n && BigInt(since) < BigInt(oldest) - 1n)) throw new ChangesTooOld(since);
+    const size = Math.max(1, Math.min(500, limit));
+    const changes = await this.history.after(since, size);
+    const position = changes.at(-1)?.position ?? since;
+    return { changes, position, more: changes.length === size };
+  }
+
   async send(input: { to: string; subject: string; body: string }) {
     return { messageId: await this.write("sent", [input.to], input.subject, input.body, `sbx_t_${randomUUID()}`) };
   }
@@ -304,35 +383,5 @@ export class SandboxMailProvider implements MailProvider {
   async applyInverse(inverse: Inverse): Promise<void> {
     if (inverse.op === "delete_draft") return this.deleteDraft(inverse.draftId);
     return applyStateInverse(this, inverse);
-  }
-}
-
-export class MemorySandboxStore implements SandboxStore {
-  messages = new Map<string, SandboxMessage>();
-  async get(id: string) {
-    return this.messages.get(id) ?? null;
-  }
-  async insert(message: SandboxMessage) {
-    this.messages.set(message.id, message);
-  }
-  async update(id: string, patch: SandboxPatch) {
-    const current = this.messages.get(id);
-    if (current) this.messages.set(id, { ...current, ...patch });
-  }
-  async remove(id: string) {
-    this.messages.delete(id);
-  }
-  async listRecentInbound(limit: number) {
-    return [...this.messages.values()]
-      .filter((message) => message.kind === "inbound")
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, Math.max(0, limit))
-      .map((message) => message.id);
-  }
-  async listAll() {
-    return [...this.messages.values()];
-  }
-  async listThread(threadId: string) {
-    return [...this.messages.values()].filter((message) => message.threadId === threadId);
   }
 }

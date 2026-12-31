@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Avatar, Badge, DateTime, DropdownMenu, IconButton, Row } from "@/components/ui";
+import { AttachmentList } from "./AttachmentList";
 import { MessageBody } from "./MessageBody";
 import { COMPOSE, type MailMessage } from "./types";
 
@@ -24,6 +25,7 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
             <span style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--s-2)", alignItems: "baseline" }}>
               <strong style={{ fontWeight: message.isRead === false ? 700 : 600 }}>{sender}</strong>
               {!message.isOutbound && message.from.name && <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>{message.from.email}</span>}
+              {!open && message.attachments && message.attachments.length > 0 && <span className="ui-muted">{message.attachments.length === 1 ? "1 file" : `${message.attachments.length} files`}</span>}
               <span className="ui-muted" style={{ marginLeft: "auto" }}><DateTime value={message.receivedAt} /></span>
             </span>
             {open ? (
@@ -57,6 +59,7 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
             </Row>
           )}
           <MessageBody body={message.bodyText} />
+          <AttachmentList messageId={message.id} files={message.attachments} />
         </div>
       )}
     </article>

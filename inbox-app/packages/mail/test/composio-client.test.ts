@@ -225,7 +225,7 @@ describe("composio: threads and labels", () => {
     expect(callsTo("GMAIL_FETCH_MESSAGE_BY_THREAD_ID").map((call) => call.args)).toEqual([{ thread_id: "th1" }, { thread_id: "th1", page_token: "p2" }]);
     expect(thread.subject).toBe("Quote");
     expect(thread.messages.map((message) => message.id)).toEqual(["m1", "m2"]);
-    expect(thread.drafts).toEqual([{ draftId: "r-1", threadId: "th1", inReplyToMessageId: null, to: ["dana@acme.test"], cc: ["boss@x.test"], subject: "Re: Quote", body: "Draft text", updatedAt: new Date(1777626000000) }]);
+    expect(thread.drafts).toEqual([{ draftId: "r-1", threadId: "th1", inReplyToMessageId: null, to: ["dana@acme.test"], cc: ["boss@x.test"], subject: "Re: Quote", body: "Draft text", updatedAt: new Date(1777626000000), attachments: [] }]);
     expect(callsTo("GMAIL_GET_DRAFT").map((call) => call.args)).toEqual([{ draft_id: "r-1", format: "full" }]);
   });
 

@@ -1,10 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Card, Checkbox, Field, FormActions, Grid, Input, Row, Stack, Textarea, useApi } from "@/components/ui";
+import { cleanFileName, formatBytes } from "@app/core";
+import { useRef, useState } from "react";
+import { Button, Card, Checkbox, Field, FormActions, Grid, IconButton, Input, Row, Stack, Textarea, useApi } from "@/components/ui";
 
 type Headers = { listUnsubscribe: string; listId: string; precedence: string; autoSubmitted: string };
-type Email = { from: string; subject: string; body: string; authPass: boolean; headers: Headers };
+type FileIn = { name: string; type: string; contentBase64: string; size: number };
+type Email = { from: string; subject: string; body: string; authPass: boolean; headers: Headers; attachments?: FileIn[] };
+const MAX_FILE = 1_000_000;
+const text = (name: string, type: string, content: string): FileIn => ({ name, type, contentBase64: btoa(content), size: content.length });
+
+function toBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
 
 const NO_HEADERS: Headers = { listUnsubscribe: "", listId: "", precedence: "", autoSubmitted: "" };
 
@@ -16,6 +29,10 @@ const PRESETS: Record<string, Email> = {
     body: "Shop the new arrivals. Unsubscribe at any time.",
     authPass: true,
     headers: { listUnsubscribe: "<https://mail.brand.test/unsubscribe?u=4821>, <mailto:leave@brand.test>", listId: "Brand news <news.brand.test>", precedence: "bulk", autoSubmitted: "" },
+  },
+  "Invoice with a file": {
+    from: "accounts@mill.test", subject: "Invoice 2048", body: "Please find our invoice attached.", authPass: true, headers: NO_HEADERS,
+    attachments: [text("invoice-2048.pdf", "application/pdf", "%PDF-1.4\n% A stand-in for an invoice, made by the sandbox.\n%%EOF\n"), text("lines.csv", "text/csv", "item,amount\nPaper,120\n")],
   },
   "Out-of-office reply": {
     from: "dana@acme.test",
@@ -58,10 +75,23 @@ export function SimulateForm() {
   const api = useApi();
   const [email, setEmail] = useState<Email>(PRESETS.Receipt!);
   const [delivered, setDelivered] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const attachments = email.attachments ?? [];
+
+  async function pick(files: File[]) {
+    setRefused(null);
+    const added: FileIn[] = [];
+    for (const file of files) {
+      if (file.size === 0 || file.size > MAX_FILE) setRefused(`“${cleanFileName(file.name)}” was not added. Test files can be up to ${formatBytes(MAX_FILE)}, and not empty.`);
+      else added.push({ name: file.name, type: file.type, contentBase64: await toBase64(file), size: file.size });
+    }
+    setEmail((now) => ({ ...now, attachments: [...(now.attachments ?? []), ...added].slice(0, 5) }));
+  }
 
   async function send() {
     setDelivered(false);
-    const result = await api.run("/api/ingest/sandbox", { body: email });
+    const result = await api.run("/api/ingest/sandbox", { body: { ...email, attachments: attachments.map(({ size: _size, ...file }) => file) } });
     setDelivered(result.ok);
   }
 
@@ -95,6 +125,20 @@ export function SimulateForm() {
               </Field>
             ))}
           </Grid>
+        </Stack>
+        <Stack gap={2}>
+          <span className="ui-muted">Attachments (optional), up to 5 small files.</span>
+          {attachments.map((file, index) => (
+            <Row key={`${file.name}-${index}`} gap={2}>
+              <span style={{ overflowWrap: "anywhere" }}>{cleanFileName(file.name)} <span className="ui-muted">{formatBytes(file.size)}</span></span>
+              <IconButton icon="close" size="sm" label={`Remove ${cleanFileName(file.name)}`} onClick={() => setEmail({ ...email, attachments: attachments.filter((_, other) => other !== index) })} />
+            </Row>
+          ))}
+          <Row>
+            <Button size="sm" icon="upload" disabled={attachments.length >= 5} onClick={() => picker.current?.click()}>Add files</Button>
+            <input ref={picker} type="file" multiple hidden aria-label="Files for the test email" onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; void pick(files); }} />
+          </Row>
+          {refused && <span role="alert" style={{ color: "var(--bad)" }}>{refused}</span>}
         </Stack>
         <Checkbox
           checked={email.authPass}
