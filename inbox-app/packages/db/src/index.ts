@@ -38,3 +38,8 @@ export * from "./reminders";
 export * from "./draft-cleanup";
 export * from "./scheduled";
 export * from "./insight-matches";
+export * from "./categories";
+export * from "./category-assign";
+export * from "./category-runs";
+export * from "./category-views";
+export * from "./cold-email";

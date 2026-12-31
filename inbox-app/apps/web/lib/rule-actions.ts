@@ -17,6 +17,7 @@ export const RULE_ACTIONS = {
   forward: { param: "to" },
   notify: { param: "channelId" },
   add_to_digest: { param: null },
+  set_category: { param: "category" },
 } as const satisfies Record<string, { param: string | null }>;
 
 export type RuleActionType = keyof typeof RULE_ACTIONS;

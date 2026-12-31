@@ -7,7 +7,8 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 - Rules are walked by `position`. A matching rule ends the walk unless `rule.continueMatching` is true.
 - `conditions.notFrom` / `notSubject` always win: over "any", over the AI, over learned patterns.
 - Other conditions: `from`, `to`, `cc`, `subject`, `body`, `category` (the user's sender category, from `message.senderCategory`), `mailType` (`bulk` | `personal`, judged from headers).
-- The model is asked at most once per email. When a fixed match ended the walk, only undecided rules above it that have `continueMatching` are asked about.
+- The shared model question is asked at most once per email. A rule the app manages may have its own check as well (`message.ruleChecks`, used by the cold-email filter), which can cost a second call.
+- When a fixed match ended the walk, only undecided rules above it that have `continueMatching` are asked about.
 - `plan.matches` lists every matching rule in order; `plan.rule` is the first.
 - When the AI budget is used, `planner.modelOff` is true: fixed matches still run.
 
@@ -28,7 +29,7 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 
 ## Adding an action type
 
-`ActionType`, its tier (`TIER`) and its policy are in core. Implemented as a feature: `add_to_digest`. Declared but not implemented yet: `set_category`, `notify` (tier 1), `call_tool` (tier 2, always waits for approval).
+`ActionType`, its tier (`TIER`) and its policy are in core. Implemented as features: `add_to_digest`, `set_category`, `notify` (tier 1). Declared but not implemented yet: `call_tool` (tier 2, always waits for approval).
 
 1. In `apps/worker/src/features/<name>.ts` call `registerAction(type, { run, undo? })` from `../hooks`. `run` must be safe to repeat for one `actionId`. Return `inverse` for a mailbox change, or `undoData` when your `undo` reverses it; without either there is no Undo button.
 2. Add one line to `apps/web/lib/rule-actions.ts` so rules may use it, and any parameter checks to `lib/rule-schema.ts`.
@@ -36,4 +37,4 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 
 ## Adding what the app knows about a message
 
-`registerMessageEnricher(name, fn)` in `../hooks` runs before matching, in the pipeline and in dry runs. Today it may set `senderCategory`. A throwing enricher makes the job retry.
+`registerMessageEnricher(name, fn)` in `../hooks` runs before matching, in the pipeline and in dry runs. It may set `senderCategory` and `ruleChecks`; a check also runs in dry runs, so it must only read. A throwing enricher makes the job retry.

@@ -10,5 +10,7 @@ import "./notify";
 import "./notify-telegram";
 import "./status-labels";
 import "./draft-cleanup";
+import "./categories";
+import "./cold-email";
 import "./drafting";
 export {};

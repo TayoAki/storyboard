@@ -1,4 +1,4 @@
-import { getBlockRuleState, getDb, listArchiveBatches, listSenders, MAX_BLOCKED_SENDERS, MAX_SENDERS_LISTED } from "@app/db";
+import { ensureCategories, getBlockRuleState, getDb, listArchiveBatches, listCategories, listSenders, MAX_BLOCKED_SENDERS, MAX_SENDERS_LISTED } from "@app/db";
 import { ApiButton } from "@/components/Buttons";
 import { ArchiveBatches } from "@/components/senders/ArchiveBatches";
 import { SendersView } from "@/components/senders/SendersView";
@@ -11,7 +11,8 @@ export default async function SendersPage() {
   const account = await currentAccount();
   if (!account) return null;
   const db = getDb();
-  const [senders, rule, batches] = await Promise.all([listSenders(db, account.id), getBlockRuleState(db, account.id), listArchiveBatches(db, account.id, 5)]);
+  await ensureCategories(db, account.id);
+  const [categories, senders, rule, batches] = await Promise.all([listCategories(db, account.id), listSenders(db, account.id), getBlockRuleState(db, account.id), listArchiveBatches(db, account.id, 5)]);
 
   const recent = senders.reduce((sum, sender) => sum + sender.recent, 0);
   const suggested = senders.filter((sender) => sender.suggestion).length;
@@ -23,7 +24,7 @@ export default async function SendersPage() {
       <PageHeader
         title="Senders"
         description="Who fills your inbox, and a way to stop the ones you do not want."
-        actions={<LinkButton href="/rules">Rules</LinkButton>}
+        actions={<><LinkButton href="/categories">Categories</LinkButton><LinkButton href="/rules">Rules</LinkButton></>}
       />
       <Stack gap={5}>
         {ruleBroken && (
@@ -56,7 +57,7 @@ export default async function SendersPage() {
               <StatCard label="Not shown" value={rule.blocked} hint={`New emails archived · up to ${MAX_BLOCKED_SENDERS}`} />
             </Grid>
             <ArchiveBatches batches={batches} />
-            <SendersView senders={senders} />
+            <SendersView senders={senders} categories={categories} />
           </>
         )}
       </Stack>

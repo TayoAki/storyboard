@@ -17,18 +17,35 @@ const byPosition = (a: { rule: Rule }, b: { rule: Rule }) => a.rule.position - b
  * - nothing ended the walk: all of them;
  * - a fixed match ended it: only undecided rules above it that allow others
  *   to match too. With no such rule, no model is called.
+ *
+ * A rule with its own check (`message.ruleChecks`) is settled by that check
+ * when the walk reaches it. Its answer may be a model's, so when it ends the
+ * walk every undecided rule above it is still asked about and goes first.
  */
 async function matchRules(message: Message, rules: Rule[], patterns: SenderPattern[], deps: PlannerDeps) {
   const ordered = rules.filter((rule) => rule.enabled).sort((a, b) => a.position - b.position);
   const matches: RuleMatch[] = [];
   const undecided: Rule[] = [];
   let ended = false;
+  let endedBy: RuleMatch | undefined;
+  let usage: ModelUsage | undefined;
 
   for (const rule of ordered) {
     if (isExcluded(rule, message)) continue;
     const mine = patterns.filter((pattern) => pattern.ruleId === rule.id && patternMatches(pattern, message));
     if (mine.some((pattern) => pattern.exclude)) continue;
     const result = mine.length > 0 ? "match" : evaluateRule(rule, message);
+    const check = result === "needs_ai" && Object.hasOwn(message.ruleChecks ?? {}, rule.id) ? await message.ruleChecks![rule.id]!() : undefined;
+    if (check && check.outcome !== "undecided") {
+      usage = addUsage(usage, check.usage);
+      if (check.outcome === "no") continue;
+      const match: RuleMatch = { rule, source: check.source, reason: check.reason, confidence: clamp(check.confidence) };
+      matches.push(match);
+      if (rule.continueMatching) continue;
+      ended = true;
+      endedBy = match;
+      break;
+    }
     if (result === "needs_ai") undecided.push(rule);
     if (result !== "match") continue;
     matches.push(
@@ -42,9 +59,9 @@ async function matchRules(message: Message, rules: Rule[], patterns: SenderPatte
     }
   }
 
-  const candidates = ended ? undecided.filter((rule) => rule.continueMatching) : undecided;
+  const candidates = ended && !endedBy ? undecided.filter((rule) => rule.continueMatching) : undecided;
   // Out of budget: keep what matched without a model instead of losing it.
-  if (candidates.length === 0 || (deps.modelOff && matches.length > 0)) return { matches, reason: "No rule applies", usage: undefined };
+  if (candidates.length === 0 || (deps.modelOff && matches.length > 0)) return { matches, displaced: undefined, reason: "No rule applies", usage };
 
   const result = await deps.classify(message, candidates);
   // The model may only pick from the candidates it was shown.
@@ -63,7 +80,13 @@ async function matchRules(message: Message, rules: Rule[], patterns: SenderPatte
     accepted.push(match);
     if (!match.rule.continueMatching) break;
   }
-  return { matches: [...matches, ...accepted].sort(byPosition), reason: result.reason || "No rule applies", usage: result.usage };
+  // A rule above the one that ended the walk through its own check applies after all, and it ends the search first.
+  const displaced = endedBy && accepted.some((match) => !match.rule.continueMatching) ? endedBy : undefined;
+  const kept = displaced ? matches.filter((match) => match !== displaced) : matches;
+  return {
+    displaced,
+    matches: [...kept, ...accepted].sort(byPosition), reason: result.reason || "No rule applies", usage: addUsage(usage, result.usage),
+  };
 }
 
 /** Where the email ends up. Two of these on one email would contradict each other. */
@@ -96,8 +119,10 @@ export async function planMessage(message: Message, rules: Rule[], patterns: Sen
   const matches: RuleMatch[] = [];
   const actions: PlannedAction[] = [];
 
-  for (const match of found.matches) {
+  for (const match of [...found.matches, ...(found.displaced ? [found.displaced] : [])]) {
     const { rule } = match;
+    // The rule that displaced it may have dropped out below (a lead rule without a lead); then it applies after all.
+    if (match === found.displaced && matches.some((other) => !other.rule.continueMatching)) break;
     const own = { ruleId: rule.id };
 
     if (rule.kind === "lead_source" && rule.leadSource) {

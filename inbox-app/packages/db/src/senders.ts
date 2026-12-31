@@ -1,4 +1,4 @@
-import { isBlockableAddress, senderDomain, suggestSender, unsubscribeHost, type Suggestion } from "@app/core";
+import { isBlockableAddress, senderDomain, suggestSender, unsubscribeHost, type CategoryColor, type CategorySource, type Suggestion } from "@app/core";
 import type { Db, Queryable } from "./db";
 import { upsertRule } from "./repo";
 
@@ -38,7 +38,11 @@ export type Sender = {
   blocked: boolean;
   /** Why this sender is worth a look, when it is. */
   suggestion: Suggestion | null;
+  category: SenderCategory | null;
 };
+
+/** The sender's category. `id` and `name` are null when the user chose "no category"; null as a whole when nothing was ever set. */
+export type SenderCategory = { id: string | null; name: string | null; color: CategoryColor | null; source: CategorySource; ruleName: string | null; confidence: number | null; reason: string | null; assignedAt: Date };
 
 /**
  * Count one inbound email for its sender. Safe to call twice for the same
@@ -107,6 +111,9 @@ function toSender(row: any): Sender {
     neededApproval: row.needed_approval ?? 0,
     unsubscribeUrl: host ? row.unsubscribe_url : null, unsubscribeHost: host,
     status: row.status, blocked: row.blocked, suggestion: null,
+    category: row.category_source
+      ? { id: row.category_id, name: row.category_name, color: row.category_color, source: row.category_source, ruleName: row.category_rule, confidence: row.category_confidence, reason: row.category_reason, assignedAt: row.category_at }
+      : null,
   };
   if (sender.status === "new" && !sender.blocked) {
     sender.suggestion = suggestSender({
@@ -118,8 +125,13 @@ function toSender(row: any): Sender {
 }
 
 const SENDER_SELECT = `
-  select s.*, m.recent, m.matched, m.archived, m.needed_approval, m.kept_by_rule
+  select s.*, m.recent, m.matched, m.archived, m.needed_approval, m.kept_by_rule,
+    ca.source as category_source, ca.category_id, ca.confidence as category_confidence, ca.reason as category_reason, ca.assigned_at as category_at,
+    cc.name as category_name, cc.color as category_color, cr.name as category_rule
   from senders s
+  left join sender_category_assignments ca on ca.sender_id = s.id
+  left join sender_categories cc on cc.id = ca.category_id
+  left join rules cr on cr.id = ca.rule_id
   left join lateral (
     select count(*) filter (where received_at >= now() - interval '30 days')::int as recent,
            count(*) filter (where matched)::int as matched,
@@ -137,7 +149,7 @@ export async function listSenders(db: Queryable, accountId: string): Promise<Sen
 export type SenderDetail = {
   sender: Sender;
   /** Latest emails, from the activity log. Subjects only: bodies are never stored. */
-  emails: { messageId: string; subject: string; at: Date; status: string; ruleName: string | null }[];
+  emails: { decisionId: string; messageId: string; subject: string; at: Date; status: string; ruleName: string | null }[];
   rules: { name: string; count: number }[];
   /** Emails per week, oldest first, for the last 12 weeks. */
   weeks: { start: Date; count: number }[];
@@ -148,7 +160,7 @@ export async function getSenderDetail(db: Queryable, accountId: string, senderId
   if (!row) return null;
   const sender = toSender(row);
   const emails = await db.query(
-    `select message_id, subject, created_at, status, rule_name from decisions
+    `select id, message_id, subject, created_at, status, rule_name from decisions
      where mail_account_id = $1 and lower(from_email) = $2 and not (status = 'skipped' and reason = 'Sent by the account owner')
      order by created_at desc limit 20`,
     [accountId, sender.email],
@@ -167,7 +179,7 @@ export async function getSenderDetail(db: Queryable, accountId: string, senderId
   );
   return {
     sender,
-    emails: emails.map((e) => ({ messageId: e.message_id, subject: e.subject, at: e.created_at, status: e.status, ruleName: e.rule_name })),
+    emails: emails.map((e) => ({ decisionId: e.id, messageId: e.message_id, subject: e.subject, at: e.created_at, status: e.status, ruleName: e.rule_name })),
     rules: rules.map((r) => ({ name: r.name, count: r.count })),
     weeks: weeks.map((w) => ({ start: w.start, count: w.count })),
   };
