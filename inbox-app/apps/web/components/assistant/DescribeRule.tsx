@@ -28,9 +28,6 @@ const EXAMPLES = [
   "Draft a reply when a customer asks about delivery times",
 ];
 
-/** Lets a long button label wrap on a narrow screen instead of pushing the page wide. */
-const WRAP = { whiteSpace: "normal", height: "auto", minHeight: 30, textAlign: "left", paddingBlock: 4 } as const;
-
 type DraftStatus = { status: "working" | "ready" | "failed"; proposal: RuleProposal | null; error: string | null };
 
 export function DescribeRule({ state, onChange }: { state: DescribeState; onChange: (state: DescribeState) => void }) {
@@ -93,7 +90,7 @@ export function DescribeRule({ state, onChange }: { state: DescribeState; onChan
             <Row gap={2} role="group" aria-label="Examples">
               <span className="ui-muted">Try:</span>
               {EXAMPLES.map((example) => (
-                <Button key={example} size="sm" disabled={busy} style={WRAP} onClick={() => onChange({ ...state, text: example })}>
+                <Button key={example} size="sm" disabled={busy} style={{ textAlign: "left" }} onClick={() => onChange({ ...state, text: example })}>
                   {example}
                 </Button>
               ))}

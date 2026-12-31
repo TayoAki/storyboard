@@ -1,0 +1,47 @@
+import { getDb, type Queryable } from "@app/db";
+
+/**
+ * The numbers shown beside screens in the sidebar, the phone menu and the
+ * command palette. The layout calls navBadges() once per request.
+ *
+ * To add a counter: append one line to COUNTERS (a key, how it reads aloud, a
+ * tone, and a query that returns one row with an integer column `n` for the
+ * account in $1), then put `badge: "<key>"` on the screen's line in lib/nav.ts.
+ */
+export type BadgeTone = "warn" | "bad" | "info";
+export type Counter = { label: string; tone: BadgeTone; count: (db: Queryable, accountId: string) => Promise<number> };
+
+/** Runs a query that returns a single integer column named `n`. */
+const sql = (text: string) => async (db: Queryable, accountId: string) => Number((await db.query<{ n: number }>(text, [accountId]))[0]?.n ?? 0);
+
+const OWNED_ACTION = "from actions_log a join decisions d on d.id = a.decision_id where d.mail_account_id = $1";
+const OWNED_JOB = `(j.payload->>'accountId' = $1 or exists (select 1 from actions_log oa join decisions od on od.id = oa.decision_id where oa.id = j.payload->>'actionId' and od.mail_account_id = $1))`;
+
+// One line per counter.
+export const COUNTERS = {
+  review: { label: "waiting for your approval", tone: "warn", count: sql(`select count(*)::int as n ${OWNED_ACTION} and a.status = 'awaiting_approval'`) },
+  failures: { label: "failed", tone: "bad", count: sql(`select (select count(*) ${OWNED_ACTION} and a.status in ('failed', 'unknown'))::int + (select count(*) from jobs j where j.status = 'dead' and ${OWNED_JOB})::int as n`) },
+  replies: { label: "waiting for your reply", tone: "info", count: sql("select count(*)::int as n from reply_threads where mail_account_id = $1 and state = 'needs_reply' and (snoozed_until is null or snoozed_until <= now())") },
+} satisfies Record<string, Counter>;
+
+export type BadgeKey = keyof typeof COUNTERS;
+export type NavBadge = { count: number; label: string; tone: BadgeTone };
+/** Only counters that worked are present; a zero is present with count 0. */
+export type NavBadges = Partial<Record<BadgeKey, NavBadge>>;
+
+/**
+ * Every counter for one account. Counters run side by side and each stands
+ * alone: one that throws is logged and left out, and the page still renders.
+ */
+export async function navBadges(accountId: string, db: Queryable = getDb(), counters: Record<string, Counter> = COUNTERS): Promise<NavBadges> {
+  const keys = Object.keys(counters);
+  const settled = await Promise.allSettled(keys.map((key) => counters[key]!.count(db, accountId)));
+  const badges: Record<string, NavBadge> = {};
+  settled.forEach((result, index) => {
+    const key = keys[index]!;
+    const counter = counters[key]!;
+    if (result.status === "fulfilled" && Number.isFinite(result.value)) badges[key] = { count: Math.max(0, Math.trunc(result.value)), label: counter.label, tone: counter.tone };
+    else if (result.status === "rejected") console.error(`nav badge "${key}" failed`, result.reason);
+  });
+  return badges as NavBadges;
+}

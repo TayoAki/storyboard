@@ -120,7 +120,7 @@ export function Chat(props: { threads: AssistantThreadRow[]; initialThreadId: st
               description="The assistant can explain what happened to an email and suggest rule changes. It never changes anything itself: every suggestion is a card you confirm."
               action={
                 <Row justify="center">
-                  {STARTERS.map((starter) => <Button key={starter} size="sm" style={{ whiteSpace: "normal", height: "auto", minHeight: 30, paddingBlock: 4 }} onClick={() => void send(starter)}>{starter}</Button>)}
+                  {STARTERS.map((starter) => <Button key={starter} size="sm" onClick={() => void send(starter)}>{starter}</Button>)}
                 </Row>
               }
             />

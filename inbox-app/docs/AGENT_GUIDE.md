@@ -15,7 +15,8 @@ You own only the paths named in your brief. Do not edit other files, with these 
 
 | File | What to append |
 |---|---|
-| `apps/web/lib/nav.ts` | one `{ href, label, group?, icon? }` line for a top-level screen (icon names: see `ICON_NAMES` in the UI kit) |
+| `apps/web/lib/nav.ts` | one `{ href, label, group?, icon?, badge?, only? }` line in `NAV` for a top-level screen; and, only if it needs a new sidebar heading, one line in `NAV_GROUPS` |
+| `apps/web/lib/nav-badges.ts` | one line in `COUNTERS` for a sidebar count (see "Adding a screen") |
 | `packages/*/src/index.ts` | one `export * from "./your-file";` line |
 | `apps/worker/src/features/index.ts` | one `import "./your-feature";` line (above `export {};`) |
 
@@ -23,6 +24,18 @@ You own only the paths named in your brief. Do not edit other files, with these 
 - **Worker behaviour:** do not edit `apps/worker/src/pipeline.ts`. Put your code in `apps/worker/src/features/<name>.ts` and use `onMessage(...)` and `registerHandler(...)` from `apps/worker/src/hooks.ts`.
 - **Dependencies:** do not add npm packages. If you believe one is essential, say so in your report instead.
 - If you need a change in a file you do not own, describe it in your report; do not make it.
+
+## Adding a screen
+
+1. Create `apps/web/app/<name>/page.tsx` (a server component that starts with a `PageHeader`). Loading, error and not-found states are already covered by `app/loading.tsx`, `app/error.tsx` and `app/not-found.tsx`.
+2. Append one line to `NAV` in `apps/web/lib/nav.ts`, for example `{ href: "/cleanup", label: "Clean up", group: "Mail", icon: "archive" },`.
+   - `group` must be one of `NAV_GROUPS` in the same file (Mail, Automation, Reports, Account, Developer); leave it out for the few everyday screens at the top. `icon` must be a name from the kit's `ICON_NAMES`. Both are type-checked, so a typo fails `pnpm typecheck`.
+   - Sub-pages (`/cleanup/123`) need no line: the parent stays highlighted.
+3. **A count beside the screen** (things waiting for the user): append one line to `COUNTERS` in `apps/web/lib/nav-badges.ts` with a key, the words read after the number, a tone, and a query that returns one integer column `n` for the account in `$1`; then add `badge: "<key>"` to your `NAV` line. The count then shows in the sidebar, the phone menu and the command palette, and refreshes on its own. A counter that throws is left out and logged; it cannot break a page, but add a test for your query (see `apps/web/test/routes-account.test.ts`, "nav badges").
+4. **A screen not everyone should see:** `only: "dev"` hides the link in production unless `ENABLE_KIT=1`; `only: "sandbox"` hides it unless the account is a sandbox account. The link is only hidden: make the page refuse too (`if (!devPagesEnabled()) notFound();`, as `app/kit/page.tsx` does).
+5. **Something in the frame around every screen** (an account switcher, a button in the top bar): `AppShell` has two slots, `accountMenu` and `topbarActions`, filled in `apps/web/app/layout.tsx`. Build the component in your own folder and report the one-line change the layout needs; do not edit the shell.
+
+Details and examples: `apps/web/components/ui/README.md`, section "Shell".
 
 ## Environment
 
@@ -40,17 +53,18 @@ You own only the paths named in your brief. Do not edit other files, with these 
 
 - TypeScript strict. Zod for every API input. Plain SQL through `getDb()`; no ORM.
 - Server components read the database directly; client components call API routes and then `router.refresh()`.
-- Use the shared UI kit in `apps/web/components/ui/` (see its `README.md`). Do not write one-off buttons, dialogs or tables; if the kit lacks something general, report it.
+- Use the shared UI kit in `apps/web/components/ui/` (see its `README.md`, and every component live at `/kit`). Do not write one-off buttons, dialogs or tables; if the kit lacks something general, report it. The kit now also has: a long list that stays smooth at thousands of rows (`VirtualList`), resizable panes (`SplitPanes`, inside `WidePage`), an email body field and recipient chips (`ComposeField`, `RecipientInput`), `Combobox`, `MultiSelect`, `DateRangePicker`, `DateTimePicker`, `SegmentedControl`, `Stepper`, `SplitButton`, `InlineEdit`, `Banner`, `DiffView`, `CodeView`, `DownloadButton` and `ShortcutHint`.
 - Write for the user in plain language: short labels, no jargon.
 - Files stay under 400 lines. Co-locate a feature's components in `apps/web/components/<feature>/`.
 - Tests: unit tests next to the package (`packages/*/test`), integration tests in `apps/worker/test/<feature>.test.ts` using `apps/worker/test/harness.ts`.
+- Web tests live in `apps/web/test/` and may import the web app with `@/…`. Test an API route by calling its handler directly: `import { POST } from "@/app/api/things/route"; const result = await call(POST, { body, params: { id } });` with `call`, `setupDb`, `reset`, `addRule` and `addAction` from `apps/web/test/helpers.ts` (two accounts are created, so "another account's id" is easy to check). For each route cover a refused body, another account's id, and the working case. Web tests must not import the worker.
 
 ## Before you finish
 
 1. `pnpm check:boundaries` passes.
 2. `pnpm typecheck` passes (it covers the web app too), and `cd apps/web && NEXT_DIST_DIR=.next-<yourname> pnpm next build` succeeds.
 3. Your tests pass with your `TEST_DATABASE_URL`, and the existing tests still pass.
-4. You opened your screens in a browser at desktop and phone width, clicked through the main flow, and saw no console errors.
+4. You opened your screens in a browser at desktop and phone width, in light and dark, clicked through the main flow, and saw no console errors and no sideways page scroll.
 5. Commit your work on your branch with a clear message. Do not push.
 
 ## Report back

@@ -1,23 +1,49 @@
+import type { IconName } from "@/components/ui/Icon";
+import type { BadgeKey } from "./nav-badges";
+
+// Sidebar headings, in the order they appear. Screens without a group come first, under no heading.
+// To add a heading, add one line here; a group name that is not in this list is a type error.
+export const NAV_GROUPS = [
+  "Mail",
+  "Automation",
+  "Reports",
+  "Account",
+  "Developer",
+] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+
 // `group` puts the screen under a heading in the sidebar (screens without one come first).
-// `icon` is a name from components/ui/Icon.tsx; an unknown or missing name shows a dot.
-export type NavItem = { href: string; label: string; group?: string; icon?: string };
+// `icon` is a name from components/ui/Icon.tsx; a wrong name is a type error.
+// `badge` names a counter in lib/nav-badges.ts; its number shows beside the label and in the command palette.
+// `only: "dev"` hides the screen in production unless ENABLE_KIT=1; `only: "sandbox"` hides it unless the account is a sandbox account.
+export type NavItem = { href: string; label: string; group?: NavGroup; icon?: IconName; badge?: BadgeKey; only?: "dev" | "sandbox" };
 
 // One line per screen. This file is merged with a union driver, so only ever add whole lines.
 export const NAV: NavItem[] = [
   { href: "/", label: "Activity", icon: "activity" },
-  { href: "/review", label: "Review queue", icon: "check-circle" },
-  { href: "/failures", label: "Failures", icon: "alert" },
-  { href: "/rules", label: "Rules", icon: "filter" },
-  { href: "/replies", label: "Replies", icon: "reply" },
-  { href: "/assistant", label: "Assistant", icon: "zap" },
-  { href: "/sandbox", label: "Sandbox inbox", icon: "flask" },
-  { href: "/lab", label: "Test lab", icon: "eye" },
-  { href: "/templates", label: "Rule templates", icon: "star" },
-  { href: "/onboarding", label: "Guided setup", group: "Account", icon: "zap" },
-  { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
+  { href: "/review", label: "Review queue", icon: "check-circle", badge: "review" },
+  { href: "/replies", label: "Replies", icon: "reply", badge: "replies" },
+  { href: "/failures", label: "Failures", icon: "alert", badge: "failures" },
   { href: "/senders", label: "Senders", group: "Mail", icon: "users" },
+  { href: "/digest", label: "Daily digest", group: "Mail", icon: "mail" },
+  { href: "/rules", label: "Rules", group: "Automation", icon: "filter" },
+  { href: "/templates", label: "Rule templates", group: "Automation", icon: "star" },
+  { href: "/assistant", label: "Assistant", group: "Automation", icon: "zap" },
+  { href: "/lab", label: "Test lab", group: "Automation", icon: "eye" },
   { href: "/insights", label: "Insights", group: "Reports", icon: "chart" },
-  { href: "/usage", label: "Usage", group: "Reports", icon: "zap" },
-  { href: "/digest", label: "Daily digest", group: "Reports", icon: "mail" },
-  { href: "/kit", label: "UI kit", group: "Developer", icon: "grid" },
+  { href: "/usage", label: "Usage", group: "Reports", icon: "key" },
+  { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home" },
+  { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
+  { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox" },
+  { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
 ];
+
+/** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */
+export function devPagesEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NODE_ENV !== "production" || env.ENABLE_KIT === "1";
+}
+
+/** The entries this visitor should see. Pure: the layout passes in what it knows. */
+export function visibleNav(items: NavItem[], context: { devPages: boolean; sandboxAccount: boolean }): NavItem[] {
+  return items.filter((item) => (item.only === "dev" ? context.devPages : item.only === "sandbox" ? context.sandboxAccount : true));
+}

@@ -13,6 +13,9 @@
   background: var(--panel); color: var(--ink); font: inherit;
   transition: border-color 0.12s;
 }
+/* One fixed height for every single-line control, whatever the browser's own size for its type (a date box is taller
+   than a text box, a select shorter), so controls side by side line up. Textareas and buttons styled as inputs grow. */
+input.ui-input, select.ui-input { height: var(--control-h); line-height: 1.4; }
 .ui-input::placeholder, .ui-tags-input::placeholder { color: var(--muted); opacity: 0.85; }
 .ui-input:hover { border-color: var(--ink); }
 .ui-input:focus-visible { border-color: var(--accent); }
@@ -84,5 +87,6 @@
   /* 16px text stops phones from zooming the page when a field is focused. */
   .ui-input, .ui-tags-input { font-size: 16px; }
   .ui-input { min-height: 40px; }
+  input.ui-input, select.ui-input { height: 40px; }
   .ui-number-step { width: 40px; }
 }

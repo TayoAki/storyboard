@@ -1,6 +1,12 @@
 import { Card, CodeBlock, Kbd, LinkButton, PageHeader, Row, Section, Stack } from "@/components/ui";
+import { notFound } from "next/navigation";
+import { devPagesEnabled } from "@/lib/nav";
 import "./kit.css";
 import { ActionsDemo } from "./_sections/actions";
+import { ChecksDemo } from "./_sections/checks";
+import { ComposeDemo } from "./_sections/compose";
+import { ControlsDemo } from "./_sections/controls";
+import { ListsDemo } from "./_sections/lists";
 import { DataDemo } from "./_sections/data";
 import { FeedbackDemo } from "./_sections/feedback";
 import { FormsDemo } from "./_sections/forms";
@@ -18,9 +24,15 @@ const SECTIONS = [
   ["overlays", "Overlays"],
   ["layout", "Layout"],
   ["data", "Data"],
+  ["lists", "Long lists and panes"],
+  ["compose", "Compose and pickers"],
+  ["controls", "Controls, code and diff"],
+  ["checks", "First-wave fixes"],
 ] as const;
 
 export default function KitPage() {
+  // A developer page: not found in production unless ENABLE_KIT=1.
+  if (!devPagesEnabled()) notFound();
   return (
     <>
       <PageHeader
@@ -64,6 +76,18 @@ export default function KitPage() {
         </Section>
         <Section id="data" title="Data">
           <DataDemo />
+        </Section>
+        <Section id="lists" title="Long lists and panes" description="For a mail client and clean-up screens: thousands of rows, and a list beside a reader.">
+          <ListsDemo />
+        </Section>
+        <Section id="compose" title="Compose and pickers" description="Writing an email, choosing recipients, rules, labels and dates.">
+          <ComposeDemo />
+        </Section>
+        <Section id="controls" title="Controls, code and diff">
+          <ControlsDemo />
+        </Section>
+        <Section id="checks" title="First-wave fixes" description="Live checks for the kit problems reported after the first wave.">
+          <ChecksDemo />
         </Section>
       </Stack>
     </>

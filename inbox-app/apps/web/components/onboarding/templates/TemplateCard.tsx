@@ -11,6 +11,7 @@ export function TemplateCard({ template, action, showExample = true }: { templat
   const trust = TRUST_LEVEL_TEXT[template.rule.trustLevel];
   return (
     <Card
+      fill
       title={
         <Row gap={2} nowrap>
           <Icon name={template.icon as IconName} size={18} />
@@ -23,7 +24,6 @@ export function TemplateCard({ template, action, showExample = true }: { templat
           {action}
         </Row>
       }
-      style={{ display: "flex", flexDirection: "column", height: "100%" }}
     >
       <Stack gap={3}>
         <p style={{ margin: 0 }}>{template.description}</p>

@@ -1,0 +1,73 @@
+import type { IconName } from "./Icon";
+
+/** Pure navigation helpers shared by the sidebar, the phone menu and the layout. No React, so they can be unit-tested. */
+
+export type ShellNavItem = { href: string; label: string; group?: string; icon?: IconName; badge?: string };
+export type ShellBadge = { count: number; label: string; tone: "warn" | "bad" | "info" };
+export type ShellBadges = Partial<Record<string, ShellBadge>>;
+/** What the user chose for the sidebar: which groups are folded, and whether it is the narrow icon rail. */
+export type NavPrefs = { collapsed: string[]; rail: boolean };
+
+export const NAV_PREFS_COOKIE = "ui-nav";
+export const DEFAULT_NAV_PREFS: NavPrefs = { collapsed: [], rail: false };
+
+/** Reads the cookie value written by serializeNavPrefs. Anything unreadable gives the defaults. */
+export function parseNavPrefs(value: string | undefined | null): NavPrefs {
+  if (!value) return DEFAULT_NAV_PREFS;
+  try {
+    const raw: unknown = JSON.parse(decodeURIComponent(value));
+    if (!raw || typeof raw !== "object") return DEFAULT_NAV_PREFS;
+    const { c, r } = raw as { c?: unknown; r?: unknown };
+    const collapsed = Array.isArray(c) ? [...new Set(c.filter((name): name is string => typeof name === "string" && name.length <= 60))].slice(0, 30) : [];
+    return { collapsed, rail: r === 1 || r === true };
+  } catch {
+    return DEFAULT_NAV_PREFS;
+  }
+}
+
+export function serializeNavPrefs(prefs: NavPrefs): string {
+  return encodeURIComponent(JSON.stringify({ c: prefs.collapsed, r: prefs.rail ? 1 : 0 }));
+}
+
+/** True when `href` is the screen at `pathname`, or one of its sub-pages. */
+export function isCurrent(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The one item to mark as current: the longest href that matches, so /replies/settings wins over /replies. */
+export function currentHref(items: { href: string }[], pathname: string): string | null {
+  let best: string | null = null;
+  for (const item of items) if (isCurrent(pathname, item.href) && (best === null || item.href.length > best.length)) best = item.href;
+  return best;
+}
+
+export type NavGroupModel = { name: string | null; items: ShellNavItem[] };
+
+/**
+ * Items under their headings. Ungrouped items come first; then the groups in
+ * `order`; then any group not listed there, in the order it first appears.
+ */
+export function groupNav(items: ShellNavItem[], order: readonly string[] = []): NavGroupModel[] {
+  const byName = new Map<string | null, ShellNavItem[]>();
+  for (const item of items) {
+    const name = item.group ?? null;
+    const list = byName.get(name);
+    if (list) list.push(item);
+    else byName.set(name, [item]);
+  }
+  const names: (string | null)[] = [];
+  if (byName.has(null)) names.push(null);
+  for (const name of order) if (byName.has(name) && !names.includes(name)) names.push(name);
+  for (const name of byName.keys()) if (!names.includes(name)) names.push(name);
+  return names.map((name) => ({ name, items: byName.get(name)! }));
+}
+
+/** What a folded group still shows: the current screen (never hidden), and the total of the counts it is hiding. */
+export function foldGroup(group: NavGroupModel, current: string | null, badges: ShellBadges): { shown: ShellNavItem[]; hiddenCount: number } {
+  const shown = group.items.filter((item) => item.href === current);
+  const hiddenCount = group.items.filter((item) => item.href !== current).reduce((sum, item) => sum + (item.badge ? (badges[item.badge]?.count ?? 0) : 0), 0);
+  return { shown, hiddenCount };
+}
+
+/** "7", "99+". */
+export const badgeText = (count: number): string => (count > 99 ? "99+" : String(count));

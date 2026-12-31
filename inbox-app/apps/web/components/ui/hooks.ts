@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isTypingTarget, matchesCombo } from "./keys";
 
 export type ApiResult<T = unknown> = { ok: true; data: T; error: null } | { ok: false; data: null; error: string };
 export type ApiOptions = { method?: "POST" | "PATCH" | "PUT" | "DELETE" | "GET"; body?: unknown };
@@ -56,16 +57,12 @@ export function useDisclosure(initial = false) {
   return { open, setOpen, onOpen, onClose, onToggle };
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null;
-  return !!element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName));
-}
-
 /**
  * Page-level keyboard shortcuts. Keys are written like "j", "?", "Escape",
  * "mod+k" (Cmd on Mac, Ctrl elsewhere), "shift+a", "alt+n". Shortcuts do not
- * fire while the user is typing in a field (unless `allowInInputs`), or while a
- * dialog is open (unless `allowInDialogs`).
+ * fire while the user is typing in a text field (unless `allowInInputs`), or
+ * while a dialog is open (unless `allowInDialogs`). A focused checkbox, radio
+ * or button is not typing, so shortcuts keep working after ticking one.
  */
 export function useHotkeys(
   keys: Record<string, (event: KeyboardEvent) => void>,
@@ -77,19 +74,10 @@ export function useHotkeys(
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
-      if (!allowInInputs && isTyping(event.target)) return;
-      if (!allowInDialogs && document.querySelector(".ui-overlay")) return;
+      if (!allowInInputs && isTypingTarget(event.target as HTMLElement | null)) return;
+      if (!allowInDialogs && document.querySelector('.ui-overlay:not([data-state="closing"])')) return;
       for (const [combo, handler] of Object.entries(latest.current)) {
-        const parts = combo.toLowerCase().split("+");
-        const key = parts.pop() ?? "";
-        const mod = parts.includes("mod");
-        const shift = parts.includes("shift");
-        const alt = parts.includes("alt");
-        if (event.key.toLowerCase() !== key) continue;
-        if (mod !== (event.metaKey || event.ctrlKey)) continue;
-        if (alt !== event.altKey) continue;
-        // Shifted symbols such as "?" arrive with shiftKey set, so only letters and named keys check shift.
-        if ((key.length > 1 || /[a-z0-9]/.test(key)) && shift !== event.shiftKey) continue;
+        if (!matchesCombo(event, combo)) continue;
         event.preventDefault();
         handler(event);
         return;

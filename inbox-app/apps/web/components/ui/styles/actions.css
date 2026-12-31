@@ -1,10 +1,12 @@
 /* Buttons */
 .ui-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: var(--control-h); padding: 0 14px;
+  min-height: var(--control-h); max-width: 100%; padding: 4px 14px;
   border: 1px solid var(--field-line); border-radius: var(--radius-sm);
   background: var(--panel); color: var(--ink);
-  font: inherit; font-weight: 500; line-height: 1.2; text-decoration: none; white-space: nowrap;
+  font: inherit; font-weight: 500; line-height: 1.2; text-decoration: none; text-align: center;
+  /* A long label wraps inside the button instead of pushing the page wide. `nowrap` turns this off. */
+  white-space: normal; overflow-wrap: break-word;
   cursor: pointer; user-select: none;
   transition: background-color 0.12s, border-color 0.12s, color 0.12s;
 }
@@ -20,8 +22,10 @@
 .ui-btn-ghost:disabled:hover { background: transparent; border-color: transparent; }
 .ui-btn-danger { color: var(--bad); border-color: var(--bad); }
 .ui-btn-danger:hover { background: var(--bad-bg); border-color: var(--bad); }
-.ui-btn-sm { min-height: 28px; padding: 0 10px; font-size: var(--text-sm); }
-.ui-btn-lg { min-height: 44px; padding: 0 20px; font-size: var(--text-lg); }
+.ui-btn-sm { min-height: 28px; padding: 3px 10px; font-size: var(--text-sm); }
+.ui-btn-lg { min-height: 44px; padding: 6px 20px; font-size: var(--text-lg); }
+/* One line always: inside segmented groups, table action cells, split buttons, or with the nowrap prop. */
+.ui-btn-nowrap, .ui-btn-group > .ui-btn, .ui-td-actions .ui-btn, .ui-split > .ui-btn { white-space: nowrap; }
 .ui-btn-block { display: flex; width: 100%; }
 .ui-btn-icon { padding: 0; width: var(--control-h); }
 .ui-btn-icon.ui-btn-sm { width: 28px; }

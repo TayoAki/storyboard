@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "./Button";
 import { ConfirmProvider } from "./Confirm";
 import { Avatar } from "./Data";
@@ -10,9 +10,10 @@ import { Drawer } from "./Dialog";
 import { Badge } from "./Feedback";
 import { DropdownMenu } from "./Floating";
 import { Icon } from "./Icon";
+import { NavList } from "./Nav";
+import { DEFAULT_NAV_PREFS, NAV_PREFS_COOKIE, serializeNavPrefs, type NavPrefs, type ShellBadges, type ShellNavItem } from "./nav-model";
 import { ToastProvider } from "./Toast";
 
-export type ShellNavItem = { href: string; label: string; group?: string; icon?: string };
 export type ShellAccount = { email: string; provider: string } | null;
 
 type ThemeChoice = "light" | "dark" | "system";
@@ -62,53 +63,13 @@ export function ThemeToggle() {
   );
 }
 
-function isCurrent(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-}
-
-/** The list of screens, grouped. Used by the sidebar and the phone drawer. */
-export function NavList({ items, pathname, onNavigate }: { items: ShellNavItem[]; pathname: string; onNavigate?: () => void }) {
-  const groups: { name: string | null; items: ShellNavItem[] }[] = [];
-  for (const item of items) {
-    const name = item.group ?? null;
-    let group = groups.find((entry) => entry.name === name);
-    if (!group) {
-      group = { name, items: [] };
-      if (name === null) groups.unshift(group);
-      else groups.push(group);
-    }
-    group.items.push(item);
-  }
-  return (
-    <div className="ui-nav">
-      {groups.map((group) => (
-        <div key={group.name ?? ""} className="ui-nav-group" role={group.name ? "group" : undefined} aria-label={group.name ?? undefined}>
-          {group.name && <div className="ui-nav-heading" aria-hidden="true">{group.name}</div>}
-          <ul>
-            {group.items.map((item) => {
-              const current = isCurrent(pathname, item.href);
-              return (
-                <li key={item.href}>
-                  <Link href={item.href} className="ui-nav-link" aria-current={current ? "page" : undefined} onClick={onNavigate}>
-                    <Icon name={item.icon ?? "dot"} />
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function AccountChip({ account }: { account: ShellAccount }) {
-  if (!account) return <span className="ui-muted">No account</span>;
+/** Today's account: avatar, address and provider. The default content of the shell's account slot. In the rail only the avatar shows. */
+export function AccountChip({ account }: { account: ShellAccount }) {
+  if (!account) return <span className="ui-muted ui-rail-hide">No account</span>;
   return (
     <div className="ui-account" title={`${account.email} · ${account.provider}`}>
       <Avatar name={account.email} size={28} />
-      <div className="ui-account-text">
+      <div className="ui-account-text ui-rail-hide">
         <span className="ui-account-email">{account.email}</span>
         <Badge>{account.provider}</Badge>
       </div>
@@ -116,58 +77,152 @@ function AccountChip({ account }: { account: ShellAccount }) {
   );
 }
 
-export type AppShellProps = { nav: ShellNavItem[]; account: ShellAccount; brand?: string; children: ReactNode };
+type ShellState = { badges: ShellBadges; rail: boolean; refreshBadges: () => void };
+const ShellContext = createContext<ShellState>({ badges: {}, rail: false, refreshBadges: () => {} });
+
+/** The sidebar counters, by key (see lib/nav-badges.ts). Kept current by the shell. */
+export function useNavBadges(): ShellBadges {
+  return useContext(ShellContext).badges;
+}
+/** For content placed in the shell's slots: `rail` is true when the sidebar is icon-only; `refreshBadges()` re-reads the counters now. */
+export function useShell(): ShellState {
+  return useContext(ShellContext);
+}
+
+export type AppShellProps = {
+  nav: ShellNavItem[];
+  /** Group headings in display order (NAV_GROUPS from lib/nav.ts). */
+  navGroups?: readonly string[];
+  account: ShellAccount;
+  brand?: string;
+  /** Counters for nav items with a `badge` key, as computed on the server for this request. */
+  badges?: ShellBadges;
+  /** A GET route returning `{ badges }`. When set, the shell re-reads the counters on navigation, on returning to the tab and every 30 seconds. */
+  badgesUrl?: string;
+  /** The folded groups and rail choice read from the "ui-nav" cookie, so the first paint is already right. */
+  navPrefs?: NavPrefs;
+  /** Slot: bottom of the sidebar and of the phone menu. Default: the account chip. For an account switcher and sign-out. */
+  accountMenu?: ReactNode;
+  /** Slot: buttons at the right of the top bar (phones: beside the menu button; desktop: a slim bar above the page). */
+  topbarActions?: ReactNode;
+  children: ReactNode;
+};
+
+const REFRESH_MS = 30_000;
 
 /**
- * The frame around every screen: a sidebar on wide screens, a top bar with a
- * slide-in menu on phones. Also provides toasts and confirmations to the app.
+ * The frame around every screen: a sidebar on wide screens (full or icon-only
+ * rail), a top bar with a slide-in menu on phones. Also provides toasts,
+ * confirmations and the nav counters to the app.
  */
-export function AppShell({ nav, account, brand = "Inbox app", children }: AppShellProps) {
+export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges: initialBadges = {}, badgesUrl, navPrefs = DEFAULT_NAV_PREFS, accountMenu, topbarActions, children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [prefs, setPrefs] = useState<NavPrefs>(navPrefs);
+  const [badges, setBadges] = useState<ShellBadges>(initialBadges);
   useEffect(() => setMenuOpen(false), [pathname]);
+
+  // The server sends fresh counters with every render of the layout (after router.refresh()).
+  const sent = JSON.stringify(initialBadges);
+  useEffect(() => setBadges(JSON.parse(sent) as ShellBadges), [sent]);
+
+  const fetching = useRef(false);
+  const refreshBadges = useCallback(() => {
+    if (!badgesUrl || fetching.current || document.visibilityState === "hidden") return;
+    fetching.current = true;
+    fetch(badgesUrl, { headers: { accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { badges?: ShellBadges } | null) => data?.badges && setBadges(data.badges))
+      .catch(() => {}) // counters are a nicety: keep the last known numbers
+      .finally(() => (fetching.current = false));
+  }, [badgesUrl]);
+  useEffect(() => {
+    if (!badgesUrl) return;
+    const timer = setInterval(refreshBadges, REFRESH_MS);
+    document.addEventListener("visibilitychange", refreshBadges);
+    window.addEventListener("focus", refreshBadges);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshBadges);
+      window.removeEventListener("focus", refreshBadges);
+    };
+  }, [badgesUrl, refreshBadges]);
+  // Moving between screens does not re-render the layout, so ask again.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else refreshBadges();
+  }, [pathname, refreshBadges]);
+
+  const savePrefs = (next: NavPrefs) => {
+    setPrefs(next);
+    try {
+      document.cookie = `${NAV_PREFS_COOKIE}=${serializeNavPrefs(next)}; path=/; max-age=31536000; samesite=lax`;
+    } catch {
+      // Cookies can be blocked; the choice still holds until the page reloads.
+    }
+  };
+  const toggleGroup = (name: string) => savePrefs({ ...prefs, collapsed: prefs.collapsed.includes(name) ? prefs.collapsed.filter((entry) => entry !== name) : [...prefs.collapsed, name] });
+
+  const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges }), [badges, prefs.rail, refreshBadges]);
+  const slot = accountMenu ?? <AccountChip account={account} />;
   const mark = (
-    <Link href="/" className="ui-brand">
+    <Link href="/" className="ui-brand" aria-label={brand}>
       <span className="ui-brand-mark" aria-hidden="true">
         <Icon name="mail" size={16} />
       </span>
-      {brand}
+      <span className="ui-brand-name ui-rail-hide">{brand}</span>
     </Link>
   );
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <a className="ui-skip" href="#main">
-          Skip to content
-        </a>
-        <div className="ui-shell">
-          <aside className="ui-sidebar">
-            <div className="ui-sidebar-head">{mark}</div>
-            <nav className="ui-sidebar-nav" aria-label="Main">
-              <NavList items={nav} pathname={pathname} />
-            </nav>
-            <div className="ui-sidebar-foot">
-              <AccountChip account={account} />
-              <ThemeToggle />
-            </div>
-          </aside>
-          <header className="ui-topbar">
-            <IconButton icon="menu" label="Open menu" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} />
-            {mark}
-            <ThemeToggle />
-          </header>
-          <main id="main" className="ui-main" tabIndex={-1}>
-            <div className="ui-main-inner">{children}</div>
-          </main>
-        </div>
-        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} side="left" title={brand} className="ui-nav-drawer">
-          <nav aria-label="Main">
-            <NavList items={nav} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
-          </nav>
-          <div className="ui-nav-drawer-foot">
-            <AccountChip account={account} />
+        <ShellContext.Provider value={state}>
+          <a className="ui-skip" href="#main">
+            Skip to content
+          </a>
+          <div className="ui-shell" data-rail={prefs.rail || undefined}>
+            <aside className="ui-sidebar">
+              <div className="ui-sidebar-head">
+                {mark}
+                <IconButton
+                  className="ui-rail-toggle"
+                  size="sm"
+                  icon={prefs.rail ? "chevron-right" : "chevron-left"}
+                  label={prefs.rail ? "Show screen names" : "Show icons only"}
+                  aria-pressed={prefs.rail}
+                  onClick={() => savePrefs({ ...prefs, rail: !prefs.rail })}
+                />
+              </div>
+              <nav className="ui-sidebar-nav" aria-label="Main">
+                <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={prefs.rail} />
+              </nav>
+              <div className="ui-sidebar-foot">
+                <div className="ui-sidebar-account">{slot}</div>
+                <ThemeToggle />
+              </div>
+            </aside>
+            <header className="ui-topbar" data-actions={topbarActions ? true : undefined}>
+              <IconButton className="ui-topbar-phone" icon="menu" label="Open menu" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} />
+              <span className="ui-topbar-phone ui-topbar-brand">{mark}</span>
+              {topbarActions && <div className="ui-topbar-actions">{topbarActions}</div>}
+              <span className="ui-topbar-phone">
+                <ThemeToggle />
+              </span>
+            </header>
+            <main id="main" className="ui-main" tabIndex={-1}>
+              <div className="ui-main-inner">{children}</div>
+            </main>
           </div>
-        </Drawer>
+          <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} side="left" title={brand} className="ui-nav-drawer">
+            <nav aria-label="Main">
+              <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} onNavigate={() => setMenuOpen(false)} />
+            </nav>
+            <ShellContext.Provider value={{ ...state, rail: false }}>
+              <div className="ui-nav-drawer-foot">{slot}</div>
+            </ShellContext.Provider>
+          </Drawer>
+        </ShellContext.Provider>
       </ConfirmProvider>
     </ToastProvider>
   );

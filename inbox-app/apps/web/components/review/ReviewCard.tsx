@@ -30,11 +30,7 @@ export function ReviewCard({ item, from, edit, active, selected, busy, onFocus, 
         <Stack gap={3}>
           <Row align="start" gap={3}>
             <Checkbox label={<span className="ui-sr-only">Select: {actionText(item)} for “{item.subject}”</span>} checked={selected}
-              onChange={(event) => {
-                // Let go of focus after a click, so the keyboard shortcuts keep working.
-                if ((event.nativeEvent as MouseEvent).detail > 0) event.target.blur();
-                onSelect(event.target.checked);
-              }}
+              onChange={(event) => onSelect(event.target.checked)}
             />
             <Grow style={{ flexBasis: 240 }}>
               <strong>{actionText(item)}</strong>{" "}

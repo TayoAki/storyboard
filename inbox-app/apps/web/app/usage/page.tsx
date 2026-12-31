@@ -2,7 +2,6 @@ import { getDb, listModelPrices, usage } from "@app/db";
 import { Alert, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, dollars, percent, shortDay } from "@/components/insights/format";
 import { ModelPrices } from "@/components/insights/ModelPrices";
-import { ChartBox } from "@/components/insights/ChartBox";
 import { PeriodPicker } from "@/components/insights/PeriodPicker";
 import { parsePeriod, rangeFor } from "@/components/insights/range";
 import { currentAccount } from "@/lib/account";
@@ -58,7 +57,6 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             {totals.tokensIn + totals.tokensOut === 0 ? (
               <EmptyState compact icon="check-circle" title="No tokens used" description={`All ${count(totals.emails)} emails in this period were decided without AI.`} />
             ) : (
-              <ChartBox>
                 <LineChart
                 label="Tokens per day"
                 title="Tokens per day"
@@ -68,7 +66,6 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
                   { name: "Tokens out", values: data.days.map((day) => day.tokensOut) },
                 ]}
               />
-              </ChartBox>
             )}
           </Card>
         )}

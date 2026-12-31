@@ -1,7 +1,6 @@
 import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats, type EmailDay } from "@app/db";
 import { Alert, BarChart, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, percent, shortDay } from "@/components/insights/format";
-import { ChartBox } from "@/components/insights/ChartBox";
 import { PeriodPicker } from "@/components/insights/PeriodPicker";
 import { parsePeriod, rangeFor } from "@/components/insights/range";
 import { ReliabilitySection } from "@/components/insights/ReliabilitySection";
@@ -70,7 +69,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                   <StatCard label="No rule matched" value={percent(noMatch, total)} hint={`${count(noMatch)} emails`} />
                 </Grid>
                 <Card>
-                  <ChartBox>
                     <LineChart
                     label="Emails per day by what happened to them"
                     title="Emails per day"
@@ -81,7 +79,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                       { name: "No rule matched", values: days.map((day) => day.noMatch) },
                     ]}
                   />
-                  </ChartBox>
                   {rest > 0 && (
                     <p className="ui-muted" style={{ marginTop: "var(--s-3)" }}>
                       Not in the chart: {count(failed)} where an action failed, and {count(rest - failed)} that matched a rule with nothing to do or are still in progress.
@@ -103,7 +100,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                   />
                 </Grid>
                 <Card>
-                  <ChartBox>
                     <LineChart
                     label="Decisions per day by how they were made"
                     title="Decisions per day"
@@ -114,7 +110,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                       { name: "AI", values: days.map((day) => day.byModel) },
                     ]}
                   />
-                  </ChartBox>
                   <p className="ui-muted" style={{ marginTop: "var(--s-3)" }}>
                     “AI” counts every email where a model was asked, including those where it found no matching rule.
                   </p>
@@ -140,9 +135,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
               ) : (
                 <Grid min={300}>
                   <Card>
-                    <ChartBox>
                       <BarChart label="Actions run by type" data={actionsRun.map((action) => ({ label: ACTION_LABEL[action.type] ?? action.type, value: action.run }))} />
-                    </ChartBox>
                   </Card>
                   <Card flush>
                     <SimpleTable
@@ -177,7 +170,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                 />
               </Grid>
               <Card>
-                <ChartBox>
                   <LineChart
                   label="Lead emails sent per day against the daily cap"
                   title="Sent per day"
@@ -187,7 +179,6 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                     ...(cap !== null ? [{ name: "Daily cap", values: leads.perDay.map(() => cap) }] : []),
                   ]}
                 />
-                </ChartBox>
                 <p className="ui-muted" style={{ marginTop: "var(--s-3)" }}>
                   The cap counts all lead emails of the account in one day
                   {leads.capTimezone.replace(/^Etc\//, "") !== range.timezone.replace(/^Etc\//, "") ? `, and its day runs on ${leads.capTimezone} time, so a day here can differ slightly from the day the cap counted.` : "."}

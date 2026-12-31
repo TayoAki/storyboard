@@ -12,7 +12,7 @@ const heading = { fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase
  * editable. The sentence follows the fields as they change, so what the user
  * reads is what will be saved.
  */
-export function ProposalEditor({ value: rule, onChange, nameError }: { value: RuleDraft; onChange: (rule: RuleDraft) => void; nameError?: string | null }) {
+export function ProposalEditor({ value: rule, onChange, nameError, existing = false }: { value: RuleDraft; onChange: (rule: RuleDraft) => void; nameError?: string | null; /** The rule already exists and is being changed, not created. */ existing?: boolean }) {
   const set = (patch: Partial<RuleDraft>) => onChange({ ...rule, ...patch });
   const setCondition = (key: keyof RuleDraft["conditions"], items: string[]) => {
     const conditions = { ...rule.conditions };
@@ -119,7 +119,7 @@ export function ProposalEditor({ value: rule, onChange, nameError }: { value: Ru
         >
           <Select value={rule.trustLevel} onChange={(event) => set({ trustLevel: event.target.value as RuleDraft["trustLevel"] })} options={TRUST_CHOICES} />
         </Field>
-        <Checkbox label="Turn the rule on as soon as it is created" checked={rule.enabled} onChange={(event) => set({ enabled: event.target.checked })} />
+        <Checkbox label={existing ? "The rule is on" : "Turn the rule on as soon as it is created"} checked={rule.enabled} onChange={(event) => set({ enabled: event.target.checked })} />
       </Stack>
     </Stack>
   );

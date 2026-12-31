@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cloneElement, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type IconName } from "./Icon";
-import { focusableIn, Portal, useAnchored, useEscape, useOutsidePress, type Placement } from "./layers";
+import { focusableIn, Portal, useAnchored, useEscape, useOutsidePress, usePresence, type Placement } from "./layers";
 
 // The trigger must be one element that accepts ref, onClick and aria props: a kit Button/IconButton or a native element.
 type Trigger = ReactElement<Record<string, unknown>>;
@@ -34,6 +34,7 @@ export function DropdownMenu({ trigger, items, placement = "bottom-end", label }
   const anchor = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const style = useAnchored(anchor, menu, open, placement);
+  const presence = usePresence(open);
   const close = (refocus = true) => {
     setOpen(false);
     if (refocus) anchor.current?.focus();
@@ -73,9 +74,9 @@ export function DropdownMenu({ trigger, items, placement = "bottom-end", label }
           }
         },
       })}
-      {open && (
+      {presence.mounted && (
         <Portal>
-          <div ref={menu} className="ui-floating ui-menu" role="menu" aria-label={label} style={style} onKeyDown={onKeyDown}>
+          <div key={presence.opening} ref={menu} className="ui-floating ui-menu" role="menu" aria-label={label} style={style} data-state={presence.state} onKeyDown={onKeyDown}>
             {items.map((item, index) => {
               if (item.type === "separator") return <div key={index} className="ui-menu-sep" role="separator" />;
               if (item.type === "label") return <div key={index} className="ui-menu-label">{item.label}</div>;
@@ -125,6 +126,7 @@ export function Popover({ trigger, children, placement = "bottom-start", label }
   const anchor = useRef<HTMLElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const style = useAnchored(anchor, panel, open, placement);
+  const presence = usePresence(open);
   const close = () => {
     setOpen(false);
     anchor.current?.focus();
@@ -137,9 +139,9 @@ export function Popover({ trigger, children, placement = "bottom-start", label }
   return (
     <>
       {cloneElement(trigger, { ref: anchor, "aria-haspopup": "dialog", "aria-expanded": open, onClick: () => setOpen((value) => !value) })}
-      {open && (
+      {presence.mounted && (
         <Portal>
-          <div ref={panel} className="ui-floating ui-popover" role="dialog" aria-label={label} tabIndex={-1} style={style}>
+          <div key={presence.opening} ref={panel} className="ui-floating ui-popover" role="dialog" aria-label={label} tabIndex={-1} style={style} data-state={presence.state}>
             {typeof children === "function" ? children(close) : children}
           </div>
         </Portal>
@@ -148,34 +150,91 @@ export function Popover({ trigger, children, placement = "bottom-start", label }
   );
 }
 
-export type TooltipProps = { content: ReactNode; children: Trigger; placement?: Placement };
+export type TooltipProps = {
+  content: ReactNode;
+  children: Trigger;
+  placement?: Placement;
+  /** Set when the hint only repeats the control's own accessible name (an icon-only link): it is then not read out a second time. */
+  decorative?: boolean;
+};
 
-/** A short hint shown on hover and keyboard focus. Never put essential information only in a tooltip. */
-export function Tooltip({ content, children, placement = "top" }: TooltipProps) {
+const TOUCH_HOLD_MS = 400;
+const TOUCH_LINGER_MS = 1800;
+
+/**
+ * A short hint. Mouse: shown on hover. Keyboard: shown on focus. Touch: shown
+ * by pressing and holding, and it stays for a moment after the finger lifts
+ * (a plain tap still just presses the button). Never put essential
+ * information only in a tooltip.
+ */
+export function Tooltip({ content, children, placement = "top", decorative = false }: TooltipProps) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // True from a touch press until shortly after it ends: focus and hover events that a touch also fires are ignored.
+  const touching = useRef(false);
   const id = useId();
   const style = useAnchored(anchor, tip, open, placement);
-  const show = (delay: number) => {
+  const presence = usePresence(open);
+  const later = (fn: () => void, delay: number) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOpen(true), delay);
+    timer.current = setTimeout(fn, delay);
   };
+  const show = (delay: number) => later(() => setOpen(true), delay);
   const hide = () => {
     if (timer.current) clearTimeout(timer.current);
     setOpen(false);
   };
   useEscape(open, hide);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  // A touch tooltip also closes when the page is touched or scrolled somewhere else.
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: Event) => {
+      if (touching.current && !anchor.current?.contains(event.target as Node)) hide();
+    };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("scroll", away, true);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("scroll", away, true);
+    };
+  }, [open]);
   return (
     <>
-      <span ref={anchor} className="ui-tooltip-anchor" onPointerEnter={() => show(350)} onPointerLeave={hide} onFocus={() => show(0)} onBlur={hide}>
-        {cloneElement(children, { "aria-describedby": open ? id : undefined })}
+      <span
+        ref={anchor}
+        className="ui-tooltip-anchor"
+        onPointerEnter={(event) => event.pointerType !== "touch" && show(350)}
+        onPointerLeave={(event) => event.pointerType !== "touch" && hide()}
+        onPointerDown={(event) => {
+          if (event.pointerType !== "touch") return hide(); // a mouse press dismisses the hint
+          touching.current = true;
+          show(TOUCH_HOLD_MS);
+        }}
+        onPointerUp={(event) => {
+          if (event.pointerType !== "touch") return;
+          // Held long enough: leave it up for a moment. Otherwise it was a tap: cancel.
+          if (open) later(() => setOpen(false), TOUCH_LINGER_MS);
+          else hide();
+          // The focus and hover events a touch fires afterwards arrive within this window.
+          setTimeout(() => (touching.current = false), open ? TOUCH_LINGER_MS : 600);
+        }}
+        onPointerCancel={() => {
+          touching.current = false;
+          hide();
+        }}
+        // Holding a finger down would otherwise open the browser's own menu over the hint.
+        onContextMenu={(event) => touching.current && event.preventDefault()}
+        onFocus={() => !touching.current && show(0)}
+        onBlur={() => !touching.current && hide()}
+      >
+        {decorative ? children : cloneElement(children, { "aria-describedby": open ? id : undefined })}
       </span>
-      {open && (
+      {presence.mounted && (
         <Portal>
-          <div ref={tip} id={id} role="tooltip" className="ui-floating ui-tooltip" style={style}>
+          <div ref={tip} id={id} role="tooltip" aria-hidden={decorative || undefined} className="ui-floating ui-tooltip" style={style} data-state={presence.state}>
             {content}
           </div>
         </Portal>
