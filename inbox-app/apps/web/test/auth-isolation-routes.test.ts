@@ -31,6 +31,9 @@ import * as cancelSend from "@/app/api/mail/compose/sends/[id]/cancel/route";
 import * as rescheduleSend from "@/app/api/mail/compose/sends/[id]/reschedule/route";
 import * as resolveSend from "@/app/api/mail/compose/sends/[id]/resolve/route";
 import * as outboxItem from "@/app/api/mail/compose/sends/[id]/route";
+import * as batchUndo from "@/app/api/mail/batches/[id]/undo/route";
+import * as mailBatch from "@/app/api/mail/batches/[id]/route";
+import * as mailThread from "@/app/api/mail/threads/[id]/route";
 import * as composeSend from "@/app/api/mail/compose/send/route";
 import * as mailDraft from "@/app/api/mail/drafts/[draftId]/route";
 import * as draftSave from "@/app/api/mail/drafts/saves/[batchId]/route";
@@ -116,6 +119,8 @@ async function fixtures() {
     fact: (await createFact(db, ACCOUNT, { title: "Private fact", body: "Private price" })).id,
     tryDraft: await put("drafting_playground_runs", { ...mine, status: "ready", with_profile: "Private draft" }),
     styleRun: await put("style_learning_runs", { ...mine, status: "ready", description: "Private style" }),
+    mailThread: "t_draft",
+    batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
   };
 }
@@ -168,6 +173,9 @@ const ATTEMPTS: Attempt[] = [
   { name: "trial draft", module: tryDraft, method: "GET", id: "tryDraft" },
   { name: "style run", module: styleRun, method: "GET", id: "styleRun" },
   { name: "style run decision", module: styleRun, method: "PATCH", id: "styleRun", body: { outcome: "accepted", description: "Taken over" } },
+  { name: "mail conversation", module: mailThread, method: "GET", id: "mailThread" },
+  { name: "mail change", module: mailBatch, method: "GET", id: "batch" },
+  { name: "undo a mail change", module: batchUndo, method: "POST", id: "batch" },
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },

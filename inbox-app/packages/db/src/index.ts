@@ -23,6 +23,8 @@ export * from "./mailbox";
 export * from "./mail-reader";
 export * from "./drafting";
 export * from "./drafting-runs";
+export * from "./mail-client";
+export * from "./sandbox-samples";
 export * from "./auth";
 export * from "./mailboxes";
 export * from "./api-keys";

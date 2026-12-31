@@ -1,0 +1,21 @@
+/* The mail list sits inside a pane that already has a border. */
+.mail-list.ui-vlist { border: 0; border-radius: 0; }
+.mail-list .ui-vlist-row { cursor: pointer; gap: var(--s-2); padding: 0 var(--s-3) 0 var(--s-2); }
+
+/* Phones: one row of chrome above the panes, so the mail gets the screen. */
+.mail-wide { display: contents; }
+.mail-narrow { display: none; }
+@media (max-width: 760px) {
+  .mail-wide { display: none; }
+  .mail-narrow { display: inline-flex; }
+  .mail-head.ui-page-head { margin-bottom: var(--s-3); flex-wrap: nowrap; align-items: center; }
+  .mail-head.ui-page-head > .ui-grow { flex-basis: 0; min-width: 0; }
+  .mail-head .ui-page-desc { display: none; }
+}
+
+/* Labels on a row give way to the subject when the list is narrow. */
+.mail-list.ui-vlist { container-type: inline-size; }
+.mail-row-labels { display: flex; }
+@container (max-width: 430px) {
+  .mail-row-labels { display: none; }
+}
