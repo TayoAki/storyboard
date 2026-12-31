@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
+import { ensureSecurityTick } from "./security-log";
 
 /**
  * How long the app keeps its own records, per kind. Off until the person turns
@@ -39,7 +40,10 @@ const KINDS = [
       and not exists (select 1 from actions_log a where a.decision_id = r.id and (
         a.status in ('pending', 'executing', 'scheduled', 'awaiting_approval', 'unknown')
         or a.applied_at > least($2::timestamptz, now() - interval '${UNDO_DAYS} days') or a.undone_at > $2
-        or exists (select 1 from jobs j where j.status in ('queued', 'running') and j.payload->>'actionId' = a.id)))`,
+        or exists (select 1 from jobs j where j.status in ('queued', 'running') and j.payload->>'actionId' = a.id)
+        -- It left the inbox for a digest that has not gone out yet: removing it would hide that email for good.
+        or exists (select 1 from digest_items i where i.action_id = a.id and i.left_inbox and i.removed_at is null and not exists (
+          select 1 from digest_item_runs x join digests g on g.id = x.run_id where x.item_id = i.id and g.kind = 'daily' and g.status in ('sending', 'sent')))))`,
     remove: [
       "delete from actions_log where decision_id = any($1)", "delete from action_events where decision_id = any($1)", "delete from decision_rules where decision_id = any($1)",
       "delete from draft_context_uses where decision_id = any($1)", "delete from digest_items where decision_id = any($1)",
@@ -65,8 +69,9 @@ const KINDS = [
   },
   {
     id: "digests", title: "Digest emails", table: "digests",
-    what: "Copies of the summary emails the app sent you.", keeps: "The emails in your mailbox stay.",
-    from: "digests r", at: "r.created_at", where: "r.mail_account_id = $1 and r.status in ('sent', 'skipped', 'failed')",
+    what: "Copies of the summary emails the app sent you.", keeps: "The emails in your mailbox stay. The app remembers that a digest went out on that day, so nothing is listed twice.",
+    from: "digests r", at: "r.created_at", where: `r.mail_account_id = $1 and r.status in ('sent', 'skipped', 'failed') and r.subject is distinct from '${REMOVED_TEXT}'`,
+    remove: [`update digests set subject = '${REMOVED_TEXT}', body = '${REMOVED_TEXT}', note = null, content = content || jsonb_build_object('sections', '[]'::jsonb) where id = any($1)`],
   },
   {
     id: "notices", title: "New-mail notices", table: "inbound_events",
@@ -83,6 +88,8 @@ const KINDS = [
 
 export type RetentionKind = Pick<Kind, "id" | "title" | "what" | "keeps">;
 export const RETENTION_KINDS: RetentionKind[] = KINDS.map(({ id, title, what, keeps }) => ({ id, title, what, keeps }));
+/** Kinds whose records are emptied and not deleted: the emptied ones no longer count. */
+const blanked = (kind: Kind) => (["decisions", "digests"].includes(kind.id) ? ` and r.subject is distinct from '${REMOVED_TEXT}'` : "");
 const kindOf = (id: string) => KINDS.find((kind) => kind.id === id) ?? null;
 export const isRetentionKind = (id: string) => kindOf(id) !== null;
 
@@ -95,7 +102,7 @@ export async function listRetention(db: Queryable, accountId: string): Promise<R
   const saved = await db.query("select kind, enabled, days from retention_settings where mail_account_id = $1", [accountId]);
   return Promise.all(KINDS.map(async (kind) => {
     const setting = saved.find((row) => row.kind === kind.id);
-    const text = kind.id === "decisions" ? ` and r.subject <> '${REMOVED_TEXT}'` : "";
+    const text = blanked(kind);
     const [held] = await db.query(`select count(*)::int as n, min(${kind.at}) as oldest from ${kind.from} where r.mail_account_id = $1${text}`, [accountId]);
     return { id: kind.id, title: kind.title, what: kind.what, keeps: kind.keeps, enabled: setting?.enabled ?? false, days: setting?.days ?? 365, stored: held!.n, oldest: held!.oldest };
   }));
@@ -108,6 +115,7 @@ export async function saveRetention(db: Queryable, accountId: string, input: { k
      on conflict (mail_account_id, kind) do update set enabled = excluded.enabled, days = excluded.days, updated_at = now()`,
     [accountId, input.kind, input.enabled, input.days],
   );
+  if (input.enabled) await ensureSecurityTick(db);
   return true;
 }
 
@@ -118,7 +126,7 @@ export async function previewRetention(db: Queryable, accountId: string, id: str
   if (!kind || !validDays(days)) return null;
   const cutoff = retentionCutoff(days, now);
   const [row] = await db.query(`select count(*)::int as n, min(${kind.at}) as oldest, max(${kind.at}) as newest from ${kind.from} where ${kind.at} < $2 and ${kind.where}`, [accountId, cutoff]);
-  const already = kind.id === "decisions" ? ` and r.subject <> '${REMOVED_TEXT}'` : "";
+  const already = blanked(kind);
   const [all] = await db.query(`select count(*)::int as n from ${kind.from} where ${kind.at} < $2 and r.mail_account_id = $1${already}`, [accountId, cutoff]);
   return { kind: id, days, cutoff, count: row!.n, kept: all!.n - row!.n, oldest: row!.oldest, newest: row!.newest };
 }

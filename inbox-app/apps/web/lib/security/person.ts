@@ -1,5 +1,6 @@
-import { currentAccount, currentSession, notSignedIn, devAccessDenied } from "@/lib/account";
-import { freshness, getDb, recordAudit, type CodeCheck, type Db, type MailAccount, type SessionView } from "@app/db";
+import { may, type Need, refusal } from "@app/core";
+import { currentMember, currentSession, notSignedIn, devAccessDenied, type MailboxMember } from "@/lib/account";
+import { freshness, getDb, recordAudit, type CodeCheck, type Actor, type Db, type MailAccount, type SessionView } from "@app/db";
 import { NextResponse } from "next/server";
 
 export type Person = { db: Db; session: SessionView; userId: string };
@@ -12,18 +13,18 @@ export async function requirePerson(): Promise<Person | NextResponse> {
   return session ? { db: getDb(), session, userId: session.user.id } : notSignedIn();
 }
 
-/** The same, with the mailbox the person is looking at. */
-export async function requirePersonWithMailbox(): Promise<(Person & { account: MailAccount; owner: boolean }) | NextResponse> {
+/** The same, with the mailbox the person is looking at. Their role was checked against the need of this address (lib/auth/access.ts). */
+export async function requirePersonWithMailbox(): Promise<(Person & { account: MailAccount; actor: Actor }) | NextResponse> {
   const person = await requirePerson();
   if (person instanceof NextResponse) return person;
-  const account = await currentAccount();
-  if (!account) return NextResponse.json({ error: "Connect a mailbox first." }, { status: 409 });
-  const [row] = await person.db.query<{ role: string }>("select role from mailbox_members where user_id = $1 and mailbox_id = $2", [person.userId, account.id]);
-  return { ...person, account, owner: row?.role === "owner" };
+  const member: MailboxMember | null = await currentMember();
+  if (!member) return NextResponse.json({ error: "Connect a mailbox first." }, { status: 409 });
+  return { ...person, account: member.account, actor: member.actor };
 }
 
 export const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
-export const NOT_OWNER = "Only an owner of this mailbox can do that.";
+/** For an address whose need depends on what it names: the refusal, or null. */
+export const roleRefused = (actor: Actor | null, need: Need) => (may(actor, need) ? null : bad(refusal(actor, need), 403));
 
 /** For sensitive actions: null when the person confirmed it is them within the last ten minutes. */
 export async function needsConfirmation({ db, session, userId }: Person): Promise<NextResponse | null> {

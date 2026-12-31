@@ -25,6 +25,8 @@ export default function LimitsPage() {
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
             { term: "Formatted email", detail: "Emails are shown and written as plain text." },
+            { term: "A way back in without codes", detail: "If you turn on two-step sign-in and lose both your phone and your recovery codes, the app cannot let you back in." },
+            { term: "Emails about new sign-ins", detail: "A sign-in from a new device is pointed out inside the app only." },
             { term: "All mailboxes at once", detail: "You can have several, but you work in one at a time." },
             { term: "Old email", detail: "Rules act on new email. The test lab can apply them to your latest 200, and a cleanup sees your latest 10,000 conversations." },
           ]}

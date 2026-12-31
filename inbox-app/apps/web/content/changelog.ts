@@ -3,6 +3,18 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "security", date: "2026-12-31", title: "Security and privacy choices",
+    summary: "A second step when you sign in, a say in what is kept, and a way to leave.",
+    added: [
+      { text: "Two-step sign-in with an authenticator app and recovery codes", href: "/help/two-step-sign-in" },
+      { text: "Sign-in history, new devices, and a list of what was done in your name", href: "/help/sign-in-history" },
+      { text: "Every connection and API key on one screen, with a button to end it", href: "/help/connections-and-keys" },
+      { text: "Trusted senders and blocked domains", href: "/help/trusted-and-blocked-senders" },
+      { text: "Removing old records by themselves, and a list of the emails an AI model has read", href: "/help/retention-and-ai-record" },
+      { text: "Closing your account, with 14 days to change your mind", href: "/help/close-your-account" },
+    ],
+  },
+  {
     id: "site", date: "2026-12-31", title: "This site and the help centre",
     summary: "The app can now explain itself before you sign in.",
     added: [

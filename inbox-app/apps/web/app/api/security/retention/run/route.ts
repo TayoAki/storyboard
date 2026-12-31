@@ -1,7 +1,7 @@
 import { isRetentionKind, previewRetention, RETENTION_DAYS, startRetentionRun } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { audit, bad, needsConfirmation, NOT_OWNER, requirePersonWithMailbox } from "@/lib/security/person";
+import { audit, bad, needsConfirmation, requirePersonWithMailbox } from "@/lib/security/person";
 
 const schema = z.object({
   kind: z.string().max(40), days: z.number().int().min(RETENTION_DAYS.min).max(RETENTION_DAYS.max),
@@ -15,7 +15,6 @@ export async function POST(request: Request) {
   if (person instanceof NextResponse) return person;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !isRetentionKind(parsed.data.kind)) return bad("Preview what would go first.");
-  if (!person.owner) return bad(NOT_OWNER, 403);
   const unconfirmed = await needsConfirmation(person);
   if (unconfirmed) return unconfirmed;
   const { kind, days, count } = parsed.data;

@@ -1,7 +1,7 @@
-import { getChannel, getMailboxForUser, removeChannel, setMailboxStatus } from "@app/db";
+import { getChannel, getMailboxForUser, memberAccess, removeChannel, setMailboxStatus } from "@app/db";
 import { NextResponse } from "next/server";
 import { connectorFromEnv } from "@/lib/connect/composio";
-import { audit, bad, NOT_OWNER, requirePersonWithMailbox } from "@/lib/security/person";
+import { audit, bad, requirePersonWithMailbox, roleRefused } from "@/lib/security/person";
 
 const NOT_FOUND = "That connection was not found.";
 
@@ -19,7 +19,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   if (kind === "channel") {
     const channel = await getChannel(db, account.id, id);
     if (!channel) return bad(NOT_FOUND, 404);
-    if (!person.owner) return bad(NOT_OWNER, 403);
+    const refused = roleRefused(person.actor, "mailbox");
+    if (refused) return refused;
     const result = await removeChannel(db, account.id, id);
     if (!result.ok) return bad(result.error, 409);
     await audit(person, "channel_revoked", { channel: channel.name, mailbox: account.email });
@@ -28,7 +29,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
 
   const mailbox = kind === "mailbox" ? await getMailboxForUser(db, userId, id) : null;
   if (!mailbox || mailbox.provider !== "composio" || !mailbox.externalId) return bad(NOT_FOUND, 404);
-  if (mailbox.role !== "owner") return bad(NOT_OWNER, 403);
+  const refused = roleRefused(await memberAccess(db, userId, mailbox.id), "owner");
+  if (refused) return refused;
   // The app stops first, whatever the provider answers.
   await setMailboxStatus(db, { userId, mailboxId: mailbox.id, status: "disconnected" });
   let note: string | null = null;

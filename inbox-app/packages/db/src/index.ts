@@ -75,6 +75,7 @@ export * from "./report-sandbox";
 export * from "./help-votes";
 export * from "./two-step";
 export * from "./security-log";
+export * from "./my-activity";
 export * from "./account-closure";
 export * from "./retention";
 export * from "./personal-export";

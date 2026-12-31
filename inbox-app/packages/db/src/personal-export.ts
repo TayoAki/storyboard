@@ -44,11 +44,13 @@ export async function buildPersonalExport(db: Queryable, userId: string, now = n
   const notExported: PersonalExport["notExported"] = [];
   for (const mailbox of await listMailboxes(db, userId)) {
     if (mailbox.role !== "owner") {
-      notExported.push({ email: mailbox.email, reason: "Shared with you. Its owner can export it." });
+      notExported.push({ email: mailbox.email, reason: "Shared with you. Its owner and admins can export it, with what you wrote there." });
       continue;
     }
     const made = await exportAccountData(db, mailbox.id);
     // The file is about this person: the user row of whoever connected a shared mailbox first is left out.
+    // The mailbox export hides credentials; fingerprints of them have no place in a file people pass on either.
+    if (made) for (const rows of Object.values(made.tables)) for (const row of rows) for (const key of Object.keys(row)) if (key.endsWith("_hash") && row[key] !== null) row[key] = REDACTED;
     if (made) mailboxes.push({ ...made, user: made.user?.id === userId ? made.user : null });
   }
   return {

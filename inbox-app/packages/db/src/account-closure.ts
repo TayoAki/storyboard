@@ -16,9 +16,11 @@ import { ensureSecurityTick } from "./security-log";
  *    person. Each step is one transaction and finds only what is left, so an
  *    interrupted run carries on and nothing happens twice.
  *
- * A mailbox other people use is never deleted. Its only owner has to transfer
- * or remove it first, and if someone joins during the waiting period the
- * closure is held instead of taking their mailbox away.
+ * A mailbox other people use is never deleted. Its owner has to hand it over
+ * (/team/transfer) or remove it first; if it gains people during the waiting
+ * period the closure is held instead of taking their mailbox away. Someone who
+ * is only a member leaves: their queued sends and keys stop at once, their
+ * membership ends with the deletion.
  */
 export const CLOSURE_DAYS = 14;
 export const CLOSING = "closing";
@@ -34,7 +36,7 @@ export async function getClosure(db: Queryable, userId: string): Promise<Closure
 
 export type ClosureMailbox = {
   id: string; email: string; provider: string;
-  /** delete: only this person uses it. leave: others own it, and keep it. blocked: others use it and this person is its only owner. */
+  /** delete: only this person uses it. leave: someone else owns it, and keeps it. blocked: this person owns it and others use it. */
   outcome: "delete" | "leave" | "blocked";
   others: number;
 };
@@ -44,12 +46,11 @@ export async function planClosure(db: Queryable, userId: string): Promise<Closur
   const rows = await db.query(
     `select a.id, a.email, a.provider,
             (select count(*)::int from mailbox_members o where o.mailbox_id = a.id and o.user_id <> $1) as others,
-            exists (select 1 from mailbox_members o where o.mailbox_id = a.id and o.user_id <> $1 and o.role = 'owner') as other_owner,
-            exists (select 1 from mailbox_members o where o.mailbox_id = a.id and o.user_id = $1 and o.role = 'owner') as owner
+            a.user_id = $1 or exists (select 1 from mailbox_members o where o.mailbox_id = a.id and o.user_id = $1 and o.role = 'owner') as owner
      from mail_accounts a where a.user_id = $1 or exists (select 1 from mailbox_members m where m.mailbox_id = a.id and m.user_id = $1) order by a.created_at, a.id`,
     [userId],
   );
-  return rows.map((row) => ({ id: row.id, email: row.email, provider: row.provider, others: row.others, outcome: row.others === 0 ? "delete" : row.other_owner ? "leave" : row.owner ? "blocked" : "leave" }));
+  return rows.map((row) => ({ id: row.id, email: row.email, provider: row.provider, others: row.others, outcome: !row.owner ? "leave" : row.others > 0 ? "blocked" : "delete" }));
 }
 
 export type StopCounts = { sends: number; actions: number; keys: number; channels: number };
@@ -66,7 +67,7 @@ export async function countStopped(db: Queryable, mailboxIds: string[]): Promise
   return row!;
 }
 
-export type ClosureRequest = { ok: true; deleteAfter: Date; stopped: StopCounts } | { ok: false; reason: "blocked"; mailboxes: string[] } | { ok: false; reason: "already" };
+export type ClosureRequest = { ok: true; deleteAfter: Date; stopped: StopCounts } | { ok: false; reason: "blocked"; mailboxes: { email: string; others: number }[] } | { ok: false; reason: "already" };
 
 export async function requestClosure(db: Db, userId: string, now = new Date()): Promise<ClosureRequest> {
   return db.tx(async (tx) => {
@@ -76,12 +77,16 @@ export async function requestClosure(db: Db, userId: string, now = new Date()): 
     await tx.query("select 1 from mail_accounts a where a.user_id = $1 or exists (select 1 from mailbox_members m where m.mailbox_id = a.id and m.user_id = $1) order by a.id for update", [userId]);
     const plan = await planClosure(tx, userId);
     const blocked = plan.filter((mailbox) => mailbox.outcome === "blocked");
-    if (blocked.length) return { ok: false, reason: "blocked", mailboxes: blocked.map((mailbox) => mailbox.email) };
+    if (blocked.length) return { ok: false, reason: "blocked", mailboxes: blocked.map(({ email, others }) => ({ email, others })) };
     const deleteAfter = new Date(now.getTime() + CLOSURE_DAYS * 86_400_000);
     await tx.query("insert into account_closures (user_id, requested_at, delete_after) values ($1, $2, $3)", [userId, now, deleteAfter]);
     const own = plan.filter((mailbox) => mailbox.outcome === "delete").map((mailbox) => mailbox.id);
     const stopped = await countStopped(tx, own);
     for (const id of own) await stopMailbox(tx, userId, id);
+    // In mailboxes that stay with someone else, only what this person had asked for stops.
+    const shared = plan.filter((mailbox) => mailbox.outcome === "leave").map((mailbox) => mailbox.id);
+    stopped.sends += (await tx.query("update mailbox_batches set status = 'cancelled', error = $3, finished_at = now() where mail_account_id = any($1) and requested_by = $2 and kind = 'send_draft' and status = 'queued' returning 1", [shared, userId, STOPPED])).length;
+    stopped.keys += (await tx.query("update api_keys set revoked_at = now() where created_by = $1 and revoked_at is null returning 1", [userId])).length;
     await tx.query("delete from sessions where user_id = $1", [userId]);
     await tx.query("delete from two_step_challenges where user_id = $1", [userId]);
     await ensureSecurityTick(tx, now);
@@ -160,7 +165,7 @@ export async function runClosure(db: Db, userId: string, disconnect: Disconnect,
     if (row.delete_after > now) return "waiting";
     const blocked = (await planClosure(tx, userId)).filter((mailbox) => mailbox.outcome === "blocked");
     if (blocked.length) {
-      await tx.query("update account_closures set status = 'held', held_reason = $2 where user_id = $1", [userId, `Other people now use ${blocked.map((mailbox) => mailbox.email).join(", ")}.`]);
+      await tx.query("update account_closures set status = 'held', held_reason = $2 where user_id = $1", [userId, `Other people now use ${blocked.map((mailbox) => `${mailbox.email} (${mailbox.others})`).join(", ")}. Hand it over or remove it first.`]);
       return "held";
     }
     await tx.query("update account_closures set status = 'deleting', held_reason = null, started_at = $2, attempts = 1 where user_id = $1", [userId, now]);
@@ -180,8 +185,7 @@ export async function runClosure(db: Db, userId: string, disconnect: Disconnect,
     // A mailbox that appeared or was shared in the meantime would go with the user: the next run deals with it.
     if ((await tx.query("select 1 from mail_accounts where user_id = $1", [userId])).length) throw new Error("A mailbox is still recorded under this person");
     await tx.query("delete from audit_events where user_id = $1", [userId]);
-    // Other people's events that mention this person (such as "added them to a mailbox") stay theirs, without the name.
-    for (const text of [user.id, user.email]) await tx.query("update audit_events set detail = replace(detail::text, $1, '[deleted]')::jsonb where position($1 in detail::text) > 0", [text]);
+    await forgetName(tx, user as { id: string; email: string });
     await tx.query("delete from jobs where jsonb_path_exists(payload, '$.** ? (@ == $id)', jsonb_build_object('id', $1::text)) or $1 = any(string_to_array(key, ':'))", [userId]);
     await tx.query("delete from users where id = $1", [userId]); // everything else hangs from this row
     return "deleted";
@@ -209,24 +213,42 @@ async function deleteOwnMailbox(db: Db, userId: string, mailbox: ClosureMailbox,
 }
 
 const FORMER = "A former member";
+/** In mailbox_batches.requested_by, where "nobody" would mean the app itself. */
+const FORMER_ID = "former-member";
 
-/** The mailbox stays with its other owners. What they need to know of this person's part in it stays, without the name. */
+/** The mailbox stays with its owner. Leaving fires the trigger in migration 330, which stops the rest of this person's queued work there. */
 async function leaveMailbox(db: Db, userId: string, mailboxId: string): Promise<void> {
   await db.tx(async (tx) => {
     const [user] = await tx.query<{ email: string; name: string | null }>("select email, name from users where id = $1", [userId]);
     if (!user) return;
-    const [heir] = await tx.query<{ user_id: string }>("select user_id from mailbox_members where mailbox_id = $1 and user_id <> $2 order by (role = 'owner') desc, created_at, user_id limit 1", [mailboxId, userId]);
-    if (!heir) throw new Error("Nobody else is left in this mailbox"); // the next run finds it is this person's alone
-    // Deleting the user deletes every mailbox recorded under them, so this one has to be recorded under someone else first.
-    await tx.query("update mail_accounts set user_id = $2 where id = $1 and user_id = $3", [mailboxId, heir.user_id, userId]);
-    await tx.query("delete from mailbox_members where mailbox_id = $1 and user_id = $2", [mailboxId, userId]);
-    await tx.query("update mailbox_members m set role = 'owner' where m.mailbox_id = $1 and m.user_id = $2 and not exists (select 1 from mailbox_members o where o.mailbox_id = $1 and o.role = 'owner')", [mailboxId, heir.user_id]);
-    const names = [user.email, user.name].filter(Boolean);
+    const [box] = await tx.query<{ email: string; user_id: string }>("select email, user_id from mail_accounts where id = $1 for update", [mailboxId]);
+    if (!box) return;
+    if (box.user_id === userId) throw new Error("This mailbox was handed to the person while it was being left"); // the next run holds or deletes it
+    const gone = await tx.query("delete from mailbox_members where mailbox_id = $1 and user_id = $2 returning 1", [mailboxId, userId]);
+    if (gone.length) await tx.query("insert into team_events (mail_account_id, actor_name, kind, subject_name) values ($1, $2, 'left', $2)", [mailboxId, FORMER]);
+    const names = [user.email, user.name?.trim()].filter(Boolean);
     await tx.query("update rule_versions set actor_label = $3 where mail_account_id = $1 and actor_label = any($2)", [mailboxId, names, FORMER]);
-    const [box] = await tx.query<{ email: string }>("select email from mail_accounts where id = $1", [mailboxId]);
     // The log names the mailbox's own address as the actor for everyone, so only a different address is this person's.
-    await tx.query("update action_events set actor = $3 where mail_account_id = $1 and actor = any($2) and actor <> $4", [mailboxId, names, FORMER, box!.email]);
+    await tx.query("update action_events set actor = $3 where mail_account_id = $1 and actor = any($2) and actor <> $4", [mailboxId, names, FORMER, box.email]);
   });
+}
+
+/**
+ * What the person did in teams, in this one and in ones they left earlier,
+ * stays readable for the others without the name. Their comments stay: they
+ * are part of the team's conversation.
+ */
+async function forgetName(tx: Queryable, user: { id: string; email: string }): Promise<void> {
+  await tx.query("update team_events set actor_name = $2 where actor_id = $1", [user.id, FORMER]);
+  await tx.query("update team_events set subject_name = $2 where subject_id = $1", [user.id, FORMER]);
+  await tx.query("update team_comments set author_name = $2 where author_id = $1", [user.id, FORMER]);
+  await tx.query("update team_approvals set user_name = $2 where user_id = $1", [user.id, FORMER]);
+  await tx.query("update mailbox_batches set requested_by = $2 where requested_by = $1", [user.id, FORMER_ID]);
+  // An invitation to their address ends rather than becoming one that anybody may use.
+  await tx.query("update team_invitations set email = null, revoked_at = case when accepted_at is null then coalesce(revoked_at, now()) else revoked_at end where lower(email) = lower($1)", [user.email]);
+  for (const table of ["audit_events", "team_events"]) {
+    for (const text of [user.id, user.email]) await tx.query(`update ${table} set detail = replace(detail::text, $1, '[deleted]')::jsonb where position($1 in detail::text) > 0`, [text]);
+  }
 }
 
 export async function noteClosureError(db: Queryable, userId: string, error: unknown): Promise<void> {

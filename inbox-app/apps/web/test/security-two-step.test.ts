@@ -158,9 +158,9 @@ describe("a half-signed-in person", () => {
       for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
         if (typeof module[method] !== "function") continue;
         tried++;
-        const outcome = await call(module[method], { method, as: { token: challenge }, params: { id: "x", version: "1", caseId: "x", batchId: "x", messageId: "x", threadId: "x" }, ...(method === "GET" ? {} : { body: {} }) }).then((result) => (result.headers.get("location")?.includes("/login") ? 401 : result.status), (error) => error.name);
-        // 400: the body was refused before anyone was looked up. Nothing answers 2xx, and the only redirect is to the sign-in screen.
-        expect([400, 401, 403, 404, 409, 413, 415, 503, "NotSignedInError"], `${method} ${relative(APP, file)}`).toContain(outcome);
+        const outcome = await call(module[method], { method, as: { token: challenge }, params: Object.fromEntries([...file.matchAll(/\[(\w+)\]/g)].map((match) => [match[1], "1"])), ...(method === "GET" ? {} : { body: {} }) }).then((result) => (result.headers.get("location")?.includes("/login") ? 401 : result.status), (error) => error.name);
+        // 502: a route that reads the mail provider reports "not signed in" the way it reports any failure. 400: the body was refused before anyone was looked up. Nothing answers 2xx, and the only redirect is to the sign-in screen.
+        expect([400, 401, 403, 404, 409, 413, 415, 502, 503, "NotSignedInError"], `${method} ${relative(APP, file)}`).toContain(outcome);
       }
     }
     expect(tried).toBeGreaterThan(100);
