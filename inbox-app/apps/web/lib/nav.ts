@@ -55,13 +55,18 @@ export const NAV: NavItem[] = [
   { href: "/scheduled", label: "Scheduled", group: "Automation", icon: "clock", badge: "scheduled" },
   { href: "/learning", label: "Learning", group: "Automation", icon: "check-circle", badge: "learning" },
   { href: "/files", label: "Files", group: "Automation", icon: "upload" },
+  { href: "/tools", label: "Connected tools", group: "Automation", icon: "external", badge: "tools" },
   { href: "/developers", label: "API", group: "Developer", icon: "key" },
   { href: "/team", label: "Team", group: "Team", icon: "users", badge: "mentions" },
   { href: "/evals", label: "Evaluations", group: "Developer", icon: "chart", only: "dev" },
+  { href: "/people", label: "People", group: "People", icon: "user" },
+  { href: "/leads", label: "Leads", group: "People", icon: "star", badge: "sequences" },
   { href: "/calendar", label: "Calendar", group: "Calendar", icon: "calendar" },
   { href: "/calendar/booking", label: "Booking", group: "Calendar", icon: "clock", badge: "bookings" },
   { href: "/reports", label: "Email reports", group: "Reports", icon: "chart" },
   { href: "/tasks", label: "Tasks", group: "Mail", icon: "check", badge: "tasks" },
+  { href: "/security/account", label: "Security", group: "Account", icon: "shield" },
+  { href: "/privacy-choices", label: "Privacy choices", group: "Account", icon: "eye" },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */

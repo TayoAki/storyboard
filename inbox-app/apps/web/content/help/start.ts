@@ -75,7 +75,7 @@ Press “Remove” beside the mailbox and type its address. The app deletes what
 
 ## Other mail services
 
-There is no connection for Outlook, Microsoft 365 or any other service.
+There is no connection for Outlook, Microsoft 365 or any other mail service. [Connected tools](/tools) are something else: they let a rule use a service that is not about mail.
 `,
     related: ["trust-levels", "what-is-stored", "several-mailboxes"],
   },
@@ -101,9 +101,9 @@ Open [Signed-in devices](/accounts/sessions). Each row is one browser. “Last u
 
 ## Good to know
 
-There is no two-step sign-in in the app itself. Turn it on for your Google account. If you see “Development sign-in” on a server other people can reach, tell whoever runs it: anyone could sign in as anyone.
+You can have the app ask for a code as well: see [two-step sign-in](/help/two-step-sign-in). Protect your Google account in the same way. If you see “Development sign-in” on a server other people can reach, tell whoever runs it: anyone could sign in as anyone.
 `,
-    related: ["several-mailboxes", "export-and-delete"],
+    related: ["two-step-sign-in", "sign-in-history", "several-mailboxes"],
   },
   {
     slug: "several-mailboxes", title: "Use several mailboxes", topic: "start",

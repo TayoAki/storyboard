@@ -48,7 +48,7 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 
 ## Adding an action type
 
-`ActionType`, its tier (`TIER`) and its policy are in core. Implemented as features: `add_to_digest`, `set_category`, `notify`, `create_task` (tier 1). Declared but not implemented yet: `call_tool` (tier 2, always waits for approval).
+`ActionType`, its tier (`TIER`) and its policy are in core. Implemented as features: `add_to_digest`, `set_category`, `notify`, `create_task` (tier 1), `attach_files`, and `call_tool` (tier 2, always waits, and can only be approved on `/tools/approvals`, which shows the exact request).
 
 1. In `apps/worker/src/features/<name>.ts` call `registerAction(type, { run, undo? })` from `../hooks`. `run` must be safe to repeat for one `actionId`. Return `inverse` for a mailbox change, or `undoData` when your `undo` reverses it; without either there is no Undo button.
 2. Add one line to `apps/web/lib/rule-actions.ts` so rules may use it, and any parameter checks to `lib/rule-schema.ts`.

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { addDays, isClockTime, isRealDay, notifyText, reminderInstant, taskTitle, TASK_PRIORITIES, TASK_REMINDERS, type TaskPriority, type TaskReminder } from "@app/core";
 import type { Db, Queryable } from "./db";
-import { EMPTY_TASK, insertTask, MAX_STEPS, type TaskEmail, type TaskFields } from "./task-changes";
+import { EMPTY_TASK, insertTask, MAX_TASK_STEPS, type TaskEmail, type TaskFields } from "./task-changes";
 import { canHoldTask, dropHeldReminders, getTaskSettings, queueReminder, recordTaskEvent, taskClock, taskRefuse, type TaskResult } from "./task-store";
 
 /** Projects, templates, settings, and the tasks a rule makes. */
@@ -86,7 +86,7 @@ function templateProblem(input: TemplateInput): string | null {
   if (input.remind !== "none" && input.dueInDays === null) return "A reminder needs a due date: say after how many days the task is due.";
   if ((input.remind === "at" || input.remind === "hour") && !input.dueTime) return "Give a due time first, or choose another reminder.";
   if (input.minutes !== null && !(Number.isInteger(input.minutes) && input.minutes >= 1 && input.minutes <= 6000)) return "The time it takes must be between 1 and 6,000 minutes.";
-  return input.steps.length > MAX_STEPS ? `A template can have at most ${MAX_STEPS} steps.` : null;
+  return input.steps.length > MAX_TASK_STEPS ? `A template can have at most ${MAX_TASK_STEPS} steps.` : null;
 }
 export async function saveTaskTemplate(db: Db, accountId: string, input: TemplateInput, id?: string): Promise<TaskResult<{ id: string }>> {
   const problem = templateProblem(input);

@@ -13,6 +13,28 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    id: "people", date: "2026-12-31", title: "People, leads and follow-ups",
+    summary: "See who you write with, and keep track of enquiries.",
+    added: [
+      { text: "An address book built from your mail, with companies, tags, fields, duplicates, and import and export" },
+      { text: "Enquiries on a board with your own stages, and a report on where they come from" },
+      { text: "Follow-up sequences that end at the first answer, as drafts or sent for you", href: "/safety" },
+      { text: "A do-not-contact list that no follow-up goes past" },
+    ],
+  },
+  {
+    id: "security", date: "2026-12-31", title: "Security and privacy choices",
+    summary: "A second step when you sign in, a say in what is kept, and a way to leave.",
+    added: [
+      { text: "Two-step sign-in with an authenticator app and recovery codes", href: "/help/two-step-sign-in" },
+      { text: "Sign-in history, new devices, and a list of what was done in your name", href: "/help/sign-in-history" },
+      { text: "Every connection and API key on one screen, with a button to end it", href: "/help/connections-and-keys" },
+      { text: "Trusted senders and blocked domains", href: "/help/trusted-and-blocked-senders" },
+      { text: "Removing old records by themselves, and a list of the emails an AI model has read", href: "/help/retention-and-ai-record" },
+      { text: "Closing your account, with 14 days to change your mind", href: "/help/close-your-account" },
+    ],
+  },
+  {
     id: "calendar", date: "2026-12-31", title: "A calendar and a booking page",
     summary: "See your week, and let people pick a free time.",
     added: [

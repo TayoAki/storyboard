@@ -14,7 +14,7 @@ export type TaskFields = {
 export const EMPTY_TASK: TaskFields = { title: "", notes: "", priority: "normal", projectId: null, assigneeId: null, dueDay: null, dueTime: null, planDay: null, minutes: null, remind: "none", remindDay: null, remindTime: null, repeat: null };
 /** The email a task is about, as read from the mailbox by the server. */
 export type TaskEmail = { messageId: string; threadId: string; from: string; subject: string };
-export const MAX_STEPS = 50;
+export const MAX_TASK_STEPS = 50;
 const MAX_NOTES = 10_000;
 
 const cleanStep = (text: string) => notifyText(text, 200);
@@ -85,7 +85,7 @@ export async function insertTask(tx: Queryable, accountId: string, given: TaskFi
       extra.quote ?? null, extra.source, extra.actionId ?? null, extra.ruleName ?? null, currentActor()?.userId ?? null],
   );
   if (rows.length === 0) return { ok: true, id: null };
-  const steps = (extra.steps ?? []).map(cleanStep).filter(Boolean).slice(0, MAX_STEPS);
+  const steps = (extra.steps ?? []).map(cleanStep).filter(Boolean).slice(0, MAX_TASK_STEPS);
   for (const [position, text] of steps.entries()) await tx.query("insert into task_steps (id, task_id, position, text) values ($1, $2, $3, $4)", [`tst_${randomUUID()}`, id, position, text]);
   await recordTaskEvent(tx, accountId, id, "made", extra.ruleName ?? null);
   await setReminder(tx, accountId, id, fields, extra.now ?? new Date());
@@ -218,7 +218,7 @@ export async function changeSteps(db: Db, accountId: string, taskId: string, cha
       const text = cleanStep(change.add);
       if (!text) return taskRefuse("Write what the step is.");
       const [count] = await tx.query<{ n: number; last: number }>("select count(*)::int as n, coalesce(max(position), -1)::int as last from task_steps where task_id = $1", [taskId]);
-      if (count!.n >= MAX_STEPS) return taskRefuse(`A task can have at most ${MAX_STEPS} steps.`);
+      if (count!.n >= MAX_TASK_STEPS) return taskRefuse(`A task can have at most ${MAX_TASK_STEPS} steps.`);
       await tx.query("insert into task_steps (id, task_id, position, text) values ($1, $2, $3, $4)", [`tst_${randomUUID()}`, taskId, count!.last + 1, text]);
     } else {
       const rows = "remove" in change ? await tx.query("delete from task_steps where id = $1 and task_id = $2 returning id", [change.remove, taskId]) : await tx.query("update task_steps set done = $3 where id = $1 and task_id = $2 returning id", [change.id, taskId, change.done]);

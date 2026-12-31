@@ -120,6 +120,7 @@ export const ruleSchema = z
       if (action.type === "label" && !open && value.length > 60) issue(["actions", index, "params", "label"], "Keep a label under 60 characters.");
       if (action.type === "set_category" && !value) issue(["actions", index, "params", "category"], "Choose the category to set.");
       if (action.type === "notify" && !value) issue(["actions", index, "params", "channelId"], "Choose which channel to notify.");
+      if (action.type === "call_tool" && !value) issue(["actions", index, "params", "toolId"], "Choose which saved step to run.");
       if (action.type === "move_folder" && !value) issue(["actions", index, "params", "folder"], "Enter the folder to move it to.");
       if (action.type === "move_folder" && !open && value.length > 60) issue(["actions", index, "params", "folder"], "Keep a folder name under 60 characters.");
       if (action.type === "create_task" && value && !/^ttp_[\w-]{1,80}$/.test(value)) issue(["actions", index, "params", "templateId"], "Choose one of your own task templates.");

@@ -95,6 +95,10 @@ export async function bulkDecide(db: Db, accountId: string, items: BulkItem[], b
   return results;
 }
 
+const READ_THE_CALL = "A call to a connected tool can only be approved under Connected tools, Waiting. That screen shows exactly what would be sent, and to whom.";
+const toolCallWasRead = async (db: Queryable, actionId: string) =>
+  (await db.query("select 1 from tool_calls where action_id = $1 and status = 'approved' and approved_digest = digest", [actionId])).length > 0;
+
 async function decideOne(db: Db, accountId: string, action: OwnedAction, item: BulkItem, by?: Decider): Promise<BulkResult> {
   const approve = item.decision === "approve";
   // Only the text fields this action type really has; never the recipient.
@@ -113,6 +117,9 @@ async function decideOne(db: Db, accountId: string, action: OwnedAction, item: B
     if (!checked.ok) return { id: action.id, ok: false, outcome: "invalid_edit", message: checked.problem };
     if (checked.value !== action.params[field!.param]) edited[field!.param] = checked.value;
   }
+
+  // The database refuses this as well; asking first turns a crash into an answer.
+  if (approve && action.type === "call_tool" && !(await toolCallWasRead(db, action.id))) return { id: action.id, ok: false, outcome: "not_waiting", message: READ_THE_CALL };
 
   const done = approve ? await approveAction(db, action.id, edited, by) : await rejectAction(db, action.id, by);
   if (done) {

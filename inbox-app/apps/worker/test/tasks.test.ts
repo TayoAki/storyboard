@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SuggestedTask } from "@app/core";
 import {
-  acceptTaskSuggestion, addTaskSamples, changeSteps, changeTask, createTask, deleteTask, dismissTaskSuggestion, EMPTY_TASK, exportAccountData, getTask, listTaskEvents, listTaskProjects, listTasks, listTaskSteps, listTaskSuggestions,
+  acceptTaskSuggestion, addTaskSamples, aiSeenForMessage, changeSteps, changeTask, createTask, deleteTask, dismissTaskSuggestion, EMPTY_TASK, exportAccountData, getTask, listTaskEvents, listTaskProjects, listTasks, listTaskSteps, listTaskSuggestions,
   requestUndo, runUntilEmpty, saveTaskProject, saveTaskSettings, saveTaskTemplate, setTaskStatus, tokensUsedToday, updateAccountSettings, type Db, type TaskFields, type TemplateInput,
 } from "@app/db";
 import { setTaskSuggester, type TaskSuggester } from "../src/features/tasks";
@@ -245,6 +245,14 @@ describe("suggestions", () => {
     await deliver(db, ask);
     await work();
     expect(calls()).toBe(0);
+  });
+  it("are named in the list of emails an AI model has read", async () => {
+    await on();
+    suggester();
+    await deliver(db, ask);
+    await work();
+    const [open] = await listTaskSuggestions(db, ACCOUNT);
+    expect(await aiSeenForMessage(db, ACCOUNT, open!.messageId)).toMatchObject([{ use: "tasks", model: "stub", subject: open!.emailSubject, tokensIn: 100 }]);
   });
   it("wait for a person; the email is read once, and its tokens count for the day", async () => {
     await on();

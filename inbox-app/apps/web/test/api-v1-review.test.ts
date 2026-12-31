@@ -37,6 +37,15 @@ describe("review queue", () => {
     expect(result.json.data[0]).toMatchObject({ id: mine.actionId, decisionId: mine.decisionId, type: "reply", tier: 3, params: EMAIL.params, askReason: "Test", fromEmail: "billing@shop.test" });
   });
 
+  it("answers 409 to approving a tool call, which only the screen that shows it can do", async () => {
+    const { actionId } = await addAction(db, ACCOUNT, { type: "call_tool", tier: 2, params: { toolId: "step" } });
+    const result = await api(approve, token, { params: { id: actionId }, body: {} });
+    expect(result.status).toBe(409);
+    expect(errorCode(result)).toBe("not_waiting");
+    expect((await actionRow(db, actionId)).status).toBe("awaiting_approval");
+    expect((await api(reject, token, { params: { id: actionId } })).status).toBe(200);
+  });
+
   it("approves once through the web app's command, and records which key did it", async () => {
     const { actionId, decisionId } = await addAction(db, ACCOUNT, EMAIL);
     const result = await api(approve, token, { params: { id: actionId }, body: { edited: { body: "Thank you!" } } });

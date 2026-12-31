@@ -125,6 +125,9 @@ create table task_checks (
   found int not null default 0,
   dropped int not null default 0,                    -- answers whose quote was not in the email
   why text,
+  model text,                                        -- for the list of emails an AI model has read
+  email_from text not null default '',
+  email_subject text not null default '',
   tokens_in int not null default 0,
   tokens_out int not null default 0,
   created_at timestamptz not null default now(),

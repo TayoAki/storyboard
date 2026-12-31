@@ -25,11 +25,14 @@ export default function PrivacyPage() {
         <li>Text the app wrote, sent or drafted for you, and text you typed into it: rules, facts, saved replies, chats with the assistant.</li>
         <li>For reply tracking: who a conversation is with, its subject, and one line on why an answer is due.</li>
         <li>Addresses of people who were sent a first reply to an enquiry, so nobody gets it twice.</li>
+        <li>Your address book: names, addresses and companies of people you write with, when you wrote and the subject, and the notes, tags, leads and lists you add. Also which follow-up emails they were sent.</li>
         <li>Files you add to the app.</li>
         <li>Your tasks: what you write in them, and for a task about an email its sender, its subject and, if the AI suggested it, the sentence it rests on. The same for suggestions.</li>
+        <li>What was sent to a tool you connected, and its answer.</li>
         <li>Your calendar: events you add or import, and copies of events from outside calendars you connect.</li>
         <li>For each booking: the guest’s name, address, time zone, note and time, and which emails about it were sent.</li>
-        <li>A log of account events, such as a mailbox being added or removed. It stays after the mailbox is gone. <Blank>For how long</Blank></li>
+        <li>A log of account events, such as a mailbox being added or removed, and of your sign-ins with the kind of browser. The log stays after a mailbox is gone, for 12 months.</li>
+        <li>If you turn on two-step sign-in: its key, encrypted, and a fingerprint of each recovery code.</li>
         <li>For a cleanup preview: the sender, subject and a short extract of each conversation found.</li>
       </ul>
       <h3>What is not kept</h3>
@@ -42,7 +45,9 @@ export default function PrivacyPage() {
         <li>The log of requests made with an API key: 30 days.</li>
         <li>Counts that limit how often someone can use a booking page: about 2 days, until the page is next used. The network address is kept only as a fingerprint.</li>
         <li>A sign-in: 30 days after you last used it, 90 days at most.</li>
-        <li>Everything else: until you delete it. <Blank>Decide whether this needs a limit</Blank></li>
+        <li>Account events and sign-ins: 12 months.</li>
+        <li>A closed account: 14 days, then it is deleted.</li>
+        <li>Everything else: until you delete it, or for the time you <Link href="/help/retention-and-ai-record">choose for each kind of record</Link>. <Blank>Decide whether this needs a limit</Blank></li>
       </ul>
 
       <h2>Who else receives data</h2>
@@ -53,6 +58,8 @@ export default function PrivacyPage() {
         <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>
         <li><strong>Your guests.</strong> Your booking page shows the name you chose and your free times.</li>
         <li><strong>Slack or Telegram.</strong> Only if you connect them: the sender, the subject and the reason for a notification, or the title of a task you want to be reminded of.</li>
+        <li><strong>Services you connect as tools.</strong> Only if you connect them: the values you approve, one call at a time. They can include a sender, a subject or words the AI wrote from an email. Webhooks you make send ids, states and names of rules, and nothing from an email.</li>
+        <li><strong>AI tools you give a key.</strong> They can read senders, subjects and what your rules did.</li>
         <li><strong>Hosting.</strong> <Blank>Provider and country</Blank></li>
       </ul>
 
@@ -61,6 +68,8 @@ export default function PrivacyPage() {
         <li>A sign-in cookie, set when you sign in.</li>
         <li>A short-lived cookie while you sign in with Google. It protects that step.</li>
         <li>The same while you connect an outside calendar.</li>
+        <li>With two-step sign-in, a cookie of ten minutes between the two steps.</li>
+        <li>A cookie that recognises this browser, so that a sign-in from a new one can be pointed out.</li>
         <li>A cookie that remembers how you folded the app’s menu, set when you change it.</li>
       </ul>
       <p>There are no cookies for advertising or for measuring visits.</p>
@@ -70,9 +79,10 @@ export default function PrivacyPage() {
 
       <h2>Your choices</h2>
       <ul>
-        <li><Link href="/help/export-and-delete">Download your data</Link> as one file for each mailbox.</li>
+        <li><Link href="/help/export-and-delete">Download your data</Link> as a file.</li>
         <li>Delete the data of a mailbox, or remove the mailbox altogether.</li>
-        <li><Blank>How to delete the sign-in account itself. The app has no button for this yet</Blank></li>
+        <li><Link href="/help/close-your-account">Close your account</Link>. It is deleted after 14 days unless you sign in again.</li>
+        <li><Link href="/help/retention-and-ai-record">See which emails an AI model has read</Link>.</li>
         <li><Blank>Rights under the law that applies, such as access, correction, objection and complaint to an authority</Blank></li>
       </ul>
 

@@ -20,6 +20,7 @@ export const RULE_ACTIONS = {
   set_category: { param: "category" },
   attach_files: { param: "files" },
   create_task: { param: "templateId" },
+  call_tool: { param: "toolId" },
 } as const satisfies Record<string, { param: string | null; /** A second, optional parameter. */ extra?: string }>;
 
 export type RuleActionType = keyof typeof RULE_ACTIONS;

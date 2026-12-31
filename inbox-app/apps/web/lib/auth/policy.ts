@@ -25,6 +25,8 @@ for (const path of ["/api/book/slots", "/api/book/create", "/api/book/cancel", "
 const BOOKING_PAGE = /^\/book\/[a-z0-9-]{1,40}(?:\/[A-Za-z0-9_-]{1,64})?$/;
 // The public site (see isSitePath below): what search engines ask for, and the anonymous "Was this helpful?" count.
 for (const path of ["/robots.txt", "/sitemap.xml", "/api/help/feedback"]) PUBLIC_PATHS.add(path);
+// The second step of signing in, and what a person sees after closing their account: both have no session by design.
+for (const path of ["/security/verify", "/security/closing", "/api/security/verify"]) PUBLIC_PATHS.add(path);
 /** The API routes that work signed out. The route-scan test checks this list against the routes that exist. */
 export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsWith("/api/"));
 
@@ -34,6 +36,12 @@ export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsW
  * signed-in person uses (such as /api/ingest/sandbox) does not belong here.
  */
 export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
+
+/**
+ * This app as a tool server for other AI tools. No browser session counts
+ * there: the route checks an API key itself, for every request.
+ */
+export const API_KEY_ROUTES = ["/api/mcp"];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
@@ -52,7 +60,7 @@ export function isSitePath(pathname: string): boolean {
 export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
-  if (path === "/api/health" || under(path, "/api/v1") || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
+  if (path === "/api/health" || under(path, "/api/v1") || API_KEY_ROUTES.includes(path) || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
   if (BOOKING_PAGE.test(path)) return "public";
   if (isSitePath(path)) return "public";
   return PUBLIC_PATHS.has(path) ? "public" : "protected";

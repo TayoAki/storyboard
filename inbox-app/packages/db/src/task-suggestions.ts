@@ -38,8 +38,8 @@ export async function closeTaskCheck(db: Queryable, accountId: string, messageId
 /** Keep what was found, once, whatever happens to the job afterwards. */
 export async function saveSuggestions(db: Db, accountId: string, email: TaskEmail, found: { tasks: SuggestedTask[]; dropped: number; usage?: ModelUsage }): Promise<boolean> {
   return db.tx(async (tx) => {
-    const rows = await tx.query("update task_checks set status = 'done', found = $3, dropped = $4, tokens_in = $5, tokens_out = $6 where mail_account_id = $1 and message_id = $2 and status = 'waiting' returning 1",
-      [accountId, email.messageId, found.tasks.length, found.dropped, found.usage?.tokensIn ?? 0, found.usage?.tokensOut ?? 0]);
+    const rows = await tx.query("update task_checks set status = 'done', found = $3, dropped = $4, tokens_in = $5, tokens_out = $6, model = $7, email_from = $8, email_subject = $9 where mail_account_id = $1 and message_id = $2 and status = 'waiting' returning 1",
+      [accountId, email.messageId, found.tasks.length, found.dropped, found.usage?.tokensIn ?? 0, found.usage?.tokensOut ?? 0, found.usage?.model ?? null, notifyText(email.from, 200), notifyText(email.subject, 300)]);
     if (rows.length === 0) return false;
     for (const [position, task] of found.tasks.entries()) {
       await tx.query("insert into task_suggestions (id, mail_account_id, message_id, thread_id, email_from, email_subject, position, title, quote, due_day, due_words) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing",
