@@ -1,97 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { cleanFileName, cleanMediaType, makeSnippet, parseMessageHeaders, type Address, type Message, type MessageAttachment } from "@app/core";
-import { ChangesTooOld, comparePositions, isPosition, type MailChange, type MailChangePage } from "./changes";
-import { AttachmentNotFound, AttachmentTooLarge, type AttachmentContent, type DraftFilesInput, type OutgoingFile } from "./files";
+import { makeSnippet, parseMessageHeaders, type Address, type Message, type MessageAttachment } from "@app/core";
+import { ChangesTooOld, comparePositions, isPosition, type MailChangePage } from "./changes";
+import { AttachmentNotFound, AttachmentTooLarge, type AttachmentContent, type DraftFilesInput } from "./files";
+import { forwardBody, forwardSubject } from "./forward";
 import {
   applyStateInverse, DraftNotFound, pageLimit,
   type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
-  type ThreadDetail, type ThreadPage, type ThreadSummary,
+  type SendAsAddress, type ThreadDetail, type ThreadPage, type ThreadSummary,
 } from "./provider";
+import { byTime, listedFiles, lower, pageInMemory, recipients, reSubject, sandboxSize, type SandboxHistory, type SandboxMessage, type SandboxStore, type ThreadPageQuery } from "./sandbox-messages";
 
-export type SandboxMessage = {
-  id: string;
-  threadId: string;
-  kind: "inbound" | "sent" | "draft";
-  fromName: string | null;
-  fromEmail: string;
-  /** The first "To" recipient. Kept for existing callers; `toEmails` holds all of them. */
-  toEmail: string;
-  subject: string;
-  body: string;
-  labels: string[];
-  archived: boolean;
-  isRead: boolean;
-  starred: boolean;
-  authPass: boolean;
-  /** For a draft: when it was last saved. */
-  createdAt: Date;
-  /** Every "To" recipient. Absent means just `toEmail`. */
-  toEmails?: string[];
-  cc?: string[];
-  /** Raw headers as a provider would deliver them, e.g. {"List-Unsubscribe": "<https://…>", "Auto-Submitted": "auto-replied"}. */
-  headers?: Record<string, string>;
-  /** For a reply or reply draft: the message it answers. */
-  inReplyTo?: string | null;
-  /** In the spam folder. Absent means no. */
-  spam?: boolean;
-};
-
-export type SandboxPatch = Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred" | "kind" | "toEmail" | "toEmails" | "cc" | "subject" | "body" | "createdAt" | "spam">>;
-
-/**
- * The header under which the sandbox's storage lists a message's attachments
- * (a JSON array of id, name, type and size). Kept by the storage itself, never
- * delivered by anyone: a header of this name on incoming mail is overwritten.
- */
-export const SANDBOX_FILES_HEADER = "X-Sandbox-Attachments";
-
-/** Storage for the development mailbox. Implemented by @app/db; in-memory in tests. */
-export interface SandboxStore {
-  get(id: string): Promise<SandboxMessage | null>;
-  insert(message: SandboxMessage): Promise<void>;
-  update(id: string, patch: SandboxPatch): Promise<void>;
-  remove(id: string): Promise<void>;
-  /** Ids of received messages, newest first. */
-  listRecentInbound(limit: number): Promise<string[]>;
-  /** Every message, sent mail and drafts included, in any order. */
-  listAll(): Promise<SandboxMessage[]>;
-  /** Every message of one conversation, in any order. */
-  listThread(threadId: string): Promise<SandboxMessage[]>;
-  /** Attachments with their content. Absent: this storage holds none. */
-  files?: SandboxFiles;
-  /** The mailbox's own log of changes. Absent: this storage keeps none. */
-  history?: SandboxHistory;
-}
-
-export interface SandboxFiles {
-  read(messageId: string, attachmentId: string): Promise<AttachmentContent | null>;
-  /** Keep only these files on a draft (null: keep all) and add the new ones, in one step. False when it is not a draft any more. */
-  setOnDraft(draftId: string, keep: string[] | null, add: OutgoingFile[]): Promise<boolean>;
-}
-export interface SandboxHistory {
-  /** The newest position handed out, and the oldest one still kept (both 0 when nothing ever changed). */
-  range(): Promise<{ newest: string; oldest: string }>;
-  /** Changes after `since`, oldest first. */
-  after(since: string, limit: number): Promise<MailChange[]>;
-}
-
-/** Attachments as listed by the storage. Anything that is not a proper entry is left out. */
-function listedFiles(headers: Record<string, string> | undefined): MessageAttachment[] {
-  const raw = headers?.[SANDBOX_FILES_HEADER];
-  if (!raw) return [];
-  try {
-    const list = JSON.parse(raw);
-    if (!Array.isArray(list)) return [];
-    return list.filter((file) => file && typeof file.id === "string").map((file) => ({ id: file.id, name: cleanFileName(file.name), type: cleanMediaType(file.type), size: Math.max(0, Number(file.size) || 0) }));
-  } catch {
-    return [];
-  }
-}
-
-const lower = (list: string[] | undefined) => [...new Set((list ?? []).map((address) => address.trim().toLowerCase()).filter(Boolean))];
-const recipients = (m: SandboxMessage) => (m.toEmails && m.toEmails.length > 0 ? m.toEmails : [m.toEmail]);
-const byTime = (a: SandboxMessage, b: SandboxMessage) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const reSubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
+export { SANDBOX_FILES_HEADER, pageInMemory, sandboxSize, type SandboxFiles, type SandboxHistory, type SandboxMessage, type SandboxPatch, type SandboxStore, type ThreadPageQuery } from "./sandbox-messages";
 
 const encodeCursor = (thread: ThreadSummary) => Buffer.from(JSON.stringify([thread.latestAt.getTime(), thread.threadId])).toString("base64url");
 function decodeCursor(cursor: string): { time: number; threadId: string } {
@@ -143,7 +62,7 @@ export class SandboxMailProvider implements MailProvider {
   }
 
   private toDraft(m: SandboxMessage): Draft {
-    return { draftId: m.id, threadId: m.threadId, inReplyToMessageId: m.inReplyTo ?? null, to: recipients(m), cc: m.cc ?? [], subject: m.subject, body: m.body, updatedAt: m.createdAt, attachments: listedFiles(m.headers) };
+    return { draftId: m.id, threadId: m.threadId, inReplyToMessageId: m.inReplyTo ?? null, to: recipients(m), cc: m.cc ?? [], subject: m.subject, body: m.body, updatedAt: m.createdAt, from: { name: m.fromName ?? undefined, email: m.fromEmail }, attachments: listedFiles(m.headers) };
   }
 
   async getMessage(id: string): Promise<Message> {
@@ -166,7 +85,8 @@ export class SandboxMailProvider implements MailProvider {
       if (address && address !== owner && !participants.some((p) => p.email === address)) participants.push(name ? { name, email: address } : { email: address });
     };
     for (const m of messages.length > 0 ? messages : drafts) {
-      add(m.fromEmail, m.fromName);
+      // The owner may write under another of their own addresses: that is not another person.
+      if (m.kind === "inbound") add(m.fromEmail, m.fromName);
       for (const to of [...recipients(m), ...(m.cc ?? [])]) add(to);
     }
     return {
@@ -180,6 +100,8 @@ export class SandboxMailProvider implements MailProvider {
       starred: sorted.some((m) => m.starred),
       labels: [...new Set(sorted.flatMap((m) => m.labels))].sort(),
       hasDraft: drafts.length > 0,
+      size: sorted.reduce((sum, m) => sum + sandboxSize(m), 0),
+      files: messages.reduce((sum, m) => sum + listedFiles(m.headers).length, 0),
     };
   }
 
@@ -187,30 +109,10 @@ export class SandboxMailProvider implements MailProvider {
     const limit = pageLimit(input.limit);
     const after = input.cursor ? decodeCursor(input.cursor) : null;
     const query = input.query?.trim().toLowerCase();
-    const groups = new Map<string, SandboxMessage[]>();
-    for (const m of await this.store.listAll()) if (!m.spam) groups.set(m.threadId, [...(groups.get(m.threadId) ?? []), m]);
-
-    const threads: ThreadSummary[] = [];
-    for (const [threadId, rows] of groups) {
-      const inbound = rows.filter((m) => m.kind === "inbound");
-      const inInbox = inbound.some((m) => !m.archived);
-      const keep =
-        input.view === "inbox" ? inInbox
-        : input.view === "archived" ? inbound.length > 0 && !inInbox
-        : input.view === "sent" ? rows.some((m) => m.kind === "sent")
-        : input.view === "drafts" ? rows.some((m) => m.kind === "draft")
-        : input.view === "starred" ? rows.some((m) => m.starred)
-        : true;
-      if (!keep) continue;
-      if (input.label && !rows.some((m) => m.labels.includes(input.label!))) continue;
-      if (query && !rows.some((m) => [m.subject, m.fromEmail, m.fromName ?? "", ...recipients(m), ...(m.cc ?? []), m.body].some((text) => text.toLowerCase().includes(query)))) continue;
-      threads.push(this.summarize(threadId, rows));
-    }
-    // Newest first; the thread id breaks ties so the order, and so the cursor, is stable.
-    threads.sort((a, b) => b.latestAt.getTime() - a.latestAt.getTime() || (a.threadId < b.threadId ? -1 : 1));
-    const rest = after ? threads.filter((t) => t.latestAt.getTime() < after.time || (t.latestAt.getTime() === after.time && t.threadId > after.threadId)) : threads;
-    const page = rest.slice(0, limit);
-    return { threads: page, nextCursor: rest.length > limit ? encodeCursor(page[page.length - 1]!) : null };
+    const ask: ThreadPageQuery = { view: input.view, label: input.label, query: query || undefined, filter: input.filter, exclude: input.exclude, after, limit: limit + 1 };
+    const groups = this.store.pageThreads ? await this.store.pageThreads(ask) : pageInMemory(await this.store.listAll(), ask);
+    const threads = groups.slice(0, limit).map((rows) => this.summarize(rows[0]!.threadId, rows));
+    return { threads, nextCursor: groups.length > limit ? encodeCursor(threads[threads.length - 1]!) : null };
   }
 
   async getThread(threadId: string): Promise<ThreadDetail> {
@@ -225,7 +127,7 @@ export class SandboxMailProvider implements MailProvider {
   }
 
   async listLabels(): Promise<MailLabel[]> {
-    const names = new Set((await this.store.listAll()).flatMap((m) => m.labels));
+    const names = new Set(this.store.labels ? await this.store.labels() : (await this.store.listAll()).flatMap((m) => m.labels));
     return [...names].sort().map((name) => ({ name, type: "user" as const }));
   }
 
@@ -284,10 +186,10 @@ export class SandboxMailProvider implements MailProvider {
     return this.flag(messageId, "starred", false, "star");
   }
 
-  private async write(kind: "sent" | "draft", to: string[], subject: string, body: string, threadId: string, extra: { cc?: string[]; inReplyTo?: string | null } = {}): Promise<string> {
+  private async write(kind: "sent" | "draft", to: string[], subject: string, body: string, threadId: string, extra: { cc?: string[]; inReplyTo?: string | null; from?: Address; headers?: Record<string, string> } = {}): Promise<string> {
     const id = `sbx_${randomUUID()}`;
     await this.store.insert({
-      id, threadId, kind, fromName: null, fromEmail: this.ownerEmail, toEmail: to[0] ?? "", toEmails: to, cc: extra.cc ?? [], inReplyTo: extra.inReplyTo ?? null,
+      id, threadId, kind, fromName: extra.from?.name ?? null, fromEmail: extra.from?.email ?? this.ownerEmail, ...(extra.headers ? { headers: extra.headers } : {}), toEmail: to[0] ?? "", toEmails: to, cc: extra.cc ?? [], inReplyTo: extra.inReplyTo ?? null,
       subject, body, labels: [], archived: false, isRead: true, starred: false, authPass: true, createdAt: new Date(),
     });
     return id;
@@ -303,15 +205,17 @@ export class SandboxMailProvider implements MailProvider {
     const to = lower(input.to);
     if (to.length === 0) throw new Error("A draft needs at least one recipient");
     const cc = lower(input.cc);
+    const from = input.from ? { email: input.from.email.trim().toLowerCase(), name: input.from.name?.trim() || undefined } : undefined;
+    if (from && !(await this.listSendAs()).some((entry) => entry.email === from.email)) throw new Error(`This mailbox may not send as ${from.email}`);
     if (input.draftId) {
       const existing = await this.store.get(input.draftId);
       if (existing?.kind !== "draft") throw new DraftNotFound(input.draftId);
-      await this.store.update(input.draftId, { toEmail: to[0]!, toEmails: to, cc, subject: input.subject, body: input.body, createdAt: new Date() });
+      await this.store.update(input.draftId, { toEmail: to[0]!, toEmails: to, cc, subject: input.subject, body: input.body, createdAt: new Date(), ...(from ? { fromEmail: from.email, fromName: from.name ?? null } : {}) });
       return { draftId: input.draftId, created: false, inverse: null };
     }
     const answered = input.inReplyToMessageId ? await this.mustGet(input.inReplyToMessageId) : null;
     const threadId = input.threadId ?? answered?.threadId ?? `sbx_t_${randomUUID()}`;
-    const draftId = await this.write("draft", to, input.subject, input.body, threadId, { cc, inReplyTo: answered?.id ?? null });
+    const draftId = await this.write("draft", to, input.subject, input.body, threadId, { cc, inReplyTo: answered?.id ?? null, from });
     return { draftId, created: true, inverse: { op: "delete_draft", draftId } };
   }
 
@@ -338,6 +242,19 @@ export class SandboxMailProvider implements MailProvider {
     return file;
   }
 
+  async readHtml(messageId: string): Promise<string | null> {
+    await this.mustGet(messageId);
+    return (await this.store.html?.(messageId)) ?? null;
+  }
+
+  /** The sandbox has two pretend aliases on the mailbox's own domain, so that sending as another address can be tried. */
+  async listSendAs(): Promise<SendAsAddress[]> {
+    const own = this.ownerEmail.toLowerCase();
+    const domain = own.split("@")[1];
+    const aliases = domain ? ["hello", "support"].map((name) => `${name}@${domain}`).filter((email) => email !== own) : [];
+    return [{ email: own, primary: true }, ...aliases.map((email) => ({ email, primary: false }))];
+  }
+
   private get history(): SandboxHistory {
     if (!this.store.history) throw new Error("This mailbox keeps no history of changes");
     return this.store.history;
@@ -362,14 +279,25 @@ export class SandboxMailProvider implements MailProvider {
     return { messageId: await this.write("sent", [input.to], input.subject, input.body, `sbx_t_${randomUUID()}`) };
   }
 
-  async reply(messageId: string, body: string) {
+  async reply(messageId: string, body: string, options: { automatic?: boolean } = {}) {
     const m = await this.mustGet(messageId);
-    return { messageId: await this.write("sent", [m.fromEmail], reSubject(m.subject), body, m.threadId, { inReplyTo: m.id }) };
+    const headers = options.automatic ? { "Auto-Submitted": "auto-replied" } : undefined;
+    return { messageId: await this.write("sent", [m.fromEmail], reSubject(m.subject), body, m.threadId, { inReplyTo: m.id, headers }) };
   }
 
-  async forward(messageId: string, to: string) {
+  /** Written as a draft first and sent once its files are on it: it never goes out without them. */
+  async forward(messageId: string, to: string, options: { note?: string } = {}) {
     const m = await this.mustGet(messageId);
-    return { messageId: await this.write("sent", [to], `Fwd: ${m.subject}`, m.body, m.threadId) };
+    const note = options.note?.trim();
+    const body = note ? forwardBody(note, this.toMessage(m)) : m.body;
+    const draftId = await this.write("draft", [to], forwardSubject(m.subject), body, m.threadId);
+    try {
+      if (listedFiles(m.headers).length > 0) await this.store.files?.copyToDraft(messageId, draftId);
+    } catch (error) {
+      await this.deleteDraft(draftId);
+      throw error;
+    }
+    return this.sendDraft(draftId);
   }
 
   /** The draft becomes a sent message and keeps its id. */

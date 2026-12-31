@@ -8,10 +8,11 @@ const root = new URL("..", import.meta.url).pathname;
 const ALLOWED = {
   "packages/core": [],
   "packages/mail": ["@app/core"],
+  "packages/calendar": ["@app/core"],
   "packages/ai": ["@app/core"],
   "packages/db": ["@app/core", "@app/mail"],
   "packages/evals": ["@app/core", "@app/ai"],
-  "apps/worker": ["@app/core", "@app/mail", "@app/ai", "@app/db", "@app/evals"],
+  "apps/worker": ["@app/core", "@app/calendar", "@app/mail", "@app/ai", "@app/db", "@app/evals"],
   // The web app never imports the worker or the AI layer, and never calls a mail provider.
   // Of the eval harness it may read the dataset and the names, never the runner (which calls models).
   "apps/web": ["@app/core", "@app/mail", "@app/db", "@app/evals/dataset", "@app/evals/view"],

@@ -50,6 +50,13 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/mail/compose/sends/*/cancel", "act"),
   on("POST", "/api/mail/compose/sends/*/*", "send"),
   on("PUT", "/api/mail/compose/settings", "mailbox"),
+  on("WRITE", "/api/mail/absences/**", "send"), // answers people who write, by itself
+  on("WRITE", "/api/mail/identities/**", "send"), // whose name emails go out under
+  on("ANY", "/api/mail/preferences", "self"), // how one person reads, in every mailbox
+  on("GET", "/api/mail/all", "self"), // looks up the role in the mailbox it is asked about
+  on("WRITE", "/api/mail/signatures/**", "mailbox"),
+  on("PUT", "/api/mail/picture-senders", "mailbox"),
+  on("POST", "/api/mail/extras-sample", "mailbox"), // adds some of each of these
   on("WRITE", "/api/mail/**", "act"),
   on("WRITE", "/api/senders/rule", "rules"),
   on("WRITE", "/api/senders/**", "act"),
@@ -97,6 +104,17 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/channels/**", "mailbox"),
   on("POST", "/api/notifications/*/cancel", "act"),
   on("WRITE", "/api/notifications/**", "mailbox"),
+  // Calendar and booking. The guests' own routes (/api/book) are public and not listed here.
+  on("GET", "/api/calendar/connect/*", "mailbox"), // the way to Google or Microsoft and back: it ends in a connection
+  on("WRITE", "/api/calendar/connections/**", "mailbox"),
+  on("WRITE", "/api/calendar/settings", "mailbox"),
+  on("WRITE", "/api/calendar/days/**", "mailbox"), // when strangers can book
+  on("POST", "/api/calendar/sample", "send"), // it opens a booking page
+  on("WRITE", "/api/calendar/**", "act"),
+  on("PUT", "/api/booking/page", "mailbox"),
+  on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
+  on("POST", "/api/booking/emails/*", "send"),
+  on("POST", "/api/booking/bookings/*", "act"), // moving and cancelling email the guest: the route asks for "send" too
   // The team.
   on("POST", "/api/team/invitations/accept", "self"),
   on("POST", "/api/team/leave", "read"),

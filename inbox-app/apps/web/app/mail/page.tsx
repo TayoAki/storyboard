@@ -1,6 +1,8 @@
-import { getDb, listMailThreads, mailReaderFor } from "@app/db";
+import { getDb, listMailTabs, listMailThreads, listTabThreads, mailReaderFor } from "@app/db";
+import { myPreferences } from "@/components/mail/server";
 import { Suspense } from "react";
 import { MailClient } from "@/components/mail/MailClient";
+import { MailPrefsProvider } from "@/components/mail/MailPrefs";
 import { filtersFromParams, filtersKey, type ThreadPage } from "@/components/mail/types";
 import { Skeleton, WidePage } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -28,15 +30,19 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   let page: ThreadPage | null = null;
   let labels: string[] = [];
   let error: string | null = null;
+  const db = getDb();
+  const [preferences, tabs] = await Promise.all([myPreferences(), listMailTabs(db, account.id)]);
   try {
-    const db = getDb();
     const reader = mailReaderFor(db, account);
     const [threads, found] = await Promise.all([
-      listMailThreads(db, account, { view: filters.view, label: filters.label, query: filters.q, unreadOnly: filters.unread, limit: 50 }, reader),
+      filters.tab
+        ? listTabThreads(db, account, filters.tab, { query: filters.q, unreadOnly: filters.unread, limit: 50 }, reader)
+        : listMailThreads(db, account, { view: filters.view, label: filters.label, query: filters.q, unreadOnly: filters.unread, limit: 50 }, reader),
       reader.listLabels(),
     ]);
     // Through JSON, so the browser gets the same shapes the API gives it (dates as text).
-    page = JSON.parse(JSON.stringify(threads)) as ThreadPage;
+    if (!threads) error = "This inbox tab does not exist any more.";
+    else page = JSON.parse(JSON.stringify(threads)) as ThreadPage;
     labels = found.map((label) => label.name);
   } catch (cause) {
     console.error("[mail] could not read the mailbox", cause);
@@ -46,7 +52,9 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   return (
     <WidePage>
       <Suspense fallback={<Skeleton lines={8} />}>
-        <MailClient key={account.id} mailbox={account.id} initial={{ key: filtersKey(filters), page, error }} labels={labels} sandbox={account.provider === "sandbox"} />
+        <MailPrefsProvider value={preferences}>
+          <MailClient key={account.id} mailbox={account.id} initial={{ key: filtersKey(filters), page, error }} labels={labels} tabs={tabs.map(({ id, name }) => ({ id, name }))} sandbox={account.provider === "sandbox"} />
+        </MailPrefsProvider>
       </Suspense>
     </WidePage>
   );
