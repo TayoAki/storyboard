@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { IfMay } from "./Rights";
 import { mailHref, type MailFilters } from "./types";
 
 export type InboxTab = { id: string; name: string };
@@ -27,7 +28,7 @@ export function TabBar({ tabs, filters, onGo }: { tabs: InboxTab[]; filters: Mai
           </a>
         );
       })}
-      <Link href="/mail/tabs" className="mail-tabs-edit">Edit tabs</Link>
+      <IfMay need="act"><Link href="/mail/tabs" className="mail-tabs-edit">Edit tabs</Link></IfMay>
     </nav>
   );
 }

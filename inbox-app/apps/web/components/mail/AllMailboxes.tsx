@@ -10,9 +10,10 @@ import "./mail.css";
 /**
  * The inboxes of all this person's mailboxes as one list. Each mailbox is read
  * by itself, with its own permission check. The list only shows: to change
- * something, a conversation is opened in the mailbox it belongs to.
+ * something, a conversation is opened in the mailbox it belongs to, where the
+ * person's role in that mailbox decides.
  */
-export function AllMailboxes({ mailboxes, current }: { mailboxes: { id: string; email: string; label: string | null }[]; current: string | null }) {
+export function AllMailboxes({ mailboxes, current }: { mailboxes: { id: string; email: string; label: string | null; viewOnly: boolean }[]; current: string | null }) {
   const toast = useToast();
   const [boxes, setBoxes] = useState<Box[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,7 +79,7 @@ export function AllMailboxes({ mailboxes, current }: { mailboxes: { id: string; 
                   <span className="mail-results-when ui-muted">{shortDate(row.latestAt, now)}</span>
                   {row.unread && <span className="ui-sr-only">Unread</span>}
                 </button>
-                {mailboxes.length > 1 && <Badge tone={row.box === current ? "good" : "neutral"}>{nameOf(row.box)}</Badge>}
+                {mailboxes.length > 1 && <Badge tone={row.box === current ? "good" : "neutral"}>{nameOf(row.box)}{mailboxes.find((box) => box.id === row.box)?.viewOnly ? " · view only" : ""}</Badge>}
               </li>
             ))}
           </ul>

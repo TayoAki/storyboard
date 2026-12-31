@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useHotkeys } from "@/components/ui";
 import { useMailPrefs } from "./MailPrefs";
+import { useMailRights } from "./Rights";
 import { resolveKeys } from "./shortcuts";
 
 export type MailKeyHandlers = {
@@ -24,6 +25,8 @@ export type MailKeyHandlers = {
   back: () => void;
 };
 
+const LOOKING = new Set(["open", "search", "help"]);
+
 /**
  * The mail screen's shortcuts. They never fire while the user types in a text
  * box or while a dialog is open (useHotkeys sees to both). Enter is handled
@@ -32,11 +35,13 @@ export type MailKeyHandlers = {
  */
 export function useMailKeys(handlers: MailKeyHandlers) {
   const { shortcuts, shortcutsOn } = useMailPrefs();
+  const { act } = useMailRights();
   const latest = useRef(handlers);
   latest.current = handlers;
   // The user's own keys, or the usual ones. Escape and Enter are fixed: they mean the same on every screen.
   const { next, previous, ...rest } = resolveKeys(shortcuts);
-  const run = Object.fromEntries(Object.entries(rest).map(([name, key]) => [key, () => latest.current[name as Exclude<keyof MailKeyHandlers, "move">]()]));
+  // Someone who may only look has the keys that look.
+  const run = Object.fromEntries(Object.entries(rest).filter(([name]) => act || LOOKING.has(name)).map(([name, key]) => [key, () => latest.current[name as Exclude<keyof MailKeyHandlers, "move">]()]));
   useHotkeys({ [next]: () => latest.current.move(1), [previous]: () => latest.current.move(-1), ...run }, { enabled: shortcutsOn });
   useHotkeys({ Escape: () => latest.current.back() });
   useEffect(() => {

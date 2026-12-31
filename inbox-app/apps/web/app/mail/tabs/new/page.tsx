@@ -1,5 +1,6 @@
 import { NamedSearchForm } from "@/components/mail/NamedSearchForm";
 import { labelNames } from "@/components/mail/server";
+import { FormFor } from "@/components/mail/Rights";
 import { PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -12,7 +13,7 @@ export default async function NewTabPage() {
   return (
     <>
       <PageHeader eyebrow="Inbox tabs" title="Add a tab" description="Every conversation in the inbox that meets all of these conditions shows in the tab." />
-      <NamedSearchForm kind="tab" labels={await labelNames(account)} />
+      <FormFor need="act"><NamedSearchForm kind="tab" labels={await labelNames(account)} /></FormFor>
     </>
   );
 }

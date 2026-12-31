@@ -1,18 +1,19 @@
-import { describeSearch, readSearch, searchParams as asParams } from "@app/core";
+import { describeSearch, may, readSearch, searchParams as asParams } from "@app/core";
 import { getDb, listMailSearches, searchMail, touchMailSearch } from "@app/db";
 import { FindNav } from "@/components/mail/MailNav";
 import { SearchScreen } from "@/components/mail/SearchScreen";
 import { labelNames, oneEach, tryPage } from "@/components/mail/server";
 import { PageHeader } from "@/components/ui";
-import { currentAccount } from "@/lib/account";
+import { currentMember } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Search mail · Inbox app" };
 
 /** Search with conditions. The search is the address: /mail/search?from=dana&files=1. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const account = await currentAccount();
-  if (!account) return null;
+  const member = await currentMember();
+  if (!member) return null;
+  const { account } = member;
   const params = oneEach(await searchParams);
   const { fields, problems } = readSearch(params);
   const db = getDb();
@@ -20,7 +21,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const [labels, saved, { page, failed }] = await Promise.all([
     labelNames(account), listMailSearches(db, account.id),
     blank || problems.length > 0 ? { page: null, failed: false } : tryPage(() => searchMail(db, account, fields, { limit: 50 })),
-    params.saved ? touchMailSearch(db, account.id, params.saved.slice(0, 100)) : null,
+    params.saved && may(member.actor, "act") ? touchMailSearch(db, account.id, params.saved.slice(0, 100)) : null,
   ]);
   return (
     <>

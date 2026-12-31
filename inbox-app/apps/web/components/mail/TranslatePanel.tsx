@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, apiRequest, Button, Card, Field, Row, Select, Spinner, Stack, useToast } from "@/components/ui";
 import { BodyText } from "./MessageBody";
+import { useMailRights } from "./Rights";
 
 export type TranslationView = { id: string; language: string; status: "working" | "done" | "failed"; detected: string | null; text: string | null; cut: boolean; error: string | null };
 
 /** Ask for a translation and follow it until it is there. The translation is AI text: it is shown as plain text and nothing acts on it. */
 export function TranslatePanel({ messageId, languages, preferred, initial, budget }: { messageId: string; languages: string[]; preferred: string; initial: TranslationView[]; budget: string }) {
   const toast = useToast();
+  const { act } = useMailRights();
   const [known, setKnown] = useState(initial);
   const [language, setLanguage] = useState(initial.some((entry) => entry.language === preferred) ? preferred : (initial[0]?.language ?? preferred));
   const [asking, setAsking] = useState(false);
@@ -45,8 +47,8 @@ export function TranslatePanel({ messageId, languages, preferred, initial, budge
       <Stack gap={4}>
         <Row gap={3} align="end">
           <div style={{ flex: "0 1 260px" }}><Field label="Language"><Select value={language} onChange={(event) => setLanguage(event.target.value)} options={languages.map((name) => ({ value: name, label: known.some((entry) => entry.language === name && entry.status === "done") ? `${name} (ready)` : name }))} /></Field></div>
-          {current?.status !== "done" && <Button variant="primary" loading={asking} disabled={waiting !== null} onClick={() => void ask()}>{current?.status === "failed" ? "Try again" : "Translate"}</Button>}
-          {current?.status === "done" && <Button variant="ghost" icon="trash" onClick={() => void drop()}>Delete this translation</Button>}
+          {act && current?.status !== "done" && <Button variant="primary" loading={asking} disabled={waiting !== null} onClick={() => void ask()}>{current?.status === "failed" ? "Try again" : "Translate"}</Button>}
+          {act && current?.status === "done" && <Button variant="ghost" icon="trash" onClick={() => void drop()}>Delete this translation</Button>}
         </Row>
         <div aria-live="polite">
           {waiting && <Row gap={2}><Spinner /> <span>{slow ? "This is taking longer than usual. You can leave; it will be here when you come back." : "Translating…"}</span></Row>}

@@ -8,6 +8,7 @@ import { addRows } from "./list-state";
 import { useMailPrefs } from "./MailPrefs";
 import { MessageBody } from "./MessageBody";
 import { replyTarget } from "./Reader";
+import { useMailRights } from "./Rights";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { COMPOSE, senderNames, threadHref, type ThreadRow } from "./types";
@@ -25,6 +26,7 @@ const nothing = () => {};
 export function FocusScreen({ rows, more, returnTo }: { rows: ThreadRow[]; /** There were more than this round holds. */ more: boolean; returnTo: string }) {
   const router = useRouter();
   const prefs = useMailPrefs();
+  const { act } = useMailRights();
   const [fates, setFates] = useState<Record<string, Fate>>({});
   const [snoozing, setSnoozing] = useState(false);
   const [help, setHelp] = useState(false);
@@ -40,7 +42,7 @@ export function FocusScreen({ rows, more, returnTo }: { rows: ThreadRow[]; /** T
     if (!row) return;
     setFates((current) => ({ ...current, [row.threadId]: fate }));
     if (fate === "archived") void actions.run({ op: "archive" }, [row]);
-    else if (fate === "kept" && row.unread) void actions.run({ op: "mark_read" }, [row], { quiet: true });
+    else if (fate === "kept" && row.unread && act) void actions.run({ op: "mark_read" }, [row], { quiet: true });
     window.scrollTo({ top: 0 });
   };
   const target = thread.data ? replyTarget(thread.data.thread.messages) : null;
@@ -71,10 +73,10 @@ export function FocusScreen({ rows, more, returnTo }: { rows: ThreadRow[]; /** T
     <Stack gap={4}>
       <ProgressBar label={`${done} of ${rows.length} done`} value={done} max={rows.length} />
       <Row gap={2}>
-        <Button variant="primary" icon="archive" onClick={() => settle("archived")}>Archive</Button>
-        <Button icon="check" onClick={() => settle("kept")}>Keep in the inbox</Button>
-        <Button icon="clock" onClick={() => setSnoozing(true)}>Snooze</Button>
-        <Button icon="reply" disabled={!target} onClick={write("reply")}>Reply</Button>
+        {act && <Button variant="primary" icon="archive" onClick={() => settle("archived")}>Archive</Button>}
+        <Button icon="check" onClick={() => settle("kept")}>{act ? "Keep in the inbox" : "Next"}</Button>
+        {act && <Button icon="clock" onClick={() => setSnoozing(true)}>Snooze</Button>}
+        {act && <Button icon="reply" disabled={!target} onClick={write("reply")}>Reply</Button>}
         <Button variant="ghost" icon="help" onClick={() => setHelp(true)}>Keys</Button>
       </Row>
       <Card>

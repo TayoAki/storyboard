@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { may, refusal } from "@app/core";
 import { getComposeSettings, getDb, listIdentities, listOutbox, listSignatures, mailReaderFor } from "@app/db";
 import type { MailReader } from "@app/mail";
 import type { ReactNode } from "react";
@@ -10,7 +11,7 @@ import { conversationDomains } from "@/components/compose/server";
 import { withSignature } from "@/components/compose/signature";
 import { OUTBOX_URL, type ComposerInitial } from "@/components/compose/types";
 import { Alert, DateTime, ErrorState, LinkButton, PageHeader, Stack } from "@/components/ui";
-import { currentAccount } from "@/lib/account";
+import { currentMember } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,9 @@ const TITLES: Record<ComposeMode, string> = { new: "New email", reply: "Reply", 
  * Recipients of a reply come from the message in the mailbox, never from the address bar.
  */
 export default async function ComposePage({ searchParams }: { searchParams: Promise<Params> }) {
-  const account = await currentAccount();
-  if (!account) return null;
+  const member = await currentMember();
+  if (!member) return null;
+  const { account } = member;
   const params = await searchParams;
   const returnTo = safeReturnTo(params.returnTo);
   const draftId = one(params.draft);
@@ -44,6 +46,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     </>
   );
 
+  if (!may(member.actor, "act")) return problem("You cannot write from this mailbox", refusal(member.actor, "act"));
   const db = getDb();
   let reader: MailReader;
   try {

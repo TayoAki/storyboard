@@ -5,6 +5,7 @@ import { TeamBar } from "@/components/team/Presence";
 import { AppDecisions } from "./AppDecisions";
 import { threadState } from "./list-state";
 import { MessageCard } from "./MessageCard";
+import { useMailRights } from "./Rights";
 import { COMPOSE, threadHref, type MailAction, type MailMessage, type ThreadData } from "./types";
 
 type Props = {
@@ -29,6 +30,7 @@ export const replyTarget = (messages: MailMessage[]) => [...messages].reverse().
 
 /** The reading pane: one conversation, every message in order, with its actions and what the app did. */
 export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onSnooze, onNavigate, returnTo, alone }: Props) {
+  const { act } = useMailRights();
   if (!threadId) {
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100%", padding: "var(--s-5)" }}>
@@ -71,20 +73,20 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
           </Row>
         )}
         <Row gap={2}>
-          {target && (
+          {act && target && (
             <>
               <Button variant="primary" size="sm" icon="reply" onClick={() => onNavigate(COMPOSE.reply(target.id, returnTo))}>Reply</Button>
               <Button size="sm" icon="users" onClick={() => onNavigate(COMPOSE.replyAll(target.id, returnTo))}>Reply all</Button>
               <Button size="sm" icon="arrow-right" onClick={() => onNavigate(COMPOSE.forward(target.id, returnTo))}>Forward</Button>
             </>
           )}
-          {state.hasReceived && (state.inInbox
+          {act && state.hasReceived && (state.inInbox
             ? <Button size="sm" icon="archive" onClick={() => onAction({ op: "archive" })}>Archive</Button>
             : <Button size="sm" icon="inbox" onClick={() => onAction({ op: "unarchive" })}>Move to inbox</Button>)}
-          {state.hasReceived && state.inInbox && <Button size="sm" icon="clock" onClick={onSnooze}>Snooze</Button>}
-          {state.hasReceived && <Button size="sm" icon="mail" onClick={() => onAction({ op: "mark_unread" })}>Mark unread</Button>}
-          <Button size="sm" icon="star" aria-pressed={state.starred} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })}>{state.starred ? "Remove star" : "Star"}</Button>
-          <Button size="sm" icon="tag" onClick={onLabel}>Labels</Button>
+          {act && state.hasReceived && state.inInbox && <Button size="sm" icon="clock" onClick={onSnooze}>Snooze</Button>}
+          {act && state.hasReceived && <Button size="sm" icon="mail" onClick={() => onAction({ op: "mark_unread" })}>Mark unread</Button>}
+          {act && <Button size="sm" icon="star" aria-pressed={state.starred} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })}>{state.starred ? "Remove star" : "Star"}</Button>}
+          {act && <Button size="sm" icon="tag" onClick={onLabel}>Labels</Button>}
           <Button size="sm" icon="download" onClick={() => onNavigate(`${threadHref(threadId)}/print`)}>Print</Button>
         </Row>
         <TeamBar key={threadId} threadId={threadId} />
@@ -104,7 +106,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
               <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>To {draft.to.join(", ") || "(no one yet)"} · saved <DateTime value={draft.updatedAt} /></span>
             </Row>
             <CodeBlock>{draft.body || "(empty)"}</CodeBlock>
-            <Row><Button size="sm" icon="edit" onClick={() => onNavigate(COMPOSE.draft(draft.draftId, returnTo))}>Continue writing</Button></Row>
+            {act && <Row><Button size="sm" icon="edit" onClick={() => onNavigate(COMPOSE.draft(draft.draftId, returnTo))}>Continue writing</Button></Row>}
           </section>
         ))}
       </Stack>

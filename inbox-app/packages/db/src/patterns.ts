@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { senderMatches } from "@app/core";
 import type { Db, Queryable } from "./db";
+import { assertMayChangeRules } from "./team/locks";
 
 export type PatternField = "from" | "subject";
 export type PatternRow = {
@@ -69,6 +70,7 @@ export async function addPattern(
   accountId: string,
   input: { ruleId: string; field: PatternField; value: string; exclude: boolean; source?: PatternRow["source"] },
 ): Promise<PatternRow | null> {
+  await assertMayChangeRules(db, accountId, [input.ruleId]);
   const rows = await db.query(
     `insert into sender_patterns (id, mail_account_id, rule_id, field, value, exclude, source)
      select $1, r.mail_account_id, r.id, $4, $5, $6, $7 from rules r where r.id = $3 and r.mail_account_id = $2
@@ -80,6 +82,8 @@ export async function addPattern(
 }
 
 export async function removePattern(db: Queryable, accountId: string, id: string): Promise<boolean> {
+  const [pattern] = await db.query("select rule_id from sender_patterns where id = $1 and mail_account_id = $2", [id, accountId]);
+  if (pattern) await assertMayChangeRules(db, accountId, [pattern.rule_id]);
   return (await db.query("delete from sender_patterns where id = $1 and mail_account_id = $2 returning id", [id, accountId])).length > 0;
 }
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { apiRequest, Badge, Button, Card, Row, useToast } from "@/components/ui";
 import { addRows, applyToRow } from "./list-state";
+import { useMailRights } from "./Rights";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { shortDate, useHydrated } from "./ThreadRowView";
 import { senderNames, threadHref, type MailAction, type MailView, type ThreadPage, type ThreadRow } from "./types";
@@ -23,6 +24,7 @@ type Props = {
 export function ResultsList({ initial, query, view, empty, title }: Props) {
   const toast = useToast();
   const hydrated = useHydrated();
+  const { act: mayAct } = useMailRights();
   const [rows, setRows] = useState(initial.threads);
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [loading, setLoading] = useState(false);
@@ -60,7 +62,7 @@ export function ResultsList({ initial, query, view, empty, title }: Props) {
   return (
     <Card
       flush title={title ?? `${rows.length.toLocaleString("en")}${cursor ? "+" : ""} ${rows.length === 1 && !cursor ? "conversation" : "conversations"}`}
-      actions={
+      actions={!mayAct ? undefined :
         <Row gap={2}>
           {chosen.length > 0 ? (
             <>
@@ -78,7 +80,7 @@ export function ResultsList({ initial, query, view, empty, title }: Props) {
       <ul className="mail-results">
         {rows.map((row) => (
           <li key={row.threadId} data-unread={row.unread || undefined}>
-            <input type="checkbox" checked={picked.has(row.threadId)} onChange={() => pick(row)} aria-label={`Select “${row.subject || "(no subject)"}”`} />
+            {mayAct && <input type="checkbox" checked={picked.has(row.threadId)} onChange={() => pick(row)} aria-label={`Select “${row.subject || "(no subject)"}”`} />}
             <Link href={row.hasDraft && view === "drafts" ? `/mail?view=drafts&thread=${encodeURIComponent(row.threadId)}` : threadHref(row.threadId)}>
               <span className="mail-results-who">{senderNames(row.participants)}</span>
               <span className="mail-results-what"><strong>{row.subject || "(no subject)"}</strong> <span className="ui-muted">{row.snippet}</span></span>

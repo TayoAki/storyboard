@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button, Card, EmptyState, Field, Input, Row, Stack } from "@/components/ui";
+import { IfMay } from "./Rights";
 import { useSave } from "./useSave";
 import "./mail.css";
 
@@ -19,14 +20,14 @@ export function BlockedList({ rows }: { rows: BlockedRow[] }) {
   };
   return (
     <Stack gap={5}>
-      <Card>
+      <IfMay need="act"><Card>
         <form onSubmit={(event) => void add(event)}>
           <Row gap={3} align="end">
             <div style={{ flex: "1 1 260px" }}><Field label="Block an address" error={adding.problem ?? undefined}><Input type="email" value={email} required placeholder="someone@example.com" onChange={(event) => setEmail(event.target.value)} /></Field></div>
             <Button type="submit" icon="shield" loading={adding.busy} disabled={!email.trim()}>Block</Button>
           </Row>
         </form>
-      </Card>
+      </Card></IfMay>
       {removing.problem && <p className="ui-error" role="alert">{removing.problem}</p>}
       {rows.length === 0 ? <EmptyState icon="shield" title="Nobody is blocked" description="Block a sender here, on the Senders screen, or from the menu of an email." /> : (
         <Card flush title={`${rows.length} blocked`}>
@@ -37,7 +38,7 @@ export function BlockedList({ rows }: { rows: BlockedRow[] }) {
                   <Link href={`/mail/search?from=${encodeURIComponent(row.email)}`}>{row.name ? `${row.name} (${row.email})` : row.email}</Link>
                   <div className="ui-muted">{row.since ? `Since ${row.since} · ` : ""}{row.caught === 0 ? "nothing caught yet" : `${row.caught} ${row.caught === 1 ? "email" : "emails"} caught`}{row.last && <> · last: <Link href={`/activity/${encodeURIComponent(row.last.decisionId)}`}>{row.last.subject || "(no subject)"}</Link>, {row.last.when}</>}</div>
                 </div>
-                <Button size="sm" disabled={removing.busy} onClick={() => void removing.save("/api/senders/actions", { body: { ids: [row.id], action: "unblock" } }, { done: `${row.email} is not blocked any more`, note: "Emails that were archived stay where they are." })}>Unblock</Button>
+                <IfMay need="act"><Button size="sm" disabled={removing.busy} onClick={() => void removing.save("/api/senders/actions", { body: { ids: [row.id], action: "unblock" } }, { done: `${row.email} is not blocked any more`, note: "Emails that were archived stay where they are." })}>Unblock</Button></IfMay>
               </li>
             ))}
           </ul>

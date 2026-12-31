@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { Button, Card, EmptyState, Field, RadioGroup, Row, Select, Stack } from "@/components/ui";
 import type { MailPrefs } from "./MailPrefs";
+import { useMailRights } from "./Rights";
 import { useSave } from "./useSave";
 
 /** How mail is read. Each choice is saved as soon as it is made. */
 export function ReadingForm({ preferences, languages, senders }: { preferences: MailPrefs; languages: string[]; senders: string[] }) {
   const [prefs, setPrefs] = useState(preferences);
+  const { mailbox } = useMailRights();
   const { save, busy, problem } = useSave();
   const change = async (patch: Partial<MailPrefs>) => {
     const before = prefs;
@@ -36,11 +38,11 @@ export function ReadingForm({ preferences, languages, senders }: { preferences: 
           <RadioGroup label="After archiving or snoozing the open conversation" name="afterDone" value={prefs.afterDone} onChange={(value) => void change({ afterDone: value as MailPrefs["afterDone"] })} options={[{ value: "list", label: "Go back to the list" }, { value: "next", label: "Open the next one" }]} />
         </Stack>
       </Card>
-      <Card flush={senders.length > 0} title="Senders whose pictures are always shown" description="Only for emails that are proven to come from them.">
+      <Card flush={senders.length > 0} title="Senders whose pictures are always shown" description="Only for emails that are proven to come from them. For everybody in this mailbox.">
         {senders.length === 0 ? <EmptyState compact icon="eye" title="Nobody yet" description="Choose “Always from this sender” above a formatted email to add one." /> : (
           <ul className="mail-results">
             {senders.map((email) => (
-              <li key={email}><span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{email}</span><Row><Button size="sm" disabled={busy} onClick={() => void save("/api/mail/picture-senders", { method: "PUT", body: { email, show: false } }, { done: `You will be asked about ${email} again` })}>Remove</Button></Row></li>
+              <li key={email}><span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{email}</span>{mailbox && <Row><Button size="sm" disabled={busy} onClick={() => void save("/api/mail/picture-senders", { method: "PUT", body: { email, show: false } }, { done: `You will be asked about ${email} again` })}>Remove</Button></Row>}</li>
             ))}
           </ul>
         )}

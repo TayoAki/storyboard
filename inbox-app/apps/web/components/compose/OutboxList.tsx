@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { IfMay } from "@/components/mail/Rights";
 import {
   Badge, Button, Card, Collapsible, DateTime, EmptyState, Grow, LinkButton, RelativeTime, Row, Section, Stack,
   useConfirm, useToast, type Tone,
@@ -91,9 +92,9 @@ export function OutboxList({ rows, undoSeconds, sandbox }: { rows: OutboxRow[]; 
                   </p>
                   <Row gap={2}>
                     <LinkButton href={SENT_FOLDER_URL} icon="external">Check the Sent folder</LinkButton>
-                    <Button icon="check" loading={busy === row.id} onClick={() => answer(row, "sent")}>It was sent</Button>
+                    <IfMay need="send"><Button icon="check" loading={busy === row.id} onClick={() => answer(row, "sent")}>It was sent</Button>
                     <Button loading={busy === row.id} onClick={() => answer(row, "not_sent_keep")}>It was not sent. Keep the draft</Button>
-                    <Button variant="danger" icon="send" loading={busy === row.id} onClick={() => answer(row, "not_sent_resend")}>It was not sent. Send it</Button>
+                    <Button variant="danger" icon="send" loading={busy === row.id} onClick={() => answer(row, "not_sent_resend")}>It was not sent. Send it</Button></IfMay>
                   </Row>
                 </Stack>
               </Card>
@@ -118,8 +119,8 @@ export function OutboxList({ rows, undoSeconds, sandbox }: { rows: OutboxRow[]; 
                   </Grow>
                   {row.status === "queued" && (
                     <Row gap={2}>
-                      <Button size="sm" icon="clock" onClick={() => setMoving(row)} disabled={busy === row.id}>Change time</Button>
-                      <Button size="sm" icon="x-circle" loading={busy === row.id} onClick={() => cancel(row)}>Cancel send</Button>
+                      <IfMay need="send"><Button size="sm" icon="clock" onClick={() => setMoving(row)} disabled={busy === row.id}>Change time</Button></IfMay>
+                      <IfMay need="act"><Button size="sm" icon="x-circle" loading={busy === row.id} onClick={() => cancel(row)}>Cancel send</Button></IfMay>
                     </Row>
                   )}
                 </Row>
@@ -145,7 +146,7 @@ export function OutboxList({ rows, undoSeconds, sandbox }: { rows: OutboxRow[]; 
                     <Row gap={3}>
                       <Badge tone={state.tone} icon={state.icon}>{state.label}</Badge>
                       <span className="ui-muted"><DateTime value={row.finishedAt ?? row.createdAt} /></span>
-                      {row.canOpenDraft && <LinkButton size="sm" href={draftUrl(row)} icon="edit">Open draft</LinkButton>}
+                      {row.canOpenDraft && <IfMay need="act"><LinkButton size="sm" href={draftUrl(row)} icon="edit">Open draft</LinkButton></IfMay>}
                     </Row>
                   </Row>
                 </li>

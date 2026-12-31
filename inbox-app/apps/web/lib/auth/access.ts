@@ -50,8 +50,13 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/mail/compose/sends/*/cancel", "act"),
   on("POST", "/api/mail/compose/sends/*/*", "send"),
   on("PUT", "/api/mail/compose/settings", "mailbox"),
-  on("WRITE", "/api/mail/absences/**", "mailbox"), // answers everybody who writes, by itself
-  on("WRITE", "/api/mail/identities/**", "mailbox"),
+  on("WRITE", "/api/mail/absences/**", "send"), // answers people who write, by itself
+  on("WRITE", "/api/mail/identities/**", "send"), // whose name emails go out under
+  on("ANY", "/api/mail/preferences", "self"), // how one person reads, in every mailbox
+  on("GET", "/api/mail/all", "self"), // looks up the role in the mailbox it is asked about
+  on("WRITE", "/api/mail/signatures/**", "mailbox"),
+  on("PUT", "/api/mail/picture-senders", "mailbox"),
+  on("POST", "/api/mail/extras-sample", "mailbox"), // adds some of each of these
   on("WRITE", "/api/mail/**", "act"),
   on("WRITE", "/api/senders/rule", "rules"),
   on("WRITE", "/api/senders/**", "act"),

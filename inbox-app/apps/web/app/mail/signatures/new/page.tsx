@@ -1,5 +1,6 @@
 import { getDb, listSignatures } from "@app/db";
 import { SignatureForm } from "@/components/mail/SignatureForm";
+import { FormFor } from "@/components/mail/Rights";
 import { PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -13,7 +14,7 @@ export default async function NewSignaturePage() {
   return (
     <>
       <PageHeader eyebrow="Signatures" title="Add a signature" />
-      <SignatureForm start={{ name: "", body: "", forNew: first, forReplies: first }} />
+      <FormFor need="mailbox"><SignatureForm start={{ name: "", body: "", forNew: first, forReplies: first }} /></FormFor>
     </>
   );
 }

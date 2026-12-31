@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiRequest, Badge, Button, Card, Row, useToast } from "@/components/ui";
+import { IfMay } from "./Rights";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { threadHref } from "./types";
 import "./mail.css";
@@ -34,10 +35,10 @@ export function SnoozedList({ rows }: { rows: SnoozedRow[] }) {
               <div className="ui-muted">{row.who ? `${row.who} · ` : ""}back {row.when}</div>
               {row.snoozeFailed && <Badge tone="bad" icon="alert">Could not be taken out of the inbox. It is still there.</Badge>}
             </div>
-            <Row gap={2}>
+            <IfMay need="act"><Row gap={2}>
               <Button size="sm" icon="clock" onClick={() => setMoving(row)}>Another time</Button>
               <Button size="sm" icon="inbox" loading={busy === row.id} onClick={() => void back(row)}>Bring back now</Button>
-            </Row>
+            </Row></IfMay>
           </li>
         ))}
       </ul>

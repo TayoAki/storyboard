@@ -24,8 +24,8 @@ export default function LimitsPage() {
             { term: "Outlook", detail: "No Outlook or Microsoft 365. No other mail services either." },
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
-            { term: "Formatted email", detail: "Emails are shown and written as plain text." },
-            { term: "All mailboxes at once", detail: "You can have several, but you work in one at a time." },
+            { term: "Formatted email", detail: "Emails you write are plain text. Emails you receive can be shown with their design, but without scripts, forms and working links inside, and pictures sent along inside the email itself are not shown." },
+            { term: "All mailboxes at once", detail: "One list shows all your inboxes, but you archive, answer and search in one mailbox at a time." },
             { term: "Old email", detail: "Rules act on new email. The test lab can apply them to your latest 200, and a cleanup sees your latest 10,000 conversations." },
           ]}
         />

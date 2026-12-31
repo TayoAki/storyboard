@@ -107,7 +107,7 @@ describe("preferences", () => {
     expect((await call(setPreferences, { method: "PUT", body: { shortcuts: { archive: "s" } } })).status).toBe(400);
     for (const body of [null, { textSize: 99 }, { translateTo: "Klingon" }, { nothing: 1 }]) expect((await call(setPreferences, { method: "PUT", body })).status).toBe(400);
     expect((await call(preferences)).json.preferences.shortcuts).toEqual({ archive: "h" });
-    expect((await getMailPreferences(db, OTHER)).textSize).toBe(100);
+    expect((await getMailPreferences(db, "user_other")).textSize).toBe(100);
     expect((await call(preferences, NOBODY)).status).toBe(401);
   });
 });

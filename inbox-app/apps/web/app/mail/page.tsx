@@ -1,4 +1,5 @@
-import { getDb, getMailPreferences, listMailTabs, listMailThreads, listTabThreads, mailReaderFor } from "@app/db";
+import { getDb, listMailTabs, listMailThreads, listTabThreads, mailReaderFor } from "@app/db";
+import { myPreferences } from "@/components/mail/server";
 import { Suspense } from "react";
 import { MailClient } from "@/components/mail/MailClient";
 import { MailPrefsProvider } from "@/components/mail/MailPrefs";
@@ -30,7 +31,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   let labels: string[] = [];
   let error: string | null = null;
   const db = getDb();
-  const [preferences, tabs] = await Promise.all([getMailPreferences(db, account.id), listMailTabs(db, account.id)]);
+  const [preferences, tabs] = await Promise.all([myPreferences(), listMailTabs(db, account.id)]);
   try {
     const reader = mailReaderFor(db, account);
     const [threads, found] = await Promise.all([

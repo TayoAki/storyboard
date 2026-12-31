@@ -2,6 +2,7 @@ import { describeSearch } from "@app/core";
 import { getDb, listMailTabs, MAX_TABS } from "@app/db";
 import { SetupNav } from "@/components/mail/MailNav";
 import { TabOrder } from "@/components/mail/TabOrder";
+import { IfMay } from "@/components/mail/Rights";
 import { EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import "@/components/mail/mail.css";
@@ -13,7 +14,7 @@ export default async function TabsPage() {
   const account = await currentAccount();
   if (!account) return null;
   const tabs = await listMailTabs(getDb(), account.id);
-  const add = <LinkButton href="/mail/tabs/new" icon="plus" variant="primary">Add a tab</LinkButton>;
+  const add = <IfMay need="act"><LinkButton href="/mail/tabs/new" icon="plus" variant="primary">Add a tab</LinkButton></IfMay>;
   return (
     <>
       <PageHeader eyebrow="Mail" title="Inbox tabs" description={`Split the inbox into up to ${MAX_TABS} tabs of your own. Tabs only change what you see: nothing is moved, labelled or archived.`} actions={tabs.length > 0 && tabs.length < MAX_TABS ? add : undefined} />

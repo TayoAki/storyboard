@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Alert, apiRequest, Badge, Button, Collapsible, LinkButton, Row, Skeleton, Stack, useToast } from "@/components/ui";
+import { useMailRights } from "./Rights";
 
 type EmailLink = { n: number; kind: "web" | "mail"; text: string; target: string; host: string; warnings: string[] };
 type Info = { formatted: false } | {
@@ -20,6 +21,7 @@ export function FormattedBody({ messageId, onPlain, height = 420 }: { messageId:
   const [pictures, setPictures] = useState(false);
   const [tall, setTall] = useState(false);
   const toast = useToast();
+  const { mailbox } = useMailRights();
   const base = `/api/mail/messages/${encodeURIComponent(messageId)}`;
   useEffect(() => {
     let alive = true;
@@ -52,7 +54,7 @@ export function FormattedBody({ messageId, onPlain, height = 420 }: { messageId:
           actions={info.picturesAllowed ? (
             <Row gap={2}>
               {!showing && <Button size="sm" onClick={() => setPictures(true)}>Show pictures</Button>}
-              {info.canTrust && (info.picturesTrusted ? <Button size="sm" variant="ghost" onClick={() => void always(false)}>Ask me again</Button> : <Button size="sm" variant="ghost" onClick={() => void always(true)}>Always from this sender</Button>)}
+              {info.canTrust && mailbox && (info.picturesTrusted ? <Button size="sm" variant="ghost" onClick={() => void always(false)}>Ask me again</Button> : <Button size="sm" variant="ghost" onClick={() => void always(true)}>Always from this sender</Button>)}
             </Row>
           ) : undefined}>
           {showing ? "This app fetched them for you, so the sender did not see your device. A picture it could not get shows its description instead." : info.picturesAllowed ? "Loading them can tell the sender that you opened the email. The app would fetch them for you, so nothing about your device is sent." : "You chose never to load them, in your mail settings."}

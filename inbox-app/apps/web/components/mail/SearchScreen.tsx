@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Card, Collapsible, Dialog, EmptyState, ErrorState, Field, FormActions, Grid, Input, Row, SearchInput, Stack } from "@/components/ui";
 import { ResultsList } from "./ResultsList";
+import { IfMay } from "./Rights";
 import { draftOf, readDraft, type FieldErrors } from "./search-draft";
 import { SearchFieldsEditor } from "./SearchFieldsEditor";
 import type { ThreadPage } from "./types";
@@ -50,7 +51,7 @@ export function SearchScreen({ fields, errors: given, page, failed, labels, save
             <FormActions error={errors ? "Check the fields marked above." : undefined}>
               <Button type="submit" variant="primary" icon="search">Search</Button>
               {!blank && <Button onClick={() => router.push("/mail/search")}>Start over</Button>}
-              {!blank && !given && <Button icon="star" onClick={() => setNaming(true)}>Save this search</Button>}
+              {!blank && !given && <IfMay need="act"><Button icon="star" onClick={() => setNaming(true)}>Save this search</Button></IfMay>}
             </FormActions>
           </Stack>
         </form>

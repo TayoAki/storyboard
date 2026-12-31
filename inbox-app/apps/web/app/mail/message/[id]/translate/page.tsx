@@ -1,8 +1,8 @@
-import { getAccountSettings, getDb, getMailPreferences, listTranslations, tokensUsedToday, TRANSLATE_LANGUAGES } from "@app/db";
+import { getAccountSettings, getDb, listTranslations, tokensUsedToday, TRANSLATE_LANGUAGES } from "@app/db";
 import { notFound } from "next/navigation";
 import { BodyText } from "@/components/mail/MessageBody";
 import { readMessage } from "@/components/mail/readMessage";
-import { decodeId } from "@/components/mail/server";
+import { decodeId, myPreferences } from "@/components/mail/server";
 import { TranslatePanel } from "@/components/mail/TranslatePanel";
 import { messageHref } from "@/components/mail/types";
 import { Card, LinkButton, PageHeader, Stack } from "@/components/ui";
@@ -18,7 +18,7 @@ export default async function TranslatePage({ params }: { params: Promise<{ id: 
   const db = getDb();
   const message = await readMessage(account, decodeId((await params).id));
   if (!message) notFound();
-  const [known, preferences, settings] = await Promise.all([listTranslations(db, account.id, message.id), getMailPreferences(db, account.id), getAccountSettings(db, account.id)]);
+  const [known, preferences, settings] = await Promise.all([listTranslations(db, account.id, message.id), myPreferences(), getAccountSettings(db, account.id)]);
   const used = await tokensUsedToday(db, account.id, settings.timezone);
   const left = settings.dailyTokenBudget === null ? null : Math.max(0, settings.dailyTokenBudget - used);
   return (

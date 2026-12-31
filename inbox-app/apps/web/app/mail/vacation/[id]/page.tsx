@@ -7,6 +7,7 @@ import { decodeId } from "@/components/mail/server";
 import { StopAbsence } from "@/components/mail/StopAbsence";
 import { messageHref } from "@/components/mail/types";
 import { whenIn } from "@/components/mail/when";
+import { FormFor, IfMay } from "@/components/mail/Rights";
 import { Alert, Badge, Card, EmptyState, PageHeader, SimpleTable, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -26,11 +27,11 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
   const [log, { timezone }] = await Promise.all([absenceLog(db, account.id, absence.id), getAccountSettings(db, account.id)]);
   return (
     <>
-      <PageHeader eyebrow="Vacation reply" title={absence.name} description={absence.state === "on" ? "On now." : absence.state === "planned" ? `Turns on ${whenIn(absence.startsAt, timezone)}.` : `Over since ${whenIn(absence.stoppedAt ?? absence.endsAt!, timezone)}.`} actions={absence.state !== "ended" ? <StopAbsence id={absence.id} planned={absence.state === "planned"} /> : undefined} />
+      <PageHeader eyebrow="Vacation reply" title={absence.name} description={absence.state === "on" ? "On now." : absence.state === "planned" ? `Turns on ${whenIn(absence.startsAt, timezone)}.` : `Over since ${whenIn(absence.stoppedAt ?? absence.endsAt!, timezone)}.`} actions={absence.state !== "ended" ? <IfMay need="send"><StopAbsence id={absence.id} planned={absence.state === "planned"} /></IfMay> : undefined} />
       <Stack gap={5}>
         {absence.state === "ended"
           ? <Card title="What it said"><div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{absence.body}</div></Card>
-          : <AbsenceForm id={absence.id} timezone={timezone} running={absence.state === "on"} start={{ name: absence.name, firstDay: localDay(absence.startsAt, timezone), lastDay: absence.endsAt ? localDay(new Date(absence.endsAt.getTime() - 1), timezone) : "", body: absence.body, audience: absence.audience, dailyCap: String(absence.dailyCap) }} />}
+          : <FormFor need="send"><AbsenceForm id={absence.id} timezone={timezone} running={absence.state === "on"} start={{ name: absence.name, firstDay: localDay(absence.startsAt, timezone), lastDay: absence.endsAt ? localDay(new Date(absence.endsAt.getTime() - 1), timezone) : "", body: absence.body, audience: absence.audience, dailyCap: String(absence.dailyCap) }} /></FormFor>}
         <Card flush title={`${absence.replies} got the reply`}>
           {log.replies.length === 0 ? <EmptyState compact icon="mail" title="Nobody yet" /> : (
             <SimpleTable

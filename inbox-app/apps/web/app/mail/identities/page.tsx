@@ -1,6 +1,7 @@
 import { getDb, listIdentities, listSignatures, mailDetailsFor } from "@app/db";
 import { IdentityManager } from "@/components/mail/IdentityManager";
 import { SetupNav } from "@/components/mail/MailNav";
+import { FormFor } from "@/components/mail/Rights";
 import { Alert, PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -22,7 +23,7 @@ export default async function IdentitiesPage() {
       <SetupNav />
       {account.provider !== "sandbox" && <Alert tone="info" title="Only this mailbox’s own address" style={{ marginBottom: "var(--s-4)" }}>The connection to this mail service cannot set another sender on a draft, so other addresses you may have there are not offered.</Alert>}
       {!allowed && <Alert tone="warn" title="The addresses could not be read" style={{ marginBottom: "var(--s-4)" }}>The mailbox could not be reached just now, so nothing can be added or changed. Try again in a moment.</Alert>}
-      <IdentityManager identities={identities} addresses={(allowed ?? []).map((entry) => entry.email)} signatures={signatures.map(({ id, name }) => ({ id, name }))} />
+      <FormFor need="send"><IdentityManager identities={identities} addresses={(allowed ?? []).map((entry) => entry.email)} signatures={signatures.map(({ id, name }) => ({ id, name }))} /></FormFor>
     </>
   );
 }

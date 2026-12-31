@@ -9,6 +9,7 @@ import { LabelDialog } from "./LabelDialog";
 import { applyToRow, threadState } from "./list-state";
 import { Reader, replyTarget } from "./Reader";
 import { RecentChanges } from "./RecentChanges";
+import { useMailRights } from "./Rights";
 import { SampleMailButton, useSampleFill } from "./SampleMailButton";
 import { useMailPrefs } from "./MailPrefs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -32,6 +33,7 @@ const PROBE: ThreadRow = { threadId: "", participants: [], subject: "", snippet:
 /** The mail screen: views, list, reader, actions, search, shortcuts and fresh mail, with everything that matters kept in the address. */
 export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sandbox }: Props) {
   const prefs = useMailPrefs();
+  const rights = useMailRights();
   const params = useSearchParams();
   const router = useRouter();
   const toast = useToast();
@@ -214,7 +216,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
 
   const pane = threadId ? "reader" : foldersOpen ? "folders" : "list";
   const sampleFill = useSampleFill(() => { void list.refresh("replace"); void loadLabels(); });
-  const sample = sandbox ? <SampleMailButton sample={sampleFill} /> : null;
+  const sample = sandbox && rights.act ? <SampleMailButton sample={sampleFill} /> : null;
   const description = filters.q ? `Search results for “${filters.q}”${filters.unread ? ", unread only" : ""}.` : sandbox ? "Sandbox mailbox: nothing here reaches a real person." : undefined;
   const setRowSize = (value: Density) => {
     setDensity(value);
@@ -229,12 +231,12 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
     { label: "Recent changes", icon: "undo", onSelect: recent.onOpen },
     { label: "Check for new mail", icon: "refresh", onSelect: reloadList },
     { label: "Keyboard shortcuts", icon: "help", onSelect: help.onOpen },
-    ...(sandbox ? [{ type: "separator" } as const, { label: "Fill with sample mail", icon: "flask", onSelect: () => void sampleFill.fill() } as const] : []),
+    ...(sandbox && rights.act ? [{ type: "separator" } as const, { label: "Fill with sample mail", icon: "flask", onSelect: () => void sampleFill.fill() } as const] : []),
   ];
 
   return (
     <>
-      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide"><HelpLink article="read-and-sort-mail" />{sample}</span><LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton></>} />
+      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide"><HelpLink article="read-and-sort-mail" />{sample}</span>{rights.act && <LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton>}</>} />
       {!sandbox && (
         <Alert tone="warn" title="Reading a real mailbox is new" style={{ marginBottom: "var(--s-3)" }}>
           This screen has only been tried on the sandbox mailbox so far. The unread count in the sidebar works for the sandbox mailbox only.

@@ -1,4 +1,3 @@
-import { classifyRequest } from "@/lib/auth/access";
 import { describe, expect, it } from "vitest";
 import { withSignature } from "@/components/compose/signature";
 import { mergeBoxes, type Box } from "@/components/mail/merge";
@@ -84,14 +83,5 @@ describe("addresses and forms", () => {
     const fields = { from: ["dana"], minMb: 2, files: true as const, view: "inbox" as const };
     expect(readDraft(draftOf(fields))).toEqual({ fields, errors: null });
     expect(readDraft({ ...draftOf({}), after: "2026-05-02", before: "2026-05-01", minMb: "-1" }).errors).toEqual({ before: expect.any(String), minMb: expect.any(String) });
-  });
-});
-
-describe("roles in a shared mailbox", () => {
-  const needs = (method: string, path: string) => classifyRequest(method, `/api/mail/${path}`).need;
-  it("a viewer changes nothing, and what answers or presents the mailbox by itself takes an admin", () => {
-    for (const path of ["snoozes", "snoozes/x", "tabs", "tabs/order", "searches/x", "signatures/x", "blocked", "translations", "preferences", "picture-senders", "uploads/from-message", "extras-sample"]) expect(needs("POST", path), path).toBe("act");
-    for (const path of ["absences", "absences/x", "identities", "identities/x"]) expect(needs("DELETE", path), path).toBe("mailbox");
-    for (const path of ["messages/x/formatted", "messages/x/frame", "all", "find"]) expect(needs("GET", path), path).toBe("read");
   });
 });

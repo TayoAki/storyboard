@@ -3,6 +3,7 @@
 import { ATTACHMENT_LIMITS, formatBytes } from "@app/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMailRights } from "@/components/mail/Rights";
 import {
   Alert, Button, Card, Collapsible, ComposeField, Field, Input, LinkButton, RecipientInput, Row, ShortcutHint, SplitButton, Stack,
   useConfirm, useHotkeys, useToast, type Recipient,
@@ -45,6 +46,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   // Until the person chooses, a draft that was opened again keeps who it was from.
   const [identityId, setIdentityId] = useState<string | null | undefined>(initial.draftId ? undefined : initial.identityId);
   const [signatureId, setSignatureId] = useState(() => initial.signatures.find((entry) => initial.body === withSignature(initial.body, entry.body))?.id ?? "");
+  const { send: maySend } = useMailRights();
   const [undoSeconds, setUndoSeconds] = useState(initial.undoSeconds);
   const [pending, setPending] = useState<PendingSend | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -204,7 +206,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
     if (!autosave.changed && !files.unsaved) return leave();
     void discard();
   }
-  useHotkeys({ "mod+enter": () => void send({ sendAt: null }), escape }, { allowInInputs: true, enabled: !locked });
+  useHotkeys({ "mod+enter": () => maySend && void send({ sendAt: null }), escape }, { allowInInputs: true, enabled: !locked });
 
   if (pending) {
     return (
@@ -245,16 +247,16 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
             <Attachments files={files} disabled={locked} hasRecipient={to.length > 0} />
             <Row justify="between" gap={3} align="center">
               <Row gap={2}>
-                <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[{ label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
+                {maySend && <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[{ label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
                   {sendLabel}
-                </SplitButton>
+                </SplitButton>}
                 <Button onClick={() => void saveAndClose()} disabled={locked}>Save and close</Button>
                 <Button variant="ghost" icon="trash" onClick={() => void discard()} disabled={locked}>Discard</Button>
               </Row>
               <SaveStatus state={autosave.state} hasDraft={!!autosave.draftId} onRetry={(retryCreate) => void autosave.save({ retryCreate })} />
             </Row>
             <Row gap={4}>
-              <ShortcutHint keys="mod+enter">Send</ShortcutHint>
+              {maySend ? <ShortcutHint keys="mod+enter">Send</ShortcutHint> : <span className="ui-muted">In this mailbox only the owner and admins send. Save the draft, and one of them can send it.</span>}
               <ShortcutHint keys="escape">Discard</ShortcutHint>
             </Row>
           </Stack>

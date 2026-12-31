@@ -2,6 +2,7 @@ import { describeSearch, searchParams } from "@app/core";
 import { getDb, listMailSearches } from "@app/db";
 import Link from "next/link";
 import { FindNav } from "@/components/mail/MailNav";
+import { IfMay } from "@/components/mail/Rights";
 import { Card, EmptyState, LinkButton, PageHeader, RelativeTime, SimpleTable } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -25,7 +26,7 @@ export default async function SavedSearchesPage() {
               cells: [
                 <div key="n" style={{ overflowWrap: "anywhere" }}><Link href={`/mail/search?${searchParams(entry.search)}&saved=${entry.id}`}>{entry.name}</Link><div className="ui-muted">{describeSearch(entry.search)}</div></div>,
                 entry.lastUsedAt ? <RelativeTime key="u" value={entry.lastUsedAt} /> : "Never",
-                <LinkButton key="e" size="sm" href={`/mail/searches/${encodeURIComponent(entry.id)}`} aria-label={`Change ${entry.name}`}>Change</LinkButton>,
+                <IfMay key="e" need="act"><LinkButton size="sm" href={`/mail/searches/${encodeURIComponent(entry.id)}`} aria-label={`Change ${entry.name}`}>Change</LinkButton></IfMay>,
               ],
             }))}
           />

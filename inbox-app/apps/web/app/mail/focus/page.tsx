@@ -1,8 +1,8 @@
-import { getDb, getMailPreferences, listMailTabs, listMailThreads, listTabThreads } from "@app/db";
+import { getDb, listMailTabs, listMailThreads, listTabThreads } from "@app/db";
 import { FocusScreen } from "@/components/mail/FocusScreen";
 import { FindNav } from "@/components/mail/MailNav";
 import { MailPrefsProvider } from "@/components/mail/MailPrefs";
-import { oneEach, tryPage } from "@/components/mail/server";
+import { oneEach, tryPage, myPreferences } from "@/components/mail/server";
 import { ErrorState, LinkButton, PageHeader, Row } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -15,7 +15,7 @@ export default async function FocusPage({ searchParams }: { searchParams: Promis
   const account = await currentAccount();
   if (!account) return null;
   const db = getDb();
-  const [preferences, tabs, params] = await Promise.all([getMailPreferences(db, account.id), listMailTabs(db, account.id), searchParams]);
+  const [preferences, tabs, params] = await Promise.all([myPreferences(), listMailTabs(db, account.id), searchParams]);
   const asked = oneEach(params).of;
   const of = asked === "all" || tabs.some((tab) => tab.id === asked) ? asked! : "unread";
   const { page, failed } = await tryPage(() => (of === "all" || of === "unread" ? listMailThreads(db, account, { view: "inbox", unreadOnly: of === "unread", limit: ROUND }) : listTabThreads(db, account, of, { limit: ROUND })));

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { addDays, localDay, VACATION_LIMITS, zonedTimeToUtc, type VacationAudience } from "@app/core";
+import { actorProblem, currentActor } from "./actor";
 import type { Db, Queryable } from "./db";
+import { memberMay } from "./mailboxes";
 import { enqueue } from "./queue";
 import { getAccountSettings } from "./settings";
 
@@ -37,12 +39,20 @@ export async function currentAbsence(db: Queryable, accountId: string): Promise<
   return row ? toAbsence(row) : null;
 }
 
+/** False when the person who set this absence up may no longer send from the mailbox. One the app made itself names nobody. */
+export async function absenceStillAllowed(db: Queryable, accountId: string, id: string): Promise<boolean> {
+  const [row] = await db.query<{ set_by: string | null }>("select set_by from mail_absences where id = $1 and mail_account_id = $2", [id, accountId]);
+  return !row?.set_by || memberMay(db, row.set_by, accountId, "send");
+}
+
 /** Days as "YYYY-MM-DD" in the account's time zone; both count. No first day: from now. No last day: until it is turned off. */
 export type AbsenceInput = { name: string; firstDay: string | null; lastDay: string | null; body: string; audience: VacationAudience; dailyCap: number };
 export type AbsenceResult = { ok: true; id: string } | { ok: false; error: string; field?: keyof AbsenceInput };
 
 /** Null: there is no such absence in this mailbox. One that has ended keeps what it said and cannot be changed. */
 export async function saveAbsence(db: Db, accountId: string, input: AbsenceInput, id?: string, now = new Date()): Promise<AbsenceResult | null> {
+  const refused = actorProblem(accountId, "send");
+  if (refused) return { ok: false, error: refused };
   const body = input.body.replace(/\r\n?/g, "\n").trim();
   const name = input.name.trim() || "Away";
   const { timezone } = await getAccountSettings(db, accountId);
@@ -69,9 +79,9 @@ export async function saveAbsence(db: Db, accountId: string, input: AbsenceInput
     if (other) return { ok: false as const, field: "firstDay" as const, error: `“${other.name}” covers some of these days already. Change or turn that one off first.` };
     const made = id ?? `abs_${randomUUID()}`;
     await tx.query(
-      `insert into mail_absences (id, mail_account_id, name, starts_at, ends_at, body, audience, daily_cap) values ($1, $2, $3, $4, $5, $6, $7, $8)
-       on conflict (id) do update set name = excluded.name, starts_at = excluded.starts_at, ends_at = excluded.ends_at, body = excluded.body, audience = excluded.audience, daily_cap = excluded.daily_cap`,
-      [made, accountId, name, startsAt, endsAt, body, input.audience, input.dailyCap],
+      `insert into mail_absences (id, mail_account_id, name, starts_at, ends_at, body, audience, daily_cap, set_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       on conflict (id) do update set name = excluded.name, starts_at = excluded.starts_at, ends_at = excluded.ends_at, body = excluded.body, audience = excluded.audience, daily_cap = excluded.daily_cap, set_by = coalesce(excluded.set_by, mail_absences.set_by)`,
+      [made, accountId, name, startsAt, endsAt, body, input.audience, input.dailyCap, currentActor()?.userId ?? null],
     );
     return { ok: true as const, id: made };
   });

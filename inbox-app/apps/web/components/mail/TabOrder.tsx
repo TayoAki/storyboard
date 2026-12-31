@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Card, IconButton, Row } from "@/components/ui";
+import { IfMay } from "./Rights";
 import { useSave } from "./useSave";
 
 /** The user's inbox tabs in the order they are shown. */
@@ -22,10 +23,10 @@ export function TabOrder({ tabs: initial }: { tabs: { id: string; name: string; 
         {tabs.map((tab, index) => (
           <li key={tab.id}>
             <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}><Link href={`/mail/tabs/${encodeURIComponent(tab.id)}`}>{tab.name}</Link><div className="ui-muted">{tab.what}</div></div>
-            <Row gap={1} nowrap>
+            <IfMay need="act"><Row gap={1} nowrap>
               <IconButton icon="chevron-up" size="sm" label={`Move ${tab.name} up`} disabled={busy || index === 0} onClick={() => void move(index, -1)} />
               <IconButton icon="chevron-down" size="sm" label={`Move ${tab.name} down`} disabled={busy || index === tabs.length - 1} onClick={() => void move(index, 1)} />
-            </Row>
+            </Row></IfMay>
           </li>
         ))}
       </ol>

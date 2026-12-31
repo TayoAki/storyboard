@@ -1,5 +1,5 @@
 import { isPublicMailDomain, senderDomain, vacationSkip } from "@app/core";
-import { automatedSenderReason, claimAbsenceReply, currentAbsence, isBlockedSender, listIdentities, noteAbsenceSkip } from "@app/db";
+import { absenceStillAllowed, automatedSenderReason, claimAbsenceReply, currentAbsence, isBlockedSender, listIdentities, noteAbsenceSkip } from "@app/db";
 import { readOnly } from "@app/mail";
 import { onMessage } from "../hooks";
 import { findWrittenTo } from "./cold-email";
@@ -28,6 +28,7 @@ onMessage("mail-vacation", async ({ engine, account, message, plan, reprocessed 
     },
   };
   const skip = (reason: string) => noteAbsenceSkip(db, { accountId: account.id, absenceId: absence.id, messageId: message.id, email, subject: message.subject, reason });
+  if (!(await absenceStillAllowed(db, account.id, absence.id))) return skip("The person who set it up may no longer send from this mailbox");
   let reason: string | null;
   try {
     reason = await vacationSkip(message, facts);

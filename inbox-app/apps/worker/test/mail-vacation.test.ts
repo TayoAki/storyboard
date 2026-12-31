@@ -20,6 +20,19 @@ const mail = async (from: string, extra: Partial<Parameters<typeof deliver>[1]> 
 const reasons = async (id: string) => (await absenceLog(db, ACCOUNT, id)).skips.map((skip) => skip.reason);
 
 describe("vacation reply", () => {
+  it("stops answering when the person who set it up may no longer send", async () => {
+    const id = await away();
+    await db.query("insert into users (id, email) values ('user_away', 'away@mycompany.test') on conflict do nothing");
+    await db.query("insert into mailbox_members (user_id, mailbox_id, role) values ('user_away', $1, 'member') on conflict (user_id, mailbox_id) do update set role = 'member'", [ACCOUNT]);
+    await db.query("update mail_absences set set_by = 'user_away' where id = $1", [id]);
+    await mail("ann@acme.test");
+    expect(await sent(db)).toHaveLength(1);
+    await db.query("update mailbox_members set role = 'viewer' where user_id = 'user_away'");
+    await mail("bob@acme.test");
+    expect(await sent(db)).toHaveLength(1);
+    expect(await reasons(id)).toEqual(["The person who set it up may no longer send from this mailbox"]);
+  });
+
   it("answers each person once per absence, as an automatic reply, and shows in activity", async () => {
     const id = await away();
     const first = await mail("ann@acme.test");

@@ -2,6 +2,7 @@
 
 import type { ReactNode, RefObject } from "react";
 import { Button, EmptyState, ErrorState, IconButton, ProgressBar, Skeleton, Tooltip, VirtualList } from "@/components/ui";
+import { useMailRights } from "./Rights";
 import { ROW_HEIGHT, ThreadRowView, type Density } from "./ThreadRowView";
 import { VIEWS, type MailAction, type MailFilters, type ThreadRow } from "./types";
 import type { Progress } from "./useMailActions";
@@ -34,6 +35,7 @@ type Props = {
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
 export function ThreadListPane({ list, filters, density, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
   const { rows } = list;
+  const { act } = useMailRights();
   const picked = selectedRows.length;
   const allPicked = rows.length > 0 && picked >= rows.length;
   const filtered = !!filters.q || !!filters.unread;
@@ -55,7 +57,7 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--s-2)", padding: "var(--s-1) var(--s-3)", minHeight: 44, borderBottom: "1px solid var(--line)", flex: "none" }}>
-        <input
+        {act && <input
           type="checkbox"
           aria-label={allPicked ? "Unselect all" : `Select all ${rows.length} loaded conversations`}
           checked={allPicked}
@@ -65,7 +67,7 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
           disabled={rows.length === 0}
           onChange={(event) => onSelectAll(event.target.checked)}
           style={{ width: 16, height: 16, flex: "none", accentColor: "var(--accent-solid)" }}
-        />
+        />}
         {picked > 0 ? (
           <div role="toolbar" aria-label="Change the selected conversations" style={{ display: "flex", alignItems: "center", gap: 2, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
             <strong style={{ marginRight: "var(--s-2)" }} aria-live="polite">{picked.toLocaleString("en")} selected</strong>
@@ -115,7 +117,7 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
             onActiveChange={onActiveChange}
             onActivate={onOpen}
             isSelected={(row) => selection.has(row.threadId)}
-            onToggleSelect={(row) => onSelect(row, false)}
+            onToggleSelect={(row) => act && onSelect(row, false)}
             onEndReached={() => void list.loadMore()}
             empty={empty}
             renderRow={(row, state) => <ThreadRowView row={row} density={density} view={filters.view} selected={state.selected} onSelect={onSelect} onStar={onStar} />}

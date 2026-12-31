@@ -134,6 +134,7 @@ describe("the whole surface, role by role, through the proxy", () => {
       "DELETE /api/accounts/*", // of a mailbox they are not in: the route answers "not found"
       "DELETE /api/auth/sessions", "DELETE /api/auth/sessions/*", "PATCH /api/accounts/*", "POST /api/accounts", "POST /api/accounts/*/check", "POST /api/accounts/connect/composio", "POST /api/accounts/select",
       "POST /api/activity/live", "POST /api/team/invitations/accept", "POST /api/team/leave", "POST /api/team/mentions/seen",
+      "PUT /api/mail/preferences", // how this person reads mail, their own row
     ].sort());
     expect(refused.length).toBeGreaterThan(110);
     // In the mailbox they do share, the two that name a mailbox are refused.

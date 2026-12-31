@@ -9,6 +9,8 @@ import * as oneKey from "@/app/api/developers/keys/[id]/route";
 import { POST as rotateKey } from "@/app/api/developers/keys/[id]/rotate/route";
 import { POST as createKey } from "@/app/api/developers/keys/route";
 import { POST as mailOps } from "@/app/api/mail/ops/route";
+import { DELETE as removeLearned } from "@/app/api/patterns/[id]/route";
+import { POST as addLearned } from "@/app/api/patterns/route";
 import * as rule from "@/app/api/rules/[id]/route";
 import { PUT as limitRuleField } from "@/app/api/rules/fields/route";
 import { POST as reorder } from "@/app/api/rules/reorder/route";
@@ -217,7 +219,7 @@ describe("rules an admin has locked", () => {
       const result = await callThroughProxy(rule[method], { path: `/api/rules/${locked}`, method, params: { id: locked }, as: "other", body });
       expect(result, method).toMatchObject({ status: 403, json: { error: expect.stringMatching(/locked/) } });
       // Past the proxy, the database itself refuses.
-      await expect(call(rule[method], { url: `/api/rules/${locked}`, method, params: { id: locked }, as: "other", body }), method).rejects.toMatchObject({ code: "IBL01" });
+      expect(await call(rule[method], { url: `/api/rules/${locked}`, method, params: { id: locked }, as: "other", body }), method).toMatchObject({ status: 403, json: { error: expect.stringMatching(/locked/) } });
     }
     const { token } = (await call(createKey, { as: "other", body: { name: "K", scopes: ["read", "rules:write"] } })).json;
     for (const [method, body] of attempts) {
@@ -229,8 +231,8 @@ describe("rules an admin has locked", () => {
 
   it("cannot be got round by a rule set, by the order of the rules, or by code that does not say who is asking", async () => {
     const set = { name: "Off switch", enabled: false, schedule: null, ruleIds: [locked] };
-    await expect(call(makeSet, { as: "other", body: set, url: "/api/rules/sets" })).rejects.toMatchObject({ code: "IBL01" });
-    await expect(call(makeSet, { body: set, url: "/api/rules/sets" })).rejects.toMatchObject({ code: "IBL01" }); // the owner either: a set can be switched off by anyone
+    for (const as of ["other", "web"] as const) expect(await call(makeSet, { as, body: set, url: "/api/rules/sets" })).toMatchObject({ status: 403, json: { error: expect.stringMatching(/locked/) } });
+    // the owner either: a set can be switched off by anyone
     const second = await addRule(db, ACCOUNT, "Second");
     const order = { ids: [second, locked] };
     expect((await callThroughProxy(reorder, { path: "/api/rules/reorder", as: "other", body: order })).status).toBe(403);
@@ -244,9 +246,50 @@ describe("rules an admin has locked", () => {
     expect((await callThroughProxy(rule.PATCH, { path: `/api/rules/${locked}`, method: "PATCH", params: { id: locked }, body: { enabled: false } })).status).toBe(200);
   });
 
+  it("cannot be weakened by what the app learns, by adding or by removing", async () => {
+    const never = { ruleId: locked, field: "from", value: "bills@supplier.test", exclude: true };
+    expect(await call(addLearned, { as: "other", url: "/api/patterns", body: never })).toMatchObject({ status: 403, json: { error: expect.stringMatching(/locked/) } });
+    const made = await call(addLearned, { url: "/api/patterns", body: never });
+    expect(made.status).toBe(200);
+    expect((await call(removeLearned, { as: "other", method: "DELETE", url: "/api/patterns/x", params: { id: made.json.pattern.id } })).status).toBe(403);
+    expect(await db.query("select id from sender_patterns where rule_id = $1", [locked])).toHaveLength(1);
+  });
+
   it("do not stand in the way of deleting the mailbox’s data", async () => {
     expect((await removeMailbox(db, { userId: USER, mailboxId: ACCOUNT })).removed).toBe(true);
     await reset(db);
+  });
+});
+
+describe("when only admins may send", () => {
+  const sending = { ...VALID_RULE, name: "Pass on bills", trustLevel: "auto_all", actions: [{ type: "forward", params: { to: "books@mycompany.test" } }] };
+  const post = (as: "web" | "other", body: object) => call(rules.POST, { as, url: "/api/rules", body });
+  const onlyAdminsSend = () => db.query("insert into team_settings (mail_account_id, send_by) values ($1, 'admin') on conflict (mail_account_id) do update set send_by = 'admin'", [ACCOUNT]);
+  const refusedToSend = { status: 403, json: { error: expect.stringMatching(/only the owner and admins can send/) } };
+
+  it("a member cannot have a rule send for them: not new, edited, switched on, through a set, a learned sender or a key", async () => {
+    expect((await post("other", { ...sending, name: "Before the setting" })).status).toBe(200);
+    await onlyAdminsSend();
+    expect(await post("other", sending)).toMatchObject(refusedToSend);
+    const asks = await post("other", { ...sending, trustLevel: "auto_reversible" }); // it asks before it sends
+    expect(asks.status).toBe(200);
+    const own = { params: { id: asks.json.id }, url: "/api/rules/x", as: "other" } as const;
+    expect(await call(rule.PUT, { ...own, method: "PUT", body: sending })).toMatchObject(refusedToSend);
+
+    const { id } = (await post("web", { ...sending, name: "The owner's" })).json;
+    const theirs = { params: { id }, url: "/api/rules/x", as: "other" } as const;
+    expect(await call(rule.PUT, { ...theirs, method: "PUT", body: { ...sending, name: "Wider", conditions: { subject: "a" } } })).toMatchObject(refusedToSend);
+    expect(await call(addLearned, { as: "other", url: "/api/patterns", body: { ruleId: id, field: "from", value: "new@x.test", exclude: false } })).toMatchObject(refusedToSend);
+    expect(await call(makeSet, { as: "other", url: "/api/rules/sets", body: { name: "Set", enabled: true, schedule: null, ruleIds: [id] } })).toMatchObject(refusedToSend);
+    // Stopping it is always allowed; starting it again is not.
+    expect((await call(rule.PATCH, { ...theirs, method: "PATCH", body: { enabled: false } })).status).toBe(200);
+    expect(await call(rule.PATCH, { ...theirs, method: "PATCH", body: { enabled: true } })).toMatchObject(refusedToSend);
+
+    const { token } = (await call(createKey, { as: "other", body: { name: "K", scopes: ["read", "rules:write"] } })).json;
+    const viaKey = await api(v1Rule.PATCH, token, { url: `/api/v1/rules/${id}`, method: "PATCH", params: { id }, body: { enabled: true } });
+    expect([viaKey.status, errorCode(viaKey)]).toEqual([403, "not_permitted"]);
+    await expect(db.query("update rules set enabled = true where id = $1", [id])).rejects.toMatchObject({ code: "IBL02" }); // code that does not say who is asking
+    expect((await call(rule.PATCH, { ...theirs, as: "web", method: "PATCH", body: { enabled: true } })).status).toBe(200);
   });
 });
 

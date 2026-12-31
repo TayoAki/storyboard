@@ -2,6 +2,7 @@ import { getDb, getSignature } from "@app/db";
 import { notFound } from "next/navigation";
 import { decodeId } from "@/components/mail/server";
 import { SignatureForm } from "@/components/mail/SignatureForm";
+import { FormFor } from "@/components/mail/Rights";
 import { PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -17,7 +18,7 @@ export default async function SignaturePage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader eyebrow="Signatures" title={name} />
-      <SignatureForm id={id} start={{ name, body, forNew, forReplies }} />
+      <FormFor need="mailbox"><SignatureForm id={id} start={{ name, body, forNew, forReplies }} /></FormFor>
     </>
   );
 }

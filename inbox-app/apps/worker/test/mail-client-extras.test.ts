@@ -104,7 +104,9 @@ describe("translation", () => {
 
 it("the export and 'delete my data' cover every new table", async () => {
   const covered = (await discoverAccountTables(db)).map((entry) => entry.table);
-  const mine = ["mail_preferences", "mail_picture_senders", "mail_tabs", "mail_searches", "mail_snoozes", "mail_signatures", "mail_signature_defaults", "mail_identities", "mail_absences", "mail_absence_replies", "mail_absence_skips", "mail_translations", "sandbox_html"];
+  // mail_preferences is the person's, not the mailbox's: it goes with the person.
+  expect(covered).not.toContain("mail_preferences");
+  const mine = ["mail_picture_senders", "mail_tabs", "mail_searches", "mail_snoozes", "mail_signatures", "mail_signature_defaults", "mail_identities", "mail_absences", "mail_absence_replies", "mail_absence_skips", "mail_translations", "sandbox_html"];
   expect(covered).toEqual(expect.arrayContaining(mine));
   const id = "h1";
   await createSandboxStore(db, ACCOUNT).insert({ id, threadId: "t", kind: "inbound", fromName: null, fromEmail: "a@b.test", toEmail: "me@mycompany.com", subject: "x", body: "x", labels: [], archived: false, isRead: false, starred: false, authPass: true, createdAt: new Date() });
