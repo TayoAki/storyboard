@@ -50,6 +50,13 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/mail/compose/sends/*/cancel", "act"),
   on("POST", "/api/mail/compose/sends/*/*", "send"),
   on("PUT", "/api/mail/compose/settings", "mailbox"),
+  on("WRITE", "/api/mail/absences/**", "send"), // answers people who write, by itself
+  on("WRITE", "/api/mail/identities/**", "send"), // whose name emails go out under
+  on("ANY", "/api/mail/preferences", "self"), // how one person reads, in every mailbox
+  on("GET", "/api/mail/all", "self"), // looks up the role in the mailbox it is asked about
+  on("WRITE", "/api/mail/signatures/**", "mailbox"),
+  on("PUT", "/api/mail/picture-senders", "mailbox"),
+  on("POST", "/api/mail/extras-sample", "mailbox"), // adds some of each of these
   on("WRITE", "/api/mail/**", "act"),
   on("WRITE", "/api/senders/rule", "rules"),
   on("WRITE", "/api/senders/**", "act"),
@@ -97,6 +104,13 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/channels/**", "mailbox"),
   on("POST", "/api/notifications/*/cancel", "act"),
   on("WRITE", "/api/notifications/**", "mailbox"),
+  // Connected tools: what leaves for another service is sending; which services there are is the mailbox's own business.
+  on("POST", "/api/tools/definitions/*/try", "send"),
+  on("POST", "/api/tools/calls/*/decide", "send"),
+  on("POST", "/api/tools/prepare", "act"),
+  on("PATCH", "/api/tools/server/keys/*", "act"), // one's own key, or any as an admin
+  on("WRITE", "/api/tools/steps/**", "rules"), // a step is what a rule does
+  on("WRITE", "/api/tools/**", "mailbox"),
   // Calendar and booking. The guests' own routes (/api/book) are public and not listed here.
   on("GET", "/api/calendar/connect/*", "mailbox"), // the way to Google or Microsoft and back: it ends in a connection
   on("WRITE", "/api/calendar/connections/**", "mailbox"),

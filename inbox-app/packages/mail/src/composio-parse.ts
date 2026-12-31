@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { makeSnippet, parseMessageHeaders, type Address, type Message } from "@app/core";
+import { emailHtmlToText, makeSnippet, parseMessageHeaders, type Address, type Message } from "@app/core";
 import { attachmentsOf } from "./composio-files";
 import type { Draft } from "./provider";
 
@@ -51,16 +51,46 @@ export function partTypes(payload: any): { name: string; value: string }[] {
   return types;
 }
 
-export function decodeBody(payload: any): string {
-  const parts: any[] = [];
-  const walk = (part: any) => {
-    if (!part) return;
-    parts.push(part);
-    (part.parts ?? []).forEach(walk);
+/** The first part of a type that is part of the message itself: not an attached file, and not part of an email attached to it. */
+function bodyPart(payload: any, type: string): string | null {
+  const walk = (part: any, depth: number): string | null => {
+    if (!part || depth > 12) return null;
+    const mime = String(part.mimeType ?? "").toLowerCase();
+    if (mime === type && part.body?.data && !part.filename) return Buffer.from(String(part.body.data), "base64url").toString("utf8");
+    if (mime.startsWith("message/")) return null;
+    for (const child of Array.isArray(part.parts) ? part.parts : []) {
+      const found = walk(child, depth + 1);
+      if (found !== null) return found;
+    }
+    return null;
   };
-  walk(payload);
-  const plain = parts.find((p) => p.mimeType === "text/plain" && p.body?.data);
-  return plain ? Buffer.from(plain.body.data, "base64url").toString("utf8") : "";
+  return walk(payload, 0);
+}
+
+/** The HTML version, as it was sent. Hostile: see `readHtml` in provider.ts. */
+export const htmlBody = (payload: any): string | null => bodyPart(payload, "text/html");
+
+/** The text version. An email sent as HTML only gives the text a reader of it would see. */
+export function decodeBody(payload: any): string {
+  const plain = bodyPart(payload, "text/plain");
+  if (plain !== null) return plain;
+  const html = htmlBody(payload);
+  return html === null ? "" : emailHtmlToText(html);
+}
+
+/** Gmail's own estimate of a message's size, or null when the response did not carry it. */
+export const sizeOf = (data: any): number | null => {
+  const size = Number(data?.sizeEstimate ?? data?.size_estimate ?? NaN);
+  return Number.isFinite(size) && size >= 0 ? size : null;
+};
+
+/** GMAIL_LIST_SEND_AS: Gmail's `sendAs` list. Aliases that are not verified are left out. */
+export function sendAsList(data: any): { email: string; name?: string; primary: boolean }[] {
+  const list = data?.sendAs ?? data?.send_as ?? data?.response_data?.sendAs;
+  return (Array.isArray(list) ? list : [])
+    .map((entry: any) => ({ email: String(entry?.sendAsEmail ?? "").trim().toLowerCase(), name: String(entry?.displayName ?? "").trim() || undefined, primary: entry?.isPrimary === true, status: entry?.verificationStatus }))
+    .filter((entry) => entry.email.includes("@") && (entry.primary || entry.status === undefined || entry.status === "accepted"))
+    .map(({ status: _status, ...entry }) => entry);
 }
 
 /** The label ids on a message, or null when the response did not carry them. */

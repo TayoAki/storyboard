@@ -14,6 +14,7 @@ export default function LimitsPage() {
             { term: "A real Gmail account", detail: "The connection goes through Composio. Until it has run on a live mailbox, expect surprises, and start with rules that ask first." },
             { term: "Signing in with Google", detail: "Not yet tried against Google itself. Google also has to approve the app before it can be offered widely." },
             { term: "Slack and Telegram", detail: "Messages are built and tested, but not yet sent to the real services." },
+            { term: "Connected tools and webhooks", detail: "Tried with test servers of our own, not yet with a real service. Only tools that work with a key or without one can be connected. Those that ask you to sign in cannot." },
             { term: "Google and Outlook calendars", detail: "The app can read your busy times from them, once the operator has set that up. Tested against stand-ins, never against the real services." },
             { term: "Other browsers", detail: "The screens have been checked in Chromium only." },
           ]}
@@ -27,8 +28,8 @@ export default function LimitsPage() {
             { term: "Meeting minutes", detail: "You take the notes. The app does not join, record or write down a meeting, and does not remind anyone of an action item." },
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
-            { term: "Formatted email", detail: "Emails are shown and written as plain text." },
-            { term: "All mailboxes at once", detail: "You can have several, but you work in one at a time." },
+            { term: "Formatted email", detail: "Emails you write are plain text. Emails you receive can be shown with their design, but without scripts, forms and working links inside, and pictures sent along inside the email itself are not shown." },
+            { term: "All mailboxes at once", detail: "One list shows all your inboxes, but you archive, answer and search in one mailbox at a time." },
             { term: "Old email", detail: "Rules act on new email. The test lab can apply them to your latest 200, and a cleanup sees your latest 10,000 conversations." },
           ]}
         />

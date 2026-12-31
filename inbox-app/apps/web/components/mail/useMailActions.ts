@@ -130,6 +130,22 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
     toast({ title: describeChange(action, changed), tone: "good", duration: 9000, action: { label: "Undo", onClick: () => void undo(undoable, okRows, describeChange(action, changed), listKey) } });
   }, [after, toast, undo]);
 
+  /** Conversations that were just snoozed: out of the list at once, and back in it if the mailbox refused. */
+  const snoozed = useCallback(async (batchId: string, targets: Target[]) => {
+    const ids = targets.map((row) => row.threadId);
+    const action: MailAction = { op: "archive" };
+    const listKey = latest.current.list.listKey();
+    latest.current.list.applyNow(ids, action);
+    const batch = await follow(batchId, ["done"]);
+    latest.current.list.settle(ids, action);
+    const failed = new Set((batch?.items ?? []).filter((item) => item.status === "failed").map((item) => item.target.id));
+    if (failed.size > 0) {
+      latest.current.list.restore(targets.filter((row): row is ThreadRow => failed.has(row.threadId) && row.subject !== undefined), listKey);
+      toast.error(failed.size === 1 ? "One conversation could not be taken out of the inbox" : `${failed.size} conversations could not be taken out of the inbox`, "The mailbox refused the change. See Snoozed for the list.");
+    }
+    after(ids);
+  }, [after, toast]);
+
   /** Undo a batch from the recent changes panel, where the rows it touched are not known. */
   const undoBatch = useCallback(async (batch: Batch) => {
     const undone = await undo([batch.id], (batch.items ?? []).map((item) => ({ threadId: item.target.id })), batch.label ?? "The change was put back.");
@@ -138,7 +154,7 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
     return undone;
   }, [undo]);
 
-  return { run, undoBatch, progress };
+  return { run, snoozed, undoBatch, progress };
 }
 
 export type MailActions = ReturnType<typeof useMailActions>;

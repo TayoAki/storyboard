@@ -19,7 +19,7 @@ export default function MailPage() {
           <h3>A last look before it goes</h3>
           <p>The app speaks up when there is no subject, when you mention a file but attached none, or when someone from outside the conversation is about to receive it.</p>
           <h3>Careful by design</h3>
-          <p>Emails are shown as text. Pictures from outside are not loaded, so the sender cannot tell you opened it. A link that pretends to go somewhere else is pointed out.</p>
+          <p>Emails are shown as text until you ask for their design. Pictures from outside are not loaded until you say so, and then this app fetches them, not your browser. A link that pretends to go somewhere else is pointed out.</p>
         </>
       }
       know={[

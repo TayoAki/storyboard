@@ -82,9 +82,7 @@ import * as learningItem from "@/app/api/learning/items/[id]/route";
 import * as attachment from "@/app/api/mail/attachments/[messageId]/[attachmentId]/route";
 import * as draftFiles from "@/app/api/mail/draft-files/[draftId]/route";
 import * as upload from "@/app/api/mail/uploads/[id]/route";
-import { CALENDAR_ATTEMPTS, calendarFixtures } from "./calendar-fixtures";
-import { MEETING_ATTEMPTS, meetingFixtures } from "./meetings-attempts";
-import { TEAM_ATTEMPTS, teamFixtures } from "./team-attempts";
+import { AREA_ATTEMPTS, areaFixtures } from "./area-attempts";
 import { ACCOUNT, OTHER, OWNER, VALID_RULE, addAction, addRule, call, reset, setupDb } from "./helpers";
 
 /**
@@ -186,7 +184,8 @@ async function fixtures() {
     mailThread: "t_draft",
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
-    ...(await fileAndLearningFixtures(ruleId)), ...(await calendarFixtures(put, ACCOUNT)), ...(await teamFixtures(db)), ...(await meetingFixtures(put, ACCOUNT)),
+    ...(await fileAndLearningFixtures(ruleId)),
+    ...(await areaFixtures(db, put)),
   };
 }
 
@@ -210,13 +209,14 @@ async function fileAndLearningFixtures(ruleId: string) {
 /** Reports have to be on before a report can be sent. */
 const reportsOn = <T>(made: Promise<T>): Promise<T> =>
   db.query("insert into report_state (mail_account_id, caught_up_at) values ($1, now()) on conflict do nothing", [ACCOUNT]).then(() => made);
+
 type Ids = Awaited<ReturnType<typeof fixtures>>;
 type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; /** Further route parameters. */ params?: Record<string, string>; body?: unknown };
 const EDIT = { ...VALID_RULE, name: "Taken over" };
 const DIGEST = { name: "Taken over", enabled: true, sendTime: "09:00", weekdays: [1], timezone: "UTC", sections: ["items"], sendWhenEmpty: false, ruleScope: "all", ruleIds: [] };
 // Reads and refusable changes first, deletions last, so the owner's turn still finds each thing.
 const ATTEMPTS: Attempt[] = [
-  ...CALENDAR_ATTEMPTS, { name: "rule", module: rule, method: "GET", id: "ruleId" },
+  { name: "rule", module: rule, method: "GET", id: "ruleId" },
   { name: "rule replace", module: rule, method: "PUT", id: "ruleId", body: EDIT },
   { name: "rule switch", module: rule, method: "PATCH", id: "ruleId", body: { enabled: false } },
   { name: "restore a version of a rule", module: restoreVersion, method: "POST", id: "ruleId", params: { version: "1" } },
@@ -310,7 +310,7 @@ const ATTEMPTS: Attempt[] = [
   { name: "library file delete", module: libraryFile, method: "DELETE", id: "file" },
   { name: "learn a suggestion", module: learningItem, method: "POST", id: "learning", body: { decision: "accept" } },
   { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } },
-  ...TEAM_ATTEMPTS, ...MEETING_ATTEMPTS,
+  ...AREA_ATTEMPTS,
   { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },

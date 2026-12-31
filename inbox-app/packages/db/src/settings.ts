@@ -158,6 +158,8 @@ const MODEL_USE = [
   "select mail_account_id, created_at, tokens_in + tokens_out from category_runs",
   "select r.mail_account_id, x.created_at, x.tokens_in + x.tokens_out from eval_case_results x join eval_runs r on r.id = x.run_id",
   "select mail_account_id, created_at, tokens_in + tokens_out from meeting_briefs",
+  "select mail_account_id, created_at, tokens_in + tokens_out from tool_calls",
+  "select mail_account_id, created_at, tokens_in + tokens_out from mail_translations",
 ].join(" union all ");
 
 /** Model tokens the account has used since midnight in its own time zone, across every feature that records them. */

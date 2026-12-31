@@ -81,6 +81,7 @@ If you use both, you choose how they combine:
 - “Send a fixed reply”. The same text each time, to whoever wrote.
 - “Forward it”. To one address you type, with a note above the email if you like. The AI cannot change the address.
 - “Notify me”. A message in your own Slack or Telegram cannot be taken back.
+- “Use a connected tool”. It sends the values you chose to another service. It always waits for your approval, on [its own page](/tools/approvals).
 
 Replies and forwards wait for your approval unless you raise the rule’s [trust level](/help/trust-levels).
 

@@ -19,3 +19,40 @@
 @container (max-width: 430px) {
   .mail-row-labels { display: none; }
 }
+
+/* Inbox tabs: one line that scrolls sideways when there are many. */
+.mail-tabs { display: flex; gap: var(--s-1); overflow-x: auto; margin-bottom: var(--s-3); border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.mail-tabs a { flex: none; padding: var(--s-2) var(--s-3); color: var(--muted); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
+.mail-tabs a:hover { color: var(--ink); }
+.mail-tabs a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.mail-tabs .mail-tabs-edit { margin-left: auto; font-size: var(--text-sm); align-self: center; }
+
+/* A conversation on paper: the email only, without the app around it. */
+.mail-print article { break-inside: auto; border-top: 1px solid var(--line); padding: var(--s-4) 0; }
+.mail-print header { break-after: avoid; }
+@media print {
+  .ui-sidebar, .ui-topbar, .ui-skip, .act-fab, .mail-no-print, .ui-toasts { display: none !important; }
+  .ui-shell, .ui-main { margin: 0 !important; padding: 0 !important; max-width: none !important; background: #fff !important; }
+  .mail-print { color: #000 !important; background: #fff !important; }
+  .mail-print * { color: #000 !important; }
+}
+
+/* A plain list of conversations, for pages without the reading pane. */
+.mail-results { list-style: none; margin: 0; padding: 0; }
+.mail-results li { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4); border-top: 1px solid var(--line); }
+.mail-results li:first-child { border-top: 0; }
+.mail-results li:hover { background: var(--panel-2); }
+.mail-results input[type="checkbox"] { width: 16px; height: 16px; flex: none; accent-color: var(--accent-solid); }
+.mail-results li > a, .mail-results li > .mail-results-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); align-items: baseline; color: var(--ink); text-decoration: none; text-align: left; background: none; border: 0; padding: 4px 0; font: inherit; cursor: pointer; }
+.mail-results-who, .mail-results-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-results-what strong { font-weight: 400; }
+.mail-results li[data-unread] .mail-results-who, .mail-results li[data-unread] strong { font-weight: 700; }
+.mail-results-box { display: none; }
+.mail-results-when { white-space: nowrap; font-size: var(--text-sm); }
+@media (max-width: 760px) {
+  .mail-results li { padding: var(--s-2) var(--s-3); }
+  .mail-results li > a, .mail-results li > .mail-results-open { grid-template-columns: minmax(0, 1fr) auto; }
+  .mail-results-what { grid-column: 1 / -1; grid-row: 2; }
+  .mail-results li > .ui-badge { display: none; }
+  .mail-results-box { display: inline; }
+}

@@ -21,8 +21,8 @@ export function previewOf(item: ReviewItem, edit?: Edit): Preview {
     case "reply":
       return { kind: "send", to: item.from_email, subject: `Re: ${item.subject}`, body: body ?? "", note: "Sent as a reply in the same conversation." };
     case "forward":
-      if (params.note) return { kind: "send", to: params.to, subject: `Fwd: ${item.subject}`, body: `${edit?.value ?? params.note}\n\n[the original email]`, note: "The text of the original email follows your note. It is not stored here, so it is not shown. Attachments are not included." };
-      return { kind: "send", to: params.to, subject: `Fwd: ${item.subject}`, note: "The original email is forwarded as it is. Its text is not stored here, so it is not shown." };
+      if (params.note) return { kind: "send", to: params.to, subject: `Fwd: ${item.subject}`, body: `${edit?.value ?? params.note}\n\n[the original email]`, note: "The text of the original email follows your note. It is not stored here, so it is not shown. Its attachments go along." };
+      return { kind: "send", to: params.to, subject: `Fwd: ${item.subject}`, note: "The original email is forwarded as it is, with its attachments. Its text is not stored here, so it is not shown." };
     case "draft_reply":
       return { kind: "draft", to: item.from_email, subject: `Re: ${item.subject}`, body: body ?? "", note: "Saved to your Drafts folder. Nothing is sent." };
     default:
