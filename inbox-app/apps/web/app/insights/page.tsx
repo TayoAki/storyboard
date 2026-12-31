@@ -1,6 +1,7 @@
-import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats, type EmailDay } from "@app/db";
+import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats, matchInsights, type EmailDay } from "@app/db";
 import { Alert, BarChart, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, percent, shortDay } from "@/components/insights/format";
+import { MatchSection } from "@/components/insights/MatchSection";
 import { PeriodPicker } from "@/components/insights/PeriodPicker";
 import { parsePeriod, rangeFor } from "@/components/insights/range";
 import { ReliabilitySection } from "@/components/insights/ReliabilitySection";
@@ -20,8 +21,8 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const period = parsePeriod((await searchParams).days);
   const range = await rangeFor(account.id, period);
   const db = getDb();
-  const [days, rules, actions, leads, health] = await Promise.all([
-    emailsPerDay(db, range), insightRuleStats(db, range), actionsByType(db, range), leadEmails(db, range), reliability(db, range),
+  const [days, rules, actions, leads, health, matching] = await Promise.all([
+    emailsPerDay(db, range), insightRuleStats(db, range), actionsByType(db, range), leadEmails(db, range), reliability(db, range), matchInsights(db, range),
   ]);
 
   const labels = days.map((day) => shortDay(day.day));
@@ -126,6 +127,8 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                 <RuleTable rules={rules} />
               </Card>
             </Section>
+
+            <MatchSection data={matching} />
 
             <Section title="Actions by type" description="Actions that ran on emails received in this period, including ones later undone.">
               {actionsRun.length === 0 ? (

@@ -4,10 +4,10 @@ import {
 } from "@app/core";
 import {
   finishLabRun, getAccount, insertLabResult, LAB_JOB, listPatterns, listRules, REPROCESSABLE, startLabRun,
-  type Db, type Job, type LabAction, type LabCustomEmail, type NewLabResult,
+  type Db, type Job, type LabAction, type LabCustomEmail, type LabMatch, type NewLabResult,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
-import { registerHandler, withDraftContext } from "../hooks";
+import { enrichMessage, registerHandler, withDraftContext } from "../hooks";
 import { accountEngine, type Engine } from "../pipeline";
 
 /**
@@ -38,7 +38,7 @@ function counting(planner: PlannerDeps): { deps: PlannerDeps; calls: () => numbe
     return fn(...args);
   };
   return {
-    deps: { classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)) },
+    deps: { ...(planner.modelOff ? { modelOff: true } : {}), classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)) },
     calls: () => calls,
   };
 }
@@ -53,7 +53,7 @@ export async function dryRunMessage(
 ): Promise<DryRunOutcome> {
   const base = {
     messageId: message.id, fromEmail: message.from.email, subject: message.subject, receivedAt: message.receivedAt, authPass: message.authPass,
-    matched: false, ruleId: null, ruleName: null, source: null, confidence: null, actions: [] as LabAction[], lead: null,
+    matched: false, ruleId: null, ruleName: null, source: null, confidence: null, matches: [] as LabMatch[], actions: [] as LabAction[], lead: null,
     model: null, tokensIn: 0, tokensOut: 0, modelCalls: 0, error: null,
   } satisfies Partial<DryRunOutcome>;
 
@@ -65,13 +65,19 @@ export async function dryRunMessage(
   if (!plan.matched) return { ...base, ...usage, reason: plan.reason };
 
   const ctx = await policyFor(plan.lead);
+  const matches = plan.matches ?? [plan];
   const actions: LabAction[] = plan.actions.map((action) => {
     const { verdict, reason } = decideAction(action, plan, message, ctx);
-    return { type: action.type, tier: TIER[action.type], params: action.params, generated: action.generated, verdict, reason };
+    const { rule } = matches.find((match) => match.rule.id === action.ruleId) ?? plan;
+    return {
+      type: action.type, tier: TIER[action.type], params: action.params, generated: action.generated, verdict, reason, ruleId: rule.id, ruleName: rule.name,
+      ...(action.delayMinutes ? { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] } : {}), ...(action.dropped ? { dropped: true } : {}),
+    };
   });
   return {
     ...base, ...usage, matched: true, ruleId: plan.rule.id, ruleName: plan.rule.name, source: plan.source,
-    reason: plan.reason, confidence: plan.confidence, actions, lead: plan.lead ?? null,
+    reason: plan.reason, confidence: plan.confidence,
+    matches: matches.map(({ rule, source, reason, confidence }) => ({ ruleId: rule.id, ruleName: rule.name, source, reason, confidence })), actions, lead: plan.lead ?? null,
   };
 }
 
@@ -163,7 +169,7 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
       let message: Message | null = custom;
       try {
         message ??= await mail.getMessage(id);
-        const current = message;
+        const current = await enrichMessage({ engine, account, message });
         const forAccount = await accountEngine(engine, account.id);
         const scoped = { ...engine, confidenceThreshold: forAccount.confidenceThreshold };
         // The same extra draft guidance the pipeline would use, so a dry-run draft reads like the real one.
@@ -173,7 +179,7 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
         outcome = {
           messageId: id, fromEmail: message?.from.email ?? "unknown", subject: message?.subject ?? "(could not be read)", receivedAt: message?.receivedAt ?? null,
           authPass: message?.authPass ?? false, matched: false, ruleId: null, ruleName: null, source: null, reason: "This email could not be checked",
-          confidence: null, actions: [], lead: null, model: null, tokensIn: 0, tokensOut: 0, modelCalls: 0, error: errorText(error),
+          confidence: null, matches: [], actions: [], lead: null, model: null, tokensIn: 0, tokensOut: 0, modelCalls: 0, error: errorText(error),
         };
       }
       noteLeads(ledger, outcome.actions);

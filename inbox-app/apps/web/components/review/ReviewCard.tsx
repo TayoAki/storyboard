@@ -4,6 +4,7 @@ import type { ReviewItem } from "@app/db";
 import Link from "next/link";
 import { Badge, Button, Card, Checkbox, DateTime, Grow, Row, Stack } from "@/components/ui";
 import { actionText, EDITABLE_FIELDS, howDecided } from "@/components/activity/shared";
+import { describePlan } from "@/components/scheduled/text";
 import { previewOf, SendPreview, type Edit } from "./preview";
 
 type Props = {
@@ -44,8 +45,10 @@ export function ReviewCard({ item, from, edit, active, selected, busy, onFocus, 
                 For <Link href={`/activity/${item.decision_id}`}>“{item.subject || "(no subject)"}”</Link> from {item.from_email} · <DateTime value={item.created_at} />
               </div>
               <div className="ui-muted">
-                {howDecided(item)}. {item.reason}
+                Asked for by: {howDecided(item)}. {item.reason}
               </div>
+              {item.other_rules.length > 0 && <div className="ui-muted">Also matched: {item.other_rules.map((name) => `“${name}”`).join(", ")}. Their actions are decided separately.</div>}
+              {item.delay_minutes > 0 && <div><Badge tone="info" icon="clock">{describePlan(item.delay_minutes, item.cancel_if)}, counted from your approval</Badge></div>}
             </Grow>
             <Badge tone="warn" icon="clock">
               {item.policy_reason}

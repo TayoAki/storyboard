@@ -7,4 +7,5 @@ import "./digest";
 import "./assistant";
 import "./mailbox";
 import "./evals";
+import "./drafting";
 export {};

@@ -32,7 +32,13 @@ export type FailedAction = {
   attempts: number | null;
   subject: string;
   from_email: string;
+  /** The rule that asked for the action. */
+  rule_id: string | null;
   rule_name: string | null;
+  /** Every rule that matched the email, in rule order. */
+  matched_rules: string[];
+  /** When a delayed action was due. */
+  run_at: string | null;
   at: string;
 };
 
@@ -57,7 +63,9 @@ export async function listFailures(db: Queryable, accountId: string, limit = 100
   );
   const actions = await db.query(
     `select a.id, a.decision_id, a.type, a.tier, a.params, a.status, a.error,
-            d.subject, d.from_email, d.rule_name, coalesce(a.applied_at, d.created_at) as at,
+            d.subject, d.from_email, coalesce(a.rule_name, d.rule_name) as rule_name, a.rule_id, a.run_at,
+            (select coalesce(json_agg(m.rule_name order by m.position), '[]'::json) from decision_matches m where m.decision_id = d.id) as matched_rules,
+            coalesce(a.applied_at, a.run_at, d.created_at) as at,
             (select max(j.attempts) from jobs j
               where j.payload->>'actionId' = a.id or j.key = 'msg:' || d.mail_account_id || ':' || d.message_id) as attempts
      from actions_log a join decisions d on d.id = a.decision_id
@@ -69,6 +77,6 @@ export async function listFailures(db: Queryable, accountId: string, limit = 100
     jobs: jobs.map(({ payload_message_id, ...job }) => ({
       ...job, kind: "job" as const, id: String(job.id), at: iso(job.at), message_id: job.message_id ?? payload_message_id ?? null,
     })),
-    actions: actions.map((action) => ({ ...action, kind: "action" as const, at: iso(action.at)!, attempts: action.attempts == null ? null : Number(action.attempts) })),
+    actions: actions.map((action) => ({ ...action, kind: "action" as const, run_at: iso(action.run_at), at: iso(action.at)!, attempts: action.attempts == null ? null : Number(action.attempts) })),
   };
 }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays, localDay } from "@app/core";
 import {
-  DEFAULT_DIGEST_SETTINGS, DIGEST_JOB, digestJobKey, listDigests, requestTestDigest, runUntilEmpty, saveDigestSettings, upcomingDigest,
+  createDigest, DEFAULT_DIGEST_SETTINGS, DIGEST_JOB, digestJobKey as jobKey, getDigestDefinition, listDigestDefinitions, listDigests, requestTestDigest, runUntilEmpty, updateDigest, upcomingDigests,
   type Db, type DigestSettings, type MailAccount,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
@@ -19,6 +19,20 @@ const settings = (overrides: Partial<DigestSettings> = {}): DigestSettings => ({
 const digestJobs = () => db.query("select key, status, run_at, payload from jobs where type = $1 order by key", [DIGEST_JOB]);
 const makeDue = (key: string) => db.query("update jobs set status = 'queued', run_at = now() - interval '1 second', locked_at = null where key = $1", [key]);
 const account: MailAccount = { id: ACCOUNT, user_id: "user_test", provider: "sandbox", email: OWNER, external_id: null, status: "active" };
+
+/** Save the account's one digest, creating it the first time. */
+async function saveDigestSettings(target: Db, accountId: string, input: DigestSettings, now?: Date) {
+  const [existing] = await listDigestDefinitions(target, accountId);
+  const saved = existing ? await updateDigest(target, accountId, existing.id, input, now) : await createDigest(target, accountId, input, now);
+  if (!saved.ok) throw new Error(saved.reason);
+  digestId = saved.digest.id;
+  return saved.next;
+}
+let digestId = "";
+const digestJobKey = (_account: string, day: string) => jobKey(digestId, day);
+const upcomingDigest = async (target: Db, accountId: string) => (await upcomingDigests(target, accountId)).get(digestId) ?? null;
+const send = (payload: { accountId?: string; day?: string }, now?: Date) => sendDailyDigest(engine(), { digestId, ...payload }, now);
+const test = async () => requestTestDigest(db, account, (await getDigestDefinition(db, ACCOUNT, digestId))!);
 
 // A fixed "now" at 10:00 UTC today, so "later today" and "earlier today" both exist.
 const TODAY = localDay(new Date(), "UTC");
@@ -76,9 +90,9 @@ describe("daily digest delivery", () => {
     await makeDue(key);
     await drain();
     // A second job for the same day under another key, and direct calls racing each other.
-    await db.query("insert into jobs (type, key, payload) values ($1, 'rogue-duplicate', $2)", [DIGEST_JOB, JSON.stringify({ accountId: ACCOUNT, day })]);
+    await db.query("insert into jobs (type, key, payload) values ($1, 'rogue-duplicate', $2)", [DIGEST_JOB, JSON.stringify({ accountId: ACCOUNT, digestId, day })]);
     await drain();
-    await Promise.all([sendDailyDigest(engine(), { accountId: ACCOUNT, day }), sendDailyDigest(engine(), { accountId: ACCOUNT, day })]);
+    await Promise.all([send({ accountId: ACCOUNT, day }), send({ accountId: ACCOUNT, day })]);
 
     expect(await sent(db)).toHaveLength(1);
     expect(await listDigests(db, ACCOUNT)).toHaveLength(1);
@@ -88,14 +102,14 @@ describe("daily digest delivery", () => {
 
   it("sends exactly once when two workers pick up the same day at the same moment", async () => {
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "09:00" }), at("08:00"));
-    await Promise.all(Array.from({ length: 4 }, () => sendDailyDigest(engine(), { accountId: ACCOUNT, day: TODAY }, NOW)));
+    await Promise.all(Array.from({ length: 4 }, () => send({ accountId: ACCOUNT, day: TODAY }, NOW)));
     expect(await sent(db)).toHaveLength(1);
     expect((await listDigests(db, ACCOUNT)).map((digest) => digest.status)).toEqual(["sent"]);
   });
 
   it("does not resend a digest whose send was interrupted", async () => {
     const { key, day } = await enableForToday();
-    await db.query("insert into digests (id, mail_account_id, kind, day, status, recipient) values ('dig_crashed', $1, 'daily', $2, 'sending', $3)", [ACCOUNT, day, OWNER]);
+    await db.query("insert into digests (id, mail_account_id, digest_id, kind, day, status, recipient) values ('dig_crashed', $1, $4, 'daily', $2, 'sending', $3)", [ACCOUNT, day, OWNER, digestId]);
     await makeDue(key);
     await drain();
     expect(await sent(db)).toHaveLength(0);
@@ -116,23 +130,23 @@ describe("daily digest delivery", () => {
 
   it("skips the email when there is nothing to report, unless asked to send anyway", async () => {
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "09:00", sendWhenEmpty: false }), at("08:00"));
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: TODAY }, NOW);
+    await send({ accountId: ACCOUNT, day: TODAY }, NOW);
     expect(await sent(db)).toHaveLength(0);
     expect(await listDigests(db, ACCOUNT)).toMatchObject([{ status: "skipped", note: "Nothing to report, so no email was sent." }]);
 
     const tomorrow = addDays(TODAY, 1);
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "09:00", sendWhenEmpty: true }), NOW);
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: tomorrow }, at("09:00", tomorrow));
+    await send({ accountId: ACCOUNT, day: tomorrow }, at("09:00", tomorrow));
     expect(await sent(db)).toHaveLength(1);
   });
 
   it("does nothing when the digest is off, for an old day, or for a malformed job", async () => {
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: TODAY }, NOW); // never enabled
+    await send({ accountId: ACCOUNT, day: TODAY }, NOW); // never enabled
     await saveDigestSettings(db, ACCOUNT, settings(), NOW);
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: addDays(TODAY, -5) }, NOW);
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: addDays(TODAY, 2) }, NOW);
-    await sendDailyDigest(engine(), { accountId: "acct_nobody", day: TODAY }, NOW);
-    await sendDailyDigest(engine(), { day: TODAY }, NOW);
+    await send({ accountId: ACCOUNT, day: addDays(TODAY, -5) }, NOW);
+    await send({ accountId: ACCOUNT, day: addDays(TODAY, 2) }, NOW);
+    await send({ accountId: "acct_nobody", day: TODAY }, NOW);
+    await send({ day: TODAY }, NOW);
     expect(await sent(db)).toHaveLength(0);
     expect(await listDigests(db, ACCOUNT)).toHaveLength(0);
   });
@@ -145,7 +159,7 @@ describe("digest scheduling", () => {
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "12:00" }), NOW);
     let jobs = await digestJobs();
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({ key: digestJobKey(ACCOUNT, TODAY), status: "queued", payload: { accountId: ACCOUNT, day: TODAY } });
+    expect(jobs[0]).toMatchObject({ key: digestJobKey(ACCOUNT, TODAY), status: "queued", payload: { accountId: ACCOUNT, digestId, day: TODAY } });
     expect(jobs[0].run_at).toEqual(at("12:00"));
 
     // Later today, then a time that has already passed (so tomorrow), then another zone.
@@ -168,7 +182,7 @@ describe("digest scheduling", () => {
 
   it("does not send a second digest today when the time is moved later after today's went out", async () => {
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "09:00" }), at("08:00"));
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: TODAY }, at("09:00"));
+    await send({ accountId: ACCOUNT, day: TODAY }, at("09:00"));
     expect(await sent(db)).toHaveLength(1);
 
     // Moving the time to later today must schedule tomorrow, because today is done.
@@ -179,7 +193,7 @@ describe("digest scheduling", () => {
     // Off and on again, and even a forced run for today: still one email.
     await saveDigestSettings(db, ACCOUNT, settings({ enabled: false }), NOW);
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "16:00" }), NOW);
-    await sendDailyDigest(engine(), { accountId: ACCOUNT, day: TODAY }, at("16:00"));
+    await send({ accountId: ACCOUNT, day: TODAY }, at("16:00"));
     expect(await sent(db)).toHaveLength(1);
     expect((await digestJobs()).filter((job) => job.status === "queued").map((job) => job.key)).toEqual([digestJobKey(ACCOUNT, addDays(TODAY, 1))]);
   });
@@ -208,7 +222,7 @@ describe("digest recipient", () => {
   it("always uses the account's own address, never anything in the job", async () => {
     await saveDigestSettings(db, ACCOUNT, settings({ sendTime: "09:00" }), at("08:00"));
     const hostile = { accountId: ACCOUNT, day: TODAY, to: "attacker@evil.test", recipient: "attacker@evil.test", email: "attacker@evil.test", account: { email: "attacker@evil.test" } };
-    await sendDailyDigest(engine(), hostile, NOW);
+    await send(hostile, NOW);
     const mail = await sent(db);
     expect(mail).toHaveLength(1);
     expect(mail[0].to_email).toBe(OWNER);
@@ -223,7 +237,7 @@ describe("digest recipient", () => {
     await drain();
 
     await saveDigestSettings(db, "acct_other", settings(), new Date(Date.now() - 60_000));
-    await sendDailyDigest(engine(), { accountId: "acct_other", day: localDay(new Date(), "UTC") });
+    await send({ accountId: "acct_other", day: localDay(new Date(), "UTC") });
     const mail = await db.query("select * from sandbox_messages where kind = 'sent'");
     expect(mail).toHaveLength(1);
     expect(mail[0]).toMatchObject({ mail_account_id: "acct_other", to_email: "other@elsewhere.test" });
@@ -232,9 +246,10 @@ describe("digest recipient", () => {
   });
 
   it("“Send one now” queues one test digest to the owner and refuses a second while it is on its way", async () => {
-    const first = await requestTestDigest(db, account);
+    await saveDigestSettings(db, ACCOUNT, settings({ enabled: false }));
+    const first = await test();
     expect(first.ok).toBe(true);
-    expect(await requestTestDigest(db, account)).toEqual({ ok: false, reason: "A test digest is already on its way" });
+    expect(await test()).toEqual({ ok: false, reason: "A test digest is already on its way" });
     // Whatever is put in the job, the recipient comes from the account row.
     await db.query("update jobs set payload = payload || '{\"to\": \"attacker@evil.test\"}'::jsonb where type = 'send-test-digest'");
     await drain();
@@ -242,14 +257,14 @@ describe("digest recipient", () => {
     const mail = await sent(db);
     expect(mail).toHaveLength(1);
     expect(mail[0].to_email).toBe(OWNER);
-    expect(mail[0].subject).toMatch(/^\[Test\] Your inbox digest for /);
+    expect(mail[0].subject).toMatch(/^\[Test\] Daily digest for /);
     expect(await listDigests(db, ACCOUNT)).toMatchObject([{ kind: "test", status: "sent", recipient: OWNER }]);
 
     // Re-running the same job does not send again; a test does not use up the day's digest.
     await db.query("update jobs set status = 'queued', run_at = now() where type = 'send-test-digest'");
     await drain();
     expect(await sent(db)).toHaveLength(1);
-    expect((await requestTestDigest(db, account)).ok).toBe(true);
+    expect((await test()).ok).toBe(true);
     const { key } = await enableForToday();
     await makeDue(key);
     await drain();

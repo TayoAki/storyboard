@@ -26,6 +26,11 @@ export function howDecided(d: { rule_name: string | null; source: string | null;
 
 export const actionText = (action: { type: string; params: Record<string, string> }) => describeAction(action.type, action.params ?? {});
 
+/** The same for an email that several rules may have matched. */
+export function howMatched(d: Parameters<typeof howDecided>[0] & { matches: { rule_name: string }[] }): string {
+  return d.matches.length > 1 ? `${d.matches.length} rules: ${d.matches.map((match) => `“${match.rule_name}”`).join(", ")}` : howDecided(d);
+}
+
 /** A short list such as "Label “Receipts”, Archive". */
 export const actionList = (actions: { type: string; params: Record<string, string> }[]) => actions.map(actionText).join(", ");
 

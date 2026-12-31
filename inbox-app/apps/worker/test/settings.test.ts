@@ -129,6 +129,10 @@ describe("account settings", () => {
       [ACCOUNT],
     );
     expect(await tokensUsedToday(db, ACCOUNT, "UTC")).toBe(150);
+    // Other features spend the same budget.
+    await db.query("insert into drafting_playground_runs (id, mail_account_id, tokens_in, tokens_out) values ('pg', $1, 20, 5)", [ACCOUNT]);
+    expect(await tokensUsedToday(db, ACCOUNT, "UTC")).toBe(175);
+    await db.query("delete from drafting_playground_runs");
 
     await updateAccountSettings(db, ACCOUNT, { draftModel: "mine/draft", dailyTokenBudget: 1000 });
     expect(await loadEngineSettings(db, ACCOUNT, deployment)).toMatchObject({ confidenceThreshold: 0.8, classifyModel: "deploy/classify", draftModel: "mine/draft", tokensUsedToday: 150, overBudget: false });

@@ -29,7 +29,10 @@ export type Inverse =
   | { op: "mark_unread"; messageId: string }
   | { op: "star"; messageId: string }
   | { op: "unstar"; messageId: string }
-  | { op: "delete_draft"; draftId: string };
+  | { op: "delete_draft"; draftId: string }
+  | { op: "unmark_spam"; messageId: string }
+  /** Undo filing in a folder. `label` is null when it was there before; `unarchive` is false when the message was already out of the inbox. */
+  | { op: "unfile"; messageId: string; label: string | null; unarchive: boolean };
 
 /** Which threads `listThreads` returns. */
 export type ThreadView =
@@ -176,6 +179,10 @@ export interface MailProvider extends MailReader {
   markUnread(messageId: string): Promise<Inverse | null>;
   star(messageId: string): Promise<Inverse | null>;
   unstar(messageId: string): Promise<Inverse | null>;
+  /** Move to the spam folder. Deliberately not a `MailOp`: only a rule or a person's explicit choice may do it. */
+  markSpam(messageId: string): Promise<Inverse | null>;
+  /** Take out of spam and put back in the inbox. */
+  unmarkSpam(messageId: string): Promise<Inverse | null>;
 
   /** A reply draft to the sender of `messageId`. Kept for rule actions; new code should use `saveDraft`. */
   createDraft(messageId: string, body: string): Promise<{ draftId: string; inverse: Inverse }>;
@@ -233,7 +240,20 @@ export function inverseOf(messageId: string, op: MailOp): Inverse {
  * the provider's direct methods. Shared by both providers' `applyInverse`.
  */
 export async function applyStateInverse(provider: MailProvider, inverse: Exclude<Inverse, { op: "delete_draft" }>): Promise<void> {
+  if (inverse.op === "unmark_spam") return void (await provider.unmarkSpam(inverse.messageId));
+  if (inverse.op === "unfile") {
+    if (inverse.unarchive) await provider.unarchive(inverse.messageId);
+    if (inverse.label) await provider.removeLabel(inverse.messageId, inverse.label);
+    return;
+  }
   await applyMailOp(provider, inverse.messageId, inverse as MailOp);
+}
+
+/** File a message in a folder. Gmail has no folders: there, being in one means carrying its label and being out of the inbox. */
+export async function moveToFolder(provider: MailProvider, messageId: string, folder: string): Promise<Inverse | null> {
+  const labelled = await provider.addLabel(messageId, folder);
+  const archived = await provider.archive(messageId);
+  return labelled || archived ? { op: "unfile", messageId, label: labelled ? folder : null, unarchive: Boolean(archived) } : null;
 }
 
 /** Clamp a page size to 1..100, default 25. */

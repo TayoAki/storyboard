@@ -1,6 +1,7 @@
 import { getDb, getDecisionDetail, type DetailJob } from "@app/db";
 import { notFound } from "next/navigation";
 import { DecisionControls } from "@/components/activity/DecisionControls";
+import { MatchedRules } from "@/components/activity/MatchedRules";
 import { StatusBadge } from "@/components/activity/shared";
 import { buildStory } from "@/components/activity/story";
 import { AutoRefresh } from "@/components/Buttons";
@@ -22,7 +23,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
   if (!account) return null;
   const detail = await getDecisionDetail(getDb(), account.id, (await params).id);
   if (!detail) notFound();
-  const { decision, actions, jobs } = detail;
+  const { decision, matches, actions, jobs } = detail;
   const story = buildStory(detail);
 
   const jobPurpose = (job: DetailJob) => {
@@ -37,12 +38,11 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
   const facts = [
     { term: "From", detail: decision.from_email },
     { term: "Received", detail: <DateTime value={story[0]!.at ?? decision.created_at} /> },
-    { term: "Rule", detail: decision.rule_name ? `${decision.rule_name}${decision.rule_exists ? "" : " (deleted)"}` : "None" },
-    {
+    ...(matches.length ? [{ term: matches.length === 1 ? "Rule" : `${matches.length} rules matched`, detail: <MatchedRules matches={matches} /> }] : [{ term: "Rule", detail: "None" }]),
+    ...(matches.length ? [] : [{
       term: "Decided by",
       detail: decision.source === "model" ? "AI" : decision.source === "pattern" ? "A learned pattern" : decision.source === "static" ? "A fixed condition" : "Nothing matched",
-    },
-    ...(decision.source === "model" && decision.confidence != null ? [{ term: "Confidence", detail: `${Math.round(decision.confidence * 100)}%` }] : []),
+    }]),
     {
       term: "AI use",
       detail: decision.model ? `${decision.model} · ${decision.tokens_in.toLocaleString("en")} tokens in, ${decision.tokens_out.toLocaleString("en")} out` : "No AI was used for this email",
@@ -70,13 +70,14 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
           <DescriptionList items={facts} />
         </Card>
 
-        <DecisionControls decisionId={decision.id} actions={actions} sender={decision.from_email} />
+        <DecisionControls decisionId={decision.id} actions={actions} sender={decision.from_email} severalRules={matches.length > 1} />
 
         <Card title="Timeline" description="Oldest first.">
           <Timeline>
             {story.map((item) => (
               <TimelineItem key={item.key} title={item.title} tone={item.tone} icon={item.icon as IconName} time={item.at ? <DateTime value={item.at} /> : undefined}>
                 {item.detail}
+                  {item.times && <>From <DateTime value={item.times.from} />{item.times.to && <> to <DateTime value={item.times.to} /></>}.</>}
               </TimelineItem>
             ))}
           </Timeline>
@@ -95,7 +96,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
                 `${job.attempts} of ${job.max_attempts}`,
                 job.last_error ? <span style={{ overflowWrap: "anywhere" }}>{job.last_error}</span> : <span className="ui-muted">None</span>,
                 <DateTime key="c" value={job.created_at} />,
-                job.finished_at ? <DateTime key="f" value={job.finished_at} /> : <span className="ui-muted">Not yet</span>,
+                job.finished_at ? <DateTime key="f" value={job.finished_at} /> : job.status === "queued" && new Date(job.run_at) > new Date() ? <span className="ui-muted">Due <DateTime value={job.run_at} /></span> : <span className="ui-muted">Not yet</span>,
               ],
             }))}
           />

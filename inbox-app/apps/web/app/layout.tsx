@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
-import { currentAccount } from "@/lib/account";
+import { getDb, listMailboxes } from "@app/db";
+import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
+import { SignedOutFrame } from "@/components/accounts/SignedOutFrame";
+import { currentAccount, currentSession } from "@/lib/account";
 import { devPagesEnabled, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
 import { navBadges } from "@/lib/nav-badges";
 import "./globals.css";
@@ -28,12 +32,15 @@ export const dynamic = "force-dynamic";
 
 /*
  * Shell slots (see components/ui/README.md, "Shell"):
- *   accountMenu   — bottom of the sidebar and of the phone menu. Omitted here, so the shell shows today's account chip.
+ *   accountMenu   — bottom of the sidebar and of the phone menu: the mailbox switcher, with sign-out.
  *   topbarActions — right side of the top bar. Empty today.
  * Pass a component to <AppShell accountMenu={...} topbarActions={...}> to fill one.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const account = await currentAccount().catch(() => null);
+  // Signed out, only the sign-in screen is reachable (proxy.ts sees to that): it gets a bare frame, not the app's navigation.
+  const session = await currentSession().catch(() => null);
+  const account = session ? await currentAccount().catch(() => null) : null;
+  const mailboxes = session ? await listMailboxes(getDb(), session.user.id).catch(() => []) : [];
   const [badges, cookieStore] = await Promise.all([account ? navBadges(account.id).catch(() => ({})) : {}, cookies()]);
   const nav = visibleNav(NAV, { devPages: devPagesEnabled(), sandboxAccount: account?.provider === "sandbox" });
   return (
@@ -43,23 +50,26 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        {!session ? <SignedOutFrame>{children}</SignedOutFrame> : (
         <AppShell
           nav={nav}
           navGroups={NAV_GROUPS}
           navPrefs={parseNavPrefs(cookieStore.get(NAV_PREFS_COOKIE)?.value)}
           badges={badges}
-          badgesUrl="/api/nav/badges"
+          badgesUrl={account ? "/api/nav/badges" : undefined}
           account={account ? { email: account.email, provider: account.provider } : null}
+          accountMenu={<AccountSwitcher user={session.user} currentId={account?.id ?? null} mailboxes={mailboxes.map(({ id, email, label, provider }) => ({ id, email, label, provider }))} />}
         >
           {!account && (
-            <Alert tone="warn" title="No mail account yet" style={{ marginBottom: "var(--s-5)" }}>
-              Run <code>pnpm migrate</code> and <code>pnpm seed</code>, then reload.
+            <Alert tone="info" title="No mailbox yet" style={{ marginBottom: "var(--s-5)" }}>
+              Add one on the <Link href="/accounts">Mailboxes</Link> screen to get started.
             </Alert>
           )}
           <FirstRunBanner />
           {children}
           <CommandPalette nav={nav} />
         </AppShell>
+        )}
       </body>
     </html>
   );

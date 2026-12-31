@@ -10,7 +10,7 @@ import { ReviewCard } from "./ReviewCard";
 import "@/components/activity/activity.css";
 
 type GroupBy = "rule" | "sender" | "none";
-type BulkResponse = { done: number; failed: number; results: { id: string; ok: boolean; outcome: string; message?: string }[] };
+type BulkResponse = { done: number; failed: number; results: { id: string; ok: boolean; outcome: string; message?: string; runAt?: string }[] };
 
 /** The review queue: grouped cards, multi-select with bulk approve and reject, and a keyboard workflow. */
 export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string }) {
@@ -78,7 +78,7 @@ export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string
     const { done, failed, results } = result.data;
     const failedIds = new Set(results.filter((entry) => !entry.ok).map((entry) => entry.id));
     setSelected((current) => new Set([...current].filter((id) => failedIds.has(id))));
-    if (done > 0) toast.success(`${decision === "approve" ? "Approved" : "Rejected"} ${plural(done, "action")}`, decision === "approve" ? "They will run in a moment." : "They will not run.");
+    if (done > 0) toast.success(`${decision === "approve" ? "Approved" : "Rejected"} ${plural(done, "action")}`, decision === "approve" ? (results.some((entry) => entry.runAt) ? "Those with a delay are now listed under Scheduled. The rest run in a moment." : "They will run in a moment.") : "They will not run.");
     if (failed > 0) toast.error(`${plural(failed, "action")} could not be ${decision === "approve" ? "approved" : "rejected"}`, results.find((entry) => !entry.ok)?.message);
     // Move on to the next item that is still waiting.
     const remaining = ordered.filter((item) => !ids.includes(item.id) || failedIds.has(item.id));

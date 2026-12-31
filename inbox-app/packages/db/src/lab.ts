@@ -20,7 +20,17 @@ export type LabAction = {
   generated: boolean;
   verdict: LabVerdict;
   reason: string;
+  /** The rule that asked for it. Absent in runs made before several rules could match. */
+  ruleId?: string;
+  ruleName?: string;
+  /** It would wait this long before running (after the approval, when it asks). */
+  delayMinutes?: number;
+  cancelIf?: string[];
+  /** Left out because an earlier action already covers or contradicts it. */
+  dropped?: boolean;
 };
+
+export type LabMatch = { ruleId: string; ruleName: string; source: "static" | "pattern" | "model"; reason: string; confidence: number };
 
 export type LabCustomEmail = { from: string; fromName?: string; subject: string; body?: string; authPass: boolean };
 
@@ -73,6 +83,8 @@ export type LabResult = {
   source: "static" | "pattern" | "model" | null;
   reason: string;
   confidence: number | null;
+  /** Every rule that matched, in rule order. `ruleId` above is the first. */
+  matches: LabMatch[];
   actions: LabAction[];
   lead: { email: string; name?: string; company?: string; extractedBy: string } | null;
   model: string | null;
@@ -86,7 +98,14 @@ export type LabResult = {
 
 export type NewLabResult = Omit<LabResult, "id" | "position" | "backfillAt">;
 
-export type LabRuleTotal = { ruleId: string | null; ruleName: string; matched: number; wouldRun: number; wouldAsk: number; tokens: number };
+/** For each rule, every email it matched, alone or with others, judged by that rule's own actions. */
+export type LabRuleTotal = {
+  ruleId: string | null; ruleName: string; matched: number; wouldRun: number; wouldAsk: number;
+  /** Of its actions: how many would wait before running, and how many were left out as duplicates or contradictions. */
+  delayed: number; dropped: number;
+  /** AI tokens of the emails it matched. An email several rules matched counts for each. */
+  tokens: number;
+};
 
 const TOTALS_SQL = `
   count(*)::int as checked,
@@ -121,7 +140,7 @@ function toResult(row: any): LabResult {
   return {
     id: String(row.id), position: row.position, messageId: row.message_id, fromEmail: row.from_email, subject: row.subject,
     receivedAt: row.received_at, authPass: row.auth_pass, matched: row.matched, ruleId: row.rule_id, ruleName: row.rule_name,
-    source: row.source, reason: row.reason, confidence: row.confidence, actions: row.actions ?? [], lead: row.lead,
+    source: row.source, reason: row.reason, confidence: row.confidence, matches: row.matches ?? [], actions: row.actions ?? [], lead: row.lead,
     model: row.model, tokensIn: row.tokens_in, tokensOut: row.tokens_out, modelCalls: row.model_calls, error: row.error,
     hadDecision: row.had_decision, backfillAt: row.backfill_at,
   };
@@ -182,14 +201,22 @@ export async function listLabResults(db: Queryable, runId: string): Promise<LabR
 
 export async function labRuleTotals(db: Queryable, runId: string): Promise<LabRuleTotal[]> {
   const rows = await db.query(
-    `select rule_id, max(rule_name) as rule_name, count(*)::int as matched,
-       count(*) filter (where n_ask = 0 and n_apply > 0)::int as would_run,
-       count(*) filter (where n_ask > 0)::int as would_ask,
-       coalesce(sum(tokens_in + tokens_out), 0)::int as tokens
-     from lab_results where run_id = $1 and matched group by rule_id order by count(*) desc, max(rule_name)`,
+    `select m->>'ruleId' as rule_id, max(m->>'ruleName') as rule_name, count(*)::int as matched,
+       count(*) filter (where n.ask = 0 and n.apply > 0)::int as would_run, count(*) filter (where n.ask > 0)::int as would_ask,
+       sum(n.delayed)::int as delayed, sum(n.dropped)::int as dropped, coalesce(sum(r.tokens_in + r.tokens_out), 0)::int as tokens
+     from lab_results r
+     cross join lateral jsonb_array_elements(r.matches) m
+     cross join lateral (
+       select count(*) filter (where a->>'verdict' = 'ask') as ask, count(*) filter (where a->>'verdict' = 'apply') as apply,
+         count(*) filter (where a->>'verdict' <> 'skip' and (a->>'delayMinutes')::int > 0) as delayed, count(*) filter (where a->>'dropped' = 'true') as dropped
+       from jsonb_array_elements(r.actions) a where coalesce(a->>'ruleId', r.rule_id) is not distinct from m->>'ruleId') n
+     where r.run_id = $1 and r.matched group by 1 order by count(*) desc, max(m->>'ruleName')`,
     [runId],
   );
-  return rows.map((row) => ({ ruleId: row.rule_id, ruleName: row.rule_name ?? "Deleted rule", matched: row.matched, wouldRun: row.would_run, wouldAsk: row.would_ask, tokens: row.tokens }));
+  return rows.map((row) => ({
+    ruleId: row.rule_id, ruleName: row.rule_name ?? "Deleted rule", matched: row.matched, wouldRun: row.would_run, wouldAsk: row.would_ask,
+    delayed: row.delayed, dropped: row.dropped, tokens: row.tokens,
+  }));
 }
 
 /** Record one checked email. Safe to repeat: the position is unique within a run. Returns false if the run was deleted. */
@@ -198,13 +225,13 @@ export async function insertLabResult(db: Queryable, runId: string, position: nu
   try {
     await db.query(
       `insert into lab_results (run_id, position, message_id, from_email, subject, received_at, auth_pass, matched, rule_id, rule_name,
-         source, reason, confidence, actions, lead, n_apply, n_ask, n_skip, model, tokens_in, tokens_out, model_calls, error, had_decision)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+         source, reason, confidence, actions, lead, n_apply, n_ask, n_skip, model, tokens_in, tokens_out, model_calls, error, had_decision, matches)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
        on conflict (run_id, position) do nothing`,
       [
         runId, position, r.messageId, r.fromEmail, r.subject, r.receivedAt, r.authPass, r.matched, r.ruleId, r.ruleName,
         r.source, r.reason, r.confidence, JSON.stringify(r.actions), r.lead ? JSON.stringify(r.lead) : null,
-        count("apply"), count("ask"), count("skip"), r.model, r.tokensIn, r.tokensOut, r.modelCalls, r.error, r.hadDecision,
+        count("apply"), count("ask"), count("skip"), r.model, r.tokensIn, r.tokensOut, r.modelCalls, r.error, r.hadDecision, JSON.stringify(r.matches),
       ],
     );
     return true;

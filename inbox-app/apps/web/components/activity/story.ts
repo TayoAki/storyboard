@@ -1,9 +1,10 @@
 // Builds the timeline of one email from what is on record. Plain data in, plain data out.
-import type { DecisionDetail, DetailAction, DetailEvent, DetailJob } from "@app/db";
+import type { DecisionDetail, DetailAction, DetailEvent, DetailJob, DetailMatch } from "@app/db";
+import { describePlan } from "@/components/scheduled/text";
 import { describeAction, SOURCE_TEXT } from "@/lib/labels";
 
 export type StoryTone = "neutral" | "good" | "warn" | "bad" | "info";
-export type StoryItem = { key: string; at: string | null; title: string; detail?: string; tone: StoryTone; icon: string };
+export type StoryItem = { key: string; at: string | null; title: string; detail?: string; tone: StoryTone; icon: string; /** The time an action was moved from, and to: shown in the reader's own time zone. */ times?: { from: string; to?: string } };
 
 const EVENT_TEXT: Record<string, { title: (who: string, what: string) => string; tone: StoryTone; icon: string }> = {
   approved: { title: (who, what) => `${who} approved: ${what}`, tone: "good", icon: "check" },
@@ -11,8 +12,33 @@ const EVENT_TEXT: Record<string, { title: (who: string, what: string) => string;
   undo_requested: { title: (who, what) => `${who} asked to undo: ${what}`, tone: "info", icon: "undo" },
   retry_requested: { title: (who, what) => `${who} asked to try again: ${what}`, tone: "info", icon: "refresh" },
   confirmed_sent: { title: (who, what) => `${who} checked and confirmed it was sent: ${what}`, tone: "good", icon: "check-circle" },
+  schedule_cancelled: { title: (who, what) => `${who} cancelled: ${what}`, tone: "neutral", icon: "close" },
+  rescheduled: { title: (who, what) => `${who} changed the time: ${what}`, tone: "info", icon: "clock" },
+  run_now_requested: { title: (who, what) => `${who} asked to run it now: ${what}`, tone: "info", icon: "zap" },
   resend_requested: { title: (who, what) => `${who} checked, found it was not sent, and asked to send it: ${what}`, tone: "warn", icon: "send" },
 };
+
+/** One recorded change in words. */
+export function eventText(event: DetailEvent, what: string): Pick<StoryItem, "title" | "tone" | "icon" | "times"> {
+  const text = EVENT_TEXT[event.kind];
+  const { from, to } = event.detail as { from?: unknown; to?: unknown };
+  return {
+    title: text ? text.title(event.actor ?? "You", what) : `${event.kind}: ${what}`, tone: text?.tone ?? "neutral", icon: text?.icon ?? "dot",
+    ...(event.kind === "rescheduled" && typeof from === "string" ? { times: { from, ...(typeof to === "string" ? { to } : {}) } } : {}),
+  };
+}
+
+const matchTitle = (match: DetailMatch) =>
+  match.source === "model" ? `The AI chose the rule “${match.rule_name}”${match.confidence != null ? `, ${Math.round(match.confidence * 100)}% sure` : ""}` : `Matched the rule “${match.rule_name}” by ${match.source === "pattern" ? "a learned pattern" : "a fixed condition"}`;
+
+/** One item for each rule that matched, in rule order. */
+function matchItems(d: DecisionDetail["decision"], matches: DetailMatch[]): StoryItem[] {
+  if (matches.length < 2) return [matchItem(d)];
+  return matches.map((match, index) => ({
+    key: `match:${index}`, at: d.created_at, title: `${matchTitle(match)}${match.rule_id ? "" : " (this rule has since been deleted)"}`,
+    detail: match.source === "model" ? `The model's reason: ${match.reason}` : match.source === "static" ? undefined : match.reason, tone: "info", icon: match.source === "model" ? "zap" : "filter",
+  }));
+}
 
 function matchItem(d: DecisionDetail["decision"]): StoryItem {
   const base = { key: "match", at: d.created_at };
@@ -33,13 +59,20 @@ function matchItem(d: DecisionDetail["decision"]): StoryItem {
 function resultText(action: DetailAction): string | undefined {
   const result = action.result ?? {};
   if (result.confirmedByUser) return "Recorded as sent after you checked your Sent folder.";
+  if (action.type === "add_to_digest") {
+    const digests = Array.isArray(result.digests) ? (result.digests as string[]) : [];
+    if (digests.length === 0) return "No digest that is on takes emails from this rule, so the email stayed in the inbox. It is waiting on the Digest screen.";
+    return `It will be listed in ${digests.map((name) => `“${name}”`).join(" and ")}${result.leftInbox ? ", and was taken out of the inbox" : ""}.`;
+  }
   if (action.tier >= 2) return "Sent. An email cannot be undone.";
   if (action.type === "draft_reply") return "The draft is in your Drafts folder. Nothing was sent.";
   return undefined;
 }
 
-function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJob[], decidedAt: string): StoryItem[] {
+function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJob[], decidedAt: string, severalRules: boolean): StoryItem[] {
   const what = describeAction(action.type, action.params ?? {});
+  const asker = severalRules && action.rule_name ? ` (asked for by “${action.rule_name}”)` : "";
+  const later = action.delay_minutes > 0 && action.status !== "skipped" ? `${describePlan(action.delay_minutes, action.cancel_if)}${action.asked ? ", counted from the approval" : ""}.` : "";
   const items: StoryItem[] = [];
   const decidedByUser = action.policy_reason === "Approved by user" || action.policy_reason === "Rejected by user";
   const held = action.asked || decidedByUser || action.status === "awaiting_approval";
@@ -47,20 +80,17 @@ function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJo
   items.push({
     key: `${action.id}:plan`,
     at: decidedAt,
-    title: held ? `Held for approval: ${what}` : action.status === "skipped" ? `Skipped: ${what}` : `Planned: ${what}`,
+    title: `${held ? "Held for approval" : action.status === "skipped" ? "Skipped" : later ? "Scheduled" : "Planned"}: ${what}${asker}`,
     // Why it had to ask is kept on record (ask_reason) after a person decides. Only actions decided before that was recorded fall back to the general line.
-    detail: held ? (action.ask_reason ?? (decidedByUser ? "It needed a person's approval before it could run." : action.policy_reason)) : action.policy_reason,
+    detail: [held ? (action.ask_reason ?? (decidedByUser ? "It needed a person's approval before it could run." : action.policy_reason)) : action.status === "cancelled" ? "" : action.policy_reason, later].filter(Boolean).join(". "),
     tone: held ? "warn" : "neutral",
-    icon: held ? "clock" : action.status === "skipped" ? "close" : "list",
+    icon: held || later ? "clock" : action.status === "skipped" ? "close" : "list",
   });
 
   for (const event of events) {
-    const text = EVENT_TEXT[event.kind];
-    const who = event.actor ?? "You";
     const edited = Array.isArray(event.detail.edited) && event.detail.edited.length > 0 ? `Edited before approving: ${(event.detail.edited as string[]).join(" and ")}.` : undefined;
     items.push({
-      key: `event:${event.id}`, at: event.created_at, title: text ? text.title(who, what) : `${event.kind}: ${what}`,
-      detail: edited, tone: text?.tone ?? "neutral", icon: text?.icon ?? "dot",
+      key: `event:${event.id}`, at: event.created_at, detail: edited, ...eventText(event, what),
     });
   }
 
@@ -78,6 +108,9 @@ function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJo
     items.push({ key: `${action.id}:undo-asked`, at: undoJob.created_at, title: `Undo requested: ${what}`, tone: "info", icon: "undo" });
   }
 
+  if (action.status === "scheduled") items.push({ key: `${action.id}:waiting`, at: action.run_at, title: `Will run: ${what}`, tone: "neutral", icon: "clock" });
+  // Cancelled by what happened in the mailbox. That is checked at the moment the action is due.
+  if (action.status === "cancelled" && !has("schedule_cancelled")) items.push({ key: `${action.id}:cancelled`, at: action.run_at, title: `Did not run: ${what}`, detail: action.policy_reason, tone: "neutral", icon: "close" });
   if (action.applied_at) items.push({ key: `${action.id}:done`, at: action.applied_at, title: `Done: ${what}`, detail: resultText(action), tone: "good", icon: "check-circle" });
   if (action.status === "failed") items.push({ key: `${action.id}:failed`, at: null, title: `Failed: ${what}`, detail: action.error ?? undefined, tone: "bad", icon: "x-circle" });
   if (action.status === "unknown") {
@@ -95,15 +128,15 @@ function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJo
 
 /** The story of one email, oldest first. Items without a recorded time keep their logical place. */
 export function buildStory(detail: DecisionDetail): StoryItem[] {
-  const { decision, actions, events, jobs } = detail;
+  const { decision, matches, actions, events, jobs } = detail;
   const messageJob = jobs.find((job) => job.purpose === "message");
   const received: StoryItem = {
     key: "received", at: detail.received_at ?? messageJob?.created_at ?? decision.created_at,
     title: "Email received", detail: `“${decision.subject || "(no subject)"}” from ${decision.from_email}`, tone: "neutral", icon: "mail",
   };
-  const items = [received, matchItem(decision)];
+  const items = [received, ...matchItems(decision, matches)];
   for (const action of actions) {
-    const mine = actionItems(action, events.filter((event) => event.action_id === action.id), jobs.filter((job) => job.action_id === action.id), decision.created_at);
+    const mine = actionItems(action, events.filter((event) => event.action_id === action.id), jobs.filter((job) => job.action_id === action.id), decision.created_at, matches.length > 1);
     items.push(...mine);
   }
   // Order by time where known; an item without a time sorts right after the item before it.

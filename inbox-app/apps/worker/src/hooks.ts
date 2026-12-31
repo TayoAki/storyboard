@@ -1,5 +1,7 @@
 import type { Message, Plan, PlannerDeps } from "@app/core";
+import type { ActionType } from "@app/core";
 import type { Job, MailAccount } from "@app/db";
+import type { Inverse, MailProvider } from "@app/mail";
 import type { Engine } from "./pipeline";
 
 /**
@@ -38,6 +40,46 @@ export function registerHandler(type: string, handler: FeatureHandler): void {
 }
 
 export const featureHandlers = (): Record<string, FeatureHandler> => handlers;
+
+// ---- action types -----------------------------------------------------------
+
+export type ActionContext = { engine: Engine; account: MailAccount; provider: MailProvider; messageId: string; actionId: string; params: Record<string, string> };
+export type ActionImplementation = {
+  /**
+   * Do it. Must be safe to run twice for the same `actionId`: a reversible
+   * action is retried after a failure. Return `inverse` for a mailbox change,
+   * or `undoData` when `undo` below reverses it; without either there is no
+   * Undo button. Throw to fail.
+   */
+  run(ctx: ActionContext): Promise<{ inverse?: Inverse | null; undoData?: Record<string, unknown>; result?: unknown }>;
+  undo?(ctx: ActionContext, undoData: Record<string, unknown>): Promise<void>;
+};
+const actionTypes = new Map<string, ActionImplementation>();
+
+/**
+ * Implement a rule action type from a feature file. The type itself, its tier
+ * and its policy live in @app/core; policy has already allowed it (or a person
+ * approved it) by the time `run` is called.
+ */
+export function registerAction(type: ActionType, implementation: ActionImplementation): void {
+  actionTypes.set(type, implementation);
+}
+export const actionImplementation = (type: string) => actionTypes.get(type);
+
+// ---- message details --------------------------------------------------------
+
+/** Adds what the app itself knows about a message (such as the sender's category) before rules are matched. */
+export type MessageEnricher = (input: { engine: Engine; account: MailAccount; message: Message }) => Promise<Partial<Pick<Message, "senderCategory">>>;
+const enrichers = new Map<string, MessageEnricher>();
+export function registerMessageEnricher(name: string, fn: MessageEnricher): void {
+  enrichers.set(name, fn);
+}
+/** A failing enricher throws, so the job retries: matching without its data could pick the wrong rule. */
+export async function enrichMessage(input: { engine: Engine; account: MailAccount; message: Message }): Promise<Message> {
+  let message = input.message;
+  for (const fn of enrichers.values()) message = { ...message, ...(await fn({ ...input, message })) };
+  return message;
+}
 
 /** A failing hook never blocks mail processing. */
 export async function runMessageHooks(ctx: MessageContext): Promise<void> {
@@ -106,6 +148,7 @@ export async function collectDraftContext(input: DraftContextInput): Promise<str
  */
 export function withDraftContext(planner: PlannerDeps, input: Omit<DraftContextInput, "message">): PlannerDeps {
   return {
+    ...(planner.modelOff ? { modelOff: true } : {}),
     classify: (message, candidates) => planner.classify(message, candidates),
     extractLead: (message) => planner.extractLead(message),
     draftReply: async (message, guidance, context) => planner.draftReply(message, guidance, context ?? (await collectDraftContext({ ...input, message }))),

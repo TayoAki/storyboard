@@ -1,0 +1,64 @@
+"use client";
+
+import { useState } from "react";
+import { Avatar, Badge, DateTime, DropdownMenu, IconButton, Row } from "@/components/ui";
+import { MessageBody } from "./MessageBody";
+import { COMPOSE, type MailMessage } from "./types";
+
+/** One message of a conversation. Older, read messages start folded to a single line. */
+export function MessageCard({ message, startOpen, returnTo, onNavigate }: { message: MailMessage; startOpen: boolean; returnTo: string; onNavigate: (href: string) => void }) {
+  const [open, setOpen] = useState(startOpen);
+  const sender = message.isOutbound ? "You" : (message.from.name ?? message.from.email);
+  const preview = message.snippet ?? message.bodyText.replace(/\s+/g, " ").slice(0, 140);
+  return (
+    <article style={{ border: "1px solid var(--line)", borderRadius: "var(--radius)", background: "var(--panel)" }} aria-label={`Message from ${sender}`}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--s-2)", padding: "var(--s-3)" }}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          style={{ display: "flex", gap: "var(--s-3)", alignItems: "flex-start", flex: 1, minWidth: 0, cursor: "pointer", borderRadius: "var(--radius-sm)", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textAlign: "left" }}
+        >
+          <Avatar name={message.isOutbound ? "You" : (message.from.name ?? message.from.email)} size={32} />
+          <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 2 }}>
+            <span style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--s-2)", alignItems: "baseline" }}>
+              <strong style={{ fontWeight: message.isRead === false ? 700 : 600 }}>{sender}</strong>
+              {!message.isOutbound && message.from.name && <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>{message.from.email}</span>}
+              <span className="ui-muted" style={{ marginLeft: "auto" }}><DateTime value={message.receivedAt} /></span>
+            </span>
+            {open ? (
+              <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>
+                To {message.to.join(", ") || "(no one)"}
+                {message.cc && message.cc.length > 0 ? ` · Cc ${message.cc.join(", ")}` : ""}
+              </span>
+            ) : (
+              <span className="ui-muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{preview}</span>
+            )}
+          </span>
+        </button>
+        <DropdownMenu
+          label={`Actions for the message from ${sender}`}
+          trigger={<IconButton icon="more" size="sm" label="Message actions" />}
+          items={[
+            { label: "Reply", icon: "reply", onSelect: () => onNavigate(COMPOSE.reply(message.id, returnTo)) },
+            { label: "Reply all", icon: "users", onSelect: () => onNavigate(COMPOSE.replyAll(message.id, returnTo)) },
+            { label: "Forward", icon: "arrow-right", onSelect: () => onNavigate(COMPOSE.forward(message.id, returnTo)) },
+          ]}
+        />
+      </div>
+      {open && (
+        <div style={{ padding: "0 var(--s-3) var(--s-3)" }}>
+          {(message.isRead === false || !message.authPass) && (
+            <Row gap={2} style={{ marginBottom: "var(--s-2)" }}>
+              {message.isRead === false && <Badge tone="accent">Unread</Badge>}
+              {!message.authPass && !message.isOutbound && (
+                <Badge tone="bad" icon="alert">The sender could not be verified. Be careful with links and requests.</Badge>
+              )}
+            </Row>
+          )}
+          <MessageBody body={message.bodyText} />
+        </div>
+      )}
+    </article>
+  );
+}

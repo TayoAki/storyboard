@@ -1,4 +1,5 @@
-import type { LabBackfillState, LabResult, LabRuleTotal, LabRun } from "@app/db";
+import { describePlan } from "@/components/scheduled/text";
+import type { LabAction, LabBackfillState, LabResult, LabRuleTotal, LabRun } from "@app/db";
 import type { Tone } from "@/components/ui";
 
 /** The same shapes as the database layer, after a trip through JSON (dates are ISO strings). */
@@ -32,6 +33,22 @@ export const VERDICT: Record<string, { label: string; tone: Tone }> = {
   ask: { label: "Would ask first", tone: "warn" },
   skip: { label: "Would skip", tone: "neutral" },
 };
+
+/** The badge for one action: a delayed one says so, and a dropped one is not a mere "skip". */
+export function verdictOf(action: LabAction): { label: string; tone: Tone } {
+  if (action.dropped) return { label: "Left out", tone: "neutral" };
+  if (action.verdict === "apply" && action.delayMinutes) return { label: "Would run later", tone: "info" };
+  return VERDICT[action.verdict] ?? VERDICT.ask!;
+}
+
+/** "Would run in 2 days unless you reply", or null for an action without a delay. */
+export function whenOf(action: LabAction): string | null {
+  if (!action.delayMinutes || action.verdict === "skip") return null;
+  return action.verdict === "ask" ? `Once approved, it ${describePlan(action.delayMinutes, action.cancelIf ?? [], "would run")}` : describePlan(action.delayMinutes, action.cancelIf ?? [], "Would run");
+}
+
+/** The names of every rule that matched. */
+export const rulesOf = (result: ResultRow): string[] => (result.matches.length ? result.matches.map((match) => match.ruleName) : result.ruleName ? [result.ruleName] : []);
 
 export const RUN_STATUS: Record<string, { label: string; tone: Tone }> = {
   queued: { label: "Waiting", tone: "neutral" },

@@ -2,9 +2,9 @@ import type { Queryable } from "../db";
 
 /** Filters of the Activity screen. Every field is optional; an empty object lists everything. */
 export type ActivityFilters = {
-  /** A decision status: applied, awaiting_approval, planned, failed, no_match, skipped. */
+  /** A decision status: applied, awaiting_approval, scheduled, planned, failed, no_match, skipped. */
   status?: string;
-  /** A rule id, or "none" for emails no rule matched. */
+  /** A rule id: emails that rule matched, alone or with others. Or "none" for emails no rule matched. */
   rule?: string;
   /** How it was decided: static, pattern, model, or "none". */
   source?: string;
@@ -30,7 +30,15 @@ export type ActivityAction = {
   error: string | null;
   /** True when the action is applied and can still be undone. */
   undoable: boolean;
+  /** The rule that asked for it. */
+  rule_id: string | null;
+  rule_name: string | null;
+  delay_minutes: number;
+  /** When a delayed action is due, or was. */
+  run_at: string | null;
 };
+
+export type ActivityMatch = { rule_id: string | null; rule_name: string; source: string; reason: string; confidence: number | null };
 
 export type ActivityRow = {
   id: string;
@@ -47,6 +55,8 @@ export type ActivityRow = {
   /** Opaque position of this row in the list; pass it back as `before` or `after`. */
   cursor: string;
   actions: ActivityAction[];
+  /** Every rule that matched, in rule order. `rule_id` above is the first. */
+  matches: ActivityMatch[];
 };
 
 export type ActivityPage = { rows: ActivityRow[]; nextCursor: string | null };
@@ -92,10 +102,14 @@ export function activityWhere(accountId: string, filters: ActivityFilters): { sq
   const add = (value: unknown) => `$${params.push(value)}`;
 
   if (filters.status) where.push(`d.status = ${add(filters.status)}`);
-  if (filters.rule === "none") where.push("d.rule_id is null");
-  else if (filters.rule) where.push(`d.rule_id = ${add(filters.rule)}`);
+  // Any of the rules that matched counts, not only the first. With a rule and a source together, that rule must have matched that way.
+  if (filters.rule === "none") where.push("d.rule_id is null and d.rule_name is null");
   if (filters.source === "none") where.push("d.source is null");
-  else if (filters.source) where.push(`d.source = ${add(filters.source)}`);
+  const match = [
+    ...(filters.rule && filters.rule !== "none" ? [`m.rule_id = ${add(filters.rule)}`] : []),
+    ...(filters.source && filters.source !== "none" ? [`m.source = ${add(filters.source)}`] : []),
+  ];
+  if (match.length) where.push(`exists (select 1 from decision_matches m where m.decision_id = d.id and ${match.join(" and ")})`);
 
   const tz = isTimeZone(filters.tz) ? filters.tz : "UTC";
   if (isDay(filters.from)) where.push(`d.created_at >= (${add(filters.from)}::date::timestamp at time zone ${add(tz)})`);
@@ -115,10 +129,15 @@ const ROW_COLUMNS = `d.id, d.message_id, d.from_email, d.subject, d.rule_id, d.r
   coalesce((
     select json_agg(json_build_object(
       'id', a.id, 'position', a.position, 'type', a.type, 'tier', a.tier, 'params', a.params, 'status', a.status,
-      'policy_reason', a.policy_reason, 'error', a.error, 'undoable', (${UNDOABLE})
+      'policy_reason', a.policy_reason, 'error', a.error, 'undoable', (${UNDOABLE}),
+      'rule_id', a.rule_id, 'rule_name', coalesce(a.rule_name, d.rule_name), 'delay_minutes', a.delay_minutes, 'run_at', a.run_at
     ) order by a.position)
     from actions_log a where a.decision_id = d.id
-  ), '[]'::json) as actions`;
+  ), '[]'::json) as actions,
+  coalesce((
+    select json_agg(json_build_object('rule_id', m.rule_id, 'rule_name', m.rule_name, 'source', m.source, 'reason', m.reason, 'confidence', m.confidence) order by m.position)
+    from decision_matches m where m.decision_id = d.id
+  ), '[]'::json) as matches`;
 
 function toRow(row: any): ActivityRow {
   const { created_text, ...rest } = row;
@@ -126,6 +145,7 @@ function toRow(row: any): ActivityRow {
     ...rest,
     confidence: row.confidence == null ? null : Number(row.confidence),
     created_at: new Date(row.created_at).toISOString(),
+    actions: row.actions.map((action: ActivityAction) => ({ ...action, run_at: action.run_at && new Date(action.run_at).toISOString() })),
     cursor: encodeCursor(created_text, row.id),
   };
 }
@@ -202,7 +222,7 @@ export async function countActivity(db: Queryable, accountId: string, filters: A
   return Number((await db.query(`select count(*)::int as n from decisions d where ${sql}`, params))[0].n);
 }
 
-/** Numbers for the page header and the navigation: what is waiting, what is in progress, what broke. */
+/** Numbers for the page header and the navigation: what is waiting, what is in progress (not work set for later), what broke. */
 export async function activityCounts(db: Queryable, accountId: string): Promise<{ review: number; failures: number; running: number }> {
   const [row] = await db.query(
     `select
@@ -211,7 +231,7 @@ export async function activityCounts(db: Queryable, accountId: string): Promise<
        (select count(*)::int from actions_log a join decisions d on d.id = a.decision_id
          where d.mail_account_id = $1 and a.status in ('failed', 'unknown')) as broken,
        (select count(*)::int from jobs j where j.status = 'dead' and ${JOB_OWNED}) as dead,
-       (select count(*)::int from jobs j where j.status in ('queued', 'running') and ${JOB_OWNED}) as running`,
+       (select count(*)::int from jobs j where j.status in ('queued', 'running') and not (j.status = 'queued' and j.attempts = 0 and j.run_at > now()) and ${JOB_OWNED}) as running`,
     [accountId],
   );
   return { review: row.review, failures: row.broken + row.dead, running: row.running };

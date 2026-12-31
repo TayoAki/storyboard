@@ -1,6 +1,11 @@
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
 
+/** The job that runs a delayed action. One per action and due time, so rescheduling queues a new one and the old one finds nothing to do. */
+export async function enqueueScheduled(tx: Queryable, actionId: string, runAt: Date): Promise<void> {
+  await enqueue(tx, { type: "run-scheduled-action", key: `sched:${actionId}:${runAt.getTime()}`, payload: { actionId }, runAt });
+}
+
 /**
  * Record a provider push and queue its processing in one transaction, so an
  * acknowledged push can never be lost. Safe to call twice for the same event.
@@ -29,19 +34,26 @@ export const APPROVED_REASON = "Approved by user";
 export const REJECTED_REASON = "Rejected by user";
 
 /**
- * Approve an action waiting in the review queue. The worker runs it.
+ * Approve an action waiting in the review queue. The worker runs it, or
+ * schedules it when the rule gave it a delay (counted from the approval).
  * `policy_reason` becomes "Approved by user" (why it may run now); the reason
  * policy asked is kept in `ask_reason`, and `asked` stays true for good.
  */
 export async function approveAction(db: Db, actionId: string, editedParams?: Record<string, string>): Promise<boolean> {
   return db.tx(async (tx) => {
     const rows = await tx.query(
-      `update actions_log set status = 'pending', params = params || $2::jsonb,
+      `update actions_log set status = case when delay_minutes > 0 then 'scheduled' else 'pending' end, params = params || $2::jsonb,
+         run_at = case when delay_minutes > 0 then date_trunc('milliseconds', now()) + make_interval(mins => delay_minutes) end,
          asked = true, ask_reason = coalesce(ask_reason, policy_reason), policy_reason = '${APPROVED_REASON}'
-       where id = $1 and status = 'awaiting_approval' returning id`,
+       where id = $1 and status = 'awaiting_approval' returning id, run_at, decision_id`,
       [actionId, JSON.stringify(editedParams ?? {})],
     );
     if (rows.length === 0) return false;
+    if (rows[0].run_at) {
+      await enqueueScheduled(tx, actionId, rows[0].run_at);
+      await refreshDecisionStatus(tx, rows[0].decision_id);
+      return true;
+    }
     await enqueue(tx, { type: "execute-action", key: `exec:${actionId}`, payload: { actionId } });
     return true;
   });
@@ -102,6 +114,32 @@ export async function requestUndo(db: Db, actionId: string): Promise<boolean> {
   });
 }
 
+export const CANCELLED_BY_USER = "Cancelled by user";
+
+/** Cancel a delayed action before it runs. Returns false when it is not scheduled any more. */
+export async function cancelScheduledAction(db: Db, actionId: string): Promise<boolean> {
+  return db.tx(async (tx) => {
+    const rows = await tx.query(
+      "update actions_log set status = 'cancelled', policy_reason = $2 where id = $1 and status = 'scheduled' returning decision_id",
+      [actionId, CANCELLED_BY_USER],
+    );
+    if (rows.length === 0) return false;
+    await refreshDecisionStatus(tx, rows[0].decision_id);
+    return true;
+  });
+}
+
+/** Move a delayed action to another time. A time in the past runs it now. Its "cancel if" conditions still apply. */
+export async function rescheduleAction(db: Db, actionId: string, runAt: Date): Promise<boolean> {
+  return db.tx(async (tx) => {
+    const at = new Date(Math.max(runAt.getTime(), Date.now()));
+    const rows = await tx.query("update actions_log set run_at = $2 where id = $1 and status = 'scheduled' returning id", [actionId, at]);
+    if (rows.length === 0) return false;
+    await enqueueScheduled(tx, actionId, at);
+    return true;
+  });
+}
+
 /** Derive a decision's status from its actions. */
 export async function refreshDecisionStatus(db: Queryable, decisionId: string): Promise<string> {
   const statuses = (await db.query<{ status: string }>("select status from actions_log where decision_id = $1", [decisionId])).map((r) => r.status);
@@ -112,6 +150,8 @@ export async function refreshDecisionStatus(db: Queryable, decisionId: string): 
       ? "awaiting_approval"
       : has("pending", "executing")
         ? "planned"
+        : has("scheduled")
+          ? "scheduled"
         : has("applied", "undone")
           ? "applied"
           : "skipped";

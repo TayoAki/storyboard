@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, buildDigest, formatDay, isValidTimeZone, localDay, nextDigestRun, oneLine, zonedTimeToUtc, type DigestData, type DigestOptions } from "../src/digest";
+import { addDays, buildDigest, describeWeekdays, digestGapDays, formatDay, isValidTimeZone, localDay, nextDigestRun, oneLine, zonedTimeToUtc, type DigestData, type DigestOptions } from "../src/digest";
 
 const options: DigestOptions = {
   day: "2026-03-10",
@@ -29,7 +29,7 @@ const data: DigestData = {
 describe("buildDigest", () => {
   it("groups what was handled by rule, biggest first, and reports every section", () => {
     const digest = buildDigest(data, options);
-    expect(digest.totals).toEqual({ processed: 9, noMatch: 2, handled: 4, waiting: 1, failed: 2, leads: 2 });
+    expect(digest.totals).toEqual({ processed: 9, noMatch: 2, items: 0, handled: 4, waiting: 1, failed: 2, leads: 2 });
     expect(digest.empty).toBe(false);
     expect(digest.subject).toBe("Your inbox digest for Tue 10 Mar 2026: 4 handled, 1 waiting, 2 failed, 2 leads emailed");
     expect(digest.sections.map((section) => section.id)).toEqual(["handled", "waiting", "failed", "leads"]);
@@ -93,6 +93,26 @@ describe("buildDigest", () => {
     expect(buildDigest(many, options).text).toContain("- and 4 more");
   });
 
+  it("lists emails saved for the digest under the rule that sent them, and is then not empty", () => {
+    const saved: DigestData = {
+      processed: 3, noMatch: 0, handled: [], waiting: [], failed: [], deadJobs: 0, leads: [],
+      items: [{ ruleName: "Offers", from: "a@shop.test", subject: "Sale" }, { ruleName: "News", from: "b@paper.test", subject: "Monday\r\nBcc: x@evil.test" }, { ruleName: "News", from: "b@paper.test", subject: "" }],
+    };
+    const digest = buildDigest(saved, { ...options, title: "Reading\nlist", sections: ["items"], maxItems: 1 });
+    expect(digest.empty).toBe(false);
+    expect(digest.subject).toBe("Reading list for Tue 10 Mar 2026: 3 to read");
+    expect(digest.sections[0]!.groups).toEqual([
+      { title: "News (2)", lines: ["“Monday Bcc: x@evil.test” from b@paper.test"], more: 1 },
+      { title: "Offers (1)", lines: ["“Sale” from a@shop.test"], more: 0 },
+    ]);
+    expect(digest.text).toContain("News (2)\n- “Monday");
+    expect(digest.text).toContain("- and 1 more, listed in the app under Digest");
+  });
+
+  it("counts an email two rules handled once in the total", () => {
+    expect(buildDigest({ ...data, handledEmails: 3 }, options).totals.handled).toBe(3);
+  });
+
   it("shortens long untrusted text", () => {
     expect(oneLine("a".repeat(200), 20)).toHaveLength(20);
     expect(oneLine("  two\n\tlines\u2028here ")).toBe("two lines here");
@@ -117,6 +137,18 @@ describe("digest timing", () => {
     expect(nextDigestRun(now, "06:00", "UTC")).toEqual({ day: "2026-03-11", runAt: new Date("2026-03-11T06:00:00Z") });
     // 07:00 UTC is 16:00 in Tokyo: 08:00 has passed there.
     expect(nextDigestRun(now, "08:00", "Asia/Tokyo")).toEqual({ day: "2026-03-11", runAt: new Date("2026-03-10T23:00:00Z") });
+  });
+
+  it("keeps to the chosen days of the week", () => {
+    const tuesday = new Date("2026-03-10T07:00:00Z");
+    expect(nextDigestRun(tuesday, "08:00", "UTC", [2]).day).toBe("2026-03-10");
+    expect(nextDigestRun(tuesday, "06:00", "UTC", [2]).day).toBe("2026-03-17"); // today's time has passed: next week
+    expect(nextDigestRun(tuesday, "08:00", "UTC", [1, 5]).day).toBe("2026-03-13");
+    expect(() => nextDigestRun(tuesday, "08:00", "UTC", [])).toThrow("day of the week");
+    expect(digestGapDays("2026-03-10", [0, 1, 2, 3, 4, 5, 6])).toBe(1);
+    expect(digestGapDays("2026-03-10", [2])).toBe(7);
+    expect(digestGapDays("2026-03-09", [1, 2, 3, 4, 5])).toBe(3); // Monday looks back to Friday
+    expect([describeWeekdays([0, 1, 2, 3, 4, 5, 6]), describeWeekdays([1, 2, 3, 4, 5]), describeWeekdays([4, 1]), describeWeekdays([0])]).toEqual(["Every day", "Monday to Friday", "Mon and Thu", "Every Sunday"]);
   });
 
   it("handles dates and zone names", () => {

@@ -3,7 +3,8 @@
 import type { ActivityRow } from "@app/db";
 import { useEffect, useState } from "react";
 import { apiRequest, Badge, Button, DateTime, Grow, Icon, LinkButton, Row, useToast } from "@/components/ui";
-import { actionList, actionText, howDecided, plural, StatusBadge, statusText } from "./shared";
+import { MatchedRules } from "./MatchedRules";
+import { actionList, actionText, howMatched, plural, StatusBadge, statusText } from "./shared";
 import { undoAllMessage, type UndoAllResponse } from "./undo";
 
 type Props = { row: ActivityRow; open: boolean; onToggle: () => void; onChanged: () => void; timeOnly: boolean };
@@ -45,8 +46,8 @@ export function ActivityRowItem({ row, open, onToggle, onChanged, timeOnly }: Pr
             {row.from_email} · {timeOnly ? <LocalTime value={row.created_at} /> : <DateTime value={row.created_at} />}
           </span>
           <span className="act-row-meta act-row-detail">
-            {howDecided(row)}
-            {row.actions.length > 0 && ` · ${actionList(row.actions)}`}
+            {howMatched(row)}
+            {row.actions.length > 0 && ` · ${actionList(row.actions.filter((action) => action.status !== "skipped" || row.actions.length === 1))}`}
           </span>
         </span>
         <span className="act-row-side">
@@ -60,9 +61,7 @@ export function ActivityRowItem({ row, open, onToggle, onChanged, timeOnly }: Pr
       </button>
       {open && (
         <div className="act-row-body" id={panelId}>
-          <p className="act-row-meta" style={{ marginBottom: "var(--s-2)" }}>
-            {howDecided(row)}. {row.reason}
-          </p>
+          <div className="act-row-meta" style={{ marginBottom: "var(--s-2)" }}>{row.matches.length > 0 ? <MatchedRules matches={row.matches} /> : `No rule. ${row.reason}`}</div>
           {row.actions.length === 0 ? (
             <p className="ui-muted">Nothing was done to this email.</p>
           ) : (
@@ -71,8 +70,16 @@ export function ActivityRowItem({ row, open, onToggle, onChanged, timeOnly }: Pr
                 <li key={action.id} className="act-action">
                   <Grow>
                     {actionText(action)} <Badge tone={action.status === "applied" ? "good" : action.status === "failed" || action.status === "unknown" ? "bad" : action.status === "awaiting_approval" ? "warn" : "neutral"}>{statusText(action.status)}</Badge>{" "}
-                    <span className="ui-muted">{action.error ?? action.policy_reason}</span>
+                    <span className="ui-muted">
+                      {action.status === "scheduled" && action.run_at ? <>Runs <DateTime value={action.run_at} /></> : (action.error ?? action.policy_reason)}
+                      {row.matches.length > 1 && action.rule_name && ` · asked for by “${action.rule_name}”`}
+                    </span>
                   </Grow>
+                  {action.status === "scheduled" && (
+                    <LinkButton size="sm" href={`/scheduled/${action.id}`} icon="clock">
+                      Change
+                    </LinkButton>
+                  )}
                   {action.undoable && (
                     <Button size="sm" icon="undo" loading={busy === action.id} disabled={busy !== null} onClick={() => undo(action.id)}>
                       Undo

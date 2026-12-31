@@ -48,6 +48,7 @@ export function FailedJobCard({ job }: { job: FailedJob }) {
   const attempted =
     job.type === "process-message" ? "Reading an incoming email and deciding what to do with it"
     : job.type === "execute-action" ? `Running an action you approved${action ? `: ${action}` : ""}`
+    : job.type === "run-scheduled-action" ? `Running a scheduled action${action ? `: ${action}` : ""}`
     : job.type === "undo-action" ? `Undoing an action${action ? `: ${action}` : ""}`
     : `A background task (${job.type})`;
   const advice =
@@ -124,7 +125,9 @@ export function FailedActionCard({ action }: { action: FailedAction }) {
       about={
         <>
           {emailLink(action.decision_id, action.subject, action.from_email)}
-          {action.rule_name && ` · rule “${action.rule_name}”`}
+          {action.rule_name && ` · asked for by the rule “${action.rule_name}”`}
+          {action.matched_rules.length > 1 && ` (${action.matched_rules.length} rules matched: ${action.matched_rules.join(", ")})`}
+          {action.run_at && <> · was scheduled for <DateTime value={action.run_at} /></>}
         </>
       }
       error={action.error}
