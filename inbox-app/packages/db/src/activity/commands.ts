@@ -125,6 +125,7 @@ export type UndoAllResult = {
 
 const NOT_UNDONE_REASON: Record<string, string> = {
   pending: "It has not run yet. Try again in a moment.",
+  scheduled: "It has not run yet: it is scheduled for later. Cancel it to stop it.",
   executing: "It is running right now. Try again in a moment.",
   awaiting_approval: "It has not run: it is waiting for your approval. Reject it to cancel it.",
   failed: "It failed, so there is nothing to undo.",

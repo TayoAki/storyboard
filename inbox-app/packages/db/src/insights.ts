@@ -103,9 +103,10 @@ const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);
 /** Per rule, for emails received in the period. */
 export async function insightRuleStats(db: Queryable, range: InsightRange): Promise<InsightRuleStats[]> {
   const rows = await db.query(
-    `select coalesce(d.rule_id, 'deleted:' || d.rule_name) as key,
-       (array_agg(d.rule_name order by d.created_at desc))[1] as "ruleName",
-       bool_or(d.rule_id is not null) as exists,
+    // An email several rules matched counts for each, with only that rule's own actions.
+    `select coalesce(r.rule_id, 'deleted:' || r.rule_name) as key,
+       (array_agg(r.rule_name order by d.created_at desc))[1] as "ruleName",
+       bool_or(r.rule_id is not null) as exists,
        count(distinct d.id)::int as matches,
        count(a.id) filter (where a.status in ('applied', 'undone'))::int as "actionsRun",
        count(a.id) filter (where ${ASKED})::int as "neededApproval",
@@ -113,8 +114,9 @@ export async function insightRuleStats(db: Queryable, range: InsightRange): Prom
        count(a.id) filter (where a.status = 'rejected')::int as rejected,
        count(a.id) filter (where a.status = 'undone')::int as undone,
        count(a.id) filter (where a.status in ('failed', 'unknown'))::int as failed
-     from decisions d left join actions_log a on a.decision_id = d.id
-     where d.mail_account_id = $1 and d.created_at >= $2 and d.created_at < $3 and d.rule_name is not null
+     from decision_matches r join decisions d on d.id = r.decision_id
+       left join actions_log a on a.decision_id = d.id and coalesce(a.rule_name, r.rule_name) = r.rule_name
+     where d.mail_account_id = $1 and d.created_at >= $2 and d.created_at < $3
      group by 1
      order by matches desc, "ruleName"`,
     params(range).slice(0, 3),

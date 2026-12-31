@@ -1,5 +1,8 @@
 import { parseRule, splitList, type RulePayload } from "../../lib/rule-schema";
 
+export type Timing = { delayMinutes: number; cancelIf: ("replied" | "starred" | "read")[] };
+type MailType = "bulk" | "personal";
+
 /** The rule as the builder edits it: one flat object, lists as lists. */
 export type RuleDraft = {
   name: string;
@@ -22,6 +25,17 @@ export type RuleDraft = {
   replyBody: string;
   forward: boolean;
   forwardTo: string;
+  moveFolder: boolean;
+  folder: string;
+  markSpam: boolean;
+  cc: string[];
+  category: string[];
+  mailType: MailType | "";
+  notFrom: string[];
+  notSubject: string[];
+  continueMatching: boolean;
+  /** Delays by action type. An action with no entry runs at once. Labels share one entry. */
+  timing: Record<string, Timing>;
   trustedSenders: string[];
   templateSubject: string;
   templateBody: string;
@@ -34,10 +48,11 @@ export type SavedRule = {
   enabled: boolean;
   kind: "standard" | "lead_source";
   instructions?: string | null;
-  conditions: { from?: string; to?: string; subject?: string; body?: string };
+  conditions: { from?: string; to?: string; subject?: string; body?: string; cc?: string; category?: string; mailType?: string; notFrom?: string; notSubject?: string };
+  continueMatching?: boolean;
   matchMode: "all" | "any";
   trustLevel: "suggest" | "auto_reversible" | "auto_all";
-  actions: { type: string; params?: Record<string, string> }[];
+  actions: { type: string; params?: Record<string, string>; delayMinutes?: number; cancelIf?: Timing["cancelIf"] }[];
   leadSource?: { trustedSenders: string[]; template: { subject: string; body: string }; dailyCap: number } | null;
 };
 
@@ -46,7 +61,8 @@ export function emptyDraft(): RuleDraft {
   return {
     name: "", enabled: true, kind: "standard", instructions: "", from: [], to: [], subject: [], body: [], matchMode: "all",
     trustLevel: "suggest", labels: [], markRead: false, star: false, archive: false, draftReply: false, draftGuidance: "",
-    reply: false, replyBody: "", forward: false, forwardTo: "", trustedSenders: [],
+    reply: false, replyBody: "", forward: false, forwardTo: "", moveFolder: false, folder: "", markSpam: false, cc: [], category: [], mailType: "", notFrom: [], notSubject: [],
+    continueMatching: false, timing: {}, trustedSenders: [],
     templateSubject: "Thanks for getting in touch, {{first_name}}",
     templateBody: "Hi {{first_name}},\n\nThanks for reaching out. I will be in touch shortly.",
     dailyCap: 20,
@@ -78,6 +94,16 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
     replyBody: find("reply")?.params?.body ?? "",
     forward: Boolean(find("forward")),
     forwardTo: find("forward")?.params?.to ?? "",
+    moveFolder: Boolean(find("move_folder")),
+    folder: find("move_folder")?.params?.folder ?? "",
+    markSpam: Boolean(find("mark_spam")),
+    cc: splitList(rule.conditions.cc),
+    category: splitList(rule.conditions.category),
+    mailType: (rule.conditions.mailType as MailType | undefined) ?? "",
+    notFrom: splitList(rule.conditions.notFrom),
+    notSubject: splitList(rule.conditions.notSubject),
+    continueMatching: rule.continueMatching ?? false,
+    timing: Object.fromEntries(rule.actions.flatMap((action) => (action.delayMinutes ? [[action.type, { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] }]] : []))),
     trustedSenders: rule.leadSource?.trustedSenders ?? [],
     templateSubject: rule.leadSource?.template.subject ?? base.templateSubject,
     templateBody: rule.leadSource?.template.body ?? base.templateBody,
@@ -85,16 +111,23 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
   };
 }
 
-/** Actions always run in this order: label, mark read, star, archive, then anything that writes or sends. */
+/** Actions always run in this order: label, mark read, star, archive or folder or spam, then anything that writes or sends. */
 export function payloadFromDraft(draft: RuleDraft): RulePayload {
   const lead = draft.kind === "lead_source";
   const actions: NonNullable<RulePayload["actions"]> = draft.labels.map((label) => ({ type: "label" as const, params: { label } }));
   if (draft.markRead) actions.push({ type: "mark_read" });
   if (draft.star) actions.push({ type: "star" });
   if (draft.archive) actions.push({ type: "archive" });
+  if (draft.moveFolder) actions.push({ type: "move_folder", params: { folder: draft.folder.trim() } });
+  if (draft.markSpam) actions.push({ type: "mark_spam" });
   if (draft.draftReply) actions.push(draft.draftGuidance.trim() ? { type: "draft_reply", params: { guidance: draft.draftGuidance } } : { type: "draft_reply" });
   if (draft.reply) actions.push({ type: "reply", params: { body: draft.replyBody } });
   if (draft.forward) actions.push({ type: "forward", params: { to: draft.forwardTo.trim() } });
+
+  const timed = actions.map((action) => {
+    const timing = draft.timing[action.type];
+    return timing?.delayMinutes ? { ...action, delayMinutes: timing.delayMinutes, ...(timing.cancelIf.length ? { cancelIf: timing.cancelIf } : {}) } : action;
+  });
 
   const join = (list: string[]) => (list.length ? list.join(", ") : undefined);
   return {
@@ -102,10 +135,14 @@ export function payloadFromDraft(draft: RuleDraft): RulePayload {
     enabled: draft.enabled,
     kind: draft.kind,
     instructions: draft.instructions.trim() || null,
-    conditions: lead ? {} : { from: join(draft.from), to: join(draft.to), subject: join(draft.subject), body: join(draft.body) },
+    conditions: lead ? {} : {
+      from: join(draft.from), to: join(draft.to), subject: join(draft.subject), body: join(draft.body), cc: join(draft.cc), category: join(draft.category),
+      mailType: draft.mailType || undefined, notFrom: join(draft.notFrom), notSubject: join(draft.notSubject),
+    },
     matchMode: draft.matchMode,
     trustLevel: draft.trustLevel,
-    actions,
+    continueMatching: draft.continueMatching,
+    actions: timed,
     leadSource: lead
       ? { trustedSenders: draft.trustedSenders, template: { subject: draft.templateSubject, body: draft.templateBody }, dailyCap: draft.dailyCap }
       : null,
