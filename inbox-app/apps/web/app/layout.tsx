@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
+import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { Alert, AppShell, THEME_SCRIPT } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import { NAV } from "@/lib/nav";
@@ -33,6 +34,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               Run <code>pnpm migrate</code> and <code>pnpm seed</code>, then reload.
             </Alert>
           )}
+          <FirstRunBanner />
           {children}
           <CommandPalette nav={NAV} />
         </AppShell>
