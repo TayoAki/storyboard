@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createSandboxStore, enqueueScheduled, createSession, getDb, migrate, upsertRule, type Db } from "@app/db";
+import { clearTestSchema, createSandboxStore, enqueueScheduled, createSession, getDb, migrate, upsertRule, type Db } from "@app/db";
 import { NextRequest } from "next/server";
 import { NotAllowedError } from "@/lib/account";
 import { classifyRequest, type RouteNeed } from "@/lib/auth/access";
@@ -54,7 +54,7 @@ const tokenOf = (caller: Caller = "web"): string | null => (caller === "nobody" 
 /** A clean schema in the test database. Call once per file, in beforeAll. */
 export async function setupDb(): Promise<Db> {
   const db = getDb();
-  await db.query("drop schema public cascade; create schema public;");
+  await clearTestSchema(db);
   await migrate(db);
   return db;
 }

@@ -7,3 +7,4 @@ export * from "./files";
 export * from "./sandbox-memory";
 export * from "./filter";
 export * from "./pictures";
+export * from "./public-address";

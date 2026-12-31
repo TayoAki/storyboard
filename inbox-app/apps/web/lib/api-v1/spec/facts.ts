@@ -23,7 +23,8 @@ export const LIMITS: { name: string; value: string }[] = [
 export const OUT_OF_SCOPE: { title: string; why: string }[] = [
   { title: "Sending arbitrary email", why: "The API cannot compose or send a message. It can only approve an email a rule already prepared, and it can never change who that email goes to." },
   { title: "Reading message bodies", why: "The app does not keep the text of your mail, so there is nothing to read. Decisions carry the sender, the subject and what was done." },
-  { title: "Webhooks to your own address", why: "The server does not call addresses supplied by users. To follow what happens, read the activity list with a cursor." },
+  { title: "Setting up webhooks", why: "Webhooks to your own address are made on the Connected tools screens by a signed-in person, never by a key. Through the API you can follow what happens by reading the activity list with a cursor." },
+  { title: "Approving a call to a connected tool", why: "That is only possible on the screen that shows exactly what would be sent, and to whom. The API can reject one." },
   { title: "Managing keys", why: "Keys are made, rotated and revoked on the developers screen by a signed-in person, never by another key." },
   { title: "Changing settings or the mailbox connection", why: "The account endpoint is read-only." },
 ];

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PlannerDeps, Rule } from "@app/core";
-import { createDb, createSandboxStore, ingestMessageEvent, migrate, upsertRule, type Db } from "@app/db";
+import { clearTestSchema, createDb, createSandboxStore, ingestMessageEvent, migrate, upsertRule, type Db } from "@app/db";
 import { SandboxMailProvider, type MailProvider } from "@app/mail";
 import { createHandlers, type Engine } from "../src/pipeline";
 
@@ -10,7 +10,7 @@ export const OWNER = "me@mycompany.com";
 
 export async function setupDb(): Promise<Db> {
   const db = createDb(TEST_URL);
-  await db.query("drop schema public cascade; create schema public;");
+  await clearTestSchema(db);
   await migrate(db);
   return db;
 }

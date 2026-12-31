@@ -96,6 +96,7 @@ export function FailedActionCard({ action }: { action: FailedAction }) {
   const what = describeAction(action.type, action.params ?? {});
   const outbound = action.tier >= 2;
   const unconfirmed = action.status === "unknown";
+  const tool = action.type === "call_tool";
   const recipient = action.type === "reply" ? action.from_email : (action.params.to ?? "the recipient");
 
   const call = async (key: string, url: string, body: unknown, done: [string, string]) => {
@@ -106,12 +107,12 @@ export function FailedActionCard({ action }: { action: FailedAction }) {
     else toast.error("That did not work", result.error);
   };
 
-  const wasSent = () => call("sent", `/api/failures/actions/${action.id}/resolve`, { checked: true, resolution: "was_sent" }, ["Recorded as sent", "Nothing was sent again."]);
+  const wasSent = () => call("sent", `/api/failures/actions/${action.id}/resolve`, { checked: true, resolution: "was_sent" }, [tool ? "Recorded as done" : "Recorded as sent", "Nothing was sent again."]);
   const sendNow = async () => {
     const ok = await confirm({
-      title: `Send this email to ${recipient} now?`,
-      message: "Only continue if you looked in your Sent folder and the email is not there. If it was already sent, this person will get it twice.",
-      confirmLabel: "It was not sent: send it",
+      title: tool ? "Call the tool again now?" : `Send this email to ${recipient} now?`,
+      message: tool ? "Only continue if you looked in the other service and nothing happened there. If the first call did arrive, this does it twice." : "Only continue if you looked in your Sent folder and the email is not there. If it was already sent, this person will get it twice.",
+      confirmLabel: tool ? "It did not run: call it" : "It was not sent: send it",
       danger: true,
     });
     if (ok) await call("send", `/api/failures/actions/${action.id}/resolve`, { checked: true, resolution: "not_sent_send_now" }, ["Sending now", "It is in the queue and will go out once."]);
@@ -120,7 +121,7 @@ export function FailedActionCard({ action }: { action: FailedAction }) {
 
   return (
     <Frame
-      title={unconfirmed ? `May have been sent: ${what}` : outbound ? `Could not send: ${what}` : `Could not finish: ${what}`}
+      title={tool ? `${unconfirmed ? "May have run" : "Did not finish"}: ${what}` : unconfirmed ? `May have been sent: ${what}` : outbound ? `Could not send: ${what}` : `Could not finish: ${what}`}
       badge={unconfirmed ? <Badge tone="bad" icon="alert">Unconfirmed</Badge> : <Badge tone="bad" icon="x-circle">Failed</Badge>}
       about={
         <>
@@ -137,7 +138,11 @@ export function FailedActionCard({ action }: { action: FailedAction }) {
         </>
       }
       advice={
-        unconfirmed ? (
+        tool ? (
+          <>
+            Calls to other services are never repeated on their own, because that could do something twice. The answer, if there was one, is under <Link href="/tools/calls">Connected tools, Calls</Link>. Look in the other service to see whether anything happened, then tell the app what you found.
+          </>
+        ) : unconfirmed ? (
           <>
             The app was sending this email when it was interrupted, so it cannot tell whether it went out. It has <strong>not</strong> been tried again, because that could send it twice. Look in your Sent folder for an email to <strong>{recipient}</strong>, then tell the app what you found.
           </>
@@ -153,10 +158,10 @@ export function FailedActionCard({ action }: { action: FailedAction }) {
       {outbound ? (
         <>
           <Button size="sm" icon="check" loading={working === "sent"} disabled={api.busy} onClick={wasSent}>
-            I checked, it was sent
+            {tool ? "I checked, it ran" : "I checked, it was sent"}
           </Button>
           <Button size="sm" icon="send" loading={working === "send"} disabled={api.busy} onClick={sendNow}>
-            I checked, it was not sent: send it
+            {tool ? "I checked, it did not run: call again" : "I checked, it was not sent: send it"}
           </Button>
         </>
       ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { SOURCE_LABEL, sourcesFor, stepProblems, toolFields, type StepValue, type StepValues, type ToolField, type ValueSource } from "@app/core";
+import { SOURCE_LABEL, sourcesFor, toolStepProblems, toolFields, type StepValue, type StepValues, type ToolField, type ValueSource } from "@app/core";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, Card, Field, FormActions, Grid, Input, LinkButton, Select, Stack, useApi, useToast } from "@/components/ui";
@@ -20,7 +20,7 @@ export function StepForm({ tools, step, suggested }: Props) {
   const [tried, setTried] = useState(false);
   const tool = tools.find((entry) => entry.id === toolId);
   const { fields, skipped } = useMemo(() => toolFields(tool?.inputSchema), [tool]);
-  const problems = stepProblems(tool?.inputSchema, values);
+  const problems = toolStepProblems(tool?.inputSchema, values);
 
   const save = async () => {
     setTried(true);

@@ -69,12 +69,13 @@ function filledText(filled: FilledField[] | null): string | undefined {
 
 function resultText(action: DetailAction): string | undefined {
   const result = action.result ?? {};
-  if (result.confirmedByUser) return "Recorded as sent after you checked your Sent folder.";
+  if (result.confirmedByUser) return action.type === "call_tool" ? "Recorded as done after you checked with the other service." : "Recorded as sent after you checked your Sent folder.";
   if (action.type === "add_to_digest") {
     const digests = Array.isArray(result.digests) ? (result.digests as string[]) : [];
     if (digests.length === 0) return "No digest that is on takes emails from this rule, so the email stayed in the inbox. It is waiting on the Digest screen.";
     return `It will be listed in ${digests.map((name) => `“${name}”`).join(" and ")}${result.leftInbox ? ", and was taken out of the inbox" : ""}.`;
   }
+  if (action.type === "call_tool") return "The tool answered. What it said is under Connected tools, Calls. It cannot be undone from here.";
   if (action.tier >= 2) return "Sent. An email cannot be undone.";
   if (action.type === "draft_reply") return "The draft is in your Drafts folder. Nothing was sent.";
   return undefined;
@@ -125,7 +126,7 @@ function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJo
   if (action.applied_at) items.push({ key: `${action.id}:done`, at: action.applied_at, title: `Done: ${what}`, detail: resultText(action), tone: "good", icon: "check-circle" });
   if (action.status === "failed") items.push({ key: `${action.id}:failed`, at: null, title: `Failed: ${what}`, detail: action.error ?? undefined, tone: "bad", icon: "x-circle" });
   if (action.status === "unknown") {
-    items.push({ key: `${action.id}:unknown`, at: null, title: `Unconfirmed: ${what}`, detail: action.error ?? "It may or may not have been sent.", tone: "bad", icon: "alert" });
+    items.push({ key: `${action.id}:unknown`, at: null, title: `Unconfirmed: ${what}`, detail: action.error ?? (action.type === "call_tool" ? "The tool may or may not have run." : "It may or may not have been sent."), tone: "bad", icon: "alert" });
   }
   if (action.status === "pending" || action.status === "executing") {
     items.push({ key: `${action.id}:running`, at: null, title: `${action.status === "pending" ? "Queued" : "Running"}: ${what}`, detail: action.error ? `Last try failed: ${action.error}. It will be tried again.` : undefined, tone: "neutral", icon: "clock" });

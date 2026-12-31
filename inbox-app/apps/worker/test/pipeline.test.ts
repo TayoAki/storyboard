@@ -175,6 +175,26 @@ describe("lead source rule", () => {
     expect(await sent(db)).toHaveLength(1);
   });
 
+  it("never emails a lead on the do-not-contact list, approved or not", async () => {
+    await leadRule();
+    await db.query("insert into do_not_contact (id, mail_account_id, value, kind, source) values ('dn_1', $1, 'acme.test', 'domain', 'user')", [ACCOUNT]);
+    const id = await deliver(db, { from: "notifications@forms.example", subject: "New submission", body: LEAD_BODY });
+    await drain();
+    const lead = async (of: string) => (await actionsFor(db, of)).find((a) => a.type === "send_lead_email");
+    expect(await lead(id)).toMatchObject({ status: "skipped", policy_reason: "Not sent: acme.test is on your do-not-contact list" });
+    const held = await deliver(db, { from: "notifications@forms.example", subject: "New submission", body: LEAD_BODY, authPass: false });
+    await drain();
+    await approveAction(db, (await lead(held)).id);
+    await drain();
+    expect(await lead(held)).toMatchObject({ status: "skipped" });
+    expect(await sent(db)).toHaveLength(0);
+    // Not counted as contacted: taken off the list, a later form is answered.
+    await db.query("delete from do_not_contact");
+    await deliver(db, { from: "notifications@forms.example", subject: "New submission", body: LEAD_BODY });
+    await drain();
+    expect(await sent(db)).toHaveLength(1);
+  });
+
   it("holds the email for approval when the trusted sender fails authentication, then sends once approved", async () => {
     await leadRule();
     const id = await deliver(db, { from: "notifications@forms.example", subject: "New submission", body: LEAD_BODY, authPass: false });
