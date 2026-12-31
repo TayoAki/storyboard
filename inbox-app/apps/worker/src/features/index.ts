@@ -17,4 +17,5 @@ import "./evals";
 import "./drafting";
 import "./learning";
 import "./attachments";
+import "./reports";
 export {};
