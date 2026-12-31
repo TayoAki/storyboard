@@ -1,0 +1,162 @@
+/**
+ * The rules the request-interception layer (proxy.ts) applies. Pure functions
+ * with no imports, so they are tested directly and cannot drift from what the
+ * proxy does.
+ */
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * - exempt:    not ours to guard. Health checks, the API-key API under /api/v1,
+ *              provider webhooks that prove themselves by their own signature or
+ *              secret (named one by one), and the framework's own /_next paths.
+ * - public:    reachable signed out (the sign-in screen and its endpoints), but
+ *              still protected against cross-site requests.
+ * - protected: everything else. Needs a live session.
+ *
+ * Deny by default: a path nobody listed is protected.
+ */
+export type PathKind = "exempt" | "public" | "protected";
+
+const PUBLIC_PATHS = new Set(["/login", "/favicon.ico", "/api/auth/dev", "/api/auth/google/start", "/api/auth/google/callback", "/api/auth/signout"]);
+/** The API routes that work signed out. The route-scan test checks this list against the routes that exist. */
+export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsWith("/api/"));
+
+/**
+ * Webhooks called by a provider, not a browser. Each route here MUST check the
+ * provider's signature or secret itself: nothing else protects it. Anything a
+ * signed-in person uses (such as /api/ingest/sandbox) does not belong here.
+ */
+export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+
+export function classifyPath(pathname: string): PathKind {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
+  if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
+  if (path === "/api/health" || under(path, "/api/v1") || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
+  return PUBLIC_PATHS.has(path) ? "public" : "protected";
+}
+
+export const isApiPath = (pathname: string) => pathname === "/api" || pathname.startsWith("/api/");
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+export const isStateChanging = (method: string) => !SAFE_METHODS.has(method.toUpperCase());
+
+/**
+ * Why a state-changing request must be refused as cross-site, or null when it
+ * is same-site. A browser says where a request came from in `Sec-Fetch-Site`
+ * and `Origin`; a page on another site cannot forge either. A request carrying
+ * neither is refused too, so a caller has to say where it comes from.
+ */
+export function crossSiteProblem(request: { method: string; headers: { get(name: string): string | null } }, env: Env = process.env): string | null {
+  if (!isStateChanging(request.method)) return null;
+  const site = request.headers.get("sec-fetch-site");
+  const origin = request.headers.get("origin");
+  if (site && site !== "same-origin") return "This request came from another site.";
+  if (origin) {
+    if (!sameOrigin(origin, request.headers.get("host"), env)) return "This request came from another site.";
+    return null;
+  }
+  return site === "same-origin" ? null : "This request does not say which site it came from.";
+}
+
+function sameOrigin(origin: string, host: string | null, env: Env): boolean {
+  let sent: URL;
+  try {
+    sent = new URL(origin);
+  } catch {
+    return false; // includes the literal "null" a sandboxed page sends
+  }
+  if (sent.protocol !== "http:" && sent.protocol !== "https:") return false;
+  const app = appOriginFromEnv(env);
+  if (app && sent.origin === app) return true;
+  return !!host && sent.host === host.toLowerCase();
+}
+
+/** The public address of the app from APP_URL (scheme, host and port only), or null when unset or not a web address. */
+export function appOriginFromEnv(env: Env = process.env): string | null {
+  if (!env.APP_URL) return null;
+  try {
+    const url = new URL(env.APP_URL);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where to go after signing in. Only a path on this site is accepted:
+ * anything that could leave the site (another host, `//host`, a backslash, a
+ * scheme, control characters) becomes "/". API paths and the sign-in screen
+ * itself are not destinations either.
+ */
+export function safeNextPath(value: string | null | undefined): string {
+  if (!value || value.length > 2000) return "/";
+  if (!value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(value)) return "/";
+  let url: URL;
+  try {
+    url = new URL(value, "http://same.site");
+  } catch {
+    return "/";
+  }
+  if (url.origin !== "http://same.site" || url.pathname.startsWith("//")) return "/";
+  if (isApiPath(url.pathname) || url.pathname === "/login" || url.pathname.startsWith("/_next/")) return "/";
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** The sign-in address that returns to `path` afterwards. */
+export function loginPath(path: string): string {
+  const next = safeNextPath(path);
+  return next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+}
+
+/** Development sign-in exists outside production, or when the operator sets ALLOW_DEV_LOGIN=1. Nothing in a request can turn it on. */
+export function devLoginEnabled(env: Env = process.env): boolean {
+  return env.NODE_ENV !== "production" || env.ALLOW_DEV_LOGIN === "1";
+}
+
+/** The built-in test mailbox can be added outside production, or when the operator sets ALLOW_SANDBOX_MAILBOX=1. */
+export function sandboxMailboxesEnabled(env: Env = process.env): boolean {
+  return env.NODE_ENV !== "production" || env.ALLOW_SANDBOX_MAILBOX === "1";
+}
+
+/** Pages that answer "not found" unless a condition holds. The proxy turns these into a real 404. */
+export function gatedPage(pathname: string): "kit" | "sandbox" | null {
+  if (under(pathname, "/kit")) return "kit";
+  if (under(pathname, "/sandbox")) return "sandbox";
+  return null;
+}
+
+const SESSION_COOKIE_DEV = "inbox_session";
+/** The `__Host-` prefix makes browsers refuse the cookie unless it is Secure, host-only and for the whole site. */
+const SESSION_COOKIE_PROD = "__Host-inbox_session";
+
+export function sessionCookieName(env: Env = process.env): string {
+  return env.NODE_ENV === "production" ? SESSION_COOKIE_PROD : SESSION_COOKIE_DEV;
+}
+
+export function sessionCookieOptions(expires: Date, env: Env = process.env) {
+  return { httpOnly: true, sameSite: "lax" as const, secure: env.NODE_ENV === "production", path: "/", expires };
+}
+
+/** A short "Chrome on macOS" from a User-Agent header, for the list of signed-in devices. */
+export function describeUserAgent(userAgent: string | null | undefined): string {
+  if (!userAgent) return "Unknown device";
+  const browser = /Edg\//.test(userAgent) ? "Edge"
+    : /OPR\/|Opera/.test(userAgent) ? "Opera"
+    : /Firefox\//.test(userAgent) ? "Firefox"
+    : /Chrome\/|CriOS\//.test(userAgent) ? "Chrome"
+    : /Safari\//.test(userAgent) ? "Safari"
+    : /curl\//i.test(userAgent) ? "curl"
+    : null;
+  const system = /iPhone|iPad|iPod/.test(userAgent) ? "iOS"
+    : /Android/.test(userAgent) ? "Android"
+    : /Windows/.test(userAgent) ? "Windows"
+    : /Mac OS X|Macintosh/.test(userAgent) ? "macOS"
+    : /CrOS/.test(userAgent) ? "ChromeOS"
+    : /Linux/.test(userAgent) ? "Linux"
+    : null;
+  if (browser && system) return `${browser} on ${system}`;
+  return browser ?? system ?? "Unknown device";
+}

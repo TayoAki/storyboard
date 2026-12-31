@@ -495,15 +495,16 @@ Code lives in `inbox-app/`. "Verified" means covered by an automated test or exe
 | Reply tracking | Built, verified live on 8 emails | Follow-up drafts do not work on conversations the user started |
 | Senders, unsubscribe, stop seeing them, bulk archive with undo | Built, verified | Unsubscribe links found in the body only (no headers yet) |
 | Insights, usage and cost, daily digest | Built, verified | Cost shown only for models the user has priced |
-| Settings, data export and delete, rule templates, guided setup | Built, verified | Delete keeps the account row until sign-in exists |
+| Settings, data export and delete, rule templates, guided setup | Built, verified | Delete keeps the mailbox and sign-in; removing the mailbox itself is on the Mailboxes screen |
 | Activity filters and search, decision detail, bulk review, failures, command palette | Built, verified | Search is unindexed; failures count is not in the sidebar |
 | Composio Gmail adapter and webhook endpoint | Written from docs, **not run against a live Composio project** | |
-| Sign-in (Google / Microsoft) | **Not built** | App runs as one seeded dev account and refuses to serve in production without `ALLOW_NO_AUTH=1` |
-| Connect-mailbox flow | Not built | |
+| Sessions, development sign-in, several mailboxes per person, cross-site protection | Built, verified | |
+| Google sign-in | Built, **not run against Google** | Tested with stubbed answers. Microsoft sign-in is not built |
+| Connect Gmail through Composio | Written from docs, **not run against a live Composio project** | Tested with stubbed answers |
 | Eval harness and golden set | Not built | Live checks so far are smoke tests of 6 to 12 examples |
 | First-20-matches suggest mode | Not built | New rules default to "ask me first" in the builder |
 | Direct Gmail and Outlook adapters, billing, privacy pages, Google verification | Not built | |
 
 **Open integration items:** let a draft be addressed to an explicit recipient (unblocks follow-ups on conversations the user started); allow reprocessing of "no rule matched" mail for backfill; point the assistant's "change rule" at `PUT /api/rules/[id]`; carry list and auto-reply headers on `Message`; a badge slot in the sidebar; keep the original policy reason when an action is approved; HTTP-level tests for API routes.
 
-**Next, in order:** sign-in and connect-mailbox through Composio (needs a Composio API key and a test Gmail account); the open integration items; an eval harness.
+**Next, in order:** a live run of Google sign-in and of connecting Gmail through Composio (needs Google credentials, a Composio API key and a test Gmail account); the open integration items; an eval harness.

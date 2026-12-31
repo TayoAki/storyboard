@@ -6,7 +6,8 @@
 #   Terminal 2:  DATABASE_URL=... MAIL_PROVIDER=sandbox pnpm dev:worker
 #   Terminal 3:  BASE_URL=http://localhost:3000 apps/web/test/api-v1-e2e.sh
 #
-# Needs curl and jq, and a sandbox account (pnpm seed). The key is made through
+# Needs curl and jq, and a sandbox account (pnpm seed). It signs in with the
+# development sign-in, as SEED_EMAIL or the seed's default address. The key is made through
 # the signed-in route of the developers screen; everything after that uses
 # only the key. It cleans up after itself: the rule is deleted and the key
 # revoked. Exits non-zero at the first step that does not behave as documented.
@@ -15,8 +16,10 @@ set -euo pipefail
 BASE_URL="${BASE_URL:-http://localhost:3000}"
 API="$BASE_URL/api/v1"
 RUN="e2e$(date +%s)"
-BODY="$(mktemp)"
-trap 'rm -f "$BODY"' EXIT
+BODY="$(mktemp)"; JAR="$(mktemp)"
+trap 'rm -f "$BODY" "$JAR"' EXIT
+# For the routes a signed-in person uses: the session cookie, and the site the request comes from.
+SESSION=(-b "$JAR" -H "Origin: $BASE_URL")
 
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'FAILED: %s\n' "$*" >&2; printf 'last answer: %s\n' "$(cat "$BODY")" >&2; exit 1; }
@@ -29,8 +32,11 @@ req() {
 }
 expect() { [ "$(jq -r "$1" "$BODY")" = "$2" ] || fail "expected $1 to be '$2', got '$(jq -r "$1" "$BODY")'"; }
 
+step "Sign in"
+req 200 -c "$JAR" -H "Origin: $BASE_URL" -H 'Content-Type: application/json' -d "{\"email\":\"${SEED_EMAIL:-you@yourcompany.test}\"}" "$BASE_URL/api/auth/dev"
+
 step "Make a key (signed-in route, as the developers screen does)"
-req 200 -X POST "$BASE_URL/api/developers/keys" -H 'Content-Type: application/json' \
+req 200 -X POST "$BASE_URL/api/developers/keys" "${SESSION[@]}" -H 'Content-Type: application/json' \
   -d "{\"name\":\"E2E $RUN\",\"scopes\":[\"read\",\"rules:write\",\"review:write\"]}"
 KEY="$(jq -r .token "$BODY")"; KEY_ID="$(jq -r .key.id "$BODY")"
 AUTH=(-H "Authorization: Bearer $KEY")
@@ -60,8 +66,8 @@ req 400 -X POST "$API/rules" "${AUTH[@]}" -H 'Content-Type: application/json' -d
 expect .error.code validation_failed; expect '.error.issues[0].path' trustLevel
 
 step "Deliver two emails to the sandbox mailbox (development only) and wait for the worker"
-req 200 -X POST "$BASE_URL/api/ingest/sandbox" -H 'Content-Type: application/json' -d "{\"from\":\"dana@acme.test\",\"subject\":\"Quote $RUN please\",\"body\":\"Could you send a quote?\"}"
-req 200 -X POST "$BASE_URL/api/ingest/sandbox" -H 'Content-Type: application/json' -d "{\"from\":\"billing@shop.test\",\"subject\":\"Your receipt $RUN\",\"body\":\"Thanks for your order.\"}"
+req 200 -X POST "$BASE_URL/api/ingest/sandbox" "${SESSION[@]}" -H 'Content-Type: application/json' -d "{\"from\":\"dana@acme.test\",\"subject\":\"Quote $RUN please\",\"body\":\"Could you send a quote?\"}"
+req 200 -X POST "$BASE_URL/api/ingest/sandbox" "${SESSION[@]}" -H 'Content-Type: application/json' -d "{\"from\":\"billing@shop.test\",\"subject\":\"Your receipt $RUN\",\"body\":\"Thanks for your order.\"}"
 ACTION=""
 for _ in $(seq 1 30); do
   req 200 "$API/review?limit=100" "${AUTH[@]}"
@@ -127,9 +133,9 @@ curl -sS -o /dev/null -D - "$API/account" "${AUTH[@]}" | grep -i '^ratelimit-' |
 
 step "Clean up: delete the rule, revoke the key, and see the key refused"
 req 200 -X DELETE "$API/rules/$RULE_ID" "${AUTH[@]}" -H "Idempotency-Key: $RUN-delete"
-req 200 "$BASE_URL/api/developers/keys/$KEY_ID/requests"
+req 200 "$BASE_URL/api/developers/keys/$KEY_ID/requests" "${SESSION[@]}"
 echo "the key made $(jq '.requests | length' "$BODY") logged requests"
-req 200 -X DELETE "$BASE_URL/api/developers/keys/$KEY_ID"
+req 200 -X DELETE "$BASE_URL/api/developers/keys/$KEY_ID" "${SESSION[@]}"
 req 401 "$API/account" "${AUTH[@]}"; expect .error.code key_revoked
 
 printf '\nAll steps passed.\n'
