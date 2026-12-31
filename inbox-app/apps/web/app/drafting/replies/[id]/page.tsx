@@ -32,7 +32,7 @@ export default async function SavedReplyPage({ params }: { params: Promise<{ id:
             me={{ name: profile.yourName, company: profile.company }}
             reply={{ id: reply.id, title: reply.title, body: reply.body, tags: reply.tags, useWhen: reply.useWhen, archived, draftUses: reply.draftUses, manualUses: reply.manualUses, lastUsedAt: reply.lastUsedAt }}
           />
-          <Card title="Where it was used" description={`Given to ${reply.draftUses} ${reply.draftUses === 1 ? "draft" : "drafts"}${reply.manualUses > 0 ? `, inserted by hand ${reply.manualUses} ${reply.manualUses === 1 ? "time" : "times"}` : ""}.`}>
+          <div><Card title="Where it was used" description={`Given to ${reply.draftUses} ${reply.draftUses === 1 ? "draft" : "drafts"}${reply.manualUses > 0 ? `, inserted by hand ${reply.manualUses} ${reply.manualUses === 1 ? "time" : "times"}` : ""}.`}>
             {uses.length === 0 ? (
               <p className="ui-muted" style={{ margin: 0 }}>No draft has been given this reply yet.</p>
             ) : (
@@ -48,7 +48,7 @@ export default async function SavedReplyPage({ params }: { params: Promise<{ id:
                 <div><LinkButton size="sm" href={`/drafting/history?item=${reply.id}`}>All drafts that used it</LinkButton></div>
               </Stack>
             )}
-          </Card>
+          </Card></div>
         </Grid>
       </Stack>
     </>
