@@ -8,3 +8,6 @@ export * from "./reply-logic";
 export * from "./replies";
 export * from "./rule-admin";
 export * from "./patterns";
+export * from "./settings";
+export * from "./account-data";
+export * from "./onboarding";

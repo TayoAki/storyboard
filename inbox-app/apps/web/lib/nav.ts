@@ -10,5 +10,8 @@ export const NAV: NavItem[] = [
   { href: "/replies", label: "Replies", icon: "reply" },
   { href: "/sandbox", label: "Sandbox inbox", icon: "flask" },
   { href: "/lab", label: "Test lab", icon: "eye" },
+  { href: "/templates", label: "Rule templates", icon: "star" },
+  { href: "/onboarding", label: "Guided setup", group: "Account", icon: "zap" },
+  { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid" },
 ];
