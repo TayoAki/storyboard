@@ -1,4 +1,6 @@
 import { getDb, getMailThread, mailReaderFor } from "@app/db";
+import { myPreferences } from "@/components/mail/server";
+import { MailPrefsProvider } from "@/components/mail/MailPrefs";
 import { ThreadScreen } from "@/components/mail/ThreadScreen";
 import type { ThreadData } from "@/components/mail/types";
 import { ErrorState, LinkButton, PageHeader } from "@/components/ui";
@@ -47,5 +49,5 @@ export default async function ThreadPage({ params }: { params: Promise<{ threadI
       </>
     );
   }
-  return <ThreadScreen key={threadId} threadId={threadId} initial={data} labels={labels} />;
+  return <MailPrefsProvider value={await myPreferences()}><ThreadScreen key={threadId} threadId={threadId} initial={data} labels={labels} /></MailPrefsProvider>;
 }

@@ -5,3 +5,5 @@ export * from "./composio-parse";
 export * from "./changes";
 export * from "./files";
 export * from "./sandbox-memory";
+export * from "./filter";
+export * from "./pictures";

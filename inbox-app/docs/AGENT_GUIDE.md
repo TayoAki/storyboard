@@ -71,7 +71,7 @@ People can share a mailbox as owner, admin, member or viewer. `requireAccount()`
 - Use `requireMember()` when a route needs to know the person, and queue work through the existing `request…` commands so the worker checks the role again.
 - A route that changes rules, or when they run, is wrapped in `ruleChange()` (`apps/web/lib/rule-refusal.ts`) and writes through `rulesDb()`; anything that affects a rule from the side calls `assertMayChangeRules()`.
 - `bulkDecide` can answer `needs_second` or `not_allowed`, and `approveAction` can throw `ApprovalHeld`.
-- `auth-isolation-routes.test.ts` is full: put your attempts in a file of your own, as `team-attempts.ts` does.
+- `auth-isolation-routes.test.ts` is full: put your attempts in a file of your own, as `team-attempts.ts` does, and add it to `area-attempts.ts`.
 
 ## Keeping the machine usable
 

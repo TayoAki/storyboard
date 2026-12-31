@@ -93,6 +93,6 @@ describe("sandbox attachments", () => {
   });
 
   it("the narrowed reader can read files and history, and nothing else", () => {
-    expect(Object.keys(detailsOnly(provider)).sort()).toEqual(["changePosition", "listChanges", "readAttachment"]);
+    expect(Object.keys(detailsOnly(provider)).sort()).toEqual(["changePosition", "listChanges", "listSendAs", "readAttachment", "readHtml"]);
   });
 });

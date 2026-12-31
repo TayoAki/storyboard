@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { Badge, Icon, IconButton, Tooltip } from "@/components/ui";
+import { useMailRights } from "./Rights";
 import { senderNames, type MailView, type ThreadRow } from "./types";
 
 export type Density = "comfortable" | "compact";
@@ -51,6 +52,7 @@ type Props = {
 
 /** One conversation in the list. Exactly ROW_HEIGHT tall: every text is cut with an ellipsis. */
 export function ThreadRowView({ row, density, view, selected, onSelect, onStar }: Props) {
+  const { act } = useMailRights();
   const hydrated = useHydrated();
   const when = shortDate(row.latestAt, hydrated ? new Date() : new Date(row.latestAt), hydrated ? undefined : "UTC");
   const who = view === "sent" || view === "drafts" ? `To: ${senderNames(row.participants)}` : senderNames(row.participants);
@@ -79,7 +81,7 @@ export function ThreadRowView({ row, density, view, selected, onSelect, onStar }
   );
   const controls = (
     <>
-      <input
+      {act && <><input
         type="checkbox"
         aria-label={`Select the conversation “${row.subject || "(no subject)"}”`}
         checked={selected}
@@ -92,7 +94,7 @@ export function ThreadRowView({ row, density, view, selected, onSelect, onStar }
       />
       <span onClick={stop} style={{ flex: "none", display: "inline-flex", color: row.starred ? "var(--warn)" : "var(--field-line)" }}>
         <IconButton icon="star" size="sm" label={row.starred ? "Starred. Remove the star" : "Star"} aria-pressed={row.starred} onClick={() => onStar(row)} style={{ color: "inherit" }} />
-      </span>
+      </span></>}
       <span aria-hidden="true" style={{ flex: "none", width: 8, height: 8, borderRadius: "50%", background: row.unread ? "var(--accent)" : "transparent" }} />
     </>
   );
