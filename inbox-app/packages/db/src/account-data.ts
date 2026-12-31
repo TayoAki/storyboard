@@ -119,7 +119,7 @@ export async function exportAccountData(db: Queryable, accountId: string): Promi
   const tables: AccountExport["tables"] = {};
   const sources: AccountExport["sources"] = {};
   for (const entry of (await discoverAccountTables(db)).sort((a, b) => a.table.localeCompare(b.table))) {
-    tables[entry.table] = redact(await db.query(`select * from ${quote(entry.table)} where ${entry.where}`, [accountId]));
+    tables[entry.table] = redact(await db.query(`select * from ${quote(entry.table)} where ${entry.where} order by ${quote(entry.table)}.ctid`, [accountId]));
     sources[entry.table] = entry.via;
   }
   if (await hasJobsTable(db)) {
