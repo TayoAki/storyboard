@@ -11,6 +11,7 @@ export * from "./Dialog";
 export * from "./Confirm";
 export * from "./Floating";
 export * from "./Layout";
+export * from "./SectionNav";
 export * from "./Tabs";
 export * from "./Table";
 export * from "./Data";

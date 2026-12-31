@@ -303,6 +303,7 @@ Dialogs and drawers trap focus, close on Escape or a press on the backdrop, lock
 | `Divider` | Horizontal rule | |
 | `Toolbar` | Controls above a list | children (left), `end` (right), `label` |
 | `FilterBar` | Search and filters above a list | `label` |
+| `SectionNav` | Links between one area's own screens, under the page header. Marks the current one by itself | `label`*, `links`* `[{ href, label, count }]` |
 | `Tabs` | Switch between panels | `items`* `[{ id, label, content, disabled }]`, `label`*, `value` + `onChange` or `defaultValue` |
 | `Collapsible` | Show / hide a block | `title`*, `defaultOpen`, or `open` + `onToggle`, `meta` |
 | `Accordion` | A stack of collapsibles | `items`* `[{ id, title, content, meta }]`, `multiple`, `defaultOpen` (ids) |

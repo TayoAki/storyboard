@@ -5,9 +5,13 @@ import type { BadgeKey } from "./nav-badges";
 // To add a heading, add one line here; a group name that is not in this list is a type error.
 export const NAV_GROUPS = [
   "Mail",
+  "People",
+  "Calendar",
+  "Team",
   "Automation",
   "Reports",
   "Account",
+  "Admin",
   "Developer",
 ] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
