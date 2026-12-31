@@ -9,6 +9,7 @@ export const NAV: NavItem[] = [
   { href: "/failures", label: "Failures", icon: "alert" },
   { href: "/rules", label: "Rules", icon: "filter" },
   { href: "/replies", label: "Replies", icon: "reply" },
+  { href: "/assistant", label: "Assistant", icon: "zap" },
   { href: "/sandbox", label: "Sandbox inbox", icon: "flask" },
   { href: "/lab", label: "Test lab", icon: "eye" },
   { href: "/templates", label: "Rule templates", icon: "star" },

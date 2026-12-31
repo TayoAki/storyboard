@@ -4,4 +4,5 @@ import "./dry-run";
 import "./reply-tracking";
 import "./senders";
 import "./digest";
+import "./assistant";
 export {};

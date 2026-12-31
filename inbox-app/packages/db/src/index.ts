@@ -17,3 +17,5 @@ export * from "./digest";
 export * from "./insights";
 export * from "./usage";
 export * from "./activity";
+export * from "./assistant";
+export * from "./assistant-facts";
