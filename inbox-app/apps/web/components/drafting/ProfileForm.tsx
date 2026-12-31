@@ -15,19 +15,15 @@ export function ProfileForm({ initial }: { initial: Editable }) {
   const toast = useToast();
   const [saved, setSaved] = useState(initial);
   const [profile, setProfile] = useState(initial);
-  const [field, setField] = useState<string | null>(null);
   const set = <K extends keyof Editable>(key: K, value: Editable[K]) => setProfile((current) => ({ ...current, [key]: value }));
   const example = useMemo(() => exampleDraft(profile), [profile]);
   const dirty = !same(profile, saved);
 
   async function save() {
-    setField(null);
     const result = await api.run<{ profile: Editable }>("/api/drafting/profile", { method: "PUT", body: profile });
     if (result.ok) {
       setSaved(profile);
       toast.success("Writing profile saved", "New drafts will use it.");
-    } else {
-      setField(/name/i.test(result.error) ? "yourName" : null);
     }
   }
 
@@ -61,7 +57,7 @@ export function ProfileForm({ initial }: { initial: Editable }) {
         <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <Stack gap={4}>
             <Grid>
-              <Field label="What you call yourself" hint="As you would sign an email." error={field === "yourName" ? api.error ?? undefined : undefined}><Input {...text("yourName")} placeholder="Sam Rivera" /></Field>
+              <Field label="What you call yourself" hint="As you would sign an email."><Input {...text("yourName")} placeholder="Sam Rivera" /></Field>
               <Field label="Your company" optional><Input {...text("company")} placeholder="Rivera Plumbing" /></Field>
             </Grid>
             <Grid>
@@ -88,7 +84,7 @@ export function ProfileForm({ initial }: { initial: Editable }) {
             <Field label="Signature" hint="Added under the sign-off, exactly as written." optional>
               <Textarea rows={3} {...area("signature")} placeholder={"Sam Rivera\nRivera Plumbing"} />
             </Field>
-            <FormActions error={field ? undefined : api.error}>
+            <FormActions error={api.error}>
               <Button type="submit" variant="primary" loading={api.busy} disabled={!dirty}>Save profile</Button>
               <Button disabled={!dirty || api.busy} onClick={() => setProfile(saved)}>Undo changes</Button>
               {dirty && <span className="ui-muted">Not saved yet</span>}

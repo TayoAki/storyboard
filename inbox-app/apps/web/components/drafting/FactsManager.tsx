@@ -9,7 +9,7 @@ import {
 export type FactItem = { id: string; title: string; body: string; onlyIfAsked: boolean; draftUses: number };
 
 const STARTERS = [
-  { title: "Opening hours", body: "Monday to Friday, 9:00 to 17:00. Closed at weekends." },
+  { title: "Opening hours", body: "" },
   { title: "Prices", body: "" },
   { title: "Returns and refunds", body: "" },
   { title: "Delivery", body: "" },
@@ -38,7 +38,7 @@ function FactDialog({ fact, start, onClose }: { fact: FactItem | null; start?: {
             <Input data-autofocus value={title} maxLength={FACT_LIMITS.title} onChange={(event) => setTitle(event.target.value)} />
           </Field>
           <Field label="The fact" required hint="Short and exact. Drafts are told to state nothing about prices, times or policies beyond what is written here.">
-            <Textarea rows={4} value={body} maxLength={FACT_LIMITS.body} onChange={(event) => setBody(event.target.value)} />
+            <Textarea rows={4} value={body} placeholder="Monday to Friday, 9:00 to 17:00. Closed at weekends." maxLength={FACT_LIMITS.body} onChange={(event) => setBody(event.target.value)} />
           </Field>
           <Checkbox
             label="Do not share unless asked" checked={onlyIfAsked} onChange={(event) => setOnlyIfAsked(event.target.checked)}

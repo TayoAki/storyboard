@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
+import { getAccountSettings, tokensUsedToday } from "./settings";
 
 /**
  * Bookkeeping for drafting: what was supplied to each drafted reply, the
@@ -58,6 +59,25 @@ export async function listDraftContexts(db: Queryable, accountId: string, opts: 
 export async function getDraftContextForDecision(db: Queryable, accountId: string, decisionId: string): Promise<DraftContextRecord | null> {
   const rows = await db.query(`${RECORD_SQL} where u.mail_account_id = $1 and u.decision_id = $2`, [accountId, decisionId]);
   return rows[0] ? rowToRecord(rows[0]) : null;
+}
+
+// ---- the daily AI budget ------------------------------------------------------
+
+/**
+ * Whether the account has used today's AI budget, counting this feature's own
+ * calls as well: they have no decision, so the engine's total leaves them out.
+ */
+export async function draftingOverBudget(db: Queryable, accountId: string): Promise<boolean> {
+  const { dailyTokenBudget, timezone } = await getAccountSettings(db, accountId);
+  if (dailyTokenBudget === null) return false;
+  const [own] = await db.query<{ tokens: number }>(
+    `select coalesce(sum(tokens_in + tokens_out), 0)::int as tokens from (
+       select mail_account_id, created_at, tokens_in, tokens_out from drafting_playground_runs
+       union all select mail_account_id, created_at, tokens_in, tokens_out from style_learning_runs) runs
+     where mail_account_id = $1 and created_at >= date_trunc('day', now() at time zone $2) at time zone $2`,
+    [accountId, timezone],
+  );
+  return (await tokensUsedToday(db, accountId, timezone)) + (own?.tokens ?? 0) >= dailyTokenBudget;
 }
 
 // ---- try a draft -------------------------------------------------------------
@@ -141,9 +161,10 @@ export async function styleRunsToday(db: Queryable, accountId: string): Promise<
 /** Queue a reading of the user's sent mail. Returns null while another one is still running. */
 export async function requestStyleLearning(db: Db, accountId: string): Promise<string | null> {
   return db.tx(async (tx) => {
-    if ((await tx.query("select 1 from style_learning_runs where mail_account_id = $1 and status = 'working' for update", [accountId])).length > 0) return null;
     const id = `style_${randomUUID()}`;
-    await tx.query("insert into style_learning_runs (id, mail_account_id) values ($1,$2)", [id, accountId]);
+    // A partial unique index allows one working run per account.
+    const rows = await tx.query("insert into style_learning_runs (id, mail_account_id) values ($1,$2) on conflict do nothing returning id", [id, accountId]);
+    if (rows.length === 0) return null;
     await enqueue(tx, { type: STYLE_JOB, key: `${STYLE_JOB}:${id}`, payload: { accountId, runId: id }, maxAttempts: 1 });
     return id;
   });
@@ -154,12 +175,10 @@ export async function getStyleRun(db: Queryable, accountId: string, id: string):
   return rows[0] ? rowToStyle(rows[0]) : null;
 }
 
-/** The newest run that is still waiting for the worker or for the user's decision. */
+/** The latest run, unless the user has already decided on it. An older failure is never shown again after a newer run. */
 export async function getOpenStyleRun(db: Queryable, accountId: string): Promise<StyleRun | null> {
-  const rows = await db.query("select * from style_learning_runs where mail_account_id = $1 and status in ('working', 'ready', 'failed') order by created_at desc limit 1", [accountId]);
-  const run = rows[0] ? rowToStyle(rows[0]) : null;
-  // A failure is only worth showing until the user has started again.
-  return run;
+  const rows = await db.query("select * from style_learning_runs where mail_account_id = $1 order by created_at desc, id limit 1", [accountId]);
+  return rows[0] && ["working", "ready", "failed"].includes(rows[0].status) ? rowToStyle(rows[0]) : null;
 }
 
 export async function finishStyleRun(
@@ -189,7 +208,8 @@ export async function decideStyleRun(db: Db, accountId: string, id: string, deci
     const rows = await tx.query(`select id from style_learning_runs where id = $1 and mail_account_id = $2 and status in ${allowed} for update`, [id, accountId]);
     if (rows.length === 0) return false;
     if (decision.outcome === "accepted") {
-      await tx.query("update style_learning_runs set status = 'accepted', description = $2 where id = $1", [id, decision.description.trim()]);
+      // The profile now holds the text; a second copy here would outlive "Remove".
+      await tx.query("update style_learning_runs set status = 'accepted', description = null where id = $1", [id]);
       await tx.query(
         `insert into writing_profiles (mail_account_id, learned_style) values ($1, $2)
          on conflict (mail_account_id) do update set learned_style = excluded.learned_style, updated_at = now()`,

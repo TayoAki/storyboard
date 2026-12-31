@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, Card, Checkbox, DropdownMenu, EmptyState, FilterBar, Grow, IconButton, RelativeTime, Row, SearchInput, Stack, useApi, useConfirm, useToast,
+  Badge, Button, Card, Checkbox, DropdownMenu, EmptyState, FilterBar, Grow, IconButton, LinkButton, RelativeTime, Row, SearchInput, Stack, useApi, useToast,
 } from "@/components/ui";
-import { ReplyEditor, type ReplyItem } from "./ReplyEditor";
+import { NewReplyDrawer, type Me, type ReplyItem } from "./ReplyEditor";
+import { useReplyActions } from "./useReplyActions";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -14,13 +16,13 @@ function matches(reply: ReplyItem, query: string): boolean {
 }
 
 /** The saved replies: search, add, edit, duplicate, archive, bring back, delete, reorder. */
-export function RepliesManager({ replies, me }: { replies: ReplyItem[]; me: { name: string | null; company: string | null } }) {
+export function RepliesManager({ replies, me }: { replies: ReplyItem[]; me: Me }) {
   const api = useApi();
   const toast = useToast();
-  const confirm = useConfirm();
+  const actions = useReplyActions();
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
-  const [editing, setEditing] = useState<ReplyItem | "new" | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const active = useMemo(() => replies.filter((reply) => !reply.archived), [replies]);
   const archivedCount = replies.length - active.length;
@@ -38,36 +40,16 @@ export function RepliesManager({ replies, me }: { replies: ReplyItem[]; me: { na
     if (!result.ok) toast.error("Could not move the reply", result.error);
   }
 
-  async function duplicate(reply: ReplyItem) {
-    const result = await api.run(`/api/drafting/snippets/${reply.id}/duplicate`);
-    if (result.ok) toast.success("Copy added", `${reply.title} (copy)`);
-    else toast.error("Could not copy the reply", result.error);
-  }
-
-  async function archive(reply: ReplyItem, archived: boolean) {
-    const result = await api.run(`/api/drafting/snippets/${reply.id}`, { method: "PATCH", body: { archived } });
-    if (!result.ok) return toast.error(archived ? "Could not archive the reply" : "Could not bring the reply back", result.error);
-    if (archived) toast({ title: "Reply archived", description: "Drafts no longer use it.", action: { label: "Undo", onClick: () => void archive(reply, false) } });
-    else toast.success("Reply is back in use", reply.title);
-  }
-
-  async function remove(reply: ReplyItem) {
-    if (!(await confirm({ title: `Delete “${reply.title}” for good?`, message: "The text cannot be brought back. Drafts already written keep their record of it.", confirmLabel: "Delete", danger: true }))) return;
-    const result = await api.run(`/api/drafting/snippets/${reply.id}`, { method: "DELETE" });
-    if (result.ok) toast.success("Reply deleted", reply.title);
-    else toast.error("Could not delete the reply", result.error);
-  }
-
   return (
     <Stack gap={4}>
       <FilterBar label="Find a saved reply">
         <Grow style={{ flexBasis: 220 }}><SearchInput aria-label="Search saved replies" placeholder="Search title, text and tags" value={query} onChange={setQuery} /></Grow>
         {archivedCount > 0 && <Checkbox label={`Show archived (${archivedCount})`} checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />}
-        <Button variant="primary" icon="plus" onClick={() => setEditing("new")}>New reply</Button>
+        <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>New reply</Button>
       </FilterBar>
 
       {replies.length === 0 ? (
-        <EmptyState icon="reply" title="No saved replies yet" description="Save an answer you write often. When an email asks about the same thing, the draft starts from your words." action={<Button variant="primary" icon="plus" onClick={() => setEditing("new")}>New reply</Button>} />
+        <EmptyState icon="reply" title="No saved replies yet" description="Save an answer you write often. When an email asks about the same thing, the draft starts from your words." action={<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>New reply</Button>} />
       ) : visible.length === 0 ? (
         <EmptyState compact icon="search" title="Nothing matches" description="Try fewer words, or show archived replies." />
       ) : (
@@ -89,7 +71,7 @@ export function RepliesManager({ replies, me }: { replies: ReplyItem[]; me: { na
                       <Row align="start" gap={3}>
                         <Grow style={{ flexBasis: 260 }}>
                           <Row gap={2}>
-                            <strong>{reply.title}</strong>
+                            <Link href={`/drafting/replies/${reply.id}`}><strong>{reply.title}</strong></Link>
                             {reply.archived && <Badge>Archived</Badge>}
                             {reply.tags.map((tag) => <Badge key={tag} tone="info" icon="tag">{tag}</Badge>)}
                           </Row>
@@ -102,17 +84,17 @@ export function RepliesManager({ replies, me }: { replies: ReplyItem[]; me: { na
                           </div>
                         </Grow>
                         <Row gap={2}>
-                          <Button size="sm" icon="edit" onClick={() => setEditing(reply)}>Edit</Button>
+                          <LinkButton size="sm" icon="edit" href={`/drafting/replies/${reply.id}`} aria-label={`Edit ${reply.title}`}>Edit</LinkButton>
                           <DropdownMenu
                             label={`Actions for ${reply.title}`} placement="bottom-end"
                             trigger={<IconButton icon="more" label={`More actions for ${reply.title}`} />}
                             items={[
-                              { label: "Duplicate", icon: "copy", onSelect: () => duplicate(reply) },
+                              { label: "Duplicate", icon: "copy", onSelect: () => actions.duplicate(reply) },
                               ...(reply.draftUses > 0 ? [{ label: "Drafts that used it", icon: "list" as const, href: `/drafting/history?item=${reply.id}` }] : []),
                               reply.archived
-                                ? { label: "Bring back", icon: "undo" as const, onSelect: () => archive(reply, false) }
-                                : { label: "Archive", icon: "archive" as const, onSelect: () => archive(reply, true) },
-                              ...(reply.archived ? [{ type: "separator" as const }, { label: "Delete for good", icon: "trash" as const, danger: true, onSelect: () => remove(reply) }] : []),
+                                ? { label: "Bring back", icon: "undo" as const, onSelect: () => actions.archive(reply, false) }
+                                : { label: "Archive", icon: "archive" as const, onSelect: () => actions.archive(reply, true) },
+                              ...(reply.archived ? [{ type: "separator" as const }, { label: "Delete for good", icon: "trash" as const, danger: true, onSelect: () => actions.remove(reply) }] : []),
                             ]}
                           />
                         </Row>
@@ -126,7 +108,7 @@ export function RepliesManager({ replies, me }: { replies: ReplyItem[]; me: { na
         </Stack>
       )}
 
-      {editing && <ReplyEditor reply={editing === "new" ? null : editing} me={me} onClose={() => setEditing(null)} />}
+      {adding && <NewReplyDrawer me={me} onClose={() => setAdding(false)} />}
     </Stack>
   );
 }

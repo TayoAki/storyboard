@@ -71,7 +71,7 @@ describe("draft context from the profile, saved replies and facts", () => {
     const record = await getDraftContextForDecision(db, ACCOUNT, decision.id);
     expect(record).toMatchObject({ profileUsed: true, subject: "A question" });
     expect(record!.items.map((item) => [item.kind, item.id])).toEqual([["reply", hours.id], ["fact", openFact.id]]);
-    expect(record!.items[0]!.matched).toEqual(["opening", "open"]); // words of the saved reply, as the user wrote them
+    expect(record!.items[0]!.matched).toEqual(["opening"]); // the word as the user wrote it; "open" and "opening" are one word
     // Usage counts come from those records.
     expect((await listSavedReplies(db, ACCOUNT)).map((reply) => [reply.title, reply.draftUses])).toEqual([["Opening hours", 1], ["Refund policy", 0]]);
     expect((await listFacts(db, ACCOUNT)).map((entry) => [entry.title, entry.draftUses])).toEqual([["Opening hours", 1], ["Wholesale discount", 0]]);
@@ -137,6 +137,32 @@ describe("draft context from the profile, saved replies and facts", () => {
     expect((await listDraftContexts(db, ACCOUNT)).map((use) => use.subject)).toEqual(["question, archived reply"]);
   });
 
+  it("with several matching rules, one draft is written and recorded; a dropped draft is not recorded", async () => {
+    await library();
+    await addRule(db, { name: "Fixed answer", conditions: { subject: "question" }, actions: [{ type: "reply", params: { body: "We got it." } }], continueMatching: true });
+    await draftRule();
+    const { planner, seen } = recordingPlanner();
+    const id = await deliver(db, { from: "a@x.test", subject: "question", body: "When are you open?" });
+    await drain(planner);
+    expect((await actionsFor(db, id)).map((action) => [action.type, action.status])).toContainEqual(["draft_reply", "skipped"]);
+    expect(seen).toEqual([]);
+    expect(await listDraftContexts(db, ACCOUNT)).toEqual([]);
+  });
+
+  it("another account's profile, replies and facts never reach a draft", async () => {
+    await db.query("insert into users (id, email) values ('u_other', 'other@elsewhere.test')");
+    await db.query("insert into mail_accounts (id, user_id, provider, email) values ('acct_else', 'u_other', 'sandbox', 'other@elsewhere.test')");
+    await saveWritingProfile(db, "acct_else", { yourName: "Someone Else" });
+    await createSavedReply(db, "acct_else", { title: "Opening hours", body: "THEIR-REPLY" });
+    await createFact(db, "acct_else", { title: "Opening hours", body: "THEIR-FACT" });
+    await draftRule();
+    const { planner, seen } = recordingPlanner();
+    await deliver(db, { from: "a@x.test", subject: "question", body: "What are your opening hours?" });
+    await drain(planner);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.context).toBeUndefined();
+  });
+
   it("a dry run in the test lab gets the context but is not counted as a use", async () => {
     await library();
     await draftRule();
@@ -199,6 +225,24 @@ describe("try a draft", () => {
     await drain(planner);
     expect(planner.calls).toEqual([]);
     expect((await getPlaygroundRun(db, ACCOUNT, runId))!.error).toMatch(/AI budget is used up/);
+  });
+});
+
+describe("the daily budget counts this feature's own calls", () => {
+  it("trial drafts and style readings stop once their own use reaches it", async () => {
+    await updateAccountSettings(db, ACCOUNT, { dailyTokenBudget: 1000 });
+    await db.query("insert into drafting_playground_runs (id, mail_account_id, status, tokens_in, tokens_out) values ('try_old', $1, 'ready', 900, 200)", [ACCOUNT]);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const planner = fakePlanner();
+    const trial = await requestPlaygroundRun(db, { accountId: ACCOUNT, email: { fromName: null, fromEmail: "a@x.test", subject: "Hi", body: "Hello" } });
+    let modelCalls = 0;
+    configureStyleLearning({ baseUrl: "http://model.test/v1", apiKey: "k", model: "m", fetchImpl: (async () => { modelCalls++; return new Response("{}"); }) as typeof fetch });
+    const style = (await requestStyleLearning(db, ACCOUNT))!;
+    await drain(planner);
+    expect(planner.calls).toEqual([]);
+    expect(modelCalls).toBe(0);
+    expect((await getPlaygroundRun(db, ACCOUNT, trial))!.error).toMatch(/AI budget is used up/);
+    expect((await getStyleRun(db, ACCOUNT, style))!.error).toMatch(/AI budget is used up/);
   });
 });
 

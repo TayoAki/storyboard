@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createApiKey, createSandboxStore, exportAccountData, type Db } from "@app/db";
+import { createApiKey, createFact, createSandboxStore, createSavedReply, exportAccountData, type Db } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as undoAction from "@/app/api/actions/[id]/undo/route";
 import * as decideApproval from "@/app/api/approvals/[id]/route";
@@ -8,6 +8,14 @@ import * as proposal from "@/app/api/assistant/proposals/[id]/route";
 import * as threadMessages from "@/app/api/assistant/threads/[id]/messages/route";
 import * as thread from "@/app/api/assistant/threads/[id]/route";
 import * as threads from "@/app/api/assistant/threads/route";
+import * as fact from "@/app/api/drafting/facts/[id]/route";
+import * as facts from "@/app/api/drafting/facts/route";
+import * as tryDraft from "@/app/api/drafting/playground/[id]/route";
+import * as copyReply from "@/app/api/drafting/snippets/[id]/duplicate/route";
+import * as savedReply from "@/app/api/drafting/snippets/[id]/route";
+import * as savedReplyUsed from "@/app/api/drafting/snippets/[id]/used/route";
+import * as snippets from "@/app/api/drafting/snippets/route";
+import * as styleRun from "@/app/api/drafting/style/[id]/route";
 import * as undoDecision from "@/app/api/decisions/[id]/undo-all/route";
 import * as keyRequests from "@/app/api/developers/keys/[id]/requests/route";
 import * as rotateKey from "@/app/api/developers/keys/[id]/rotate/route";
@@ -103,6 +111,11 @@ async function fixtures() {
     scheduled: await send("queued", draftId),
     toCancel: await send("queued", "draft_other"), // rescheduling replaces a send, so cancelling gets its own
     unresolved: await send("unknown", "draft_third"),
+    savedReply: (await createSavedReply(db, ACCOUNT, { title: "Private reply", body: "Private words" })).id,
+    archivedReply: await put("saved_replies", { ...mine, title: "Private old reply", archived_at: new Date() }),
+    fact: (await createFact(db, ACCOUNT, { title: "Private fact", body: "Private price" })).id,
+    tryDraft: await put("drafting_playground_runs", { ...mine, status: "ready", with_profile: "Private draft" }),
+    styleRun: await put("style_learning_runs", { ...mine, status: "ready", description: "Private style" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
   };
 }
@@ -144,6 +157,17 @@ const ATTEMPTS: Attempt[] = [
   { name: "cancel a send", module: cancelSend, method: "POST", id: "toCancel" },
   { name: "settle a composed send", module: resolveSend, method: "POST", id: "unresolved", body: { outcome: "sent" } },
   { name: "draft save progress", module: draftSave, method: "GET", id: "save", param: "batchId" },
+  { name: "saved reply", module: savedReply, method: "GET", id: "savedReply" },
+  { name: "saved reply edit", module: savedReply, method: "PUT", id: "savedReply", body: { title: "Taken over", body: "x" } },
+  { name: "saved reply copy", module: copyReply, method: "POST", id: "savedReply" },
+  { name: "saved reply use", module: savedReplyUsed, method: "POST", id: "savedReply" },
+  { name: "saved reply archive", module: savedReply, method: "PATCH", id: "savedReply", body: { archived: true } },
+  { name: "saved reply delete", module: savedReply, method: "DELETE", id: "archivedReply" },
+  { name: "fact edit", module: fact, method: "PUT", id: "fact", body: { title: "Taken over", body: "x" } },
+  { name: "fact delete", module: fact, method: "DELETE", id: "fact" },
+  { name: "trial draft", module: tryDraft, method: "GET", id: "tryDraft" },
+  { name: "style run", module: styleRun, method: "GET", id: "styleRun" },
+  { name: "style run decision", module: styleRun, method: "PATCH", id: "styleRun", body: { outcome: "accepted", description: "Taken over" } },
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
@@ -198,7 +222,7 @@ describe("another person's ids", () => {
 
   it("lists show the second person nothing of the first person's", async () => {
     await fixtures();
-    for (const [name, list] of Object.entries({ rules: labRuns.GET, keys: keys.GET, threads: threads.GET, senders: senders.GET })) {
+    for (const [name, list] of Object.entries({ rules: labRuns.GET, keys: keys.GET, threads: threads.GET, senders: senders.GET, snippets: snippets.GET, facts: facts.GET })) {
       const theirs = await call(list, { as: "other" });
       expect(theirs.status, name).toBe(200);
       expect(theirs.text, name).not.toMatch(/Private|supplier/);

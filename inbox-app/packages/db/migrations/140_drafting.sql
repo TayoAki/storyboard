@@ -98,7 +98,7 @@ create table style_learning_runs (
   id text primary key,
   mail_account_id text not null references mail_accounts(id) on delete cascade,
   status text not null default 'working',             -- working | ready | failed | accepted | discarded
-  description text,                                   -- what the model wrote; cleared on discard
+  description text,                                   -- what the model wrote; cleared once the user decides
   emails_read int not null default 0,
   chars_sent int not null default 0,
   error text,
@@ -109,3 +109,5 @@ create table style_learning_runs (
   finished_at timestamptz
 );
 create index style_learning_runs_account on style_learning_runs(mail_account_id, created_at desc);
+-- One reading at a time, also when two requests arrive together.
+create unique index style_learning_runs_one_working on style_learning_runs(mail_account_id) where status = 'working';

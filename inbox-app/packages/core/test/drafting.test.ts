@@ -138,6 +138,14 @@ describe("selectDraftContext: budget", () => {
     expect(picked.replies[0]!.text.endsWith("…")).toBe(true);
   });
 
+  it("counts titles and 'use when' notes, and never supplies an empty stub", () => {
+    const wordy = many.map((entry) => ({ ...entry, title: `Refund ${"t".repeat(70)}`, useWhen: "refund ".repeat(28) }));
+    const text = formatRepliesContext(selectDraftContext(mail, { replies: wordy, facts: [] }).replies)!;
+    expect(text.length).toBeLessThanOrEqual(2000);
+    const none = selectDraftContext(mail, { replies: [reply("r", "Refund", "Yes.")], facts: [fact("f", "Refund", "5")] }, undefined, { ...DEFAULT_BUDGET, replyChars: 10, factChars: 5 });
+    expect(none).toEqual({ replies: [], facts: [] });
+  });
+
   it("honours a smaller budget", () => {
     const tight = { ...DEFAULT_BUDGET, maxReplies: 1, maxFacts: 2, replyChars: 200, factChars: 150 };
     const picked = selectDraftContext(mail, { replies: many, facts: manyFacts }, undefined, tight);

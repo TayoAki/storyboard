@@ -229,17 +229,21 @@ export function selectDraftContext(
   let left = budget.replyChars;
   for (const entry of rankedReplies) {
     if (replies.length >= budget.maxReplies) break;
-    const text = cut(replyForPrompt(entry.item.body, profile), Math.min(budget.perReplyChars, left - entry.item.title.length - 20));
-    if (text.length < 40 && text.length < entry.item.body.trim().length) continue; // too little room left to be useful
-    left -= text.length + entry.item.title.length + 20;
+    // Everything printed for the item counts: its title, its "use when" note and the punctuation around them.
+    const heading = entry.item.title.length + (entry.item.useWhen?.length ?? 0) + 24;
+    const full = replyForPrompt(entry.item.body, profile);
+    const text = cut(full, Math.min(budget.perReplyChars, left - heading));
+    if (text !== full && text.length < 40) continue; // too little room left to be useful
+    left -= text.length + heading;
     replies.push({ ...entry, text });
   }
   const facts: SuppliedFact[] = [];
   left = budget.factChars;
   for (const entry of rankedFacts) {
     if (facts.length >= budget.maxFacts) break;
-    const text = cut(oneLine(entry.item.body), Math.min(budget.perFactChars, left - entry.item.title.length - 6));
-    if (text.length < 20 && text.length < oneLine(entry.item.body).length) continue;
+    const full = oneLine(entry.item.body);
+    const text = cut(full, Math.min(budget.perFactChars, left - entry.item.title.length - 6));
+    if (text !== full && text.length < 20) continue;
     left -= text.length + entry.item.title.length + 6;
     facts.push({ ...entry, text });
   }

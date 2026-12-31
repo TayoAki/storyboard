@@ -3,7 +3,7 @@ import {
   formatFactsContext, formatProfileContext, formatRepliesContext, profileHasContent, selectDraftContext, STYLE_READING, type Message, type ModelUsage,
 } from "@app/core";
 import {
-  finishPlaygroundRun, finishStyleRun, getAccount, loadDraftingLibrary, loadEngineSettings, loadPendingPlaygroundRun, PLAYGROUND_JOB,
+  draftingOverBudget, finishPlaygroundRun, finishStyleRun, getAccount, loadDraftingLibrary, loadEngineSettings, loadPendingPlaygroundRun, PLAYGROUND_JOB,
   recordDraftContext, STYLE_JOB, type Supplied, type SuppliedItem,
 } from "@app/db";
 import { readOnly } from "@app/mail";
@@ -66,7 +66,7 @@ const suppliedAnything = (supplied: Supplied) => supplied.profile || supplied.re
 // Once a rule's reply draft is recorded, note which saved replies and facts it
 // was given. Dry runs never get here, so usage counts only count real drafts.
 onMessage("drafting", async ({ engine, account, message, decisionId, plan }) => {
-  if (!decisionId || !plan?.matched || !plan.actions.some((action) => action.type === "draft_reply")) return;
+  if (!decisionId || !plan?.matched || !plan.actions.some((action) => action.type === "draft_reply" && !action.dropped)) return;
   const result = await prepared.get(message)?.catch(() => null);
   if (!result || !suppliedAnything(result.supplied)) return;
   await recordDraftContext(engine.db, { accountId: account.id, decisionId, supplied: result.supplied });
@@ -97,6 +97,7 @@ registerHandler(PLAYGROUND_JOB, async (engine, job) => {
   try {
     const account = await getAccount(engine.db, run.accountId);
     if (!account) throw new Error("Account not found");
+    if (await draftingOverBudget(engine.db, account.id)) throw new Error("Daily AI budget reached");
     const { planner } = await accountEngine(engine, account.id);
     const message: Message = {
       id: `playground_${runId}`, threadId: `playground_${runId}`, from: { name: run.email.fromName ?? undefined, email: run.email.fromEmail }, to: [account.email],
@@ -149,7 +150,7 @@ registerHandler(STYLE_JOB, async (engine, job) => {
     if (!account) throw new Error("Account not found");
     const env = aiConfigFromEnv();
     const settings = await loadEngineSettings(db, account.id, engine.deploymentModels ?? { classifyModel: env.classifyModel, draftModel: env.draftModel });
-    if (settings.overBudget) throw new Error("Daily AI budget reached");
+    if (await draftingOverBudget(db, account.id)) throw new Error("Daily AI budget reached");
 
     const reader = readOnly(engine.providerFor(account));
     const { threads } = await reader.listThreads({ view: "sent", limit: STYLE_THREADS_READ });
