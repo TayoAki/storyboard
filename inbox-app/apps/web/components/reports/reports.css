@@ -1,0 +1,61 @@
+/* Email reports: what the kit's charts do not have, and the printed page. Classes start with rep-. */
+.rep-figure-foot { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-4); }
+.rep-figure-foot > :first-child { flex: 1 1 280px; min-width: 0; }
+
+/* A bar inside a table cell, on one shared scale per column. */
+.rep-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rep-bar-track { flex: 0 0 96px; height: 8px; }
+.rep-bar-fill { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series-1); }
+.rep-bar-fill[data-none] { min-width: 0; }
+
+.rep-bar > :last-child { min-width: 3.5ch; text-align: right; }
+/* Figures stay on one line; the table scrolls sideways when there is no room. */
+.rep .ui-table td[style*="right"] { white-space: nowrap; }
+.rep .ui-table td:first-child { min-width: 9em; }
+@media (max-width: 600px) { .rep-bar-track { display: none; } }
+.rep .ui-stat { align-items: flex-start; }
+
+/* Weekday by hour. One hue; the more mail, the stronger. */
+.rep-heat { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.rep-heat th { padding: 0; font-size: 11px; font-weight: 400; color: var(--muted); text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-heat thead th { overflow: visible; }
+.rep-heat tbody th { width: 40px; }
+.rep-heat col:first-child { width: 36px; }
+.rep-heat td { height: 24px; padding: 0; border-radius: 3px; background: color-mix(in srgb, var(--series-1) var(--heat), var(--panel-2)); }
+.rep-heat td[data-on] { outline: 2px solid var(--ink); outline-offset: -1px; }
+.rep-heat-frame:focus-visible { box-shadow: var(--ring); border-radius: var(--radius-sm); }
+.rep-heat-scale { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-sm); color: var(--muted); }
+.rep-heat-ramp { width: 96px; height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--panel-2), var(--series-1)); }
+.rep-readout { min-height: 1.5em; font-size: var(--text-sm); }
+
+/* Middle value and middle half, week by week. */
+.rep-range { stroke: var(--series-1); stroke-width: 10; stroke-linecap: butt; opacity: 0.28; }
+.rep-range-dot { fill: var(--series-1); stroke: var(--panel); stroke-width: 2; }
+.rep-key-range { display: inline-block; width: 10px; height: 14px; background: var(--series-1); opacity: 0.28; }
+.rep-key-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--series-1); }
+.rep-target { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+
+.rep-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.rep-links a { font-weight: 600; }
+.rep-sheet { max-width: 720px; margin: 0 auto; }
+.rep-sheet .ui-table-wrap { break-inside: avoid; }
+.rep-sheet h2 { font-size: 17px; margin: 0; }
+
+@media print {
+  /* Light colours whatever the theme on screen: --name: light-dark(...) follows color-scheme. */
+  :root, [data-theme] { color-scheme: light !important; }
+  body { background: #fff; }
+  .ui-shell:has(.rep) .ui-sidebar, .ui-shell:has(.rep) .ui-topbar, .ui-skip, .rep nav, .rep .rep-screen, .rep .ui-page-head .ui-row, .rep button, .rep .ui-collapsible { display: none !important; }
+  /* What the frame puts around every page: the setup notice and the “Jump to” button. */
+  .ui-main-inner:has(.rep) > :not(.rep, :has(.rep)), body:has(.rep) .act-fab { display: none !important; }
+  .ui-shell:has(.rep) .ui-main { margin: 0; }
+  .ui-shell:has(.rep) .ui-main-inner { max-width: none; padding: 0 2px; }
+  .rep .ui-card, .rep .ui-table tr, .rep .ui-chart { break-inside: avoid; }
+  .rep .ui-card { box-shadow: none; }
+  .rep .ui-chart-plot svg { width: 100%; height: auto; }
+  .rep-sheet section { break-inside: avoid; }
+  .rep .ui-table-wrap { overflow: visible; }
+  .rep .ui-section-head { break-after: avoid; }
+  .rep .ui-chart-bar, .rep .ui-chart-line, .rep .rep-bar-fill, .rep .rep-heat td, .rep .rep-heat-ramp, .rep .ui-chart-key, .rep .rep-key-dot, .rep .rep-key-range { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .rep a { color: inherit; text-decoration: none; }
+}

@@ -19,4 +19,5 @@ import "./learning";
 import "./attachments";
 import "./tools";
 import "./webhooks";
+import "./reports";
 export {};

@@ -33,6 +33,9 @@ import * as evalExport from "@/app/api/evals/[id]/export/route";
 import * as evalRun from "@/app/api/evals/[id]/route";
 import * as resolveFailure from "@/app/api/failures/actions/[id]/resolve/route";
 import * as retryFailure from "@/app/api/failures/actions/[id]/retry/route";
+import * as reportGoal from "@/app/api/reports/goals/[id]/route";
+import * as savedReport from "@/app/api/reports/saved/[id]/route";
+import * as sendSavedReport from "@/app/api/reports/saved/[id]/send-now/route";
 import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
 import * as backfill from "@/app/api/lab/runs/[id]/backfill/route";
 import * as labRun from "@/app/api/lab/runs/[id]/route";
@@ -79,7 +82,7 @@ import * as learningItem from "@/app/api/learning/items/[id]/route";
 import * as attachment from "@/app/api/mail/attachments/[messageId]/[attachmentId]/route";
 import * as draftFiles from "@/app/api/mail/draft-files/[draftId]/route";
 import * as upload from "@/app/api/mail/uploads/[id]/route";
-import { TOOL_ATTEMPTS, TOOL_CALL, toolFixtures } from "./tools-fixtures";
+import { TOOL_ATTEMPTS, toolFixtures } from "./tools-fixtures";
 import { ACCOUNT, OTHER, OWNER, VALID_RULE, addAction, addRule, call, reset, setupDb } from "./helpers";
 
 /**
@@ -167,6 +170,8 @@ async function fixtures() {
     keptDraft: await put("ai_drafts", { ...mine, source: "rule", status: "deleted", subject: "Private subject", kept_body: "Private words", kept_to: ["dana@acme.test"], kept_until: soon() }),
     digest: await put("digest_definitions", { ...mine, name: "Private digest" }),
     category: await put("sender_categories", { ...mine, name: "Private category" }),
+    goal: await put("report_goals", { ...mine, kind: "inbox_below", name: "Private goal", target_count: 5 }),
+    savedReport: await reportsOn(put("saved_reports", { ...mine, name: "Private report", period: "last_30", sections: ["volume"] })),
     categoryRun: await put("category_runs", { ...mine, scope: "selected", status: "running" }),
     coldResult: await put("cold_email_checks", { ...mine, sender_email: "secret@supplier.test", subject: "Private pitch", verdict: "cold" }),
     coldAllowed: await put("cold_email_allowed", { ...mine, email: "allowed@supplier.test", source: "added" }),
@@ -179,8 +184,7 @@ async function fixtures() {
     mailThread: "t_draft",
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
-    ...(await fileAndLearningFixtures(ruleId)),
-    ...(await toolFixtures(db, ACCOUNT)),
+    ...(await fileAndLearningFixtures(ruleId)), ...(await toolFixtures(db, ACCOUNT)),
   };
 }
 
@@ -199,6 +203,12 @@ async function fileAndLearningFixtures(ruleId: string) {
   for (const thread of ["l1", "l2"]) await put("mailbox_changes", { mail_account_id: ACCOUNT, position: "1", message_id: thread, thread_id: thread, op: "unarchive", made_by: "user", note: "Private note", item_id: learning, counts: true });
   if (!file.ok || !held.ok) throw new Error("The fixtures could not be made");
   return { file: file.id, upload: held.upload.id, attached: messageId, draftWithFiles, learning };
+}
+
+/** Reports have to be on before a report can be sent. */
+async function reportsOn<T>(made: Promise<T>): Promise<T> {
+  await db.query("insert into report_state (mail_account_id, caught_up_at) values ($1, now()) on conflict do nothing", [ACCOUNT]);
+  return made;
 }
 
 type Ids = Awaited<ReturnType<typeof fixtures>>;
@@ -301,11 +311,15 @@ const ATTEMPTS: Attempt[] = [
   { name: "library file delete", module: libraryFile, method: "DELETE", id: "file" },
   { name: "learn a suggestion", module: learningItem, method: "POST", id: "learning", body: { decision: "accept" } },
   { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } },
-  ...TOOL_ATTEMPTS,
-  { name: "delete the category", module: category, method: "DELETE", id: "category" },
+  ...TOOL_ATTEMPTS, { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
   { name: "delete the rule set", module: ruleSet, method: "DELETE", id: "ruleSet" },
+  { name: "report goal replace", module: reportGoal, method: "PUT", id: "goal", body: { kind: "inbox_below", name: "Taken over", targetCount: 1 } },
+  { name: "delete a report goal", module: reportGoal, method: "DELETE", id: "goal" },
+  { name: "email a saved report", module: sendSavedReport, method: "POST", id: "savedReport" },
+  { name: "saved report replace", module: savedReport, method: "PUT", id: "savedReport", body: { name: "Taken over", period: "last_7", sections: ["volume"], schedule: { every: "off", weekday: 1, monthDay: 1, time: "08:00" } } },
+  { name: "delete a saved report", module: savedReport, method: "DELETE", id: "savedReport" },
   { name: "delete the rule", module: rule, method: "DELETE", id: "ruleId" },
 ];
 
@@ -318,7 +332,6 @@ const snapshot = async () => {
 describe("another person's ids", () => {
   it("are treated like invented ones on every route that takes one, and nothing changes; the owner's same call works", async () => {
     const ids = await fixtures();
-    TOOL_CALL.digest = ids.toolDigest;
     const run = (attempt: Attempt, as: "web" | "other" | "nobody", id: string = ids[attempt.id]) =>
       call((attempt.module as Record<string, any>)[attempt.method], { as, method: attempt.method, params: { ...attempt.params, [attempt.param ?? "id"]: id }, body: attempt.body });
 

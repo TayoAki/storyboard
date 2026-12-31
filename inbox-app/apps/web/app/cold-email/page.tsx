@@ -1,5 +1,6 @@
 import { coldStats, getColdFilter, getDb, listColdChecks, type ColdView } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { ColdBadge } from "@/components/cold-email/ColdBadge";
 import { ColdSettings } from "@/components/cold-email/ColdSettings";
 import { decidedBy, outcome } from "@/components/cold-email/text";
@@ -24,7 +25,7 @@ export default async function ColdEmailPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Cold email" description="Finds unasked-for sales and outreach mail from strangers. People you know are never judged." actions={<LinkButton href="/cold-email/allowed">Never judged</LinkButton>} />
+      <PageHeader title="Cold email" description="Finds unasked-for sales and outreach mail from strangers. People you know are never judged." actions={<><HelpLink article="cold-email" /><LinkButton href="/cold-email/allowed">Never judged</LinkButton></>} />
       <Stack gap={5}>
         <ColdSettings key={`${filter.on}-${filter.mode}-${filter.exists}`} filter={filter} />
         <Grid min={180}>

@@ -36,12 +36,13 @@ export async function toolFixtures(db: Db, accountId: string, label = "Private")
   const spareWebhook = must(await createWebhook(db, accountId, { name: `${label} spare hook`, url: `https://${label.toLowerCase()}-hook2.example.com/`, events: ["action.done"] })).id;
   const delivery = `whd_${label}`;
   await db.query("insert into webhook_deliveries (id, webhook_id, mail_account_id, event, payload, status, attempts, finished_at) values ($1,$2,$3,'action.done',$4,'failed',6, now())", [delivery, webhook, accountId, JSON.stringify({ type: "action.done", data: { ruleName: label } })]);
-  return { toolConnection: connection, spareToolConnection: spareConnection, toolAllowed: allowed.id, toolOther: other.id, toolStep: step, spareToolStep: spareStep, toolAction: actionId, toolCall: ruleCall, toolDigest: (await getToolCall(db, accountId, ruleCall))!.digest, toolKey: (await createApiKey(db, accountId, { name: `${label} tool key`, scopes: ["read"] })).key.id, handToolCall: handCall, webhook, spareWebhook, webhookDelivery: delivery };
+  TOOL_CALL.digest = (await getToolCall(db, accountId, ruleCall))!.digest;
+  return { toolConnection: connection, spareToolConnection: spareConnection, toolAllowed: allowed.id, toolOther: other.id, toolStep: step, spareToolStep: spareStep, toolAction: actionId, toolCall: ruleCall, toolKey: (await createApiKey(db, accountId, { name: `${label} tool key`, scopes: ["read"] })).key.id, handToolCall: handCall, webhook, spareWebhook, webhookDelivery: delivery };
 }
 
 type ToolAttempt = { name: string; module: object; method: string; id: keyof Awaited<ReturnType<typeof toolFixtures>>; body?: unknown };
-/** `digest` is filled in with what was on the owner's screen. */
-export const TOOL_CALL = { decision: "reject", digest: "" };
+/** `digest` is filled in by `toolFixtures`: what was on the owner's screen. */
+const TOOL_CALL = { decision: "reject", digest: "" };
 /** Rows for auth-isolation-routes.test.ts: every route here that takes an id. */
 export const TOOL_ATTEMPTS: ToolAttempt[] = [
   { name: "tool connection", module: toolConnection, method: "GET", id: "toolConnection" },

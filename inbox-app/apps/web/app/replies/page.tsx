@@ -1,4 +1,5 @@
 import { dueAt, getDb, getReminderSettings, getReplySettings, listOpenReplyThreads } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { ReplyBoard } from "@/components/replies/ReplyBoard";
 import type { ReplyItem } from "@/components/replies/types";
@@ -39,6 +40,7 @@ export default async function RepliesPage() {
         description="Emails you still have to answer, and emails where you are waiting on someone else."
         actions={
           <>
+            <HelpLink article="reply-tracking" />
             <LinkButton href="/replies/reminders" icon="clock">Reminders</LinkButton>
             <LinkButton href="/replies/labels" icon="tag">Labels</LinkButton>
             <LinkButton href="/replies/drafts" icon="edit">Old drafts</LinkButton>

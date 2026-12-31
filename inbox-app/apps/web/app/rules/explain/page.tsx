@@ -1,5 +1,6 @@
 import { getDb } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { RulesNav } from "@/components/rules/RulesNav";
 import { Card, DateTime, EmptyState, PageHeader, SimpleTable } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -17,7 +18,7 @@ export default async function ExplainListPage() {
   );
   return (
     <>
-      <PageHeader title="Explain an email" description="Pick an email to see each rule in order, and why it matched or did not." />
+      <PageHeader title="Explain an email" description="Pick an email to see each rule in order, and why it matched or did not." actions={<HelpLink article="rule-did-not-match" />} />
       <RulesNav current="/rules/explain" />
       <Card flush>
         <SimpleTable
