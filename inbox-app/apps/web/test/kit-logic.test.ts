@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addDays, dateTimeProblem, daysInRange, formatRange, isDay, joinDateTime, matchPreset, rangeProblem, RANGE_PRESETS, splitDateTime } from "@/components/ui/date-range";
+import { ticks } from "@/components/ui/Charts";
 import { ICON_NAMES } from "@/components/ui/Icon";
 import { comboKeys, isTypingTarget, matchesCombo } from "@/components/ui/keys";
 import { clampPane, filterOptions, moveIndex, safeFilename, scrollToShow, toCodeText, tokenizeJson, windowRange } from "@/components/ui/list-logic";
@@ -326,5 +327,18 @@ describe("design tokens", () => {
     for (const name of ["--bg", "--panel", "--ink", "--accent", "--bad", "--series-4"]) {
       expect(css).toMatch(new RegExp(`${name}: light-dark\\(#[0-9a-f]{6}, #[0-9a-f]{6}\\)`));
     }
+  });
+});
+
+describe("chart axis", () => {
+  it("never shows a fraction of a count, and still reaches past the largest value", () => {
+    for (const max of [0, 1, 2, 3, 7, 9, 10, 24, 99, 1234]) {
+      const axis = ticks(0, max, true);
+      expect(axis.every(Number.isInteger)).toBe(true);
+      expect(axis.at(-1)).toBeGreaterThanOrEqual(max);
+      expect(axis.length).toBeLessThanOrEqual(7);
+    }
+    expect(ticks(0, 1, true)).toEqual([0, 1]);
+    expect(ticks(0, 1)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 });
