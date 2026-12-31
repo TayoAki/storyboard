@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Rule } from "@app/core";
+import { currentActor } from "./actor";
 import type { Db, Queryable } from "./db";
 import { rowToRule, upsertRule } from "./repo";
 import { noteMoves, updateRule, writeRuleOrder } from "./rule-admin";
@@ -24,6 +25,8 @@ export function asRuleActor(db: Db, actor: RuleActor): Db {
   const named = <T>(fn: (tx: Queryable) => Promise<T>) =>
     db.tx(async (tx) => {
       await tx.query("select set_config('app.rule_actor', $1, true)", [JSON.stringify(actor)]);
+      // Lets an admin change a rule the team has locked (migration 330). Without a known role a locked rule stays as it is.
+      await tx.query("select set_config('app.team_role', $1, true)", [currentActor()?.role ?? ""]);
       return fn(tx);
     });
   return { query: (text, params) => named((tx) => tx.query(text, params)), tx: named, close: () => db.close() };

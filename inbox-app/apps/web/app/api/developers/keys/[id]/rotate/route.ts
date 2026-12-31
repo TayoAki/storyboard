@@ -17,7 +17,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     if (error instanceof ApiKeyError) return NextResponse.json({ error: error.message }, { status: 409 });
     throw error;
   }
-  return (await getApiKey(db, account.id, id))
+  const key = await getApiKey(db, account.id, id);
+  if (key && !key.revokedAt) return NextResponse.json({ error: "Only the person who made this key, or an admin, can replace it." }, { status: 403 });
+  return key
     ? NextResponse.json({ error: "A revoked key cannot be replaced. Make a new key instead." }, { status: 409 })
     : NextResponse.json({ error: "That key no longer exists." }, { status: 404 });
 }

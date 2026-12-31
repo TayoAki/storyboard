@@ -230,6 +230,31 @@ describe("the owner's routes", () => {
   });
 });
 
+describe("people who share the mailbox", () => {
+  const joinAs = (role: string) => db.query("insert into mailbox_members (user_id, mailbox_id, role) values ('user_other', $1, $2) on conflict (user_id, mailbox_id) do update set role = excluded.role", [ACCOUNT, role]);
+  it("may do what their role allows: members work on events, only admins open the page or connect calendars", async () => {
+    await openPage();
+    const [first, second] = (await look()).json.slots;
+    await guest("/api/book/create", create, bookBody(first));
+    const [{ id }] = await db.query("select id from bookings");
+    await db.query("update sessions set selected_mailbox_id = $1 where user_id = 'user_other'", [ACCOUNT]);
+    const status = async (path: string, handler: Parameters<typeof callThroughProxy>[0], options: object) => (await callThroughProxy(handler, { path, as: "other", ...options })).status;
+    const event = () => status("/api/calendar/events", addEvent, { body: CALENDAR_EVENT });
+    const page = () => status("/api/booking/page", savePage, { method: "PUT", body: { handle: "taken", hostName: "Taken", intro: "", enabled: true, guestEmailCap: 10, tellHost: true } });
+    const act = (body: object) => status(`/api/booking/bookings/${id}`, actOnBooking, { params: { id }, body });
+    await joinAs("viewer");
+    expect([await event(), await page(), await act({ action: "seen" }), await act({ action: "cancel", reason: "" })]).toEqual([403, 403, 403, 403]);
+    await joinAs("member");
+    expect([await event(), await page(), await status("/api/calendar/connect/start?service=google", startConnect, {}), await status("/api/calendar/connect/callback?code=x", callback, {})]).toEqual([200, 403, 403, 403]);
+    // The team lets only admins send: a member may look at a booking but not email the guest about it.
+    await db.query("insert into team_settings (mail_account_id, send_by) values ($1, 'admin')", [ACCOUNT]);
+    expect([await act({ action: "seen" }), await act({ action: "move", start: second }), await act({ action: "cancel", reason: "" })]).toEqual([200, 403, 403]);
+    expect(await db.query("select status, starts_at from bookings")).toEqual([{ status: "confirmed", starts_at: new Date(first) }]);
+    await joinAs("admin");
+    expect([await page(), await act({ action: "cancel", reason: "" })]).toEqual([200, 200]);
+  });
+});
+
 describe("connecting an outside calendar", () => {
   const env = { AUTH_SECRET: "s".repeat(40), APP_URL: "https://app.example", APP_ENCRYPTION_KEY: "cd".repeat(32), CALENDAR_GOOGLE_CLIENT_ID: "id", CALENDAR_GOOGLE_CLIENT_SECRET: ["not", "real"].join("-") };
   it("is offered only when everything it needs is there", () => {

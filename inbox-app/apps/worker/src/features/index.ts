@@ -18,5 +18,6 @@ import "./drafting";
 import "./learning";
 import "./attachments";
 import "./calendar";
+import "./team";
 import "./reports";
 export {};

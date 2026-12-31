@@ -68,6 +68,8 @@ export * from "./booking-host";
 export * from "./calendar-import";
 export * from "./calendar-connections";
 export * from "./calendar-sample";
+export * from "./actor";
+export * from "./team";
 export * from "./report-facts";
 export * from "./report-scan";
 export * from "./report-range";

@@ -12,6 +12,8 @@ export const API_ERRORS = {
   key_revoked: { status: 401, about: "The key was revoked or replaced." },
   key_expired: { status: 401, about: "The key is past its expiry date." },
   insufficient_scope: { status: 403, about: "The key is not allowed to do this. The message names the scope it needs." },
+  not_permitted: { status: 403, about: "The person who made the key may not do this in the mailbox, because of their role or because someone else has to approve it. A key can never do more than its maker." },
+  rule_locked: { status: 403, about: "An admin of the team has locked this rule (or, for a reorder, some rule), so only an admin's key can change it." },
   not_found: { status: 404, about: "Nothing with that id in this account." },
   validation_failed: { status: 400, about: "The request was understood but refused. `issues` lists each problem with the path of its field." },
   invalid_json: { status: 400, about: "The body is not JSON." },

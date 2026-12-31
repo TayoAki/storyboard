@@ -4,6 +4,8 @@ import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
 
 type Ctx = { params: Promise<{ id: string }> };
+/** The key exists and works, yet was not changed: it is a colleague's, and this person is not an admin. */
+const someoneElses = () => NextResponse.json({ error: "Only the person who made this key, or an admin, can change it." }, { status: 403 });
 const notFound = () => NextResponse.json({ error: "That key no longer exists." }, { status: 404 });
 
 /** Rename a key. */
@@ -13,7 +15,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const body = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Give the key a name of at most 60 characters." }, { status: 400 });
   try {
-    return (await renameApiKey(getDb(), (await requireAccount()).id, (await params).id, body.data.name)) ? NextResponse.json({ ok: true }) : notFound();
+    const account = await requireAccount();
+    const { id } = await params;
+    if (await renameApiKey(getDb(), account.id, id, body.data.name)) return NextResponse.json({ ok: true });
+    return (await getApiKey(getDb(), account.id, id)) ? someoneElses() : notFound();
   } catch (error) {
     if (error instanceof ApiKeyError) return NextResponse.json({ error: error.message }, { status: 400 });
     throw error;
@@ -28,5 +33,7 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const db = getDb();
   if (await revokeApiKey(db, account.id, id)) return NextResponse.json({ ok: true });
-  return (await getApiKey(db, account.id, id)) ? NextResponse.json({ error: "This key was already revoked." }, { status: 409 }) : notFound();
+  const key = await getApiKey(db, account.id, id);
+  if (key && !key.revokedAt) return someoneElses();
+  return key ? NextResponse.json({ error: "This key was already revoked." }, { status: 409 }) : notFound();
 }

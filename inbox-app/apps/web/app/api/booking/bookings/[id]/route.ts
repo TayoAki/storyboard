@@ -1,4 +1,4 @@
-import { getDb, hostCancelBooking, hostMoveBooking, markBookingSeen } from "@app/db";
+import { actorProblem, getDb, hostCancelBooking, hostMoveBooking, markBookingSeen } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
@@ -21,6 +21,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const db = getDb();
   const { id } = await params;
   if (body.data.action === "seen") return (await markBookingSeen(db, account.id, id)) ? NextResponse.json({ ok: true }) : refuse(404, "That booking was not found.");
+  const refused = actorProblem(account.id, "send");
+  if (refused) return refuse(403, refused);
   if (body.data.action === "cancel") return outcome(await hostCancelBooking(db, account.id, id, { reason: body.data.reason, origin: emailOrigin(request) }));
   const moved = await hostMoveBooking(db, account.id, id, { start: new Date(body.data.start), origin: emailOrigin(request) });
   // The new links are the guest's: they go into the email and not to the host's screen.
