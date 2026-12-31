@@ -1,4 +1,4 @@
-import { allDayLabel, describeRepeat, findOccurrence, offsetLabel, parseRepeat, rangeLabel, wallParts, zoneName } from "@app/core";
+import { allDayLabel, describeRepeat, eventMeetingRef, findOccurrence, meetingHref, offsetLabel, parseRepeat, rangeLabel, wallParts, zoneName } from "@app/core";
 import { getCalendarEvent, getCalendarSettings, getDb, listEventPeople } from "@app/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,6 +35,7 @@ export default async function EventPage({ params, searchParams }: Props & { para
         {!fixed && <LinkButton variant="primary" icon="edit" href={`/calendar/events/${encodeURIComponent(event.id)}/edit${one ? `?on=${encodeURIComponent(one.key)}` : ""}`}>{one ? "Change this date" : "Edit"}</LinkButton>}
       </>} />
       <Stack gap={5}>
+        {people.length > 0 && <Row><LinkButton icon="users" href={event.repeat && !one ? `/meetings/series/${encodeURIComponent(event.id)}` : meetingHref(eventMeetingRef(event.id, one?.key ?? ""))}>{event.repeat && !one ? "Notes of every date" : "Prepare and take notes"}</LinkButton></Row>}
         {event.bookingId && <Alert tone="info" title="Someone booked this time" actions={<LinkButton size="sm" href={`/calendar/booking/bookings/${event.bookingId}`}>Open the booking</LinkButton>}>Move or cancel it there, so your guest is told.</Alert>}
         {event.readOnly && <Alert tone="info">This is a copy of an event in an outside calendar. Change it there.</Alert>}
         {event.seriesId && <Alert tone="info" actions={<LinkButton size="sm" href={`/calendar/events/${encodeURIComponent(event.seriesId)}`}>Open the series</LinkButton>}>This date was changed on its own. The rest of its series is as before.</Alert>}

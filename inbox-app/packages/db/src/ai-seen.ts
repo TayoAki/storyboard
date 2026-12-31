@@ -6,7 +6,7 @@ import type { Queryable } from "./db";
  * Nothing is estimated: a feature that does not record a model is not listed,
  * and AI_NOT_LISTED says which those are.
  */
-export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "playground" | "style" | "categories" | "assistant" | "authoring";
+export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "playground" | "style" | "categories" | "assistant" | "authoring" | "meetings";
 
 /** What was sent, in plain words. Must stay true to packages/ai/src (emailBlock and the callers of it). */
 export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boolean }> = {
@@ -21,8 +21,9 @@ export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boo
   categories: { title: "Sorting senders", sent: "Senders’ names and addresses with up to five recent subjects each. No text of emails.", perEmail: false },
   assistant: { title: "Assistant", sent: "Your questions and what the app looked up to answer them: rules, counts, and senders and subjects from the log.", perEmail: false },
   authoring: { title: "Writing a rule from your words", sent: "Your description and the names of your rules. No email.", perEmail: false },
+  meetings: { title: "Preparing a meeting", sent: "The meeting’s title, and up to 24 emails between you and the people in it: names, subject, date and the first 2,000 characters of each.", perEmail: false },
 };
-export const AI_NOT_LISTED = "The check whether you owe someone an answer (Replies) also reads the sender, the subject and the first 3,000 characters, but keeps no record of the model per email.";
+export const AI_NOT_LISTED = "The check whether you owe someone an answer (Replies) also reads the sender, the subject and the first 3,000 characters, but keeps no record of the model per email. Preparing a meeting is counted by purpose below, without a list of the emails it read.";
 
 const EMAILS = `
   select 'rules' as use, d.id as ref, d.message_id, d.from_email, d.subject, d.model, d.tokens_in, d.tokens_out, d.created_at as at from decisions d where d.mail_account_id = $1 and d.model is not null
@@ -42,6 +43,7 @@ const OTHERS = `
   union all select 'style', model, tokens_in, tokens_out, created_at from style_learning_runs where mail_account_id = $1 and model is not null
   union all select 'categories', model, tokens_in, tokens_out, created_at from category_runs where mail_account_id = $1 and model is not null
   union all select 'authoring', model, tokens_in, tokens_out, created_at from rule_drafts where mail_account_id = $1 and model is not null
+  union all select 'meetings', model, tokens_in, tokens_out, created_at from meeting_briefs where mail_account_id = $1 and model is not null
   union all select 'assistant', m.model, m.tokens_in, m.tokens_out, m.created_at from assistant_messages m join assistant_threads t on t.id = m.thread_id where t.mail_account_id = $1 and m.model is not null`;
 
 export type AiSeenEmail = { use: AiUse; ref: string; messageId: string | null; from: string; subject: string; model: string; tokensIn: number | null; tokensOut: number | null; at: Date };

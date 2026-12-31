@@ -55,4 +55,7 @@ export * from "./report-text";
 export * from "./operator";
 export * from "./flags";
 export * from "./service-config";
+export * from "./meeting-mail";
+export * from "./meeting-brief";
+export * from "./meetings";
 export * from "./qr";

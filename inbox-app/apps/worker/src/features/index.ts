@@ -28,5 +28,6 @@ import "./calendar";
 import "./team";
 import "./reports";
 import "./admin";
+import "./meetings";
 import "./security";
 export {};

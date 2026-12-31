@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "meetings", date: "2026-12-31", title: "Before and after a meeting",
+    summary: "Prepare from your own emails, and keep what came out of it.",
+    added: [
+      { text: "A preparation from your emails with the people you will meet, each line with its source", href: "/help/prepare-a-meeting" },
+      { text: "Notes with every earlier version, agendas, decisions and action items", href: "/help/meeting-notes" },
+      { text: "A follow-up from what you wrote, saved as a draft" },
+      { text: "Help for the calendar and the booking page", href: "/help/calendar" },
+    ],
+  },
+  {
     id: "people", date: "2026-12-31", title: "People, leads and follow-ups",
     summary: "See who you write with, and keep track of enquiries.",
     added: [

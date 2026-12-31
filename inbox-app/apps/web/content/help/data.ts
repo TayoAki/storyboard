@@ -80,6 +80,8 @@ The [documentation](/developers/docs) has every address, with commands to copy.
 - Your rules, facts, saved replies, files and settings, and your chats with the assistant.
 - For each tracked conversation: who it is with, the subject, and one line on why an answer is due.
 - For a cleanup preview: the sender, subject and a short extract of each conversation it found.
+- Your calendar, and your meeting notes, agendas, decisions and action items.
+- For a meeting you prepared: the sentences quoted from your emails, with sender, subject and date. “Delete it” removes them.
 - Your sign-ins and the changes to your account, for 12 months.
 
 ## Not stored
@@ -114,6 +116,7 @@ Emails decided by a rule’s fixed conditions are not sent to the AI to choose a
 - **Finding a person’s address in an enquiry.** Only if the notification is not a standard form.
 - **Sorting senders.** Names, addresses and up to five recent subjects. Not the emails.
 - **The assistant.** What you type, your rules, and recent senders, subjects and what was done.
+- **Preparing a meeting.** The title of the meeting, and the first 2,000 characters of up to 24 emails between you and the people in it. Only when you press the button.
 - **Learning your style.** Short excerpts from your sent mail, once, when you ask.
 
 Attachments are never sent.
@@ -128,7 +131,7 @@ An outside AI service, which passes it to the company that runs the model. [AI m
 
 Rules with fixed conditions work without it. If no AI service is set up, no email is sent to one.
 `,
-    related: ["what-is-stored", "insights-and-usage", "learn-my-style"],
+    related: ["what-is-stored", "insights-and-usage", "learn-my-style", "prepare-a-meeting"],
   },
   {
     slug: "export-and-delete", title: "Take your data with you, or delete it", topic: "data",
