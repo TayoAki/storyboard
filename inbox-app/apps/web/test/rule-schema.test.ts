@@ -73,6 +73,15 @@ describe("rule builder helpers", () => {
     expect(result.ok && result.rule).toEqual(saved);
   });
 
+  it("keeps actions it has no control for when a rule is edited", () => {
+    const saved: SavedRule = {
+      name: "Team", enabled: true, kind: "standard", instructions: null, matchMode: "all", trustLevel: "auto_reversible", conditions: { from: "@team.test" },
+      actions: [{ type: "archive" }, { type: "notify", params: { channelId: "ch_1" }, delayMinutes: 30 }, { type: "add_to_digest" }],
+    };
+    const result = parseRule(payloadFromDraft(draftFromRule(saved)));
+    expect(result.ok && result.rule.actions).toEqual(saved.actions);
+  });
+
   it("refuses two places for one email, a cancel condition without a delay, and exceptions as the only condition", () => {
     const paths = (change: object) => {
       const result = parseRule({ name: "R", conditions: { subject: "x" }, actions: [{ type: "archive" }], ...change });

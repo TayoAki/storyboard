@@ -15,6 +15,7 @@ export const RULE_ACTIONS = {
   draft_reply: { param: "guidance" },
   reply: { param: "body" },
   forward: { param: "to" },
+  notify: { param: "channelId" },
   add_to_digest: { param: null },
 } as const satisfies Record<string, { param: string | null }>;
 

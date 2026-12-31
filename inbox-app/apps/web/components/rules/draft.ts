@@ -34,6 +34,8 @@ export type RuleDraft = {
   notFrom: string[];
   notSubject: string[];
   continueMatching: boolean;
+  /** Actions the builder has no control for yet. Kept exactly as saved, so editing a rule never drops one. */
+  otherActions: SavedRule["actions"];
   /** Delays by action type. An action with no entry runs at once. Labels share one entry. */
   timing: Record<string, Timing>;
   trustedSenders: string[];
@@ -56,13 +58,16 @@ export type SavedRule = {
   leadSource?: { trustedSenders: string[]; template: { subject: string; body: string }; dailyCap: number } | null;
 };
 
+/** Action types the builder has its own controls for. */
+const CONTROLLED = new Set(["label", "mark_read", "star", "archive", "move_folder", "mark_spam", "draft_reply", "reply", "forward"]);
+
 /** A new rule starts by asking first, so it cannot act before the user has seen it work. */
 export function emptyDraft(): RuleDraft {
   return {
     name: "", enabled: true, kind: "standard", instructions: "", from: [], to: [], subject: [], body: [], matchMode: "all",
     trustLevel: "suggest", labels: [], markRead: false, star: false, archive: false, draftReply: false, draftGuidance: "",
     reply: false, replyBody: "", forward: false, forwardTo: "", moveFolder: false, folder: "", markSpam: false, cc: [], category: [], mailType: "", notFrom: [], notSubject: [],
-    continueMatching: false, timing: {}, trustedSenders: [],
+    continueMatching: false, timing: {}, otherActions: [], trustedSenders: [],
     templateSubject: "Thanks for getting in touch, {{first_name}}",
     templateBody: "Hi {{first_name}},\n\nThanks for reaching out. I will be in touch shortly.",
     dailyCap: 20,
@@ -103,6 +108,7 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
     notFrom: splitList(rule.conditions.notFrom),
     notSubject: splitList(rule.conditions.notSubject),
     continueMatching: rule.continueMatching ?? false,
+    otherActions: rule.actions.filter((action) => !CONTROLLED.has(action.type)),
     timing: Object.fromEntries(rule.actions.flatMap((action) => (action.delayMinutes ? [[action.type, { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] }]] : []))),
     trustedSenders: rule.leadSource?.trustedSenders ?? [],
     templateSubject: rule.leadSource?.template.subject ?? base.templateSubject,
@@ -142,7 +148,7 @@ export function payloadFromDraft(draft: RuleDraft): RulePayload {
     matchMode: draft.matchMode,
     trustLevel: draft.trustLevel,
     continueMatching: draft.continueMatching,
-    actions: timed,
+    actions: [...timed, ...(draft.otherActions as typeof timed)],
     leadSource: lead
       ? { trustedSenders: draft.trustedSenders, template: { subject: draft.templateSubject, body: draft.templateBody }, dailyCap: draft.dailyCap }
       : null,

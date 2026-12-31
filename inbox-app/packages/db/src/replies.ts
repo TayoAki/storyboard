@@ -7,6 +7,8 @@ import {
   normalizeNeverTrackEntry, transition,
   type ClosedReason, type ReplyEvent, type ReplyState, type Urgency,
 } from "./reply-logic";
+import { recordReplyEvent } from "./reply-history";
+import { requestLabelSync } from "./status-labels";
 
 export type ReplyThread = {
   id: string;
@@ -103,6 +105,12 @@ export async function applyReplyMessage(db: Db, input: ReplyMessageInput): Promi
     const { next } = transition(current ? { state: current.state, closedReason: current.closed_reason, since: current.since } : null, input.event);
     const inbound = input.direction === "inbound";
     const email = input.contact.email.toLowerCase();
+    /** The history entry and the mailbox label belong to the same transaction as the change. */
+    const changed = async (thread: ReplyThread) => {
+      const kind = input.rejudge ? "rechecked" : inbound ? "message_in" : "message_out";
+      await recordReplyEvent(tx, thread, { kind, from: current?.state ?? null, reason: eventReason(input.event, next?.reason ?? null), messageId: input.messageId });
+      if (next) await requestLabelSync(tx, input.accountId, thread.id);
+    };
 
     if (!current) {
       if (!next) return { applied: false, thread: null };
@@ -115,6 +123,7 @@ export async function applyReplyMessage(db: Db, input: ReplyMessageInput): Promi
           next.reason, next.urgency ?? "normal", next.since, input.messageId, input.messageAt, inbound ? input.messageId : null, inbound ? null : input.messageId,
         ],
       );
+      await changed(rows[0]!);
       return { applied: true, thread: rows[0] ?? null };
     }
 
@@ -140,8 +149,18 @@ export async function applyReplyMessage(db: Db, input: ReplyMessageInput): Promi
     );
     // A draft the user has since sent (or written over) is no longer something to undo.
     if (!inbound) await tx.query("update reply_followups set status = 'superseded' where reply_thread_id = $1 and status = 'drafted'", [current.id]);
+    // Bulk mail on a finished conversation changes nothing and explains nothing.
+    if (next || current.state !== "closed") await changed(rows[0]!);
     return { applied: true, thread: rows[0] ?? null };
   });
+}
+
+/** Why the conversation is where it is after this message, for its history. */
+function eventReason(event: ReplyEvent, reason: string | null): string | null {
+  if (reason) return reason;
+  if (event.kind === "inbound_unjudged") return "The email could not be checked by the AI";
+  if (event.kind === "inbound_skipped") return event.reason;
+  return null;
 }
 
 export type ReplyListItem = ReplyThread & { followup: Pick<ReplyFollowUp, "id" | "status" | "body" | "error" | "created_at"> | null };
@@ -177,6 +196,8 @@ export async function closeReplyThread(
       "update reply_threads set state = $2, closed_reason = $3, snoozed_until = null, updated_at = now() where id = $1 returning *",
       [id, next.state, next.closedReason],
     );
+    await recordReplyEvent(tx, rows[0]!, { kind: "user_closed", from: current.state, reason: how === "done" ? "You marked it done" : "You marked it as not needed", detail: opts.neverTrackSender ? { neverTrackSender: true } : {} });
+    await requestLabelSync(tx, accountId, id);
     if (opts.neverTrackSender) {
       const settings = await getReplySettings(tx, accountId);
       await saveReplySettings(tx, accountId, { ...settings, neverTrack: [...settings.neverTrack, current.contact_email] });
@@ -186,22 +207,31 @@ export async function closeReplyThread(
 }
 
 /** Put back a thread the user closed by hand (the Undo on "Mark done"). */
-export async function reopenReplyThread(db: Queryable, accountId: string, id: string, state: "needs_reply" | "waiting" | "unclassified"): Promise<boolean> {
-  const rows = await db.query(
-    `update reply_threads set state = $3, closed_reason = null, updated_at = now()
-     where mail_account_id = $1 and id = $2 and state = 'closed' and closed_reason in ('done','not_needed') returning id`,
-    [accountId, id, state],
-  );
-  return rows.length > 0;
+export async function reopenReplyThread(db: Db, accountId: string, id: string, state: "needs_reply" | "waiting" | "unclassified"): Promise<boolean> {
+  return db.tx(async (tx) => {
+    const rows = await tx.query<ReplyThread>(
+      `update reply_threads set state = $3, closed_reason = null, updated_at = now()
+       where mail_account_id = $1 and id = $2 and state = 'closed' and closed_reason in ('done','not_needed') returning *`,
+      [accountId, id, state],
+    );
+    if (!rows[0]) return false;
+    await recordReplyEvent(tx, rows[0], { kind: "user_reopened", from: "closed", reason: "You put it back on the list" });
+    await requestLabelSync(tx, accountId, id);
+    return true;
+  });
 }
 
 /** Hide a thread until a time. It returns by itself: lists compare `snoozed_until` with the clock. Null wakes it now. */
-export async function snoozeReplyThread(db: Queryable, accountId: string, id: string, until: Date | null): Promise<boolean> {
-  const rows = await db.query(
-    "update reply_threads set snoozed_until = $3, updated_at = now() where mail_account_id = $1 and id = $2 and state <> 'closed' returning id",
-    [accountId, id, until],
-  );
-  return rows.length > 0;
+export async function snoozeReplyThread(db: Db, accountId: string, id: string, until: Date | null): Promise<boolean> {
+  return db.tx(async (tx) => {
+    const rows = await tx.query<ReplyThread>(
+      "update reply_threads set snoozed_until = $3, updated_at = now() where mail_account_id = $1 and id = $2 and state <> 'closed' returning *",
+      [accountId, id, until],
+    );
+    if (!rows[0]) return false;
+    await recordReplyEvent(tx, rows[0], { kind: until ? "snoozed" : "woken", from: rows[0].state, reason: until ? "You snoozed it" : "You ended the snooze", detail: until ? { until: until.toISOString() } : {} });
+    return true;
+  });
 }
 
 /** Ask the worker to classify again a thread whose model call failed. */

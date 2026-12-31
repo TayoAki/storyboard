@@ -29,6 +29,12 @@ import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
 import * as backfill from "@/app/api/lab/runs/[id]/backfill/route";
 import * as labRun from "@/app/api/lab/runs/[id]/route";
 import * as labRuns from "@/app/api/lab/runs/route";
+import * as channel from "@/app/api/channels/[id]/route";
+import * as channelLink from "@/app/api/channels/[id]/link/route";
+import * as channelRules from "@/app/api/channels/[id]/rules/route";
+import * as channelTest from "@/app/api/channels/[id]/test/route";
+import * as cancelNotification from "@/app/api/notifications/[id]/cancel/route";
+import * as restoreDraft from "@/app/api/replies/drafts/[id]/restore/route";
 import * as cancelSend from "@/app/api/mail/compose/sends/[id]/cancel/route";
 import * as rescheduleSend from "@/app/api/mail/compose/sends/[id]/reschedule/route";
 import * as resolveSend from "@/app/api/mail/compose/sends/[id]/resolve/route";
@@ -84,6 +90,9 @@ async function fixtures() {
   const mine = { mail_account_id: ACCOUNT };
   const ruleId = await addRule(db, ACCOUNT, "Private rule");
   const waiting = await addAction(db, ACCOUNT);
+  await addRule(db, ACCOUNT, "Private rule for a channel", { id: "rule_for_channel" });
+  const channelOf = (kind: string, name: string) => put("notify_channels", { ...mine, kind, name, status: "active" });
+  const slack = await channelOf("slack", "Private Slack");
   const applied = await addAction(db, ACCOUNT, { status: "applied", inverse: { op: "unarchive", messageId: "m1" } });
   const failed = await addAction(db, ACCOUNT, { status: "failed" });
   const unknown = await addAction(db, ACCOUNT, { status: "unknown", type: "reply", tier: 2 });
@@ -116,6 +125,11 @@ async function fixtures() {
     scheduled: await send("queued", draftId),
     toCancel: await send("queued", "draft_other"), // rescheduling replaces a send, so cancelling gets its own
     unresolved: await send("unknown", "draft_third"),
+    channel: slack,
+    telegram: await channelOf("telegram", "Private Telegram"),
+    spareChannel: await channelOf("slack", "Private spare Slack"),
+    notification: await put("notifications", { ...mine, channel_id: slack, kind: "rule", content: JSON.stringify({ title: "Private news" }) }),
+    keptDraft: await put("ai_drafts", { ...mine, source: "rule", status: "deleted", subject: "Private subject", kept_body: "Private words", kept_to: ["dana@acme.test"], kept_until: soon() }),
     digest: await put("digest_definitions", { ...mine, name: "Private digest" }),
     savedReply: (await createSavedReply(db, ACCOUNT, { title: "Private reply", body: "Private words" })).id,
     archivedReply: await put("saved_replies", { ...mine, title: "Private old reply", archived_at: new Date() }),
@@ -166,6 +180,14 @@ const ATTEMPTS: Attempt[] = [
   { name: "cancel a send", module: cancelSend, method: "POST", id: "toCancel" },
   { name: "settle a composed send", module: resolveSend, method: "POST", id: "unresolved", body: { outcome: "sent" } },
   { name: "draft save progress", module: draftSave, method: "GET", id: "save", param: "batchId" },
+  { name: "channel", module: channel, method: "GET", id: "channel" },
+  { name: "channel change", module: channel, method: "PATCH", id: "channel", body: { name: "Taken over" } },
+  { name: "channel test message", module: channelTest, method: "POST", id: "channel" },
+  { name: "channel link code", module: channelLink, method: "POST", id: "telegram", body: { action: "new_code" } },
+  { name: "channel in a rule", module: channelRules, method: "PUT", id: "channel", body: { ruleId: "rule_for_channel", on: true } },
+  { name: "remove a channel", module: channel, method: "DELETE", id: "spareChannel" },
+  { name: "cancel a notification", module: cancelNotification, method: "POST", id: "notification" },
+  { name: "put a deleted draft back", module: restoreDraft, method: "POST", id: "keptDraft" },
   { name: "digest settings", module: digest, method: "PUT", id: "digest", body: DIGEST },
   { name: "digest switch", module: digest, method: "PATCH", id: "digest", body: { enabled: true } },
   { name: "send a digest now", module: sendDigest, method: "POST", id: "digest" },

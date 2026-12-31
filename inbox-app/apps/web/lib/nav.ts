@@ -39,6 +39,8 @@ export const NAV: NavItem[] = [
   { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home" },
   { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
   { href: "/accounts", label: "Mailboxes", group: "Account", icon: "inbox" },
+  { href: "/notifications", label: "Notifications", group: "Account", icon: "bell" },
+  { href: "/channels", label: "Channels", group: "Account", icon: "link", badge: "channels" },
   { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox" },
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
   { href: "/scheduled", label: "Scheduled", group: "Automation", icon: "clock", badge: "scheduled" },

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   Avatar, Badge, Button, CodeBlock, DateTime, DropdownMenu, Grow, IconButton, RelativeTime, Row, Spinner, Stack, useApi, useToast, type MenuItem,
@@ -39,6 +40,7 @@ export function ReplyRow({ item, now, overdueDays, sandbox }: { item: ReplyItem;
   }
 
   const more: MenuItem[] = [
+    { label: "History", icon: "activity", href: `/replies/${item.id}` },
     { label: "Not needed", icon: "close", onSelect: () => void act({ action: "not_needed" }, waiting ? "Stopped waiting" : "Marked as not needed", true) },
     { label: "Not needed, and never track this sender", icon: "x-circle", onSelect: () => void act({ action: "not_needed", neverTrackSender: true }, `${item.contactEmail} will not be tracked again`) },
   ];
@@ -59,7 +61,7 @@ export function ReplyRow({ item, now, overdueDays, sandbox }: { item: ReplyItem;
               <strong>{who}</strong>
               {item.contactName && <span className="ui-muted">{item.contactEmail}</span>}
             </Row>
-            <div>{item.subject}</div>
+            <div><Link href={`/replies/${item.id}`}>{item.subject || "(no subject)"}</Link></div>
             <div className="ui-muted">
               {item.state === "unclassified" && "This email could not be checked, so it is listed here to be safe. "}
               {item.state === "needs_reply" && item.reason && `${item.reason} · `}
