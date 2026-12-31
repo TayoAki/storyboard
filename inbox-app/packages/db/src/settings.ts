@@ -142,11 +142,26 @@ export async function updateAccountSettings(db: Queryable, accountId: string, pa
   return rowToSettings(rows[0]);
 }
 
-/** Model tokens the account has used since midnight in its own time zone (from the decisions log). */
+/**
+ * Every table that records model use, as (account, time, tokens). A feature
+ * that calls a model adds its table here, or its use escapes the daily budget.
+ * The reply classifier is the one known gap: it does not record its tokens.
+ */
+const MODEL_USE = [
+  "select mail_account_id, created_at, tokens_in + tokens_out as tokens from decisions",
+  "select mail_account_id, created_at, tokens_in + tokens_out from rule_drafts",
+  "select t.mail_account_id, m.created_at, m.tokens_in + m.tokens_out from assistant_messages m join assistant_threads t on t.id = m.thread_id",
+  "select mail_account_id, created_at, tokens_in + tokens_out from reply_followups",
+  "select r.mail_account_id, r.created_at, x.tokens_in + x.tokens_out from lab_results x join lab_runs r on r.id = x.run_id",
+  "select mail_account_id, created_at, tokens_in + tokens_out from drafting_playground_runs",
+  "select mail_account_id, created_at, tokens_in + tokens_out from style_learning_runs",
+].join(" union all ");
+
+/** Model tokens the account has used since midnight in its own time zone, across every feature that records them. */
 export async function tokensUsedToday(db: Queryable, accountId: string, timezone = "UTC"): Promise<number> {
   const zone = isValidTimezone(timezone) ? timezone : "UTC";
   const rows = await db.query<{ tokens: number }>(
-    `select coalesce(sum(tokens_in + tokens_out), 0)::int as tokens from decisions
+    `select coalesce(sum(tokens), 0)::int as tokens from (${MODEL_USE}) used
      where mail_account_id = $1 and created_at >= date_trunc('day', now() at time zone $2) at time zone $2`,
     [accountId, zone],
   );

@@ -63,21 +63,10 @@ export async function getDraftContextForDecision(db: Queryable, accountId: strin
 
 // ---- the daily AI budget ------------------------------------------------------
 
-/**
- * Whether the account has used today's AI budget, counting this feature's own
- * calls as well: they have no decision, so the engine's total leaves them out.
- */
+/** Whether the account has used today's AI budget, across every feature. */
 export async function draftingOverBudget(db: Queryable, accountId: string): Promise<boolean> {
   const { dailyTokenBudget, timezone } = await getAccountSettings(db, accountId);
-  if (dailyTokenBudget === null) return false;
-  const [own] = await db.query<{ tokens: number }>(
-    `select coalesce(sum(tokens_in + tokens_out), 0)::int as tokens from (
-       select mail_account_id, created_at, tokens_in, tokens_out from drafting_playground_runs
-       union all select mail_account_id, created_at, tokens_in, tokens_out from style_learning_runs) runs
-     where mail_account_id = $1 and created_at >= date_trunc('day', now() at time zone $2) at time zone $2`,
-    [accountId, timezone],
-  );
-  return (await tokensUsedToday(db, accountId, timezone)) + (own?.tokens ?? 0) >= dailyTokenBudget;
+  return dailyTokenBudget !== null && (await tokensUsedToday(db, accountId, timezone)) >= dailyTokenBudget;
 }
 
 // ---- try a draft -------------------------------------------------------------
