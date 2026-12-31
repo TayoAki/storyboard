@@ -21,9 +21,9 @@ export function BlockedList({ rows }: { rows: BlockedRow[] }) {
     <Stack gap={5}>
       <Card>
         <form onSubmit={(event) => void add(event)}>
-          <Row gap={3} align="start">
+          <Row gap={3} align="end">
             <div style={{ flex: "1 1 260px" }}><Field label="Block an address" error={adding.problem ?? undefined}><Input type="email" value={email} required placeholder="someone@example.com" onChange={(event) => setEmail(event.target.value)} /></Field></div>
-            <div style={{ paddingTop: 26 }}><Button type="submit" icon="shield" loading={adding.busy} disabled={!email.trim()}>Block</Button></div>
+            <Button type="submit" icon="shield" loading={adding.busy} disabled={!email.trim()}>Block</Button>
           </Row>
         </form>
       </Card>

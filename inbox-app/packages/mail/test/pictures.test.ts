@@ -5,7 +5,7 @@ import type { AddressInfo, LookupFunction } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fetchPicture, fetchPictures, isPublicAddress, PICTURE_LIMITS, pictureUrl, type PictureNetwork } from "@app/mail";
+import { fetchPicture, fetchPictures, isPublicAddress, PICTURE_LIMITS, pictureUrl, type PictureNetwork } from "../src";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const asked: { url: string; headers: Record<string, unknown> }[] = [];

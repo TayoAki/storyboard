@@ -66,10 +66,17 @@ export function FocusScreen({ rows, more, returnTo }: { rows: ThreadRow[]; /** T
     );
   }
   const messages = thread.data?.thread.messages ?? [];
-  const latest = messages[messages.length - 1];
+  const latest = messages.findLast((message) => !message.isOutbound) ?? messages[messages.length - 1];
   return (
     <Stack gap={4}>
       <ProgressBar label={`${done} of ${rows.length} done`} value={done} max={rows.length} />
+      <Row gap={2}>
+        <Button variant="primary" icon="archive" onClick={() => settle("archived")}>Archive</Button>
+        <Button icon="check" onClick={() => settle("kept")}>Keep in the inbox</Button>
+        <Button icon="clock" onClick={() => setSnoozing(true)}>Snooze</Button>
+        <Button icon="reply" disabled={!target} onClick={write("reply")}>Reply</Button>
+        <Button variant="ghost" icon="help" onClick={() => setHelp(true)}>Keys</Button>
+      </Row>
       <Card>
         <Stack gap={4}>
           <header>
@@ -80,13 +87,6 @@ export function FocusScreen({ rows, more, returnTo }: { rows: ThreadRow[]; /** T
           <Link href={threadHref(row.threadId)}>{messages.length > 1 ? "Open the whole conversation" : "Open it on its own page"}</Link>
         </Stack>
       </Card>
-      <Row gap={2}>
-        <Button variant="primary" icon="archive" onClick={() => settle("archived")}>Archive</Button>
-        <Button icon="check" onClick={() => settle("kept")}>Keep in the inbox</Button>
-        <Button icon="clock" onClick={() => setSnoozing(true)}>Snooze</Button>
-        <Button icon="reply" disabled={!target} onClick={write("reply")}>Reply</Button>
-        <Button variant="ghost" icon="help" onClick={() => setHelp(true)}>Keys</Button>
-      </Row>
       {done > 0 && count("kept") > 0 && <Row><Button size="sm" variant="ghost" icon="undo" onClick={undoKeep}>Back to the last one I kept</Button></Row>}
       {!prefs.shortcutsOn && <Alert tone="info">Shortcuts are off in your mail settings.</Alert>}
       <SnoozeDialog open={snoozing} onClose={() => setSnoozing(false)} targets={[{ threadId: row.threadId, subject: row.subject, who: senderNames(row.participants) }]} onDone={(batchId) => { if (batchId) void actions.snoozed(batchId, [row]); setFates((current) => ({ ...current, [row.threadId]: "snoozed" })); }} />

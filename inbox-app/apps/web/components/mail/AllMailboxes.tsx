@@ -72,9 +72,9 @@ export function AllMailboxes({ mailboxes, current }: { mailboxes: { id: string; 
           <ul className="mail-results">
             {merged.rows.map((row) => (
               <li key={`${row.box}:${row.threadId}`} data-unread={row.unread || undefined}>
-                <button type="button" disabled={opening} onClick={() => void open(row)}>
+                <button type="button" className="mail-results-open" disabled={opening} onClick={() => void open(row)}>
                   <span className="mail-results-who">{senderNames(row.participants)}</span>
-                  <span className="mail-results-what"><strong>{row.subject || "(no subject)"}</strong> <span className="ui-muted">{mailboxes.length > 1 ? `${nameOf(row.box)} · ` : ""}{row.snippet}</span></span>
+                  <span className="mail-results-what"><strong>{row.subject || "(no subject)"}</strong> <span className="ui-muted">{mailboxes.length > 1 && <span className="mail-results-box">{nameOf(row.box)} · </span>}{row.snippet}</span></span>
                   <span className="mail-results-when ui-muted">{shortDate(row.latestAt, now)}</span>
                   {row.unread && <span className="ui-sr-only">Unread</span>}
                 </button>

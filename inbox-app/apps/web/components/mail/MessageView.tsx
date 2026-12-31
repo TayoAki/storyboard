@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SegmentedControl, Stack } from "@/components/ui";
+import { Row, SegmentedControl, Stack } from "@/components/ui";
 import { FormattedBody } from "./FormattedBody";
 import { useMailPrefs } from "./MailPrefs";
 import { MessageBody } from "./MessageBody";
@@ -12,7 +12,7 @@ export function MessageView({ messageId, text, hasHtml }: { messageId: string; t
   const [shown, setShown] = useState<"plain" | "formatted">(hasHtml ? prefs.bodyFormat : "plain");
   return (
     <Stack gap={4}>
-      {hasHtml && <SegmentedControl label="Show the email as" size="sm" value={shown} onChange={setShown} options={[{ value: "plain", label: "Plain text" }, { value: "formatted", label: "Formatted" }]} />}
+      {hasHtml && <Row><SegmentedControl label="Show the email as" size="sm" value={shown} onChange={setShown} options={[{ value: "plain", label: "Plain text" }, { value: "formatted", label: "Formatted" }]} /></Row>}
       {shown === "formatted" ? <FormattedBody messageId={messageId} height={640} onPlain={() => setShown("plain")} /> : <div style={{ zoom: prefs.textSize / 100 }}><MessageBody body={text} /></div>}
     </Stack>
   );

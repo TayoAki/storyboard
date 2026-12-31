@@ -82,7 +82,7 @@ export function ResultsList({ initial, query, view, empty, title }: Props) {
             <Link href={row.hasDraft && view === "drafts" ? `/mail?view=drafts&thread=${encodeURIComponent(row.threadId)}` : threadHref(row.threadId)}>
               <span className="mail-results-who">{senderNames(row.participants)}</span>
               <span className="mail-results-what"><strong>{row.subject || "(no subject)"}</strong> <span className="ui-muted">{row.snippet}</span></span>
-              <span className="mail-results-when ui-muted">{row.size ? `${formatBytes(row.size)} · ` : ""}{row.files ? `${row.files} ${row.files === 1 ? "file" : "files"} · ` : ""}{shortDate(row.latestAt, hydrated ? now : new Date(row.latestAt), hydrated ? undefined : "UTC")}</span>
+              <span className="mail-results-when ui-muted">{row.size && row.size >= 100_000 ? `${formatBytes(row.size)} · ` : ""}{row.files ? `${row.files} ${row.files === 1 ? "file" : "files"} · ` : ""}{shortDate(row.latestAt, hydrated ? now : new Date(row.latestAt), hydrated ? undefined : "UTC")}</span>
               {row.unread && <span className="ui-sr-only">Unread</span>}
             </Link>
             {row.labels.slice(0, 2).map((label) => <Badge key={label} tone="info">{label}</Badge>)}

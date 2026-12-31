@@ -48,14 +48,14 @@ export function FormattedBody({ messageId, onPlain, height = 420 }: { messageId:
   return (
     <Stack gap={3}>
       {info.pictures > 0 && (
-        <Alert tone="info" title={showing ? "Outside pictures are shown" : info.pictures === 1 ? "1 outside picture is not shown" : `${info.pictures} outside pictures are not shown`}
+        <Alert tone="info" title={showing ? "Outside pictures are on" : info.pictures === 1 ? "1 outside picture is not shown" : `${info.pictures} outside pictures are not shown`}
           actions={info.picturesAllowed ? (
             <Row gap={2}>
               {!showing && <Button size="sm" onClick={() => setPictures(true)}>Show pictures</Button>}
               {info.canTrust && (info.picturesTrusted ? <Button size="sm" variant="ghost" onClick={() => void always(false)}>Ask me again</Button> : <Button size="sm" variant="ghost" onClick={() => void always(true)}>Always from this sender</Button>)}
             </Row>
           ) : undefined}>
-          {showing ? "This app fetched them for you, so the sender did not see your device." : info.picturesAllowed ? "Loading them can tell the sender that you opened the email. The app would fetch them for you, so nothing about your device is sent." : "You chose never to load them, in your mail settings."}
+          {showing ? "This app fetched them for you, so the sender did not see your device. A picture it could not get shows its description instead." : info.picturesAllowed ? "Loading them can tell the sender that you opened the email. The app would fetch them for you, so nothing about your device is sent." : "You chose never to load them, in your mail settings."}
         </Alert>
       )}
       {misleading > 0 && <Alert tone="bad" title={misleading === 1 ? "1 link is not what it seems" : `${misleading} links are not what they seem`}>Look at the list of links below before you open anything.</Alert>}

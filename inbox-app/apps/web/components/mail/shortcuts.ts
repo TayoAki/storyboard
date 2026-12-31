@@ -9,7 +9,7 @@ export const SHORTCUTS = [
   { id: "open", label: "Open the highlighted conversation", key: "o", group: "Move around" },
   { id: "search", label: "Search", key: "/", group: "Move around" },
   { id: "help", label: "Show the shortcuts", key: "?", group: "Move around" },
-  { id: "archive", label: "Archive (move back to inbox in Archived)", key: "e", group: "Change conversations" },
+  { id: "archive", label: "Archive, or move back to the inbox", key: "e", group: "Change conversations" },
   { id: "snooze", label: "Snooze", key: "b", group: "Change conversations" },
   { id: "star", label: "Star or remove the star", key: "s", group: "Change conversations" },
   { id: "read", label: "Mark read", key: "shift+i", group: "Change conversations" },

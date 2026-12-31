@@ -73,7 +73,7 @@ describe("snoozing a conversation", () => {
     await mail();
     await snooze();
     await drain(db);
-    const [{ id }] = (await listSnoozes(db, ACCOUNT)).waiting as [{ id: string }];
+    const id = (await listSnoozes(db, ACCOUNT)).waiting[0]!.id;
     const results = await Promise.all([1, 2, 3].map(() => returnSnooze(db, { accountId: ACCOUNT, id, reason: "by_hand" })));
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(await returnSnooze(db, { accountId: "acct_x", id, reason: "by_hand" })).toBeNull();

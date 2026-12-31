@@ -22,7 +22,7 @@ export function SearchFieldsEditor({ draft, onChange, errors, labels, forTab }: 
   const names = labels.includes(draft.label) || !draft.label ? labels : [draft.label, ...labels];
   return (
     <Stack gap={4}>
-      <Grid min={240} gap={4}>
+      <Grid min={240} gap={4} style={{ alignItems: "start" }}>
         {!forTab && <Field label="Words" hint="Anywhere in the email" error={errors?.q}><Input value={draft.q} maxLength={200} onChange={(event) => set("q", event.target.value)} /></Field>}
         <Field label="Subject has" error={errors?.subject}><Input value={draft.subject} maxLength={200} onChange={(event) => set("subject", event.target.value)} /></Field>
         <Field label="From" hint="Names, addresses or companies. One is enough." error={errors?.from}><TagInput value={draft.from} onChange={(value) => set("from", value)} placeholder="dana or acme.test" /></Field>

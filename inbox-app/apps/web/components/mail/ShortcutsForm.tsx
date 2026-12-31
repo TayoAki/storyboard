@@ -42,8 +42,8 @@ export function ShortcutsForm({ on: startOn, keys: startKeys }: { on: boolean; k
                 {SHORTCUTS.filter((entry) => entry.group === group).map((entry) => (
                   <li key={entry.id}>
                     <Row gap={2} nowrap justify="between">
-                      <span style={{ minWidth: 0 }}>{entry.label}</span>
-                      <Row gap={2} nowrap>
+                      <span style={{ flex: 1, minWidth: 0 }}>{entry.label}</span>
+                      <Row gap={2} nowrap style={{ flex: "none" }}>
                         <ShortcutHint keys={keys[entry.id]} />
                         <Button size="sm" variant={asking === entry.id ? "primary" : "ghost"} aria-label={asking === entry.id ? `Press a key for ${entry.label}` : `Change the key for ${entry.label}`} onClick={() => { setNotUsable(false); setAsking(asking === entry.id ? null : entry.id); }} onKeyDown={press(entry.id)} onBlur={() => setAsking(null)}>{asking === entry.id ? "Press a key" : "Change"}</Button>
                       </Row>

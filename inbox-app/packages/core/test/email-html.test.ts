@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimedHost, cleanEmailHtml, dataPicture, EMAIL_FRAME_POLICY, emailDocument, emailHtmlToText } from "@app/core";
+import { claimedHost, cleanEmailHtml, dataPicture, EMAIL_FRAME_POLICY, emailDocument, emailHtmlToText } from "../src";
 
 /** Everything the sanitiser may ever write: these tags, these attributes, and text without one special character. */
 const TAGS = "p|div|span|br|hr|b|strong|i|em|u|s|strike|del|ins|small|big|sub|sup|h[1-6]|ul|ol|li|dl|dt|dd|blockquote|pre|code|tt|kbd|samp|center|table|caption|colgroup|col|thead|tbody|tfoot|tr|td|th|abbr|address|cite|q|figure|figcaption|section|article|header|footer|main|nav|aside|wbr";
