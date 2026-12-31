@@ -357,7 +357,7 @@ describe("whoever published a type", () => {
     ["may only look", () => setRole("viewer")],
     ["is deleted", () => db.query("delete from users where id = 'user_mia'")],
     ["may not send any more", () => db.query("insert into team_settings (mail_account_id, send_by) values ($1, 'admin')", [ACCOUNT])],
-  ])("%s: the page, the links and the waiting emails stop, until someone who may takes it over", async (_name, lose) => {
+  ])("%s: the page, new times and the waiting emails stop, until someone who may takes it over; a guest can still cancel", async (_name, lose) => {
     const [first, second, third] = await free();
     const made = await good(first!, { email: "g@shop.test" });
     const queued = (await db.query("select count(*)::int as n from booking_emails where status = 'queued'"))[0]!.n;
@@ -366,7 +366,8 @@ describe("whoever published a type", () => {
     expect([await findPublicPage(db, "joan"), await findPublicType(db, "joan", "call")]).toEqual([null, null]);
     expect(await book(second!)).toMatchObject({ ok: false, why: "not_found" });
     expect(await rescheduleByToken(db, { token: token(made.links.reschedule), start: second!, source: "1.1.1.1", origin: ORIGIN })).toMatchObject({ ok: false, why: "not_found" });
-    expect(await cancelByToken(db, { token: token(made.links.cancel), origin: ORIGIN })).toMatchObject({ ok: false, why: "not_found" });
+    expect((await cancelByToken(db, { token: token(made.links.cancel), origin: ORIGIN })).ok).toBe(true);
+    expect(await db.query("select status, cancelled_by from bookings")).toEqual([{ status: "cancelled", cancelled_by: "guest" }]);
     expect((await listBookingTypes(db, ACCOUNT))[0]).toMatchObject({ enabled: true, stopped: true });
     await drain();
     expect(await mails()).toEqual([]);
@@ -374,10 +375,11 @@ describe("whoever published a type", () => {
     // The owner switches it on again: now it rests on them.
     expect(await switchBookingType(db, ACCOUNT, typeId, true)).toBe(true);
     expect((await findPublicPage(db, "joan"))?.types).toEqual([{ slug: "call", name: "Call", description: "", minutes: 30, location: "By phone" }]);
-    expect((await cancelByToken(db, { token: token(made.links.cancel), origin: ORIGIN })).ok).toBe(true);
-    expect((await book(third!)).ok).toBe(true);
+    const again = await good(third!, { email: "h@shop.test" });
+    expect((await cancelByToken(db, { token: token(again.links.cancel), origin: ORIGIN })).ok).toBe(true);
     await drain();
-    expect((await mails()).filter((mail) => mail.to === "g@shop.test").map((mail) => mail.subject)).toEqual(["Cancelled: Call with Jo"]);
+    expect((await mails()).filter((mail) => mail.to === "h@shop.test").map((mail) => mail.subject)).toContain("Cancelled: Call with Jo");
+    expect((await mails()).filter((mail) => mail.to === "g@shop.test")).toEqual([]);
   });
 
   it("shows only the types someone still stands behind", async () => {

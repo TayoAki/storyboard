@@ -149,7 +149,7 @@ const offered = (page: BookingPage, type: BookingType) => page.enabled && type.e
 
 export type LinkedBooking = { id: string; accountId: string; typeId: string | null; /** The type to pick a new time from; null when it is no longer offered. */ type: BookingType | null; typeName: string; hostName: string; start: Date; end: Date; location: string; guestZone: string };
 
-/** The booking a link is for. Each link works for one purpose, for a live booking that has not started, while whoever published its type may still send from the mailbox. */
+/** The booking a link is for. Each link works for one purpose, for a live booking that has not started. A new time can only be picked while whoever published its type may still send from the mailbox. */
 export async function bookingByToken(db: Queryable, token: unknown, purpose: "cancel" | "reschedule", now = new Date()): Promise<LinkedBooking | null> {
   if (!looksLikeToken(token)) return null;
   const [row] = await db.query(
@@ -160,7 +160,8 @@ export async function bookingByToken(db: Queryable, token: unknown, purpose: "ca
   if (!row) return null;
   const page = toBookingPage(row.page);
   const type = row.booking_type_id ? await getBookingType(db, row.mail_account_id, row.booking_type_id) : null;
-  if (type?.stopped) return null;
+  // A guest can always call off a meeting; only a new time needs someone who may still offer it.
+  if (type?.stopped && purpose === "reschedule") return null;
   return { id: row.id, accountId: row.mail_account_id, typeId: row.booking_type_id, type: type && offered(page, type) ? type : null, typeName: row.type_name, hostName: page.hostName, start: row.starts_at, end: row.ends_at, location: row.location, guestZone: row.guest_timezone };
 }
 
