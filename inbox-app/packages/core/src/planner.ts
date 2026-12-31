@@ -61,7 +61,7 @@ async function matchRules(message: Message, rules: Rule[], patterns: SenderPatte
 
   const candidates = ended && !endedBy ? undecided.filter((rule) => rule.continueMatching) : undecided;
   // Out of budget: keep what matched without a model instead of losing it.
-  if (candidates.length === 0 || (deps.modelOff && matches.length > 0)) return { matches, reason: "No rule applies", usage };
+  if (candidates.length === 0 || (deps.modelOff && matches.length > 0)) return { matches, displaced: undefined, reason: "No rule applies", usage };
 
   const result = await deps.classify(message, candidates);
   // The model may only pick from the candidates it was shown.
@@ -81,8 +81,12 @@ async function matchRules(message: Message, rules: Rule[], patterns: SenderPatte
     if (!match.rule.continueMatching) break;
   }
   // A rule above the one that ended the walk through its own check applies after all, and it ends the search first.
-  const kept = endedBy && accepted.some((match) => !match.rule.continueMatching) ? matches.filter((match) => match !== endedBy) : matches;
-  return { matches: [...kept, ...accepted].sort(byPosition), reason: result.reason || "No rule applies", usage: addUsage(usage, result.usage) };
+  const displaced = endedBy && accepted.some((match) => !match.rule.continueMatching) ? endedBy : undefined;
+  const kept = displaced ? matches.filter((match) => match !== displaced) : matches;
+  return {
+    displaced,
+    matches: [...kept, ...accepted].sort(byPosition), reason: result.reason || "No rule applies", usage: addUsage(usage, result.usage),
+  };
 }
 
 /** Where the email ends up. Two of these on one email would contradict each other. */
@@ -115,8 +119,10 @@ export async function planMessage(message: Message, rules: Rule[], patterns: Sen
   const matches: RuleMatch[] = [];
   const actions: PlannedAction[] = [];
 
-  for (const match of found.matches) {
+  for (const match of [...found.matches, ...(found.displaced ? [found.displaced] : [])]) {
     const { rule } = match;
+    // The rule that displaced it may have dropped out below (a lead rule without a lead); then it applies after all.
+    if (match === found.displaced && matches.some((other) => !other.rule.continueMatching)) break;
     const own = { ruleId: rule.id };
 
     if (rule.kind === "lead_source" && rule.leadSource) {

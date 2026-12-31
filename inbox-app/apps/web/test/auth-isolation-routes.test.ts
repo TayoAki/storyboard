@@ -19,6 +19,11 @@ import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
 import * as backfill from "@/app/api/lab/runs/[id]/backfill/route";
 import * as labRun from "@/app/api/lab/runs/[id]/route";
 import * as labRuns from "@/app/api/lab/runs/route";
+import * as cancelCategoryRun from "@/app/api/categories/runs/[id]/cancel/route";
+import * as categoryRun from "@/app/api/categories/runs/[id]/route";
+import * as category from "@/app/api/categories/[id]/route";
+import * as coldAllowed from "@/app/api/cold-email/allowed/[id]/route";
+import * as coldResult from "@/app/api/cold-email/results/[id]/route";
 import * as cancelSend from "@/app/api/mail/compose/sends/[id]/cancel/route";
 import * as rescheduleSend from "@/app/api/mail/compose/sends/[id]/reschedule/route";
 import * as resolveSend from "@/app/api/mail/compose/sends/[id]/resolve/route";
@@ -103,6 +108,10 @@ async function fixtures() {
     scheduled: await send("queued", draftId),
     toCancel: await send("queued", "draft_other"), // rescheduling replaces a send, so cancelling gets its own
     unresolved: await send("unknown", "draft_third"),
+    category: await put("sender_categories", { ...mine, name: "Private category" }),
+    categoryRun: await put("category_runs", { ...mine, scope: "selected", status: "running" }),
+    coldResult: await put("cold_email_checks", { ...mine, sender_email: "secret@supplier.test", subject: "Private pitch", verdict: "cold" }),
+    coldAllowed: await put("cold_email_allowed", { ...mine, email: "allowed@supplier.test", source: "added" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
   };
 }
@@ -145,6 +154,14 @@ const ATTEMPTS: Attempt[] = [
   { name: "settle a composed send", module: resolveSend, method: "POST", id: "unresolved", body: { outcome: "sent" } },
   { name: "draft save progress", module: draftSave, method: "GET", id: "save", param: "batchId" },
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
+  { name: "category", module: category, method: "GET", id: "category" },
+  { name: "category edit", module: category, method: "PATCH", id: "category", body: { name: "Taken over" } },
+  { name: "category run", module: categoryRun, method: "GET", id: "categoryRun" },
+  { name: "cancel a category run", module: cancelCategoryRun, method: "POST", id: "categoryRun" },
+  { name: "cold-email result", module: coldResult, method: "GET", id: "coldResult" },
+  { name: "correct a cold-email result", module: coldResult, method: "POST", id: "coldResult", body: { cold: false } },
+  { name: "judge a sender again", module: coldAllowed, method: "DELETE", id: "coldAllowed" },
+  { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
   { name: "delete the rule", module: rule, method: "DELETE", id: "ruleId" },

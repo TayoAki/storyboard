@@ -108,6 +108,13 @@ describe("a rule with its own check", () => {
     expect(third.matched && third.matches!.map((match) => match.rule.id)).toEqual(["other", "cold"]);
   });
 
+  it("still applies when the lead rule that went first finds no lead", async () => {
+    const lead = ai("leads", 0, { kind: "lead_source", leadSource: { trustedSenders: ["form@x.test"], template: { subject: "s", body: "b" }, dailyCap: 5 } });
+    const plan = await setup("match", "leads").plan([lead, ai("cold", 1)]);
+    expect(plan.matched && plan.matches!.map((match) => match.rule.id)).toEqual(["cold"]);
+    expect(plan.matched && plan.actions.map((action) => action.ruleId)).toEqual(["cold"]);
+  });
+
   it("obeys the rule's own conditions, exclusions and learned patterns first", async () => {
     const { plan, calls } = setup("match");
     expect((await plan([ai("cold", 0, { conditions: { notFrom: "@pitchly.test" } })])).matched).toBe(false);

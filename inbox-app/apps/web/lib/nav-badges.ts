@@ -23,6 +23,7 @@ export const COUNTERS = {
   failures: { label: "failed", tone: "bad", count: sql(`select (select count(*) ${OWNED_ACTION} and a.status in ('failed', 'unknown'))::int + (select count(*) from jobs j where j.status = 'dead' and ${OWNED_JOB})::int as n`) },
   replies: { label: "waiting for your reply", tone: "info", count: sql("select count(*)::int as n from reply_threads where mail_account_id = $1 and state = 'needs_reply' and (snoozed_until is null or snoozed_until <= now())") },
   outbox: { label: "sent emails to check", tone: "warn", count: sql("select count(*)::int as n from mailbox_batches b left join compose_sends s on s.send_id = b.id where b.mail_account_id = $1 and b.kind = 'send_draft' and b.status = 'unknown' and s.resolution is null") },
+  categorySuggestions: { label: "category suggestions", tone: "info", count: sql("select count(*)::int as n from sender_category_suggestions where mail_account_id = $1 and status = 'open'") },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;

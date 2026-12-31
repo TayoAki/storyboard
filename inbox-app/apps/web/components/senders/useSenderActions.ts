@@ -1,7 +1,9 @@
 "use client";
 
 import { useApi, useConfirm, useToast } from "@/components/ui";
-import { describeSenders, type SenderRow } from "./types";
+import { describeSenders } from "./types";
+
+type SenderRef = { id: string; email: string };
 
 type Action = "keep" | "unsubscribe" | "reset" | "block" | "unblock";
 type ActionResult = { changed: number; skipped: { email: string; reason: string }[] };
@@ -20,7 +22,7 @@ export function useSenderActions() {
   const toast = useToast();
   const confirm = useConfirm();
 
-  async function act(senders: SenderRow[], action: Action): Promise<boolean> {
+  async function act(senders: SenderRef[], action: Action): Promise<boolean> {
     if (senders.length === 0) return false;
     const who = describeSenders(senders);
     const result = await api.run<ActionResult>("/api/senders/actions", { body: { ids: senders.map((s) => s.id), action } });
@@ -39,12 +41,12 @@ export function useSenderActions() {
     return true;
   }
 
-  async function archive(senders: SenderRow[]): Promise<boolean> {
+  async function archive(senders: SenderRef[]): Promise<boolean> {
     if (senders.length === 0) return false;
     const who = describeSenders(senders);
     const ok = await confirm({
       title: `Archive the emails from ${who}?`,
-      message: "Every email from them that this app has handled moves out of your inbox. Nothing is deleted, and you can undo the whole batch from this screen.",
+      message: "Every email from them that this app has handled moves out of your inbox. Nothing is deleted, and you can undo the whole batch from the senders screen.",
       confirmLabel: "Archive",
     });
     if (!ok) return false;
@@ -53,7 +55,7 @@ export function useSenderActions() {
       toast.error("Could not start archiving", result.error);
       return false;
     }
-    toast.success(`Archiving ${result.data.total} email${result.data.total === 1 ? "" : "s"}`, "Progress is shown at the top of this screen.");
+    toast.success(`Archiving ${result.data.total} email${result.data.total === 1 ? "" : "s"}`, "Progress is shown at the top of the senders screen.");
     return true;
   }
 

@@ -6,6 +6,8 @@ import {
   type Column, type MenuItem, type SortState,
 } from "@/components/ui";
 import { applyFilters, groupByDomain, isFiltered, NO_FILTERS, sortSenders, type DomainRow, type Filters } from "./filters";
+import type { Choice } from "@/components/categories/CategoryPicker";
+import { CategoryTag } from "@/components/categories/CategoryTag";
 import { SenderBadges } from "./SenderBadges";
 import { displayName, type SenderRow } from "./types";
 import type { SenderActions } from "./useSenderActions";
@@ -15,6 +17,7 @@ const hidden = (text: string) => <span className="ui-sr-only">{text}</span>;
 
 type Props = {
   senders: SenderRow[];
+  categories: Choice[];
   selected: Set<string>;
   onSelect: (ids: string[], on: boolean) => void;
   onOpen: (sender: SenderRow) => void;
@@ -23,7 +26,7 @@ type Props = {
 };
 
 /** The searchable, sortable list of senders, or of their domains. */
-export function SendersTable({ senders, selected, onSelect, onOpen, onUnsubscribe, actions }: Props) {
+export function SendersTable({ senders, categories, selected, onSelect, onOpen, onUnsubscribe, actions }: Props) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [sort, setSort] = useState<SortState>({ key: "recent", direction: "desc" });
   const [byDomain, setByDomain] = useState(false);
@@ -45,7 +48,8 @@ export function SendersTable({ senders, selected, onSelect, onOpen, onUnsubscrib
   const allOnPage = pageRows.length > 0 && pageRows.every((sender) => selected.has(sender.id));
 
   const menu = (sender: SenderRow): MenuItem[] => [
-    { label: "Details", icon: "eye", onSelect: () => onOpen(sender) },
+    { label: "Quick look", icon: "eye", onSelect: () => onOpen(sender) },
+    { label: "Open their page", icon: "arrow-right", href: `/senders/${sender.id}` },
     { type: "separator" },
     sender.status === "kept" ? { label: "Undo keep", icon: "undo", onSelect: () => void actions.act([sender], "reset") } : { label: "Keep", icon: "check", onSelect: () => void actions.act([sender], "keep") },
     { label: "Unsubscribe", icon: "external", onSelect: () => onUnsubscribe([sender]) },
@@ -78,6 +82,7 @@ export function SendersTable({ senders, selected, onSelect, onOpen, onUnsubscrib
         </Row>
       ),
     },
+    { key: "category", header: "Category", sortable: true, nowrap: true, cell: (sender) => (sender.category?.name ? <CategoryTag name={sender.category.name} color={sender.category.color} /> : <span className="ui-muted">None</span>) },
     { key: "recent", header: "Last 30 days", sortable: true, align: "right" },
     { key: "total", header: "All emails", sortable: true, align: "right" },
     { key: "archived", header: "Archived", sortable: true, align: "right", cell: (sender) => (sender.total ? `${sender.archived} of ${sender.total}` : "0") },
@@ -122,6 +127,13 @@ export function SendersTable({ senders, selected, onSelect, onOpen, onUnsubscrib
               { value: "unsubscribed", label: "Unsubscribed" },
               { value: "blocked", label: "Not shown" },
             ]}
+          />
+          <Select
+            aria-label="Category"
+            placeholder="Any category"
+            value={filters.category}
+            onChange={(event) => set({ category: event.target.value })}
+            options={[...categories.map((category) => ({ value: category.id, label: category.name })), { value: "-", label: "No category" }]}
           />
           <Select
             aria-label="Volume"
