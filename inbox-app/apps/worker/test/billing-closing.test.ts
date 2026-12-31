@@ -66,7 +66,7 @@ describe("closing the account of whoever pays", () => {
     expect(await db.query("select attempts from billing_endings")).toEqual([{ attempts: 1 }]);
     expect(await db.query("select 1 from jobs where type = 'billing-endings' and status = 'queued' and run_at > now()")).toHaveLength(1);
     // Hourly at first, then daily, and never given up.
-    await db.query("update billing_endings set attempts = 500, next_try_at = now()");
+    await db.query("update billing_endings set attempts = 500, next_try_at = now() - interval '1 minute'");
     await drain();
     await runBillingEndings(db, clientOf(fake), { on: false, problem: null, plans: [] });
     const [row] = await db.query("select attempts, next_try_at > now() + interval '20 hours' as daily from billing_endings");
