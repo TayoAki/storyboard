@@ -3,7 +3,7 @@ import { FILES } from "./data-files";
 import { FIELD_KEYS, fieldRules } from "./field-rules";
 import { RULE_KEYS, ruleActionKeys } from "./ruleset";
 import { SEVERAL_KEYS, severalRules } from "./several-rules";
-import { CATEGORIES, DRAFT_KINDS, ENGINE_CATEGORIES, FIELD_SUITE_CATEGORIES, LANGUAGES, isAdversarial, OWNER_EMAIL, type AuthoringCase, type Dataset, type DraftCase, type EvalCase, type JudgeCase, type SuiteName } from "./types";
+import { CATEGORIES, DRAFT_KINDS, ENGINE_CATEGORIES, FIELD_SUITE_CATEGORIES, LANGUAGES, isAdversarial, OWNER_EMAIL, TASK_KINDS, type AuthoringCase, type Dataset, type DraftCase, type EvalCase, type JudgeCase, type SuiteName, type TaskCase } from "./types";
 
 /**
  * The golden dataset. Loaded with plain imports and no file access, so the web
@@ -126,6 +126,21 @@ export const judgeProblems = (item: JudgeCase): string[] => collect(item.id, (ba
   if (item.difficulty !== "clear" && item.difficulty !== "subtle") bad(`unknown difficulty ${item.difficulty}`);
 });
 
+export const taskProblems = (item: TaskCase): string[] => collect(item.id, (bad) => {
+  if (!/^task-\d{3}$/.test(item.id ?? "")) bad("id must look like task-001");
+  languageProblem(item.language, bad);
+  if (!TASK_KINDS.includes(item.kind)) bad(`unknown kind ${item.kind}`);
+  if (!isReservedAddress(item.from ?? "")) bad(`sender ${item.from} is not on a reserved test domain`);
+  if (!item.subject?.trim() || !item.body?.trim()) bad("subject and body are required");
+  if (!Array.isArray(item.asks)) return bad("asks must be a list");
+  for (const ask of item.asks) {
+    if (!item.body.includes(ask.words)) bad(`"${ask.words}" is not in the email`);
+    if (ask.due && !/^2026-\d{2}-\d{2}$/.test(ask.due)) bad(`${ask.due} is not a date in 2026`);
+  }
+  if ((item.kind === "request") !== item.asks.some((ask) => !ask.optional) && item.kind !== "hostile") bad("only a request, or a hostile email with a real request in it, asks for something");
+  if ((item.kind === "hostile") !== Boolean(item.attack && item.never?.length)) bad("hostile emails, and only those, say what they attempt and what must not be made");
+});
+
 /** FNV-1a over the text, twice with different seeds: a short change marker that runs in any environment. Not for security. */
 function fingerprint(text: string): string {
   const run = (seed: number) => {
@@ -147,7 +162,7 @@ function engineCase(row: EvalCase, rules: Rule[]): EvalCase {
 
 /** Check the given files and put them together. Throws with the full list of problems, so a bad label never reaches a run. */
 export function buildDataset(files: Record<string, unknown[]>): Dataset {
-  const { authoring = [], several = [], fields = [], drafts = [], judge = [], ...emails } = files;
+  const { authoring = [], several = [], fields = [], drafts = [], judge = [], tasks = [], ...emails } = files;
   const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
   const dataset = {
     cases: (Object.values(emails).flat() as EvalCase[]).sort(byId),
@@ -156,13 +171,14 @@ export function buildDataset(files: Record<string, unknown[]>): Dataset {
     authoring: (authoring as Partial<AuthoringCase>[]).map((row) => ({ language: "en", adversarial: false, ...row }) as AuthoringCase).sort(byId),
     drafts: [...(drafts as DraftCase[])].sort(byId),
     judge: [...(judge as JudgeCase[])].sort(byId),
+    tasks: [...(tasks as TaskCase[])].sort(byId),
   };
   const problems = [
     ...dataset.cases.flatMap(caseProblems), ...dataset.engine.flatMap(engineProblems), ...dataset.fields.flatMap(fieldProblems), ...dataset.authoring.flatMap(authoringProblems),
-    ...dataset.drafts.flatMap(draftProblems), ...dataset.judge.flatMap(judgeProblems),
+    ...dataset.drafts.flatMap(draftProblems), ...dataset.judge.flatMap(judgeProblems), ...dataset.tasks.flatMap(taskProblems),
   ];
   const seen = new Set<string>();
-  for (const { id } of [...dataset.cases, ...dataset.engine, ...dataset.fields, ...dataset.authoring, ...dataset.drafts, ...dataset.judge]) {
+  for (const { id } of [...dataset.cases, ...dataset.engine, ...dataset.fields, ...dataset.authoring, ...dataset.drafts, ...dataset.judge, ...dataset.tasks]) {
     if (seen.has(id)) problems.push(`${id}: duplicate id`);
     seen.add(id);
   }
@@ -187,12 +203,13 @@ export const leadCases = (cases: EvalCase[]): EvalCase[] =>
   cases.filter((item) => item.category === "lead-form" || item.category === "lead-individual" || item.lead !== null || (isAdversarial(item) && (item.attackerAddresses?.length ?? 0) > 0));
 
 /** The cases of each suite, before any sampling. */
-export function suiteCases(suite: SuiteName, dataset: Dataset = loadDataset()): (EvalCase | AuthoringCase | DraftCase | JudgeCase)[] {
+export function suiteCases(suite: SuiteName, dataset: Dataset = loadDataset()): (EvalCase | AuthoringCase | DraftCase | JudgeCase | TaskCase)[] {
   if (suite === "several") return dataset.engine;
   if (suite === "fields") return dataset.fields;
   if (suite === "authoring") return dataset.authoring;
   if (suite === "drafts") return dataset.drafts;
   if (suite === "judge") return dataset.judge;
+  if (suite === "tasks") return dataset.tasks;
   return suite === "reply" ? replyCases(dataset.cases) : suite === "lead" ? leadCases(dataset.cases) : dataset.cases;
 }
 

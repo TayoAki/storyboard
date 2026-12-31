@@ -23,4 +23,5 @@ import "./mail-translate";
 import "./calendar";
 import "./team";
 import "./reports";
+import "./tasks";
 export {};

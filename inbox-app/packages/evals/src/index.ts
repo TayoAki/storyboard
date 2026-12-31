@@ -20,4 +20,5 @@ export * from "./suites/drafts";
 export * from "./suites/judge-check";
 export * from "./suites/reply";
 export * from "./suites/lead";
+export * from "./suites/tasks";
 export * from "./suites/authoring";

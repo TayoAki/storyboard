@@ -122,6 +122,7 @@ function clash(action: { type: ActionType; params?: Record<string, string> }, pl
   if (PLACEMENT.includes(action.type) && kept.some((other) => PLACEMENT.includes(other.type))) return "An earlier action already files this email";
   if (action.type === "send_lead_email" && kept.some((other) => other.type === "send_lead_email")) return "An earlier rule already emails this lead";
   if (action.type === "set_category" && kept.some((other) => other.type === "set_category")) return "An earlier action already sets the category";
+  if (action.type === "create_task" && kept.some((other) => other.type === "create_task")) return "An earlier action already makes a task from this email";
   if (kept.some((other) => other.type === action.type && same(other.params, action.params))) return "An earlier action already does this";
   return undefined;
 }

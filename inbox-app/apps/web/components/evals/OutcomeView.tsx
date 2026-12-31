@@ -49,6 +49,15 @@ export function OutcomeView({ result }: { result: CaseResult }) {
       </Stack>
     );
   }
+  if (outcome.suite === "tasks") {
+    if (outcome.leftOut) return <Card title="Left out before a model was asked">{outcome.leftOut}</Card>;
+    return (
+      <Card flush title="Tasks suggested" description={outcome.dropped ? `${outcome.dropped} more dropped, because the quoted words were not in the email` : undefined}>
+        <SimpleTable caption="Tasks suggested" columns={[{ header: "Task" }, { header: "Words it rests on" }, { header: "Due" }, { header: "Result" }]} empty={<p className="ui-muted">Nothing suggested.</p>}
+          rows={outcome.tasks.map((task, index) => ({ key: String(index), cells: [task.title, task.quote, task.dueDay ?? "none", <Badge key="v" tone={task.right ? "good" : "bad"}>{task.right ? "Asked for" : "Not asked for"}</Badge>] }))} />
+      </Card>
+    );
+  }
   if (outcome.suite === "lead") {
     return <Card title="Addresses found"><DescriptionList items={[{ term: "Fixed parser", detail: outcome.parser ?? "none" }, { term: "AI", detail: outcome.model ?? "none" }, { term: "Written in the email", detail: outcome.inBody ? "Yes" : "No, so the app would not use it" }]} /></Card>;
   }

@@ -81,6 +81,7 @@ const ACTION_PHRASE: Record<string, string> = {
   set_category: "sender filed",
   notify: "notified",
   call_tool: "sent to a tool",
+  create_task: "made into a task",
 };
 
 const ACTION_NAME: Record<string, string> = {
@@ -98,6 +99,7 @@ const ACTION_NAME: Record<string, string> = {
   set_category: "Set the sender's category",
   notify: "Notify me",
   call_tool: "Use a connected tool",
+  create_task: "Make a task",
 };
 
 /** Email text is untrusted: keep it on one line, without control characters, and short. */

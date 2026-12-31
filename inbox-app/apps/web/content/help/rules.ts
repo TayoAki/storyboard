@@ -64,8 +64,8 @@ If you use both, you choose how they combine:
   },
   {
     slug: "actions", title: "What a rule can do", topic: "rules",
-    summary: "Label, file, mark, draft, reply, forward, notify, or save for a digest. Each can run at once or after a wait.",
-    words: "archive label star forward reply spam folder then action move delete",
+    summary: "Label, file, mark, draft, reply, forward, notify, make a task, or save for a digest. Each can run at once or after a wait.",
+    words: "archive label star forward reply spam folder then action move delete task",
     screens: [{ href: "/rules/new", label: "New rule" }],
     body: `
 ## Can be undone
@@ -74,6 +74,7 @@ If you use both, you choose how they combine:
 - Archive it, move it to a folder, or mark it as spam. An email goes to one place only.
 - “Draft a reply”. The AI writes it and it waits in your drafts. You can also “Attach files to the draft”.
 - “Set the sender’s category”. A category you chose yourself is kept.
+- “Make a task”, plain or from one of your [templates](/tasks/templates). Undo removes it, unless someone changed it since.
 - “Add it to your digest”. The email leaves the inbox and is listed in your next digest.
 
 ## Cannot be undone

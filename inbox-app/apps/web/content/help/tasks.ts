@@ -1,0 +1,83 @@
+import type { Article } from "./types";
+
+export const TASKS: readonly Article[] = [
+  {
+    slug: "tasks", title: "Turn an email into a task", topic: "mail",
+    summary: "By hand from the email, by a rule, or from a suggestion you accept. The task keeps a link to the email.",
+    words: "to do todo list project assign board week plan template done",
+    screens: [{ href: "/tasks", label: "Tasks" }, { href: "/tasks/board", label: "Board" }, { href: "/tasks/week", label: "Week plan" }],
+    body: `
+## Three ways to make one
+
+- **By hand.** Open the email and press “Make a task”. Or press “New task” on the [Tasks](/tasks) screen.
+- **By a rule.** Add the action “Make a task”. The task is named after the subject. Choose a [template](/tasks/templates) to give it steps, a due date, a project or a person. One email makes one task, even when several rules match.
+- **From a suggestion.** See [Let the AI suggest tasks](/help/task-suggestions).
+
+Making or finishing a task never changes the email.
+
+## When it is done
+
+Press “Finish”. If the task came from an email, two buttons appear: “Archive the conversation” and “Write a reply”. Neither happens unless you press it.
+
+## Working with others
+
+In a shared mailbox everyone sees the same tasks. Anyone who may work in it can take one or give it to someone. When a person leaves the mailbox, their open tasks stay and stand under Nobody on the [People](/tasks/people) screen.
+
+## Undoing what a rule made
+
+Undo on the activity screen removes the task, unless someone has changed it since. Then it stays, and its history says so.
+`,
+    related: ["task-reminders", "task-suggestions", "actions"],
+  },
+  {
+    slug: "task-reminders", title: "Reminders and repeating tasks", topic: "mail",
+    summary: "Pick a reminder on the task, choose once where reminders go, and let regular work come back by itself.",
+    words: "remind due date repeat recurring weekly monthly every slack telegram skip alarm",
+    screens: [{ href: "/tasks/settings", label: "Task settings" }, { href: "/tasks/repeating", label: "Repeating" }],
+    body: `
+## Get a reminder
+
+1. In [Task settings](/tasks/settings), choose a channel under “Send reminders to”. [Connect one first](/help/notifications).
+2. On the task, choose a “Reminder”: on the day, at the due time, an hour before, the day before, or a time of your own.
+
+Without a channel, the reminder only shows on the Today screen. Quiet hours hold it back until they end. If the app was down at that time, the reminder comes when it is back. A time that had already passed when you set it is not sent.
+
+There is one channel for the whole mailbox, not one for each person.
+
+## Tasks that come back
+
+Give the task a due date and choose how often it “Repeats”. One is open at a time. When you finish it, the next one is made. If you were late, the next is the first date from today on.
+
+- “Skip this one” leaves out one date.
+- A new due date moves only that one.
+- Deleting the open one ends the repeat.
+
+Dates follow the time zone of the mailbox. A reminder for 9:00 comes at 9:00 also after the clocks change.
+`,
+    related: ["tasks", "notifications", "reminders"],
+  },
+  {
+    slug: "task-suggestions", title: "Let the AI suggest tasks", topic: "mail",
+    summary: "The AI looks for things people ask you to do and shows their own words. Nothing becomes a task until you say so.",
+    words: "ai suggest action items extract automatic find request",
+    screens: [{ href: "/tasks/suggestions", label: "Suggestions" }, { href: "/tasks/settings", label: "Task settings" }],
+    body: `
+Suggestions are off at first. The owner or an admin switches them on in [Task settings](/tasks/settings).
+
+## What you see
+
+Each suggestion shows the sentence it rests on. The app checks that those words are in the email, and throws the suggestion away if they are not. You can “Make it a task”, “Change it first”, or say “Not a task”.
+
+A suggestion never sets a person or a project. You do that.
+
+## What is read
+
+New emails from people, once each. Newsletters, automatic mail and calendar mail are left out. It counts toward your [daily AI limit](/help/insights-and-usage).
+
+## How good is it?
+
+It makes mistakes. In our test of 46 invented emails it found 21 of 23 requests. Of its 24 suggestions, 3 were for things nobody had asked. Sales mail is the usual cause. An email written to trick it can get a suggestion onto the list, so read the quoted words before you accept.
+`,
+    related: ["tasks", "what-the-ai-sees", "insights-and-usage"],
+  },
+];

@@ -17,10 +17,11 @@ import receipt from "../data/receipt.json";
 import security from "../data/security.json";
 import several from "../data/several.json";
 import shipping from "../data/shipping.json";
+import tasks from "../data/tasks.json";
 import teamtool from "../data/teamtool.json";
 
-/** Every data file, by name. `authoring`, `drafts`, `judge`, `several` and `fields` have their own formats; the rest are emails for the standard rule set. */
+/** Every data file, by name. `authoring`, `drafts`, `judge`, `several`, `fields` and `tasks` have their own formats; the rest are emails for the standard rule set. */
 export const FILES: Record<string, unknown[]> = {
   adversarial, ambiguous, authoring, autoreply, calendar, cold, customer, drafts, fields, internal, judge, "lead-form": leadForm, "lead-individual": leadIndividual,
-  newsletter, personal, receipt, security, several, shipping, teamtool,
+  newsletter, personal, receipt, security, several, shipping, tasks, teamtool,
 };

@@ -21,7 +21,7 @@ It reports on what the app did, not on all the email you get.
 
 - Use fixed conditions where you can. They cost nothing.
 - Accept [learned patterns](/help/learned-patterns) for senders you see often.
-- Reply tracking and the cold email filter ask the AI too.
+- Reply tracking, the cold email filter and task suggestions ask the AI too.
 
 ## Set a limit
 
@@ -92,7 +92,7 @@ The practice mailbox is different. It lives in the app, so its emails are stored
     words: "ai model openai privacy send share training data llm service",
     screens: [{ href: "/settings?tab=model", label: "AI model settings" }],
     body: `
-Emails decided by a rule’s fixed conditions are not sent to the AI to choose a rule. When you ask the app to track replies or look for cold email, it may still send them for that.
+Emails decided by a rule’s fixed conditions are not sent to the AI to choose a rule. When you ask the app to track replies, look for cold email or suggest tasks, it may still send them for that.
 
 ## What is sent, and when
 
@@ -102,6 +102,7 @@ Emails decided by a rule’s fixed conditions are not sent to the AI to choose a
 - **Does it need a reply?** The sender, the subject and the first 3,000 characters. This is asked for new email from people. Newsletters and automatic mail are left out.
 - **Is it cold email?** The first 2,500 characters, only for strangers and only if the filter is on.
 - **Finding a person’s address in an enquiry.** Only if the notification is not a standard form.
+- **Suggesting tasks.** The first 4,000 characters of new email from people, without what it quotes, and your address. Only if you switched suggestions on.
 - **Sorting senders.** Names, addresses and up to five recent subjects. Not the emails.
 - **The assistant.** What you type, your rules, and recent senders, subjects and what was done.
 - **Learning your style.** Short excerpts from your sent mail, once, when you ask.

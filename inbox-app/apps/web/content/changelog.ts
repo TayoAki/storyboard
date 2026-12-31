@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "tasks", date: "2026-12-31", title: "Tasks from your email",
+    summary: "Turn an email into something to do, and see it through.",
+    added: [
+      { text: "Tasks made by hand, by a rule that can be undone, or from a suggestion you accept", href: "/help/tasks" },
+      { text: "Today, upcoming, a week plan, a board, projects and tasks by person" },
+      { text: "Repeating tasks, and reminders through your own channel", href: "/help/task-reminders" },
+      { text: "Task suggestions that quote the email. Off until you switch them on", href: "/help/task-suggestions" },
+    ],
+  },
+  {
     id: "calendar", date: "2026-12-31", title: "A calendar and a booking page",
     summary: "See your week, and let people pick a free time.",
     added: [

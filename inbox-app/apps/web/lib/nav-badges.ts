@@ -33,6 +33,7 @@ export const COUNTERS = {
   learning: { label: "learning suggestions", tone: "info", count: countSuggestedItems },
   bookings: { label: "new bookings", tone: "info", count: sql("select count(*)::int as n from bookings where mail_account_id = $1 and status = 'confirmed' and seen_at is null and ends_at > now()") },
   mentions: { label: "comments that mention you", tone: "info", count: countMyMentions },
+  tasks: { label: "tasks due today or overdue", tone: "info", count: sql("select count(*)::int as n from tasks t where t.mail_account_id = $1 and t.status <> 'done' and t.due_day <= to_char(now() at time zone coalesce((select s.timezone from account_settings s where s.mail_account_id = $1), 'UTC'), 'YYYY-MM-DD')") },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;

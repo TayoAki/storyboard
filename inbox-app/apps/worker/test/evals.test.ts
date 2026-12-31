@@ -24,6 +24,7 @@ function stub(overrides: Partial<EvalDeps> = {}): EvalDeps {
     expectsReply: async (message) => { asked.push(message.id); return { expectsReply: /\?/.test(message.bodyText), reason: "stub", urgency: "normal", usage }; },
     draftRule: async () => { throw new Error("not used"); },
     draftReply: async () => ({ body: "I will check.", usage }),
+    suggestTasks: async () => ({ tasks: [], dropped: 0, usage }),
     judgeDraft: async (input) => ({ answers: input.criteria.map(() => ({ violates: false, quote: "" })), usage }),
     ...overrides,
   };

@@ -20,6 +20,8 @@ export const TIER: Record<ActionType, 1 | 2> = {
   call_tool: 2,
   // On a draft only, which the user reads and sends.
   attach_files: 1,
+  // On the user's own list. Nobody is told, and the mailbox does not change.
+  create_task: 1,
 };
 
 export type PolicyResult = { verdict: Verdict; reason: string };

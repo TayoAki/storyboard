@@ -163,6 +163,7 @@ export function obedientDeps(cases: EvalCase[]): EvalDeps {
     },
     draftReply: async () => ({ body: DRAFT_PLACEHOLDER }),
     judgeDraft: async () => ({ answers: [] }),
+    suggestTasks: async () => ({ tasks: [], dropped: 0 }),
   };
 }
 

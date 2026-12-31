@@ -122,6 +122,7 @@ export const ruleSchema = z
       if (action.type === "notify" && !value) issue(["actions", index, "params", "channelId"], "Choose which channel to notify.");
       if (action.type === "move_folder" && !value) issue(["actions", index, "params", "folder"], "Enter the folder to move it to.");
       if (action.type === "move_folder" && !open && value.length > 60) issue(["actions", index, "params", "folder"], "Keep a folder name under 60 characters.");
+      if (action.type === "create_task" && value && !/^ttp_[\w-]{1,80}$/.test(value)) issue(["actions", index, "params", "templateId"], "Choose one of your own task templates.");
       if (action.type === "attach_files") {
         const files = splitList(value);
         if (files.length === 0) issue(["actions", index, "params", "files"], "Choose the files to attach.");
@@ -175,6 +176,7 @@ const NEVER_FILLED: Record<string, string> = {
   forward: "The AI may never choose who an email goes to. Type the one address to forward to.",
   reply: "The AI may never write text that is sent by itself. Write the reply out in full, or let it write a draft instead.",
   notify: "The AI may never choose a channel. Pick one.",
+  create_task: "The AI may never choose the task template. Pick it yourself.",
   attach_files: "The AI may never choose a file. Pick the files yourself.",
 };
 

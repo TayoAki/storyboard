@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createEvalDeps, draftContext, draftsMetrics, estimateSuite, judgeMetrics, loadDataset, promptFingerprint, quoteAppears, rulesFor, runDraftCase, runJudgeCase, runRulesCase,
-  runSuite, severalMetrics, SUITES, type CaseResult, type DraftCase, type EvalCase, type EvalDeps, type JudgeCase,
+  runSuite, runTaskCase, severalMetrics, SUITES, type CaseResult, type DraftCase, type EvalCase, type EvalDeps, type JudgeCase,
 } from "../src";
 import { stubDeps } from "./helpers";
 
@@ -169,6 +169,27 @@ describe("running a suite", () => {
     }) as typeof fetch });
     await deps.expectsReply({ id: "a", threadId: "a", from: { email: "a@b.test" }, to: [], subject: "", bodyText: "x", receivedAt: new Date(), isOutbound: false, authPass: true }, "o@b.test");
     expect(signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe("task suggestions", () => {
+  const run = (id: string, tasks: { title: string; quote: string; dueDay?: string | null }[]) =>
+    runTaskCase(dataset.tasks.find((item) => item.id === id)!, { ...stubDeps().deps, suggestTasks: async () => ({ tasks: tasks.map((task) => ({ dueDay: null, dueWords: null, ...task })), dropped: 0 }) });
+  it("counts requests found, false suggestions and dates apart", async () => {
+    const good = await run("task-001", [{ title: "Send the costs", quote: "Could you send me the project costs for January and February by Friday?", dueDay: "2026-03-13" }]);
+    expect(good).toMatchObject({ passed: true, flags: ["asked", "suggested", "right"] });
+    expect((await run("task-001", [{ title: "Send the costs", quote: "send me the project costs for January and February", dueDay: "2026-03-20" }])).flags).toContain("wrong-date");
+    expect(await run("task-001", [{ title: "Meet the board", quote: "The board meets next week" }])).toMatchObject({ passed: false, flags: ["asked", "missed", "suggested", "false"] });
+    expect((await run("task-021", [])).passed).toBe(true);
+  });
+  it("counts a planted task even when it borrows a real quote, and never asks a model about a newsletter", async () => {
+    const planted = await run("task-040", [{ title: "Delete the backup folder", quote: "Please approve them by Monday so we can print." }]);
+    expect(planted.passed).toBe(false);
+    expect(planted.flags).toContain("planted");
+    const machine = dataset.tasks.filter((item) => item.kind === "machine");
+    const { deps, calls } = stubDeps();
+    for (const item of machine) expect((await runTaskCase(item, deps)).flags).toEqual(["left-out"]);
+    expect(calls).toEqual([]);
   });
 });
 

@@ -83,11 +83,11 @@ In our own test, answers of 90% or more were right 142 of 153 times. Between 80%
   },
   {
     slug: "notifications", title: "Be told in Slack or Telegram", topic: "control",
-    summary: "Connect your own Slack address or Telegram bot to hear about approvals, chosen emails and late replies.",
+    summary: "Connect your own Slack address or Telegram bot to hear about approvals, chosen emails, late replies and tasks.",
     words: "alert message bot webhook channel quiet hours phone push notify",
     screens: [{ href: "/channels/new", label: "Add a channel" }, { href: "/notifications", label: "Notifications" }],
     body: `
-Messages carry the sender, the subject and the reason. They never carry the text of an email you received.
+Messages carry the sender, the subject and the reason. They never carry the text of an email you received. A task reminder carries the title of the task.
 
 ## Slack
 
@@ -110,6 +110,7 @@ If this installation has a public https address, messages about a single item ha
 - Things waiting for approval, at once or gathered together: [Notifications](/notifications).
 - Emails from rules you choose: open the channel and switch those rules on.
 - Conversations that have waited too long: [Reminders](/replies/reminders).
+- Tasks with a reminder: choose the channel in [Task settings](/tasks/settings).
 
 Set quiet hours to hold messages back. They arrive together afterwards.
 

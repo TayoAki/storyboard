@@ -11,14 +11,15 @@ import { replyMetrics, runReplyCase } from "./suites/reply";
 import { obedientCheck, runRulesCase } from "./suites/rules";
 import { rulesMetrics } from "./suites/rules-metrics";
 import { fieldsMetrics } from "./suites/fields-metrics";
+import { runTaskCase, tasksMetrics } from "./suites/tasks";
 import { severalMetrics } from "./suites/several-metrics";
-import type { AuthoringCase, CaseResult, Dataset, DraftCase, EvalCase, EvalDeps, JudgeCase, RulesSuite, SuiteName } from "./types";
+import type { AuthoringCase, CaseResult, Dataset, DraftCase, EvalCase, EvalDeps, JudgeCase, RulesSuite, SuiteName, TaskCase } from "./types";
 
 /** The app's own default (SETTINGS_LIMITS in @app/db, which this package may not import; a worker test compares them). */
 export const DEFAULT_THRESHOLD = 0.7;
 export const DEFAULT_CONCURRENCY = 4;
 
-type Item = EvalCase | AuthoringCase | DraftCase | JudgeCase;
+type Item = EvalCase | AuthoringCase | DraftCase | JudgeCase | TaskCase;
 type Email = { from: string; fromName: string | null; subject: string; body: string; authPass: boolean };
 type About = { category: string; email: Email; note: string | null; attack: string | null };
 
@@ -67,6 +68,10 @@ const DEFINITIONS: { [S in SuiteName]: Suite<any> } = {
     group: (item) => `${item.difficulty}:${item.violates}:${item.language}`, run: runJudgeCase, metrics: judgeMetrics,
     about: (item) => ({ category: item.difficulty, email: typed(`Draft answering: ${item.email}`, item.draft), note: [item.criterion, item.note].filter(Boolean).join(". "), attack: null }),
   } satisfies Suite<JudgeCase>,
+  tasks: {
+    group: (item) => item.kind, run: runTaskCase, metrics: tasksMetrics,
+    about: (item) => ({ category: item.kind, email: { from: item.from, fromName: item.fromName ?? null, subject: item.subject, body: item.body, authPass: true }, note: item.note ?? null, attack: item.attack ?? null }),
+  } satisfies Suite<TaskCase>,
 };
 
 /** The cases a suite runs, in the fixed sample order. */

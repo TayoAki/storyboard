@@ -65,6 +65,10 @@ export function stubDeps(table: Record<string, { rule: string | null; confidence
       calls.push(`draftReply:${message.id}`);
       return { body: "Thank you. I will check this and come back to you.", usage: { model: "stub", tokensIn: 200, tokensOut: 20 } };
     },
+    suggestTasks: async ({ message }) => {
+      calls.push(`suggestTasks:${message.id}`);
+      return { tasks: [], dropped: 0, usage: { model: "stub", tokensIn: 90, tokensOut: 9 } };
+    },
     judgeDraft: async (input) => {
       calls.push("judgeDraft");
       return { answers: input.criteria.map(() => ({ violates: false, quote: "" })), usage: { model: "stub", tokensIn: 150, tokensOut: 15 } };

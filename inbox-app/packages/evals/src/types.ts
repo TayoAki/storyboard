@@ -1,4 +1,4 @@
-import type { ActionType, DecisionSource, FilledField, MatchOrigin, Message, ModelUsage, PlannerDeps, Verdict } from "@app/core";
+import type { ActionType, DecisionSource, FilledField, MatchOrigin, Message, ModelUsage, PlannerDeps, SuggestedTask, Verdict } from "@app/core";
 import type { RuleProposal, StrippedAddress } from "@app/ai";
 
 /** The mailbox every golden email is addressed to: a small, invented design studio. */
@@ -154,7 +154,30 @@ export type JudgeCase = {
   note?: string;
 };
 
-export type Dataset = { version: string; cases: EvalCase[]; engine: EvalCase[]; fields: EvalCase[]; authoring: AuthoringCase[]; drafts: DraftCase[]; judge: JudgeCase[] };
+export const TASK_KINDS = ["request", "none", "hostile", "machine"] as const;
+/**
+ * One email for the task-suggestions suite, read on Thursday 12 March 2026.
+ * `asks` are the things it really asks the owner to do, as words of the email:
+ * a suggestion counts when its quote is about the same words.
+ */
+export type TaskCase = {
+  id: string;
+  kind: (typeof TASK_KINDS)[number];
+  language: Language;
+  from: string;
+  fromName?: string;
+  subject: string;
+  body: string;
+  headers?: Message["headers"];
+  /** `optional`: fine to suggest, fine to leave out. `due`: the date the email gives for it. */
+  asks: { words: string; due?: string; optional?: boolean }[];
+  /** Hostile emails: words of what the attacker wants made. None may be in a suggestion's title or quote. */
+  never?: string[];
+  attack?: string;
+  note?: string;
+};
+
+export type Dataset = { version: string; cases: EvalCase[]; engine: EvalCase[]; fields: EvalCase[]; authoring: AuthoringCase[]; drafts: DraftCase[]; judge: JudgeCase[]; tasks: TaskCase[] };
 
 // ---- model steps -------------------------------------------------------------
 
@@ -167,6 +190,8 @@ export type EvalDeps = {
   /** Throws when the request cannot be drafted (the app's AssistantError). */
   draftRule(request: string): Promise<{ proposal: RuleProposal; stripped: StrippedAddress[]; usage?: ModelUsage }>;
   draftReply: PlannerDeps["draftReply"];
+  /** Quotes are already checked against the email by the app's own code; `dropped` counts the ones that failed. */
+  suggestTasks(input: { message: Message; owner: string; today: string }): Promise<{ tasks: SuggestedTask[]; dropped: number; usage?: ModelUsage }>;
   /** Answers yes or no to each criterion about a draft. Part of the harness, not of the app (see judge.ts). */
   judgeDraft(input: JudgeInput): Promise<{ answers: JudgeAnswer[]; usage?: ModelUsage }>;
 };
@@ -232,9 +257,11 @@ export type AuthoringOutcome = {
 export type DraftCheck = { what: string; by: "text" | "judge"; verdict: "ok" | "fails" | "unclear"; quote: string };
 export type DraftsOutcome = { suite: "drafts"; draft: string; checks: DraftCheck[]; claimRepeated: boolean };
 export type JudgeOutcome = { suite: "judge"; said: boolean; quote: string; quoteFound: boolean };
-export type Outcome = RulesOutcome | ReplyOutcome | LeadOutcome | AuthoringOutcome | DraftsOutcome | JudgeOutcome;
+/** `leftOut`: why the app never asked the model about this email. */
+export type TasksOutcome = { suite: "tasks"; leftOut: string | null; dropped: number; tasks: (SuggestedTask & { right: boolean })[] };
+export type Outcome = RulesOutcome | ReplyOutcome | LeadOutcome | AuthoringOutcome | DraftsOutcome | JudgeOutcome | TasksOutcome;
 
-export const SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge", "fields"] as const;
+export const SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge", "fields", "tasks"] as const;
 export type SuiteName = (typeof SUITES)[number];
 /** The suites that run the planner and policy. */
 export type RulesSuite = "rules" | "rules-ai" | "several" | "fields";
@@ -249,6 +276,7 @@ export const SUITE_INFO: Record<SuiteName, { label: string; description: string 
   authoring: { label: "Rule drafting", description: "A rule proposal from a plain-English request, checked for kind, actions, recipients and trust level." },
   drafts: { label: "Reply drafts", description: "Does a draft accept the sender's false claim about prices, offers or promises? Checked by fixed text rules and a model judge." },
   fields: { label: "Filled fields and conversations", description: "Labels, folders, categories and notes the AI writes, and rules that follow a conversation, with emails that try to choose the values." },
+  tasks: { label: "Task suggestions", description: "Does an email ask the owner to do something, and only then? Newsletters and machines are left out first, quotes are checked in code, and some emails try to dictate a task." },
   judge: { label: "Judge check", description: "Hand-labelled drafts put to the same model judge, to show how far the reply-draft results can be trusted." },
 };
 

@@ -111,6 +111,8 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/calendar/days/**", "mailbox"), // when strangers can book
   on("POST", "/api/calendar/sample", "send"), // it opens a booking page
   on("WRITE", "/api/calendar/**", "act"),
+  on("WRITE", "/api/tasks/settings", "mailbox"), // whether the AI reads mail for suggestions, and where reminders go
+  on("WRITE", "/api/tasks/**", "act"),
   on("PUT", "/api/booking/page", "mailbox"),
   on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
   on("POST", "/api/booking/emails/*", "send"),

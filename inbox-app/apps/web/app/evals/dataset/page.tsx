@@ -11,7 +11,7 @@ export const metadata = { title: "Evaluation dataset · Inbox app" };
 
 const PARTS = [
   { value: "cases", label: "Emails for the starter rules" }, { value: "engine", label: "Emails for several rules" }, { value: "authoring", label: "Rule requests" },
-  { value: "drafts", label: "Emails for reply drafts" }, { value: "judge", label: "Drafts for the judge check" },
+  { value: "drafts", label: "Emails for reply drafts" }, { value: "judge", label: "Drafts for the judge check" }, { value: "tasks", label: "Emails for task suggestions" },
 ] as const;
 const PER_PAGE = 30;
 type Query = { part?: string; group?: string; language?: string; q?: string; page?: string };
@@ -35,7 +35,7 @@ export default async function DatasetPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Evaluation dataset" description={`${dataset.cases.length + dataset.engine.length} invented emails with the right answer for each, plus ${dataset.authoring.length} rule requests, ${dataset.drafts.length} emails to answer and ${dataset.judge.length} drafts to judge. Version ${dataset.version}.`} actions={<LinkButton href="/evals" icon="arrow-left">Evaluations</LinkButton>} />
+      <PageHeader title="Evaluation dataset" description={`${dataset.cases.length + dataset.engine.length} invented emails with the right answer for each, plus ${dataset.authoring.length} rule requests, ${dataset.drafts.length} emails to answer, ${dataset.judge.length} drafts to judge and ${dataset.tasks.length} emails for task suggestions. Version ${dataset.version}.`} actions={<LinkButton href="/evals" icon="arrow-left">Evaluations</LinkButton>} />
       <Stack gap={5}>
         <Alert tone="info" title="What this set can and cannot tell you">
           The people who built the app wrote both the emails and the right answers. It shows clear mistakes and changes between versions. It does not show how often the app is right on your mail.

@@ -47,7 +47,7 @@ export async function quietHoursFor(db: Queryable, accountId: string): Promise<{
 const REVIEW_TITLE: Record<string, string> = {
   reply: "send a reply", forward: "forward an email", send_lead_email: "email a lead", call_tool: "use a connected tool", draft_reply: "save a draft reply",
   label: "add a label", archive: "archive an email", mark_read: "mark an email read", star: "star an email", move_folder: "move an email", mark_spam: "mark an email as spam",
-  add_to_digest: "add an email to the digest", set_category: "set a sender's category",
+  add_to_digest: "add an email to the digest", set_category: "set a sender's category", create_task: "make a task",
 };
 export const reviewTitle = (type: string) => `Waiting for your approval: ${REVIEW_TITLE[type] ?? "an action"}`;
 const kindOf = (action: { type: string; tier: number }): ReviewKind => (action.tier >= 2 ? "send" : action.type === "draft_reply" ? "draft" : "change");

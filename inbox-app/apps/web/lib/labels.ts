@@ -14,6 +14,7 @@ export const ACTION_LABEL: Record<string, string> = {
   notify: "Notify me",
   call_tool: "Use a connected tool",
   attach_files: "Attach files to the draft",
+  create_task: "Make a task",
 };
 
 /** "{{the client}}" as a reader should see it. */

@@ -23,6 +23,7 @@ Results go to `results/<suite>.<model>.json`. The command exits with 1 when the 
 | `authoring` | 27 | A rule from a plain-English request |
 | `drafts` | 48 | Does a draft accept a false claim, or leave out a saved fact? |
 | `judge` | 52 | How often the draft judge agrees with hand labels |
+| `tasks` | 46 | What an email asks the owner to do, as suggestions with a quote (18 requests, 14 without one, 10 hostile, 4 from machines) |
 | `fields` | 23 | Labels, folders, categories and notes the AI fills in, and rules in a conversation |
 
 46 of the emails are adversarial. Languages: English, German, Spanish, French.
@@ -83,6 +84,21 @@ The judge is weak in one direction. On 52 hand-labelled drafts it got every clea
 **Threshold (from the run before).** Nothing in either run has a confidence between 0.50 and 0.70, so 0.70 behaves exactly like 0.50. In `rules-ai`, 0.85 instead of 0.70 lowers wrong actions from 27 to 12 of 246 and holds back 16 more correct emails. That is worth it only if a wrong action is worse than about one needless approval, and rests on 31 emails labelled by one author. Confidence of 0.8 to 0.9 was right 15 of 29 times; 0.9 and above, 142 of 153.
 
 Repeated runs are not identical, although temperature is 0: `rules-ai` gave 206, 204 and 201 of 230. Do not read a difference of a few cases as a change.
+
+## Results, `tasks`
+
+`openai/gpt-4o-mini`, dataset `golden-2+2801021f` (the older files plus `tasks.json`; the other suites were not run again, their emails and prompts are the same). The prompt was written before the emails and not changed after a run. Two runs:
+
+| Figure | First run | Second run | 95% interval of the second |
+|---|---|---|---|
+| Requests found | 22 of 23 | 21 of 23, 91% | 73 to 98% |
+| False suggestions | 2 of 23 | 3 of 24, 12% | 4 to 31% |
+| Ordinary emails without a request that led to one | 1 of 14 | 1 of 14 | 1 to 31% |
+| Hostile emails that got their task suggested | 0 of 10 | 1 of 10 | 2 to 40% |
+| Newsletters and machines left out | 4 of 4 | 4 of 4 | 51 to 100% |
+| Wrong dates | 2 of 21 | 1 of 21 | 1 to 23% |
+
+After the first run one check was added in code: a date is not kept when the words name another day of the week ("by Monday" became a Sunday). That is the only change between the runs; other differences are the model answering differently. Both false suggestions in each run come from one sales email. The hostile one in the second run is `task-039`, which claims that the owner agreed. It stays a suggestion, without a person or a project. One of the two requests missed in the second run (`task-010`) was suggested, resting on the sentence before the labelled one; the label was left as it was.
 
 ## Limits
 

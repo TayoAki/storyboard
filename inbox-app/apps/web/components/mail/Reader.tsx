@@ -84,6 +84,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
             ? <Button size="sm" icon="archive" onClick={() => onAction({ op: "archive" })}>Archive</Button>
             : <Button size="sm" icon="inbox" onClick={() => onAction({ op: "unarchive" })}>Move to inbox</Button>)}
           {act && state.hasReceived && state.inInbox && <Button size="sm" icon="clock" onClick={onSnooze}>Snooze</Button>}
+          {act && target && <Button size="sm" icon="check-circle" onClick={() => onNavigate(`/tasks/new?message=${encodeURIComponent(target.id)}`)}>Make a task</Button>}
           {act && state.hasReceived && <Button size="sm" icon="mail" onClick={() => onAction({ op: "mark_unread" })}>Mark unread</Button>}
           {act && <Button size="sm" icon="star" aria-pressed={state.starred} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })}>{state.starred ? "Remove star" : "Star"}</Button>}
           {act && <Button size="sm" icon="tag" onClick={onLabel}>Labels</Button>}

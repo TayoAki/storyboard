@@ -8,7 +8,7 @@ import { enqueue } from "./queue";
  * runs and per-case results, and never interprets a metric.
  */
 
-export const EVAL_SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge", "fields"] as const;
+export const EVAL_SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge", "fields", "tasks"] as const;
 export type EvalSuite = (typeof EVAL_SUITES)[number];
 export const EVAL_JOBS = { estimate: "evals-estimate", run: "evals-run" } as const;
 export const EVAL_MAX_SAMPLE = 2000;

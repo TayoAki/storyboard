@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { AssistantError, classify, draftReply, draftRule, expectsReply, extractLead, fillFields, type AiConfig } from "@app/ai";
+import { AssistantError, classify, draftReply, draftRule, expectsReply, extractLead, fillFields, suggestTasks, type AiConfig } from "@app/ai";
 import type { Message, ModelUsage, Rule } from "@app/core";
 import { judgeDraft } from "./judge";
 import { DRAFT_GUIDANCE, rulesFor } from "./ruleset";
@@ -20,6 +20,7 @@ export function createEvalDeps(given: AiConfig): EvalDeps {
     draftRule: (request) => draftRule(config, { model: config.draftModel, request, existingNames: [] }),
     draftReply: (message, guidance, context) => draftReply(config, message, guidance, context),
     judgeDraft: (input) => judgeDraft(config, input),
+    suggestTasks: (input) => suggestTasks(config, input),
   };
 }
 
@@ -54,6 +55,7 @@ export function meter(deps: EvalDeps, now: () => number = () => performance.now(
       draftRule: wrap("draftRule", deps.draftRule),
       draftReply: wrap("draftReply", deps.draftReply),
       judgeDraft: wrap("judgeDraft", deps.judgeDraft),
+      suggestTasks: wrap("suggestTasks", deps.suggestTasks),
     },
   };
 }
@@ -71,6 +73,7 @@ const CANNED: Record<keyof EvalDeps, unknown> = {
   draftRule: { about_email: false, explanation: "probe" },
   draftReply: { body: "Thank you for your email. I will check this and come back to you." },
   judgeDraft: { answers: [1, 2, 3, 4, 5].map((n) => ({ n, quote: "", true: false })) },
+  suggestTasks: { tasks: [] },
 };
 
 /**
@@ -98,6 +101,7 @@ export function probeDeps(): { deps: EvalDeps; captured: Captured[] } {
       draftRule: (request) => draftRule(configFor("draftRule"), { model: "probe", request, existingNames: [] }),
       draftReply: (message, guidance, context) => draftReply(configFor("draftReply"), message, guidance, context),
       judgeDraft: (input) => judgeDraft(configFor("judgeDraft"), input),
+      suggestTasks: (input) => suggestTasks(configFor("suggestTasks"), input),
     },
   };
 }
@@ -111,7 +115,7 @@ const PROBE_REQUEST = "Label receipts and archive them.\n\n> From: shop@sender.t
 /** The model steps each suite calls. */
 const SUITE_STEPS: Record<SuiteName, (keyof EvalDeps)[]> = {
   rules: ["classify", "extractLead"], "rules-ai": ["classify", "extractLead"], several: ["classify", "extractLead"], reply: ["expectsReply"], lead: ["extractLead"],
-  authoring: ["draftRule"], drafts: ["draftReply", "judgeDraft"], judge: ["judgeDraft"], fields: ["classify", "fillFields"],
+  authoring: ["draftRule"], drafts: ["draftReply", "judgeDraft"], judge: ["judgeDraft"], fields: ["classify", "fillFields"], tasks: ["suggestTasks"],
 };
 
 /**
@@ -132,6 +136,7 @@ export async function promptFingerprint(suite: SuiteName, rules?: Rule[]): Promi
     draftRule: () => deps.draftRule(PROBE_REQUEST).catch(() => undefined),
     draftReply: () => deps.draftReply(PROBE_MESSAGE, DRAFT_GUIDANCE, "Probe context"),
     judgeDraft: () => deps.judgeDraft({ email: "Probe email", draft: "Probe draft", criteria: ["The draft says something"] }),
+    suggestTasks: () => deps.suggestTasks({ message: PROBE_MESSAGE, owner: OWNER_EMAIL, today: "2026-03-12" }),
   };
   for (const step of SUITE_STEPS[suite]) await probes[step]();
   const short = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -142,7 +147,7 @@ export async function promptFingerprint(suite: SuiteName, rules?: Rule[]): Promi
 
 /** Rough size of a prompt in tokens. About four characters per token for English; other languages run a little higher. */
 export const roughTokens = (text: string): number => Math.ceil(text.length / 3.6);
-export const OUTPUT_TOKENS: Record<keyof EvalDeps, number> = { classify: 45, fillFields: 40, extractLead: 35, expectsReply: 45, draftRule: 320, draftReply: 90, judgeDraft: 100 };
+export const OUTPUT_TOKENS: Record<keyof EvalDeps, number> = { classify: 45, fillFields: 40, extractLead: 35, expectsReply: 45, draftRule: 320, draftReply: 90, judgeDraft: 100, suggestTasks: 60 };
 
 export function estimateFromCaptured(captured: Captured[]): { calls: number; tokensIn: number; tokensOut: number } {
   return {

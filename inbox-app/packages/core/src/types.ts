@@ -105,7 +105,9 @@ export type ActionType =
   | "notify"
   | "call_tool"
   /** Puts the user's own files on the reply this rule drafts. Part of that draft, never a step of its own. */
-  | "attach_files";
+  | "attach_files"
+  /** Puts a task on the user's own list. Undoing it takes the task away again, unless someone has worked on it. */
+  | "create_task";
 
 /** What makes a delayed action unnecessary by the time it is due. Checked against the mailbox just before it runs. */
 export type CancelCondition = "replied" | "starred" | "read";
@@ -119,6 +121,7 @@ export type RuleAction = {
    * label: {label}; reply: {body}; forward: {to}; draft_reply: {guidance?};
    * move_folder: {folder}; set_category: {category}; notify: {channelId}; call_tool: {toolId};
    * attach_files: {files}, ids from the user's file library separated by commas;
+   * create_task: {templateId?}, one of the user's task templates;
    * forward may also have {note}. The parameters in FILLABLE (fill.ts) may
    * hold "{{…}}" instructions that the AI fills in for each email.
    */

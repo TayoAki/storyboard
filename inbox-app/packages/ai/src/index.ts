@@ -9,3 +9,4 @@ export * from "./cold-email";
 export * from "./style";
 export * from "./fields";
 export * from "./translate";
+export * from "./task-suggest";
