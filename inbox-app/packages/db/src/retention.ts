@@ -74,6 +74,11 @@ const KINDS = [
     remove: [`update digests set subject = '${REMOVED_TEXT}', body = '${REMOVED_TEXT}', note = null, content = content || jsonb_build_object('sections', '[]'::jsonb) where id = any($1)`],
   },
   {
+    id: "meeting_briefs", title: "Meeting preparations", table: "meeting_briefs",
+    what: "What was found in your mail before a meeting, with the sentences quoted from it.", keeps: "The meeting, your notes, decisions and action items stay.",
+    from: "meeting_briefs r", at: "r.created_at", where: "r.mail_account_id = $1 and r.status in ('done', 'failed')",
+  },
+  {
     id: "notices", title: "New-mail notices", table: "inbound_events",
     what: "The messages your mail provider sends the app when an email arrives.", keeps: "A notice whose email is still being worked on stays.",
     from: "inbound_events r", at: "r.received_at",

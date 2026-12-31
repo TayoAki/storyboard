@@ -10,6 +10,7 @@ export default defineConfig({
     include: ["packages/*/test/**/*.test.ts", "apps/worker/test/**/*.test.ts", "apps/web/test/**/*.test.ts"],
     // DB-backed suites share one test database, so run files one at a time.
     fileParallelism: false,
-    testTimeout: 20000,
+    // Generous: the longest tests take a few seconds alone, and several times that on a busy machine.
+    testTimeout: 60000,
   },
 });

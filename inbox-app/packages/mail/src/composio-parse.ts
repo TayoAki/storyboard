@@ -99,6 +99,24 @@ export function labelIdsOf(data: any): string[] | null {
   return Array.isArray(ids) ? ids.map(String) : null;
 }
 
+/**
+ * Did Gmail itself find that the sender's domain vouches for this email? The
+ * header repeats text the sender chose: `dmarc=pass@evil.test` is a valid
+ * address, and a quoted one may even hold "; dmarc=pass". So quoted text and
+ * comments are taken out first, the result has to be an entry of its own, and
+ * anything that does not add up is a no.
+ */
+export function dmarcPassed(raw: string): boolean {
+  let text = raw.toLowerCase().replace(/"(?:\\.|[^"\\])*"/g, "");
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(/\([^()]*\)/g, "");
+  }
+  if (/["()]/.test(text) || !/^\s*mx\.google\.com\s*;/.test(text)) return false;
+  const results = text.split(";").map((entry) => /^\s*dmarc\s*=\s*(\w+)/.exec(entry)?.[1]).filter(Boolean);
+  return results.length === 1 && results[0] === "pass";
+}
+
 const timestamp = (data: any): Date => {
   const value = data?.messageTimestamp ?? data?.internalDate;
   const parsed = value == null ? NaN : /^\d+$/.test(String(value)) ? Number(value) : Date.parse(String(value));
@@ -112,7 +130,7 @@ const timestamp = (data: any): Date => {
 export function toMessage(data: any, ownerEmail: string, labelName: (id: string) => string = (id) => id): Message {
   const payload = data.payload ?? {};
   const from = parseAddress(String(data.sender ?? header(payload, "from")));
-  const authResults = header(payload, "authentication-results").toLowerCase();
+  const authResults = header(payload, "authentication-results");
   const ids = labelIdsOf(data);
   const has = (id: string) => ids?.includes(id);
   const body = String(data.messageText ?? data.message_text ?? decodeBody(payload));
@@ -126,9 +144,10 @@ export function toMessage(data: any, ownerEmail: string, labelName: (id: string)
     subject: String(data.subject ?? header(payload, "subject")),
     bodyText: body,
     receivedAt: timestamp(data),
-    isOutbound: from.email === ownerEmail.toLowerCase() || has("SENT") === true,
-    // Conservative: only true when Gmail's own header reports a DMARC pass.
-    authPass: /dmarc=pass/.test(authResults),
+    // Anybody can write the owner's address in "From", so Gmail's labels decide. Without them: mail
+    // that came in from outside carries Gmail's check of it, and what the owner sent does not.
+    isOutbound: ids ? has("SENT") === true || has("DRAFT") === true : from.email === ownerEmail.toLowerCase() && !authResults,
+    authPass: dmarcPassed(authResults),
     cc,
     snippet: String(data.snippet ?? data.preview?.body ?? "") || makeSnippet(body),
     headers: parseMessageHeaders([...(Array.isArray(payload.headers) ? payload.headers : []), ...partTypes(payload)]),
