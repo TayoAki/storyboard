@@ -10,6 +10,7 @@ const EVENT_TEXT: Record<string, { title: (who: string, what: string) => string;
   approved: { title: (who, what) => `${who} approved: ${what}`, tone: "good", icon: "check" },
   rejected: { title: (who, what) => `${who} rejected: ${what}`, tone: "neutral", icon: "close" },
   undo_requested: { title: (who, what) => `${who} asked to undo: ${what}`, tone: "info", icon: "undo" },
+  approval_withdrawn: { title: (_who, what) => `Back in the review queue, because the person who approved it no longer works in this mailbox: ${what}`, tone: "warn", icon: "undo" },
   retry_requested: { title: (who, what) => `${who} asked to try again: ${what}`, tone: "info", icon: "refresh" },
   confirmed_sent: { title: (who, what) => `${who} checked and confirmed it was sent: ${what}`, tone: "good", icon: "check-circle" },
   schedule_cancelled: { title: (who, what) => `${who} cancelled: ${what}`, tone: "neutral", icon: "close" },

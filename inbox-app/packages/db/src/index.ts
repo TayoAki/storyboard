@@ -57,3 +57,5 @@ export * from "./learning";
 export * from "./learning-items";
 export * from "./draft-files";
 export * from "./file-library";
+export * from "./actor";
+export * from "./team";

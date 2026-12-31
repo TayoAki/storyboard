@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { deleteAccountData } from "./account-data";
-import { hashSessionToken, normalizeEmail } from "./auth";
+import { may, type Need } from "@app/core";
+import { hashSessionToken, normalizeEmail, policyOf, type AuthUser } from "./auth";
+import type { Actor } from "./actor";
 import type { Db, Queryable } from "./db";
 import type { MailAccount } from "./repo";
 
@@ -71,6 +73,38 @@ export async function mailAccountForToken(db: Queryable, token: string | null | 
   return rows[0] ?? null;
 }
 
+/** The mailbox a session token is looking at, with the person and their role in it. Same choice as `mailAccountForToken`, read in one query. */
+export async function memberForToken(db: Queryable, token: string | null | undefined, now: Date = new Date()): Promise<{ user: AuthUser; account: MailAccount; actor: Actor } | null> {
+  if (!token || token.length > 200) return null;
+  const [row] = await db.query(
+    `select to_jsonb(a) - 'created_at' as account, u.id as user_id, u.email as user_email, u.name as user_name, m.role, t.send_by, t.rules_by, t.replies_by
+     from sessions s
+     join users u on u.id = s.user_id
+     join mailbox_members m on m.user_id = s.user_id
+     join mail_accounts a on a.id = m.mailbox_id
+     left join team_settings t on t.mail_account_id = a.id
+     where s.token_hash = $1 and s.expires_at > $2
+     order by (a.id is not distinct from s.selected_mailbox_id) desc, m.is_default desc, a.created_at, a.id
+     limit 1`,
+    [hashSessionToken(token), now],
+  );
+  if (!row) return null;
+  const user = { id: row.user_id, email: row.user_email, name: row.user_name };
+  return { user, account: row.account, actor: { userId: user.id, name: user.name?.trim() || user.email, email: user.email, accountId: row.account.id, role: row.role, policy: policyOf(row) } };
+}
+
+/** Someone's role in a mailbox right now, with the team's policy. Null when they are not in it. */
+export async function memberAccess(db: Queryable, userId: string, mailboxId: string): Promise<Actor | null> {
+  const [row] = await db.query(
+    `select u.id, u.email, u.name, m.role, t.send_by, t.rules_by, t.replies_by from mailbox_members m
+     join users u on u.id = m.user_id join mail_accounts a on a.id = m.mailbox_id left join team_settings t on t.mail_account_id = a.id
+     where m.user_id = $1 and m.mailbox_id = $2`,
+    [userId, mailboxId],
+  );
+  return row ? { userId: row.id, name: row.name?.trim() || row.email, email: row.email, accountId: mailboxId, role: row.role, policy: policyOf(row) } : null;
+}
+export const memberMay = async (db: Queryable, userId: string, mailboxId: string, need: Need): Promise<boolean> => may(await memberAccess(db, userId, mailboxId), need);
+
 /** Point a session at one of its user's mailboxes. False when the mailbox is not theirs. */
 export async function selectMailbox(db: Queryable, input: { sessionId: string; userId: string; mailboxId: string }): Promise<boolean> {
   const rows = await db.query(
@@ -122,24 +156,29 @@ export async function addSandboxMailbox(db: Queryable, input: { userId: string; 
 
 /**
  * Remove a mailbox from the app: everything stored for it (the same deletion
- * the settings screen uses), then the mailbox itself. False when it is not the
- * user's. The mailbox at the provider is not touched.
+ * the settings screen uses), then the mailbox itself. False when the user is
+ * not its owner. The mailbox at the provider is not touched.
  */
 export async function removeMailbox(db: Db, input: { userId: string; mailboxId: string }): Promise<{ removed: boolean; rows: number }> {
-  if (!(await getMailboxForUser(db, input.userId, input.mailboxId))) return { removed: false, rows: 0 };
+  if (!(await memberMay(db, input.userId, input.mailboxId, "owner"))) return { removed: false, rows: 0 };
   const { total } = await deleteAccountData(db, input.mailboxId);
   await db.tx(async (tx) => {
+    const people = await tx.query<{ user_id: string }>("select user_id from mailbox_members where mailbox_id = $1", [input.mailboxId]);
     const [gone] = await tx.query("delete from mail_accounts where id = $1 returning id", [input.mailboxId]);
     if (!gone) return;
-    // Keep exactly one default while the user still has a mailbox.
-    await tx.query(
-      `update mailbox_members set is_default = true
-       where user_id = $1 and not exists (select 1 from mailbox_members d where d.user_id = $1 and d.is_default)
-         and mailbox_id = (select m.mailbox_id from mailbox_members m join mail_accounts a on a.id = m.mailbox_id where m.user_id = $1 order by a.created_at, a.id limit 1)`,
-      [input.userId],
-    );
+    for (const person of people) await keepOneDefault(tx, person.user_id);
   });
   return { removed: true, rows: total };
+}
+
+/** Keep exactly one default while the user still has a mailbox. Call after a membership is gone. */
+export async function keepOneDefault(tx: Queryable, userId: string): Promise<void> {
+  await tx.query(
+    `update mailbox_members set is_default = true
+     where user_id = $1 and not exists (select 1 from mailbox_members d where d.user_id = $1 and d.is_default)
+       and mailbox_id = (select m.mailbox_id from mailbox_members m join mail_accounts a on a.id = m.mailbox_id where m.user_id = $1 order by a.created_at, a.id limit 1)`,
+    [userId],
+  );
 }
 
 // ---- connecting a real mailbox ---------------------------------------------
@@ -219,7 +258,8 @@ export async function upsertConnectedMailbox(db: Db, input: { userId: string; pr
   return db.tx(async (tx) => {
     const [existing] = await tx.query<MailAccount>("select * from mail_accounts where provider = $1 and email = $2 for update", [input.provider, email]);
     if (existing) {
-      if (!(await getMailboxForUser(tx, input.userId, existing.id))) return { ok: false, error: "That mailbox is already connected by someone else." };
+      // Connecting replaces the way in to the mailbox, so a member of the team may not do it.
+      if (!(await memberMay(tx, input.userId, existing.id, "mailbox"))) return { ok: false, error: "That mailbox is already connected by someone else." };
       await tx.query("update mail_accounts set external_id = $2, status = 'active' where id = $1", [existing.id, input.externalId]);
       return { ok: true, mailboxId: existing.id, created: false };
     }

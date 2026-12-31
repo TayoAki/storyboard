@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { approveAction, refreshDecisionStatus, rejectAction, requestUndo } from "../commands";
+import { currentActor } from "../actor";
 import type { Db, Queryable } from "../db";
 import { enqueue } from "../queue";
+import { ApprovalHeld, type Decider } from "../team/approvals";
 
 /** Action types whose text the user may edit before approving. The recipient is never editable. */
 export const EDITABLE_TEXT: Record<string, ("subject" | "body")[]> = {
@@ -34,13 +36,14 @@ async function ownedActions(db: Queryable, accountId: string, ids: string[]): Pr
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** Callers name the mailbox's address as the actor; in a mailbox several people share, the person the request is for is written instead. */
 export async function recordActionEvent(
   db: Queryable,
   event: { accountId: string; decisionId: string; actionId: string | null; kind: string; actor?: string | null; detail?: Record<string, unknown>; apiKeyId?: string },
 ): Promise<void> {
   await db.query(
     "insert into action_events (mail_account_id, decision_id, action_id, kind, actor, detail, api_key_id) values ($1, $2, $3, $4, $5, $6, $7)",
-    [event.accountId, event.decisionId, event.actionId, event.kind, event.actor ?? null, JSON.stringify(event.detail ?? {}), event.apiKeyId ?? null],
+    [event.accountId, event.decisionId, event.actionId, event.kind, event.apiKeyId ? (event.actor ?? null) : (currentActor()?.email ?? event.actor ?? null), JSON.stringify(event.detail ?? {}), event.apiKeyId ?? null],
   );
 }
 
@@ -48,11 +51,11 @@ export type BulkItem = { id: string; decision: "approve" | "reject"; edited?: { 
 export type BulkResult = {
   id: string;
   ok: boolean;
-  /** approved | rejected | already_approved | already_rejected | not_found | not_waiting | error */
+  /** approved | rejected | needs_second (approved, but one more person has to) | already_approved | already_rejected | not_allowed | not_found | not_waiting | error */
   outcome: string;
   /** Set on an approval whose rule waits before acting: when it will run. */
   runAt?: string;
-  /** Plain words for the user when ok is false. */
+  /** Plain words for the user when ok is false, and for "needs_second". */
   message?: string;
 };
 
@@ -63,7 +66,7 @@ export type BulkResult = {
  * safe: an item that was already decided the same way reports success without
  * doing anything a second time.
  */
-export async function bulkDecide(db: Db, accountId: string, items: BulkItem[]): Promise<BulkResult[]> {
+export async function bulkDecide(db: Db, accountId: string, items: BulkItem[], by?: Decider): Promise<BulkResult[]> {
   const owned = await ownedActions(db, accountId, items.map((item) => item.id));
   const results: BulkResult[] = [];
   const seen = new Set<string>();
@@ -77,15 +80,19 @@ export async function bulkDecide(db: Db, accountId: string, items: BulkItem[]): 
       continue;
     }
     try {
-      results.push(await decideOne(db, accountId, action, item));
+      results.push(await decideOne(db, accountId, action, item, by));
     } catch (error) {
+      if (error instanceof ApprovalHeld) {
+        results.push({ id: item.id, ok: error.outcome === "needs_second", outcome: error.outcome, message: error.message });
+        continue;
+      }
       results.push({ id: item.id, ok: false, outcome: "error", message: error instanceof Error ? error.message : "Something went wrong." });
     }
   }
   return results;
 }
 
-async function decideOne(db: Db, accountId: string, action: OwnedAction, item: BulkItem): Promise<BulkResult> {
+async function decideOne(db: Db, accountId: string, action: OwnedAction, item: BulkItem, by?: Decider): Promise<BulkResult> {
   const approve = item.decision === "approve";
   // Only the text fields this action type really has; never the recipient.
   const edited: Record<string, string> = {};
@@ -94,10 +101,10 @@ async function decideOne(db: Db, accountId: string, action: OwnedAction, item: B
     if (typeof value === "string" && value !== action.params[field]) edited[field] = value;
   }
 
-  const done = approve ? await approveAction(db, action.id, edited) : await rejectAction(db, action.id);
+  const done = approve ? await approveAction(db, action.id, edited, by) : await rejectAction(db, action.id, by);
   if (done) {
     await recordActionEvent(db, {
-      accountId, decisionId: action.decision_id, actionId: action.id, kind: approve ? "approved" : "rejected", actor: action.owner,
+      accountId, decisionId: action.decision_id, actionId: action.id, kind: approve ? "approved" : "rejected", actor: by?.actor?.email ?? action.owner,
       detail: Object.keys(edited).length ? { edited: Object.keys(edited) } : {},
     });
     const [row] = await db.query<{ run_at: Date | null }>("select run_at from actions_log where id = $1", [action.id]);

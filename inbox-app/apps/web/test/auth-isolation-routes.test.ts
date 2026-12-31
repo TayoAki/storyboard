@@ -79,6 +79,7 @@ import * as learningItem from "@/app/api/learning/items/[id]/route";
 import * as attachment from "@/app/api/mail/attachments/[messageId]/[attachmentId]/route";
 import * as draftFiles from "@/app/api/mail/draft-files/[draftId]/route";
 import * as upload from "@/app/api/mail/uploads/[id]/route";
+import { TEAM_ATTEMPTS, teamFixtures } from "./team-attempts";
 import { ACCOUNT, OTHER, OWNER, VALID_RULE, addAction, addRule, call, reset, setupDb } from "./helpers";
 
 /**
@@ -179,6 +180,7 @@ async function fixtures() {
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
     ...(await fileAndLearningFixtures(ruleId)),
+    ...(await teamFixtures(db)),
   };
 }
 
@@ -299,6 +301,7 @@ const ATTEMPTS: Attempt[] = [
   { name: "library file delete", module: libraryFile, method: "DELETE", id: "file" },
   { name: "learn a suggestion", module: learningItem, method: "POST", id: "learning", body: { decision: "accept" } },
   { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } },
+  ...TEAM_ATTEMPTS,
   { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },

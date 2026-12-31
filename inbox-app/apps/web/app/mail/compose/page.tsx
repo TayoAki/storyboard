@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getComposeSettings, getDb, listOutbox, mailReaderFor } from "@app/db";
 import type { MailReader } from "@app/mail";
 import type { ReactNode } from "react";
+import { ReplyingWarning } from "@/components/team/Presence";
 import { Composer } from "@/components/compose/Composer";
 import { forwardPrefill, parseToParam, replyPrefill, safeReturnTo, type ComposeMode } from "@/components/compose/prefill";
 import { conversationDomains } from "@/components/compose/server";
@@ -53,6 +54,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   let initial: ComposerInitial;
   let description: string;
   let warning: ReactNode = null;
+  let threadId: string | null = null;
 
   if (draftId) {
     const draft = await reader.getDraft(draftId).catch(() => null);
@@ -74,6 +76,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       );
     }
     const domains = await conversationDomains(reader, draft.threadId, account.email);
+    if (domains) threadId = draft.threadId;
     initial = { ...base, draftId, to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, threaded: domains !== undefined, threadDomains: domains };
     description = domains ? "A reply you started. It saves as you type." : "An email you started. It saves as you type.";
   } else if (source?.id) {
@@ -83,6 +86,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       initial = { ...base, draftId: null, ...forwardPrefill(message), threaded: false };
       description = `Forwarding “${message.subject || "(no subject)"}” from ${message.from.name ?? message.from.email}.`;
     } else {
+      threadId = message.threadId;
       const prefill = replyPrefill(message, account.email, source.mode === "replyAll");
       const domains = await conversationDomains(reader, message.threadId, account.email);
       initial = { ...base, draftId: null, ...prefill, threaded: true, threadDomains: domains ?? [] };
@@ -99,6 +103,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       <PageHeader title={TITLES[mode]} description={description} actions={actions} />
       <Stack gap={4}>
         {warning}
+        {threadId && <ReplyingWarning threadId={threadId} />}
         <Composer key={`${mode}:${draftId ?? source?.id ?? "new"}`} initial={initial} />
       </Stack>
     </>

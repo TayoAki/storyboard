@@ -6,6 +6,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
 import { getDb, listMailboxes } from "@app/db";
+import { ViewerBanner } from "@/components/team/ViewerBanner";
 import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
 import { SignedOutFrame } from "@/components/accounts/SignedOutFrame";
 import { currentAccount, currentSession } from "@/lib/account";
@@ -49,7 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body>
+      <body data-mailbox-role={session?.mailbox?.role}>
         {!session ? <SignedOutFrame>{children}</SignedOutFrame> : (
         <AppShell
           nav={nav}
@@ -65,7 +66,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               Add one on the <Link href="/accounts">Mailboxes</Link> screen to get started.
             </Alert>
           )}
-          <FirstRunBanner />
+          <ViewerBanner role={session.mailbox?.role} />
+          {session.mailbox?.role !== "viewer" && <FirstRunBanner />}
           {children}
           <CommandPalette nav={nav} />
         </AppShell>

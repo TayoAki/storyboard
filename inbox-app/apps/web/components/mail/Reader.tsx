@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge, Button, CodeBlock, DateTime, EmptyState, ErrorState, IconButton, Row, ShortcutHint, Skeleton, Stack, Tooltip } from "@/components/ui";
+import { TeamBar } from "@/components/team/Presence";
 import { AppDecisions } from "./AppDecisions";
 import { threadState } from "./list-state";
 import { MessageCard } from "./MessageCard";
@@ -83,6 +84,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
           <Button size="sm" icon="star" aria-pressed={state.starred} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })}>{state.starred ? "Remove star" : "Star"}</Button>
           <Button size="sm" icon="tag" onClick={onLabel}>Labels</Button>
         </Row>
+        <TeamBar key={threadId} threadId={threadId} />
       </header>
 
       <AppDecisions decisions={decisions} messages={thread.messages} />
