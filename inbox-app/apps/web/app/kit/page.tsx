@@ -1,0 +1,71 @@
+import { Card, CodeBlock, Kbd, LinkButton, PageHeader, Row, Section, Stack } from "@/components/ui";
+import "./kit.css";
+import { ActionsDemo } from "./_sections/actions";
+import { DataDemo } from "./_sections/data";
+import { FeedbackDemo } from "./_sections/feedback";
+import { FormsDemo } from "./_sections/forms";
+import { LayoutDemo } from "./_sections/layout";
+import { OverlaysDemo } from "./_sections/overlays";
+import { ShellDemo } from "./_sections/shell";
+
+export const metadata = { title: "UI kit · Inbox app" };
+
+const SECTIONS = [
+  ["themes", "Themes and shell"],
+  ["actions", "Actions"],
+  ["forms", "Forms"],
+  ["feedback", "Feedback"],
+  ["overlays", "Overlays"],
+  ["layout", "Layout"],
+  ["data", "Data"],
+] as const;
+
+export default function KitPage() {
+  return (
+    <>
+      <PageHeader
+        title="UI kit"
+        description="Every shared component with its variants and states. Build screens from these; the usage notes are in components/ui/README.md."
+        actions={<LinkButton href="#data" icon="chart">Jump to data</LinkButton>}
+      />
+      <Stack gap={7}>
+        <Card title="How to use it" description="One import for everything.">
+          <Stack gap={3}>
+            <CodeBlock>{`import { Button, Card, Field, Input, PageHeader, useToast } from "@/components/ui";`}</CodeBlock>
+            <Row gap={2} aria-label="Sections" role="navigation">
+              {SECTIONS.map(([id, label]) => (
+                <LinkButton key={id} size="sm" variant="ghost" href={`#${id}`}>
+                  {label}
+                </LinkButton>
+              ))}
+            </Row>
+            <p className="ui-muted">
+              Switch the theme with the sun and moon button in the sidebar (top bar on phones). Try the keyboard too: <Kbd>Tab</Kbd> moves, <Kbd>Esc</Kbd> closes anything that opened.
+            </p>
+          </Stack>
+        </Card>
+        <Section id="themes" title="Themes and shell" description="The same components in light and dark, and the navigation with many screens.">
+          <ShellDemo />
+        </Section>
+        <Section id="actions" title="Actions">
+          <ActionsDemo />
+        </Section>
+        <Section id="forms" title="Forms">
+          <FormsDemo />
+        </Section>
+        <Section id="feedback" title="Feedback">
+          <FeedbackDemo />
+        </Section>
+        <Section id="overlays" title="Overlays">
+          <OverlaysDemo />
+        </Section>
+        <Section id="layout" title="Layout">
+          <LayoutDemo />
+        </Section>
+        <Section id="data" title="Data">
+          <DataDemo />
+        </Section>
+      </Stack>
+    </>
+  );
+}

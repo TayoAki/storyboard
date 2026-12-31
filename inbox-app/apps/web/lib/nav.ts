@@ -1,9 +1,12 @@
-export type NavItem = { href: string; label: string };
+// `group` puts the screen under a heading in the sidebar (screens without one come first).
+// `icon` is a name from components/ui/Icon.tsx; an unknown or missing name shows a dot.
+export type NavItem = { href: string; label: string; group?: string; icon?: string };
 
 // One line per screen. This file is merged with a union driver, so only ever add whole lines.
 export const NAV: NavItem[] = [
-  { href: "/", label: "Activity" },
-  { href: "/review", label: "Review queue" },
-  { href: "/rules", label: "Rules" },
-  { href: "/sandbox", label: "Sandbox inbox" },
+  { href: "/", label: "Activity", icon: "activity" },
+  { href: "/review", label: "Review queue", icon: "check-circle" },
+  { href: "/rules", label: "Rules", icon: "filter" },
+  { href: "/sandbox", label: "Sandbox inbox", icon: "flask" },
+  { href: "/kit", label: "UI kit", group: "Developer", icon: "grid" },
 ];

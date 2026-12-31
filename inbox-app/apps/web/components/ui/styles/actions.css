@@ -1,0 +1,43 @@
+/* Buttons */
+.ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--control-h); padding: 0 14px;
+  border: 1px solid var(--field-line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--ink);
+  font: inherit; font-weight: 500; line-height: 1.2; text-decoration: none; white-space: nowrap;
+  cursor: pointer; user-select: none;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+.ui-btn:hover { background: var(--panel-2); border-color: var(--ink); }
+.ui-btn:active { transform: translateY(1px); }
+.ui-btn:disabled, .ui-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.ui-btn:disabled:hover { background: var(--panel); border-color: var(--field-line); }
+.ui-btn-primary { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--accent-ink); }
+.ui-btn-primary:hover, .ui-btn-primary:disabled:hover { background: var(--accent-solid-hover); border-color: var(--accent-solid-hover); }
+.ui-btn-primary:disabled:hover { background: var(--accent-solid); border-color: var(--accent-solid); }
+.ui-btn-ghost { background: transparent; border-color: transparent; }
+.ui-btn-ghost:hover { background: var(--panel-2); border-color: transparent; }
+.ui-btn-ghost:disabled:hover { background: transparent; border-color: transparent; }
+.ui-btn-danger { color: var(--bad); border-color: var(--bad); }
+.ui-btn-danger:hover { background: var(--bad-bg); border-color: var(--bad); }
+.ui-btn-sm { min-height: 28px; padding: 0 10px; font-size: var(--text-sm); }
+.ui-btn-lg { min-height: 44px; padding: 0 20px; font-size: var(--text-lg); }
+.ui-btn-block { display: flex; width: 100%; }
+.ui-btn-icon { padding: 0; width: var(--control-h); }
+.ui-btn-icon.ui-btn-sm { width: 28px; }
+.ui-btn-icon.ui-btn-lg { width: 44px; }
+
+.ui-btn-group { display: inline-flex; }
+.ui-btn-group > .ui-btn { border-radius: 0; margin-left: -1px; }
+.ui-btn-group > .ui-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); margin-left: 0; }
+.ui-btn-group > .ui-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.ui-btn-group > .ui-btn:hover, .ui-btn-group > .ui-btn:focus-visible { position: relative; z-index: 1; }
+.ui-btn-group > .ui-btn[aria-pressed="true"] { background: var(--good-bg); color: var(--accent); border-color: var(--accent); position: relative; z-index: 1; }
+
+/* On touch screens, small controls get a larger hit area. */
+@media (pointer: coarse) {
+  .ui-btn { min-height: 40px; }
+  .ui-btn-sm { min-height: 34px; }
+  .ui-btn-icon { width: 40px; }
+  .ui-btn-icon.ui-btn-sm { width: 34px; }
+}

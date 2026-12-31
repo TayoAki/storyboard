@@ -1,0 +1,8 @@
+/* Component styles for the UI kit, one file per group. Imported once by app/layout.tsx. */
+@import "./actions.css";
+@import "./forms.css";
+@import "./feedback.css";
+@import "./overlays.css";
+@import "./layout.css";
+@import "./data.css";
+@import "./shell.css";

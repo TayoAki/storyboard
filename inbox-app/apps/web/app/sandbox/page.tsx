@@ -1,8 +1,8 @@
 import { getDb, listSandbox } from "@app/db";
 import { AutoRefresh } from "@/components/Buttons";
 import { SimulateForm } from "@/components/SimulateForm";
+import { Badge, Card, CodeBlock, DateTime, EmptyState, Grow, PageHeader, Row, Section, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
-import { when } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -11,41 +11,47 @@ const KIND: Record<string, string> = { inbound: "Received", sent: "Sent", draft:
 export default async function SandboxPage() {
   const account = await currentAccount();
   if (!account) return null;
-  if (account.provider !== "sandbox") return <div className="empty">This account uses a real mailbox, so the sandbox is off.</div>;
+  if (account.provider !== "sandbox") return <EmptyState icon="flask" title="The sandbox is off" description="This account uses a real mailbox, so the sandbox is off." />;
   const messages = await listSandbox(getDb(), account.id);
 
   return (
     <>
       <AutoRefresh />
-      <h1>Sandbox inbox</h1>
-      <p className="sub">A fake mailbox for trying rules safely. Nothing here reaches a real person.</p>
-      <SimulateForm />
+      <PageHeader title="Sandbox inbox" description="A fake mailbox for trying rules safely. Nothing here reaches a real person." />
+      <Stack gap={6}>
+        <SimulateForm />
 
-      <h2>Mailbox</h2>
-      {messages.length === 0 && <div className="empty">Empty.</div>}
-      {messages.map((message) => (
-        <div className="card" key={message.id}>
-          <div className="row">
-            <div className="grow">
-              <div className="title">{message.subject}</div>
-              <div className="meta">
-                {message.kind === "inbound" ? `From ${message.fromEmail}` : `To ${message.toEmail}`} · {when(message.createdAt)}
-              </div>
-            </div>
-            <div className="buttons">
-              <span className={`pill ${message.kind === "sent" ? "warn" : ""}`}>{KIND[message.kind]}</span>
-              {message.labels.map((label) => (
-                <span className="pill good" key={label}>{label}</span>
-              ))}
-              {message.archived && <span className="pill">Archived</span>}
-              {message.starred && <span className="pill">Starred</span>}
-              {message.kind === "inbound" && message.isRead && <span className="pill">Read</span>}
-              {!message.authPass && <span className="pill bad">Failed authentication</span>}
-            </div>
-          </div>
-          <pre className="body">{message.body}</pre>
-        </div>
-      ))}
+        <Section title="Mailbox">
+          <Stack gap={3}>
+            {messages.length === 0 && <EmptyState icon="mail" title="Empty" description="Deliver a test email above and it will appear here." />}
+            {messages.map((message) => (
+              <Card key={message.id}>
+                <Stack gap={2}>
+                  <Row align="start" gap={3}>
+                    <Grow style={{ flexBasis: 260 }}>
+                      <strong>{message.subject}</strong>
+                      <div className="ui-muted">
+                        {message.kind === "inbound" ? `From ${message.fromEmail}` : `To ${message.toEmail}`} · <DateTime value={message.createdAt} />
+                      </div>
+                    </Grow>
+                    <Row gap={1}>
+                      <Badge tone={message.kind === "sent" ? "warn" : "neutral"}>{KIND[message.kind]}</Badge>
+                      {message.labels.map((label) => (
+                        <Badge tone="good" key={label}>{label}</Badge>
+                      ))}
+                      {message.archived && <Badge>Archived</Badge>}
+                      {message.starred && <Badge>Starred</Badge>}
+                      {message.kind === "inbound" && message.isRead && <Badge>Read</Badge>}
+                      {!message.authPass && <Badge tone="bad">Failed authentication</Badge>}
+                    </Row>
+                  </Row>
+                  <CodeBlock>{message.body}</CodeBlock>
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        </Section>
+      </Stack>
     </>
   );
 }

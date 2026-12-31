@@ -1,0 +1,88 @@
+/* Field wrapper */
+.ui-field { display: grid; gap: var(--s-1); min-width: 0; }
+.ui-label { font-size: var(--text-sm); font-weight: 600; color: var(--ink); padding: 0; }
+.ui-required { color: var(--bad); }
+.ui-optional { color: var(--muted); font-weight: 400; }
+.ui-hint { display: block; margin: 0; font-size: var(--text-sm); color: var(--muted); font-weight: 400; }
+.ui-error { margin: 0; font-size: var(--text-sm); color: var(--bad); overflow-wrap: anywhere; }
+
+/* Text controls */
+.ui-input {
+  display: block; width: 100%; min-height: var(--control-h); padding: 6px 10px;
+  border: 1px solid var(--field-line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--ink); font: inherit;
+  transition: border-color 0.12s;
+}
+.ui-input::placeholder, .ui-tags-input::placeholder { color: var(--muted); opacity: 0.85; }
+.ui-input:hover { border-color: var(--ink); }
+.ui-input:focus-visible { border-color: var(--accent); }
+.ui-input:disabled { opacity: 0.6; cursor: not-allowed; background: var(--panel-2); }
+.ui-input[aria-invalid="true"], .ui-tags:has([aria-invalid="true"]) { border-color: var(--bad); }
+.ui-textarea { min-height: 88px; resize: vertical; line-height: 1.45; }
+
+.ui-select { position: relative; display: block; }
+.ui-select select { appearance: none; padding-right: 32px; cursor: pointer; }
+.ui-select > svg { position: absolute; right: 10px; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--muted); }
+
+.ui-number { display: inline-flex; width: 100%; max-width: 180px; }
+.ui-number .ui-input { border-radius: 0; text-align: center; appearance: textfield; -moz-appearance: textfield; min-width: 0; position: relative; }
+.ui-number .ui-input:focus-visible { z-index: 1; }
+.ui-number .ui-input::-webkit-inner-spin-button, .ui-number .ui-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.ui-number-step { width: var(--control-h); flex: none; border: 1px solid var(--field-line); background: var(--panel-2); color: var(--ink); cursor: pointer; font-size: var(--text-lg); line-height: 1; }
+.ui-number-step:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); border-right: 0; }
+.ui-number-step:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; border-left: 0; }
+.ui-number-step:hover { background: var(--line); }
+.ui-number-step:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.ui-search { position: relative; display: block; min-width: 0; }
+.ui-search > svg { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.ui-search .ui-input { padding-left: 32px; padding-right: 32px; }
+.ui-search .ui-input::-webkit-search-cancel-button { display: none; }
+.ui-search-clear { position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer; }
+.ui-search-clear:hover { background: var(--panel-2); color: var(--ink); }
+
+/* Tag input */
+.ui-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--control-h); padding: 4px 6px; border: 1px solid var(--field-line); border-radius: var(--radius-sm); background: var(--panel); cursor: text; }
+.ui-tags:hover { border-color: var(--ink); }
+.ui-tags:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.ui-tags-disabled { opacity: 0.6; background: var(--panel-2); cursor: not-allowed; }
+.ui-tags-input { flex: 1 1 120px; min-width: 80px; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 3px 4px; }
+.ui-tags-input:focus-visible { box-shadow: none; }
+.ui-tag { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 1px 2px 1px 8px; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--line); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ui-tag button { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.ui-tag button:hover { background: var(--line); color: var(--ink); }
+.ui-tags-problem { flex-basis: 100%; }
+
+/* Checkbox, radio, switch */
+.ui-choice { display: inline-flex; align-items: flex-start; gap: var(--s-2); cursor: pointer; line-height: 1.4; min-width: 0; }
+.ui-choice-disabled { opacity: 0.6; cursor: not-allowed; }
+.ui-choice-text { display: grid; gap: 1px; min-width: 0; padding-top: 1px; }
+.ui-choice input {
+  appearance: none; flex: none; margin: 2px 0 0; width: 18px; height: 18px;
+  border: 1px solid var(--field-line); background: var(--panel); cursor: inherit;
+  display: grid; place-items: center; transition: background-color 0.12s, border-color 0.12s;
+}
+.ui-choice input:hover { border-color: var(--ink); }
+.ui-choice-checkbox input { border-radius: 4px; }
+.ui-choice-checkbox input:checked { background: var(--accent-solid); border-color: var(--accent-solid); }
+.ui-choice-checkbox input:checked::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; rotate: 45deg; }
+.ui-choice-radio input { border-radius: 50%; }
+.ui-choice-radio input:checked { border-color: var(--accent-solid); border-width: 5px; }
+.ui-choice-switch input { width: 34px; height: 20px; border-radius: var(--radius-full); background: var(--panel-2); justify-items: start; padding: 2px; }
+.ui-choice-switch input::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--field-line); transition: translate 0.15s, background-color 0.15s; }
+.ui-choice-switch input:checked { background: var(--accent-solid); border-color: var(--accent-solid); }
+.ui-choice-switch input:checked::after { translate: 14px 0; background: var(--accent-ink); }
+
+.ui-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--s-1); }
+.ui-fieldset > legend { margin-bottom: var(--s-1); }
+.ui-choices { display: grid; gap: var(--s-2); }
+.ui-choices-inline { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+
+.ui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+
+@media (pointer: coarse) {
+  /* 16px text stops phones from zooming the page when a field is focused. */
+  .ui-input, .ui-tags-input { font-size: 16px; }
+  .ui-input { min-height: 40px; }
+  .ui-number-step { width: 40px; }
+}
