@@ -6,3 +6,5 @@ export * from "./commands";
 export * from "./lab";
 export * from "./reply-logic";
 export * from "./replies";
+export * from "./rule-admin";
+export * from "./patterns";
