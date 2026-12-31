@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  addComment, BILLING_ENDINGS_JOB, cancelClosure, connectSandboxCalendar, countStopped, createApiKey, createSession, enqueue, findPublicPage, findSession, getClosure, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
+  addComment, BILLING_ENDINGS_JOB, cancelClosure, changeTask, connectSandboxCalendar, countStopped, createApiKey, createSession, createTask, EMPTY_TASK, enqueue, findPublicPage, findSession, getClosure, getTask, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
 } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { composioDisconnect, setDisconnect } from "../src/features/security";
@@ -154,6 +154,11 @@ describe("mailboxes other people use", () => {
 
     await db.query("insert into sequences (id, mail_account_id, name, status, responsible_user_id) values ('seq_mine', 'acct_mate', 'Mine', 'active', $1), ('seq_theirs', 'acct_mate', 'Theirs', 'active', 'user_mate')", [USER]);
 
+    // Their name is copied into a task's history, by what they do and by being given it.
+    const task = await withActor(me, () => createTask(db, "acct_mate", { ...EMPTY_TASK, title: "Call back" }));
+    if (!task.ok) throw new Error("no task");
+    expect(await withActor(me, () => changeTask(db, "acct_mate", task.id, { assigneeId: USER }))).toMatchObject({ ok: true });
+
     expect((await planClosure(db, USER)).map((entry) => [entry.id, entry.outcome]).sort()).toEqual([["acct_mate", "leave"], [ACCOUNT, "delete"]].sort());
     expect(await requestClosure(db, USER)).toMatchObject({ ok: true, stopped: { sends: 1, keys: 1 } });
     expect(await status("acct_mate")).toBe("active");
@@ -167,6 +172,8 @@ describe("mailboxes other people use", () => {
     expect(await findText(db, [USER, OWNER, "Leaving Person"])).toEqual({});
     // The conversation stays readable for the others, and the open invitation cannot be used by anyone.
     expect(await db.query("select author_name, body from team_comments")).toEqual([{ author_name: "A former member", body: "A remark for the team" }]);
+    expect(await getTask(db, "acct_mate", task.id)).toMatchObject({ title: "Call back", assigneeId: null, wasWith: "A former member" });
+    expect((await db.query("select distinct coalesce(actor_name, detail) as name from task_events"))).toEqual([{ name: "A former member" }]);
     expect((await db.query("select revoked_at from team_invitations"))[0]!.revoked_at).not.toBeNull();
     expect((await db.query("select count(*)::int as n from mailbox_batches where requested_by = 'former-member'"))[0]!.n).toBe(1);
   });

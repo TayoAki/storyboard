@@ -132,7 +132,7 @@ export async function changeTask(db: Db, accountId: string, id: string, patch: P
     );
     if (changed.includes("assigneeId")) {
       const [who] = fields.assigneeId ? await tx.query<{ name: string }>("select coalesce(nullif(trim(name), ''), email) as name from users where id = $1", [fields.assigneeId]) : [];
-      await recordTaskEvent(tx, accountId, id, who ? "assigned" : "unassigned", who?.name);
+      await recordTaskEvent(tx, accountId, id, who ? "assigned" : "unassigned", who?.name, fields.assigneeId);
     }
     const words = [...new Set(changed.filter((name) => name !== "assigneeId").map((name) => FIELD_WORDS[name]))];
     if (words.length) await recordTaskEvent(tx, accountId, id, "changed", words.join(", "));
@@ -192,7 +192,7 @@ async function reopen(tx: Queryable, accountId: string, row: any): Promise<void>
   }
   // It may have been somebody's who has left since.
   if (row.assignee_id && !(await canHoldTask(tx, accountId, row.assignee_id))) {
-    await tx.query("update tasks set assignee_id = null, was_with = (select coalesce(nullif(trim(name), ''), email) from users where id = $2) where id = $1", [row.id, row.assignee_id]);
+    await tx.query("update tasks set assignee_id = null, was_with_id = assignee_id, was_with = (select coalesce(nullif(trim(name), ''), email) from users where id = $2) where id = $1", [row.id, row.assignee_id]);
   }
 }
 

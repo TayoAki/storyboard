@@ -99,8 +99,8 @@ export async function listTaskEvents(db: Queryable, accountId: string, taskId: s
   const rows = await db.query("select * from task_events where task_id = $1 and mail_account_id = $2 order by id desc limit 200", [taskId, accountId]);
   return rows.map((row) => ({ id: String(row.id), kind: row.kind, actorName: row.actor_name, detail: row.detail, at: row.at }));
 }
-export async function recordTaskEvent(db: Queryable, accountId: string, taskId: string, kind: string, detail?: string | null): Promise<void> {
-  await db.query("insert into task_events (mail_account_id, task_id, kind, actor_name, detail) values ($1, $2, $3, $4, $5)", [accountId, taskId, kind, currentActor()?.name ?? null, detail?.slice(0, 500) ?? null]);
+export async function recordTaskEvent(db: Queryable, accountId: string, taskId: string, kind: string, detail?: string | null, /** Whose name `detail` is. */ aboutId?: string | null): Promise<void> {
+  await db.query("insert into task_events (mail_account_id, task_id, kind, actor_name, detail, actor_id, about_id) values ($1, $2, $3, $4, $5, $6, $7)", [accountId, taskId, kind, currentActor()?.name ?? null, detail?.slice(0, 500) ?? null, currentActor()?.userId ?? null, aboutId ?? null]);
 }
 
 // ---- settings and today ----

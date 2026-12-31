@@ -354,7 +354,7 @@ describe("secrets and channels", () => {
     const rows = (await exportAccountData(db, ACCOUNT))!.tables.notify_channels!;
     expect(rows).toHaveLength(2);
     for (const row of rows) expect(row).toMatchObject({ secret_enc: "[not exported]", secret_hint: "[not exported]" });
-    expect(rows[1]).toMatchObject({ callback_secret_hash: "[not exported]", link_secret_hash: "[not exported]" });
+    expect(rows.find((row) => row.kind === "telegram")).toMatchObject({ callback_secret_hash: "[not exported]", link_secret_hash: "[not exported]" });
   });
 
   it("cannot be saved without a key", async () => {
