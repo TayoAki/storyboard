@@ -7,7 +7,7 @@ import {
   type Db, type Job, type LabAction, type LabCustomEmail, type NewLabResult,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
-import { registerHandler, withDraftContext } from "../hooks";
+import { enrichMessage, registerHandler, withDraftContext } from "../hooks";
 import { accountEngine, type Engine } from "../pipeline";
 
 /**
@@ -38,7 +38,7 @@ function counting(planner: PlannerDeps): { deps: PlannerDeps; calls: () => numbe
     return fn(...args);
   };
   return {
-    deps: { classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)) },
+    deps: { ...(planner.modelOff ? { modelOff: true } : {}), classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)) },
     calls: () => calls,
   };
 }
@@ -163,7 +163,7 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
       let message: Message | null = custom;
       try {
         message ??= await mail.getMessage(id);
-        const current = message;
+        const current = await enrichMessage({ engine, account, message });
         const forAccount = await accountEngine(engine, account.id);
         const scoped = { ...engine, confidenceThreshold: forAccount.confidenceThreshold };
         // The same extra draft guidance the pipeline would use, so a dry-run draft reads like the real one.

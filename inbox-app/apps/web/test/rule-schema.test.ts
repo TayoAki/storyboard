@@ -64,13 +64,25 @@ describe("rule schema", () => {
 describe("rule builder helpers", () => {
   it("round-trips a saved rule through the builder unchanged", () => {
     const saved: SavedRule = {
-      name: "Vendors", enabled: false, kind: "standard", instructions: "Invoices from suppliers", matchMode: "any", trustLevel: "auto_all",
-      conditions: { from: "@vendor.test, bills@shop.test", subject: "invoice" },
-      actions: [{ type: "label", params: { label: "Bills" } }, { type: "label", params: { label: "Finance" } }, { type: "archive" }, { type: "draft_reply", params: { guidance: "Short" } }, { type: "forward", params: { to: "books@mycompany.com" } }],
+      name: "Vendors", enabled: false, kind: "standard", instructions: "Invoices from suppliers", matchMode: "any", trustLevel: "auto_all", continueMatching: true,
+      conditions: { from: "@vendor.test, bills@shop.test", subject: "invoice", cc: "@mycompany.com", category: "Suppliers", mailType: "personal", notFrom: "spam@vendor.test", notSubject: "draft" },
+      actions: [{ type: "label", params: { label: "Bills" } }, { type: "label", params: { label: "Finance" } }, { type: "move_folder", params: { folder: "Bills" }, delayMinutes: 2880, cancelIf: ["replied"] }, { type: "draft_reply", params: { guidance: "Short" } }, { type: "forward", params: { to: "books@mycompany.com" } }],
       leadSource: null,
     };
     const result = parseRule(payloadFromDraft(draftFromRule(saved)));
     expect(result.ok && result.rule).toEqual(saved);
+  });
+
+  it("refuses two places for one email, a cancel condition without a delay, and exceptions as the only condition", () => {
+    const paths = (change: object) => {
+      const result = parseRule({ name: "R", conditions: { subject: "x" }, actions: [{ type: "archive" }], ...change });
+      return result.ok ? [] : result.issues.map((issue) => issue.path);
+    };
+    expect(paths({})).toEqual([]);
+    expect(paths({ actions: [{ type: "archive" }, { type: "mark_spam" }] })).toEqual(["actions.1"]);
+    expect(paths({ actions: [{ type: "archive", cancelIf: ["replied"] }] })).toEqual(["actions.0.cancelIf"]);
+    expect(paths({ actions: [{ type: "archive", delayMinutes: 90 * 24 * 60 + 1 }] })).toEqual(["actions.0.delayMinutes"]);
+    expect(paths({ conditions: { notFrom: "@a.test" } })).toEqual(["conditions"]);
   });
 
   it("starts a new rule asking first, and files problems under the control that causes them", () => {
