@@ -23,10 +23,10 @@ export default async function WaitingPage() {
     <Card title={`${title} (${count(report.total)})`} description={description}
       footer={<div className="ui-muted">{report.total > report.list.length ? `The ${report.list.length} longest are shown. ` : ""}{report.older > 0 ? `${plural(report.older, "older one")}, from more than ${WAITING_DAYS} days ago, ${report.older === 1 ? "is" : "are"} not listed. ` : ""}As of {when(now, state.timezone)}.{state.completeAll ? "" : " Mail that has not been read yet is not included."}</div>}>
       {report.list.length === 0 ? <EmptyState compact icon="check-circle" title={empty} /> : (
-        <SimpleTable caption={title} columns={[{ header: "Conversation" }, { header: "With" }, { header: "Since", align: "right" }, { header: "For", align: "right" }]}
+        <SimpleTable caption={title} columns={[{ header: "Conversation" }, { header: "For", align: "right" }, { header: "With" }, { header: "Since", align: "right" }]}
           rows={report.list.map((item) => ({ key: item.threadId, cells: [
-            <Link key="t" href={threadHref(item.threadId)} style={{ overflowWrap: "anywhere" }}>{item.subject ?? subjects.get(item.threadId) ?? "Open conversation"}</Link>, <Link key="p" href={personHref(item.person)}>{item.name ?? item.person}</Link>,
-            <span key="s" style={{ whiteSpace: "nowrap" }}>{when(item.since, state.timezone)}</span>, <strong key="f" style={{ whiteSpace: "nowrap" }}>{formatDuration((now.getTime() - item.since.getTime()) / 1000)}</strong>] }))} />
+            <Link key="t" href={threadHref(item.threadId)} style={{ overflowWrap: "anywhere" }}>{item.subject ?? subjects.get(item.threadId) ?? "Open conversation"}</Link>, <strong key="f" style={{ whiteSpace: "nowrap" }}>{formatDuration((now.getTime() - item.since.getTime()) / 1000)}</strong>, <Link key="p" href={personHref(item.person)}>{item.name ?? item.person}</Link>,
+            <span key="s" style={{ whiteSpace: "nowrap" }}>{when(item.since, state.timezone)}</span>] }))} />
       )}
     </Card>
   );

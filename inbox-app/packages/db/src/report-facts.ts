@@ -51,7 +51,7 @@ export function factOf(message: Message, ownerEmail: string, sentByRule = false)
 }
 
 /** Messages a rule sent without asking anybody. An answer a person approved is that person's answer. */
-export async function sentByRules(db: Queryable, accountId: string, messageIds: string[]): Promise<Set<string>> {
+export async function sentByRuleAlone(db: Queryable, accountId: string, messageIds: string[]): Promise<Set<string>> {
   if (messageIds.length === 0) return new Set();
   const rows = await db.query<{ id: string }>(
     `select a.result->>'messageId' as id from actions_log a join decisions d on d.id = a.decision_id
@@ -114,7 +114,7 @@ export async function rebuildWaits(tx: Queryable, accountId: string, threads: st
 
 /** Facts for messages just read from the mailbox. Returns how many were new. */
 export async function recordMessages(db: Db, account: { id: string; email: string }, messages: Message[], also?: (tx: Queryable, added: number) => Promise<void>): Promise<number> {
-  const byRule = await sentByRules(db, account.id, messages.filter((message) => message.isOutbound).map((message) => message.id));
+  const byRule = await sentByRuleAlone(db, account.id, messages.filter((message) => message.isOutbound).map((message) => message.id));
   const facts = messages.map((message) => factOf(message, account.email, byRule.has(message.id)));
   return db.tx(async (tx) => {
     const added = await storeFacts(tx, account.id, facts);
