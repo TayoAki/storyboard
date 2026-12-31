@@ -73,6 +73,10 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/learning/**", "rules"),
   on("POST", "/api/digest/*/send-now", "act"),
   on("WRITE", "/api/digest/**", "rules"),
+  on("WRITE", "/api/reports/settings", "mailbox"), // DELETE throws away everything kept for reports
+  on("POST", "/api/reports/saved/*/send-now", "act"),
+  on("WRITE", "/api/reports/saved/**", "rules"), // it emails itself on a schedule, like a digest
+  on("WRITE", "/api/reports/**", "act"),
   on("POST", "/api/categories/assign", "act"),
   on("POST", "/api/categories/runs/**", "act"),
   on("WRITE", "/api/categories/**", "rules"),
