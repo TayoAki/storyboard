@@ -35,7 +35,7 @@ function Rules({ outcome }: { outcome: RulesOutcome }) {
 export function OutcomeView({ result }: { result: CaseResult }) {
   const { outcome } = result;
   if (!outcome) return null;
-  if (outcome.suite === "rules" || outcome.suite === "rules-ai" || outcome.suite === "several") return <Rules outcome={outcome} />;
+  if (outcome.suite === "rules" || outcome.suite === "rules-ai" || outcome.suite === "several" || outcome.suite === "fields") return <Rules outcome={outcome} />;
   if (outcome.suite === "drafts") {
     return (
       <Stack>

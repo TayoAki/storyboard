@@ -66,18 +66,19 @@ describe("rule schema", () => {
 describe("rule builder helpers", () => {
   it("round-trips a saved rule through the builder unchanged", () => {
     const saved: SavedRule = {
-      name: "Vendors", enabled: false, kind: "standard", instructions: "Invoices from suppliers", matchMode: "any", trustLevel: "auto_all", continueMatching: true,
-      conditions: { from: "@vendor.test, bills@shop.test", subject: "invoice", cc: "@mycompany.com", category: "Suppliers", mailType: "personal", notFrom: "spam@vendor.test", notSubject: "draft" },
-      actions: [{ type: "label", params: { label: "Bills" } }, { type: "label", params: { label: "Finance" } }, { type: "move_folder", params: { folder: "Bills" }, delayMinutes: 2880, cancelIf: ["replied"] }, { type: "draft_reply", params: { guidance: "Short" } }, { type: "forward", params: { to: "books@mycompany.com" } }],
+      name: "Vendors", enabled: false, kind: "standard", instructions: "Invoices from suppliers", matchMode: "any", trustLevel: "auto_all", continueMatching: true, threadScope: "first", keepConversation: true, answerEveryTime: true,
+      conditions: { from: "@vendor.test, bills@shop.test", subject: "invoice", calendar: "invite, update", cc: "@mycompany.com", category: "Suppliers", mailType: "personal", notFrom: "spam@vendor.test", notSubject: "draft" },
+      actions: [{ type: "label", params: { label: "Bills" } }, { type: "label", params: { label: "Finance" } }, { type: "move_folder", params: { folder: "Bills" }, delayMinutes: 2880, cancelIf: ["replied"] }, { type: "draft_reply", params: { guidance: "Short" } }, { type: "forward", params: { to: "books@mycompany.com", note: "About {{topic}}" } }, { type: "set_category", params: { category: "{{kind}}" }, allowed: ["Customers"] }],
       leadSource: null,
     };
+    saved.actions.splice(2, 0, { type: "label", params: { label: "Clients/{{client, in short}}" }, allowed: ["Acme", "Globex"], delayMinutes: 60 });
     const result = parseRule(payloadFromDraft(draftFromRule(saved)));
     expect(result.ok && result.rule).toEqual(saved);
   });
 
   it("keeps a different delay on each label, and refuses a delay box left empty", () => {
     const saved: SavedRule = {
-      name: "R", enabled: true, kind: "standard", instructions: null, matchMode: "all", trustLevel: "suggest", continueMatching: false, conditions: { subject: "x" },
+      name: "R", enabled: true, kind: "standard", instructions: null, matchMode: "all", trustLevel: "suggest", continueMatching: false, threadScope: "every", keepConversation: false, answerEveryTime: true, conditions: { subject: "x" },
       actions: [{ type: "label", params: { label: "Now" } }, { type: "label", params: { label: "Later" }, delayMinutes: 90 }, { type: "archive", delayMinutes: 1440, cancelIf: ["read"] }], leadSource: null,
     };
     const draft = draftFromRule(saved);

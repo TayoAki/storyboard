@@ -57,7 +57,7 @@ export const RUN_STATUS: Record<string, { label: string; tone: Tone }> = {
   failed: { label: "Failed", tone: "bad" },
 };
 
-export const HOW: Record<string, string> = { static: "Fixed condition", pattern: "Learned pattern", model: "AI" };
+export const HOW: Record<string, string> = { static: "Fixed condition", pattern: "Learned pattern", model: "AI", thread: "Same conversation" };
 
 export const number = (value: number) => new Intl.NumberFormat("en").format(value);
 export const plural = (count: number, one: string, many = `${one}s`) => `${number(count)} ${count === 1 ? one : many}`;

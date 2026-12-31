@@ -75,8 +75,8 @@ export type ThreadDecisionAction = {
   /** The rule that asked for it, why it has its status, and when it is due (scheduled actions). */
   ruleName: string | null; note: string | null; runAt: string | null;
 };
-/** A rule that matched the message. `source`: static | pattern | model. */
-export type ThreadDecisionMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null };
+/** A rule that matched the message. `source`: static | pattern | model | thread. */
+export type ThreadDecisionMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null; origin?: string | null };
 export type ThreadDecision = {
   id: string;
   messageId: string;
@@ -92,7 +92,7 @@ export type ThreadDecision = {
 export async function threadDecisions(db: Queryable, accountId: string, threadId: string, messageIds: string[] = []): Promise<ThreadDecision[]> {
   const rows = await db.query(
     `select d.id, d.message_id, d.reason, d.status, d.created_at,
-            coalesce((select jsonb_agg(jsonb_build_object('ruleId', m.rule_id, 'ruleName', m.rule_name, 'source', m.source, 'reason', m.reason, 'confidence', m.confidence) order by m.position)
+            coalesce((select jsonb_agg(jsonb_build_object('ruleId', m.rule_id, 'ruleName', m.rule_name, 'source', m.source, 'reason', m.reason, 'confidence', m.confidence, 'origin', m.origin) order by m.position)
                       from decision_matches m where m.decision_id = d.id), '[]'::jsonb) as matches,
             coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'type', a.type, 'params', a.params, 'status', a.status, 'tier', a.tier, 'error', a.error,
                                                           'ruleName', a.rule_name, 'note', a.policy_reason, 'runAt', a.run_at) order by a.position)

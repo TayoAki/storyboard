@@ -3,8 +3,9 @@
 import type { ReviewItem } from "@app/db";
 import { useEffect, useMemo, useState } from "react";
 import { Button, ButtonGroup, Checkbox, Kbd, Row, Stack, Toolbar, useApi, useConfirm, useHotkeys, useToast } from "@/components/ui";
-import { EDITABLE_FIELDS, plural } from "@/components/activity/shared";
+import { editableFill, isEditable, plural } from "@/components/activity/shared";
 import { ApproveDialog, EditDialog } from "./dialogs";
+import { EditFilledDialog } from "./EditFilledDialog";
 import { previewOf, type Edit } from "./preview";
 import { ReviewCard } from "./ReviewCard";
 import "@/components/activity/activity.css";
@@ -99,7 +100,7 @@ export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string
   const edit = (id: string | null) => {
     const item = id ? byId.get(id) : undefined;
     if (!item) return;
-    if ((EDITABLE_FIELDS[item.type] ?? []).length === 0) return void toast({ title: "Nothing to edit", description: "This action has no text. You can approve or reject it." });
+    if (!isEditable(item)) return void toast({ title: "Nothing to edit", description: "This action has no text. You can approve or reject it." });
     setEditing(item.id);
   };
 
@@ -122,6 +123,7 @@ export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string
 
   const allSelected = selection.length === items.length;
   const editingItem = editing ? byId.get(editing) : undefined;
+  const EditForm = editingItem && editableFill(editingItem) ? EditFilledDialog : EditDialog;
 
   return (
     <Stack gap={4}>
@@ -197,7 +199,7 @@ export function ReviewQueue({ items, from }: { items: ReviewItem[]; from: string
       )}
 
       {editingItem && (
-        <EditDialog
+        <EditForm
           item={editingItem}
           edit={edits[editingItem.id]}
           from={from}

@@ -1,3 +1,4 @@
+import { fieldsToFill } from "./fill";
 import type { ActionType, Rule, RuleAction } from "./types";
 
 /** The parts of a rule a person or the assistant can change. */
@@ -10,8 +11,9 @@ export const isAssistantAction = (type: string): type is AssistantAction => (ASS
 
 /**
  * What a suggested change said nothing about, and so must not alter:
- * "enabled", "continueMatching", "conditions.<field>", and "timing.<n>" for
- * the delay of the suggestion's n-th action.
+ * "enabled", "continueMatching", "threadScope", "keepConversation",
+ * "answerEveryTime", "conditions.<field>", "timing.<n>" for the delay of the
+ * suggestion's n-th action, and "allowed.<n>" for its list of allowed values.
  */
 export type Unmentioned = string[];
 
@@ -35,7 +37,14 @@ export function keepUnmentioned(current: RuleBody, proposed: RuleBody, unmention
   for (const key of unmentioned) {
     if (key === "enabled") result.enabled = current.enabled;
     else if (key === "continueMatching") result.continueMatching = current.continueMatching ?? false;
-    else if (key.startsWith("conditions.")) {
+    else if (key === "threadScope") result.threadScope = current.threadScope;
+    else if (key === "keepConversation") result.keepConversation = current.keepConversation;
+    else if (key === "answerEveryTime") result.answerEveryTime = current.answerEveryTime;
+    else if (key.startsWith("allowed.")) {
+      const action = result.actions[Number(key.slice("allowed.".length))];
+      const before = action && counterpart(action, current.actions, proposed.actions);
+      if (action && before?.allowed?.length && fieldsToFill([action]).length > 0) action.allowed = before.allowed;
+    } else if (key.startsWith("conditions.")) {
       const field = key.slice("conditions.".length) as keyof RuleBody["conditions"];
       if (proposed.kind === "standard" && current.kind === "standard" && current.conditions[field]) result.conditions[field] = current.conditions[field];
     } else if (key.startsWith("timing.")) {

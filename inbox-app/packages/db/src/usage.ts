@@ -52,7 +52,7 @@ export async function usage(db: Queryable, range: InsightRange): Promise<Usage> 
   const incoming = "mail_account_id = $1 and created_at >= $2 and created_at < $3 and not (status = 'skipped' and rule_id is null)";
   const perDay = await db.query(
     `select to_char(created_at at time zone $4, 'YYYY-MM-DD') as day, count(*)::int as emails,
-       count(*) filter (where model is null and source in ('static', 'pattern'))::int as without_model
+       count(*) filter (where model is null and source in ('static', 'pattern', 'thread'))::int as without_model
      from decisions where ${incoming} group by 1`,
     args,
   );

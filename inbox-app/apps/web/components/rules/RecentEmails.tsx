@@ -1,7 +1,7 @@
 import type { RuleDecision } from "@app/db";
 import Link from "next/link";
 import { Badge, Card, DateTime, EmptyState, SimpleTable, type Tone } from "@/components/ui";
-import { describeAction, SOURCE_TEXT, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
+import { describeAction, matchedBy, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
 
 const tone = (status: string): Tone => (STATUS_TONE[status] || "neutral") as Tone;
 
@@ -22,8 +22,7 @@ export function RecentEmails({ decisions }: { decisions: RuleDecision[] }) {
               <Link href={`/rules/explain/${encodeURIComponent(decision.messageId)}`}>Why this rule?</Link>
             </div>,
             <div key="source" style={{ minWidth: 140 }}>
-              {SOURCE_TEXT[decision.source ?? ""] ?? "—"}
-              {decision.source === "model" && decision.confidence !== null && ` (${Math.round(decision.confidence * 100)}% sure)`}
+              {decision.source ? matchedBy(decision).replace(/^./, (letter) => letter.toUpperCase()) : "—"}
               {decision.source !== "static" && <div className="ui-muted">{decision.reason}</div>}
             </div>,
             <ul key="actions" style={{ margin: 0, paddingLeft: "var(--s-4)", minWidth: 160 }}>

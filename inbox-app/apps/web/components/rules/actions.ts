@@ -1,11 +1,11 @@
-import { TIER, describeTiming, type ActionType } from "@app/core";
-import { ACTION_LABEL } from "../../lib/labels";
-import { ACTION_TYPES, paramOf, type RuleActionType } from "../../lib/rule-actions";
+import { TIER, describeTiming, hasParts, type ActionType } from "@app/core";
+import { ACTION_LABEL, showParts } from "../../lib/labels";
+import { ACTION_TYPES, paramOf, paramsOf, type RuleActionType } from "../../lib/rule-actions";
 import { ACTION_FIELDS, type ActionField } from "./action-fields";
 
 /** Reads action-fields.ts. No React, no I/O. */
 
-export type ActionLike = { type: string; params?: Record<string, string>; delayMinutes?: number; cancelIf?: readonly string[] };
+export type ActionLike = { type: string; params?: Record<string, string>; allowed?: readonly string[]; delayMinutes?: number; cancelIf?: readonly string[] };
 
 const plainName = (type: string) => ACTION_LABEL[type] ?? type.replaceAll("_", " ");
 
@@ -31,7 +31,16 @@ export const valueOf = (action: ActionLike): string => {
 /** An action of tier 2 leaves the mailbox, so it cannot be undone. */
 export const cannotBeUndone = (type: string): boolean => TIER[type as ActionType] === 2;
 
-const fill = (text: string, action: ActionLike) => text.replaceAll("{value}", valueOf(action).trim() || "…");
+/** Does the AI write a part of this action for each email? */
+export const isFilled = (action: ActionLike): boolean => (ACTION_TYPES as string[]).includes(action.type) && paramsOf(action.type as RuleActionType).some((name) => hasParts(action.params?.[name]));
+
+/** The value as words, and what the text of the action leaves out: the list the AI must choose from, and a forward's note. */
+const fill = (text: string, action: ActionLike) => {
+  const note = action.type === "forward" && action.params?.note?.trim() ? `, with ${hasParts(action.params.note) ? "a note the AI helps write" : "your note"}` : "";
+  const list = action.allowed?.length && isFilled(action) ? ` (one of ${action.allowed.map((value) => `“${value}”`).join(", ")})` : "";
+  const files = action.type === "attach_files" ? ` (${valueOf(action).split(",").filter((id) => id.trim()).length || "no"} chosen)` : "";
+  return text.replaceAll("{value}", showParts(valueOf(action).trim()) || "…") + list + note + files;
+};
 
 /** "archive it after 3 days, unless you replied to it by then". */
 export const actionPhrase = (action: ActionLike): string => fill(fieldFor(action.type).phrase, action) + describeTiming(action);

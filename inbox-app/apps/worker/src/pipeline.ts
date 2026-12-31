@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { decideAction, planMessage, TIER, type CancelCondition, type Message, type Plan, type PlannerDeps, type PolicyContext, type RuleMatch } from "@app/core";
+import { ALREADY_ANSWERED, decideAction, isAutoReply, NEW_NAMES_PER_DAY, originOf, planMessage, TIER, type CancelCondition, type FilledField, type HeldBack, type Message, type Plan, type PlannerDeps, type PolicyContext, type RuleMatch } from "@app/core";
 import {
-  createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE,
+  claimNewName, createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE, ruleAnsweredThread, SENT_BY_OWNER,
   type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type MailProvider } from "@app/mail";
 import "./features";
 import { executeAction, executeApproved, isFinalAttempt, runScheduledAction, undoAction, type ActionRow } from "./execute";
 import { enrichMessage, featureHandlers, runMessageHooks, withDraftContext } from "./hooks";
+import { withContext, withFieldSupport } from "./message-context";
 
 export type ModelChoice = { classifyModel: string; draftModel: string };
 
@@ -74,26 +75,48 @@ export type ProcessMessagePayload = {
 
 type DecisionValues = {
   ruleId: string | null; ruleName: string | null; source: string | null; reason: string; confidence: number | null;
-  model: string | null; tokensIn: number; tokensOut: number; status: string;
+  model: string | null; tokensIn: number; tokensOut: number; status: string; heldBack?: HeldBack[];
 };
 type NewAction = {
   type: keyof typeof TIER; params: Record<string, string>; verdict: string; reason: string;
   ruleId: string; ruleName: string; delayMinutes: number; cancelIf: CancelCondition[];
+  filled?: FilledField[];
+  /** A reply or draft of a rule that answers a conversation only once. */
+  onceOnly: boolean;
 };
 
+/**
+ * Two limits that emails handled side by side could each believe they are
+ * within: one answer per conversation, and new names per day. Looked at again
+ * under a lock, in the transaction that records the action.
+ */
+async function overLimit(tx: Queryable, accountId: string, message: Message, decisionId: string, action: NewAction): Promise<string | null> {
+  if (action.verdict === "skip") return null;
+  if (action.onceOnly && (await ruleAnsweredThread(tx, accountId, message, action.ruleId))) return ALREADY_ANSWERED;
+  for (const field of action.filled ?? []) {
+    if (!field.newName || !field.result) continue;
+    if (!(await claimNewName(tx, { accountId, name: field.result, kind: field.kind, ruleName: action.ruleName, decisionId }))) return `The AI already added ${NEW_NAMES_PER_DAY} new names to your mailbox today, so “${field.result}” was not added`;
+  }
+  return null;
+}
+
 /** Policy's verdict as stored: "ask" is remembered in `asked` and `ask_reason` for good, whatever a person decides later. */
-async function insertActions(tx: Queryable, decisionId: string, actions: NewAction[]): Promise<void> {
-  for (const [position, action] of actions.entries()) {
+async function insertActions(tx: Queryable, accountId: string, message: Message, decisionId: string, actions: NewAction[]): Promise<void> {
+  // Taken before the lock on new names, whatever the order of the actions, so two emails cannot wait for each other.
+  if (actions.some((action) => action.onceOnly && action.verdict !== "skip")) await tx.query("select pg_advisory_xact_lock(hashtext('answers:' || $1 || ':' || $2))", [accountId, message.threadId]);
+  for (const [position, planned] of actions.entries()) {
+    const over = await overLimit(tx, accountId, message, decisionId, planned);
+    const action = over ? { ...planned, verdict: "skip", reason: over } : planned;
     const later = action.verdict === "apply" && action.delayMinutes > 0;
     const status = later ? "scheduled" : action.verdict === "apply" ? "pending" : action.verdict === "ask" ? "awaiting_approval" : "skipped";
     const asked = action.verdict === "ask";
     const id = randomUUID();
     const runAt = later ? new Date(Date.now() + action.delayMinutes * 60_000) : null;
     await tx.query(
-      `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, asked, ask_reason, rule_id, rule_name, delay_minutes, cancel_if, run_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, asked, ask_reason, rule_id, rule_name, delay_minutes, cancel_if, run_at, filled)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
       [id, decisionId, position, action.type, TIER[action.type], JSON.stringify(action.params), status, action.reason, asked, asked ? action.reason : null,
-        action.ruleId, action.ruleName, action.delayMinutes, action.cancelIf, runAt],
+        action.ruleId, action.ruleName, action.delayMinutes, action.cancelIf, runAt, action.filled?.length ? JSON.stringify(action.filled) : null],
     );
     if (runAt) await enqueueScheduled(tx, id, runAt);
   }
@@ -102,8 +125,8 @@ async function insertActions(tx: Queryable, decisionId: string, actions: NewActi
 async function insertMatches(tx: Queryable, decisionId: string, matches: RuleMatch[]): Promise<void> {
   for (const [position, match] of matches.entries()) {
     await tx.query(
-      "insert into decision_rules (decision_id, position, rule_id, rule_name, source, reason, confidence) values ($1,$2,$3,$4,$5,$6,$7)",
-      [decisionId, position, match.rule.id, match.rule.name, match.source, match.reason, match.confidence],
+      "insert into decision_rules (decision_id, position, rule_id, rule_name, source, reason, confidence, origin) values ($1,$2,$3,$4,$5,$6,$7,$8)",
+      [decisionId, position, match.rule.id, match.rule.name, match.source, match.reason, match.confidence, match.source === "thread" ? originOf(match) : null],
     );
   }
 }
@@ -120,6 +143,7 @@ async function insertMatches(tx: Queryable, decisionId: string, matches: RuleMat
 async function writeDecision(
   db: Db, message: Message, accountId: string, values: DecisionValues, actions: NewAction[], replaceId: string | null, matches: RuleMatch[] = [],
 ): Promise<string | null> {
+  const heldBack = values.heldBack?.length ? JSON.stringify(values.heldBack) : null;
   return db.tx(async (tx) => {
     if (replaceId) {
       const still = await tx.query(`select d.id from decisions d where d.id = $1 and ${REPROCESSABLE} for update of d`, [replaceId]);
@@ -127,25 +151,26 @@ async function writeDecision(
       await tx.query(
         `update decisions set thread_id = $2, from_email = $3, subject = $4, rule_id = $5, rule_name = $6, source = $7, reason = $8, confidence = $9,
            model = coalesce($10, model), tokens_in = tokens_in + $11, tokens_out = tokens_out + $12, status = $13,
-           reprocessed_at = now(), reprocess_count = reprocess_count + 1
+           reprocessed_at = now(), reprocess_count = reprocess_count + 1,
+           received_at = $14, held_back = $15
          where id = $1`,
         [replaceId, message.threadId, message.from.email, message.subject, values.ruleId, values.ruleName, values.source, values.reason, values.confidence,
-          values.model, values.tokensIn, values.tokensOut, values.status],
+          values.model, values.tokensIn, values.tokensOut, values.status, message.receivedAt, heldBack],
       );
       await insertMatches(tx, replaceId, matches);
-      await insertActions(tx, replaceId, actions);
+      await insertActions(tx, accountId, message, replaceId, actions);
       return replaceId;
     }
     const id = randomUUID();
     const rows = await tx.query(
-      `insert into decisions (id, mail_account_id, message_id, thread_id, from_email, subject, rule_id, rule_name, source, reason, confidence, model, tokens_in, tokens_out, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict (mail_account_id, message_id) do nothing returning id`,
+      `insert into decisions (id, mail_account_id, message_id, thread_id, from_email, subject, rule_id, rule_name, source, reason, confidence, model, tokens_in, tokens_out, status, received_at, held_back, auto_sent)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) on conflict (mail_account_id, message_id) do nothing returning id`,
       [id, accountId, message.id, message.threadId, message.from.email, message.subject, values.ruleId, values.ruleName, values.source, values.reason, values.confidence,
-        values.model, values.tokensIn, values.tokensOut, values.status],
+        values.model, values.tokensIn, values.tokensOut, values.status, message.receivedAt, heldBack, message.isOutbound && isAutoReply(message)],
     );
     if (rows.length === 0) return null;
     await insertMatches(tx, id, matches);
-    await insertActions(tx, id, actions);
+    await insertActions(tx, accountId, message, id, actions);
     return id;
   });
 }
@@ -173,20 +198,21 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
 
   if (!decisionId || replaceId) {
     const provider = engine.providerFor(account);
-    const message = await enrichMessage({ engine, account, message: await provider.getMessage(payload.messageId) });
+    const retry = !isFinalAttempt(job);
+    const message = await withContext({ db, account, mail: provider, retry, message: await enrichMessage({ engine, account, message: await provider.getMessage(payload.messageId) }) });
     const reprocessed = replaceId !== null;
     const hooks = (id: string | null, plan: Plan | null) => runMessageHooks({ engine, account, message, decisionId: id, plan, ...(reprocessed ? { reprocessed } : {}) });
 
     if (message.isOutbound) {
       // The owner's own mail is never planned, so there is nothing a reprocess could change.
       if (reprocessed) return;
-      await writeDecision(db, message, account.id, { ...NOTHING, reason: "Sent by the account owner", status: "skipped" }, [], null);
+      await writeDecision(db, message, account.id, { ...NOTHING, reason: SENT_BY_OWNER, status: "skipped" }, [], null);
       await hooks(null, null);
       return;
     }
 
     const forAccount = await accountEngine(engine, account.id);
-    const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(forAccount.planner, { engine, account });
+    const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(withFieldSupport(forAccount.planner, { db, account, mail: provider, retry }), { engine, account });
     let plan: Plan;
     try {
       plan = await planMessage(message, await listRulesForMatching(db, account.id), await listPatterns(db, account.id), planner);
@@ -200,7 +226,7 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
     const usage = { model: plan.usage?.model ?? null, tokensIn: plan.usage?.tokensIn ?? 0, tokensOut: plan.usage?.tokensOut ?? 0 };
 
     if (!plan.matched) {
-      const written = await writeDecision(db, message, account.id, { ...NOTHING, ...usage, reason: plan.reason, status: "no_match" }, [], replaceId);
+      const written = await writeDecision(db, message, account.id, { ...NOTHING, ...usage, reason: plan.reason, status: "no_match", heldBack: plan.heldBack }, [], replaceId);
       if (written) await hooks(null, plan);
       return;
     }
@@ -218,12 +244,13 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
       const { rule } = matches.find((match) => match.rule.id === action.ruleId) ?? matched;
       return {
         type: action.type, params: action.params, ...decideVerdict(action, matched, message, ctx),
-        ruleId: rule.id, ruleName: rule.name, delayMinutes: action.delayMinutes ?? 0, cancelIf: action.cancelIf ?? [],
+        ruleId: rule.id, ruleName: rule.name, delayMinutes: action.delayMinutes ?? 0, cancelIf: action.cancelIf ?? [], filled: action.filled,
+        onceOnly: rule.answerEveryTime === false && (action.type === "reply" || action.type === "draft_reply"),
       };
     });
     const written = await writeDecision(
       db, message, account.id,
-      { ruleId: plan.rule.id, ruleName: plan.rule.name, source: plan.source, reason: plan.reason, confidence: plan.confidence, ...usage, status: "planned" },
+      { ruleId: plan.rule.id, ruleName: plan.rule.name, source: plan.source, reason: plan.reason, confidence: plan.confidence, ...usage, status: "planned", heldBack: plan.heldBack },
       actions, replaceId, matches,
     );
     if (!written) return; // another worker got here first, or the decision may no longer be replaced

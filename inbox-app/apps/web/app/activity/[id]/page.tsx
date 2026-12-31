@@ -41,7 +41,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
     ...(matches.length ? [{ term: matches.length === 1 ? "Rule" : `${matches.length} rules matched`, detail: <MatchedRules matches={matches} /> }] : [{ term: "Rule", detail: "None" }]),
     ...(matches.length ? [] : [{
       term: "Decided by",
-      detail: decision.source === "model" ? "AI" : decision.source === "pattern" ? "A learned pattern" : decision.source === "static" ? "A fixed condition" : "Nothing matched",
+      detail: "Nothing matched",
     }]),
     {
       term: "AI use",
@@ -61,6 +61,9 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
             <StatusBadge status={decision.status} />
             <LinkButton href={`/rules/explain/${encodeURIComponent(decision.message_id)}`} icon="help" size="sm">
               Why this happened
+            </LinkButton>
+            <LinkButton href={`/rules/conversations/${encodeURIComponent(decision.thread_id)}`} icon="reply" size="sm">
+              Whole conversation
             </LinkButton>
             <LinkButton href="/" icon="arrow-left" size="sm">
               All activity

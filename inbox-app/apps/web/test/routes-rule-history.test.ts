@@ -163,14 +163,14 @@ describe("rule set routes", () => {
 
 describe("a change suggested by the assistant", () => {
   const current: RuleDraft = {
-    name: "News", enabled: false, kind: "standard", instructions: null, matchMode: "all", trustLevel: "suggest", continueMatching: true, leadSource: null,
+    name: "News", enabled: false, kind: "standard", instructions: null, matchMode: "all", trustLevel: "suggest", continueMatching: true, leadSource: null, threadScope: "first", keepConversation: false, answerEveryTime: true,
     conditions: { from: "@news.test", notFrom: "boss@co.test", cc: "@co.test", mailType: "personal", category: "Friends", notSubject: "urgent" },
     actions: [{ type: "label", params: { label: "News" } }, { type: "move_folder", params: { folder: "Reading" }, delayMinutes: 4320, cancelIf: ["replied"] }],
   };
 
   it("saves every field of the rule it changes, from suggestions stored before and after this was tracked", async () => {
     const { id } = (await call(create, { body: current })).json;
-    const suggested: RuleDraft = { ...current, name: "Reading list", enabled: true, continueMatching: undefined, conditions: { from: "@news.test" }, actions: [current.actions[0]!, { type: "move_folder", params: { folder: "Later" } }] };
+    const suggested: RuleDraft = { ...current, name: "Reading list", enabled: true, continueMatching: undefined, threadScope: undefined, keepConversation: undefined, answerEveryTime: undefined, conditions: { from: "@news.test" }, actions: [current.actions[0]!, { type: "move_folder", params: { folder: "Later" } }] };
     const rule = applySuggestion(current, { rule: suggested, explanation: "", unsure: [] });
     expect(problems(rule)).toEqual([]);
     expect((await call(replace, { method: "PUT", params: { id }, body: toPayload(rule) })).status).toBe(200);

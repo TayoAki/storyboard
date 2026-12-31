@@ -1,3 +1,4 @@
+import type { FilledField } from "@app/core";
 import { requestUndo } from "./commands";
 import type { Db, Queryable } from "./db";
 
@@ -99,7 +100,7 @@ export async function pruneApiRecords(db: Queryable): Promise<void> {
 export type ReviewPageItem = {
   id: string; decision_id: string; position: number; type: string; tier: number; params: Record<string, string>; policy_reason: string;
   subject: string; from_email: string; rule_id: string | null; rule_name: string | null; source: string | null; confidence: number | null; reason: string;
-  created_at: string; created_text: string;
+  created_at: string; created_text: string; origin: string | null; filled: FilledField[] | null;
 };
 
 /**
@@ -121,11 +122,11 @@ export async function listReviewPage(
   }
   params.push(page.limit);
   const rows = await db.query(
-    `select a.id, a.decision_id, a.position, a.type, a.tier, a.params, a.policy_reason,
+    `select a.id, a.decision_id, a.position, a.type, a.tier, a.params, a.policy_reason, a.filled, m.origin,
             d.subject, d.from_email, coalesce(a.rule_id, d.rule_id) as rule_id, coalesce(a.rule_name, d.rule_name) as rule_name,
             coalesce(m.source, d.source) as source, coalesce(m.confidence, d.confidence) as confidence, coalesce(m.reason, d.reason) as reason, d.created_at, d.created_at::text as created_text
      from actions_log a join decisions d on d.id = a.decision_id
-       left join lateral (select source, confidence, reason from decision_matches m where m.decision_id = d.id and m.rule_name = a.rule_name order by m.position limit 1) m on true
+       left join lateral (select source, confidence, reason, origin from decision_matches m where m.decision_id = d.id and m.rule_name = a.rule_name order by m.position limit 1) m on true
      where ${where} order by d.created_at desc, d.id desc, a.position limit $${params.length}`,
     params,
   );

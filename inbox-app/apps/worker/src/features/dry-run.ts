@@ -1,13 +1,14 @@
 import {
-  decideAction, planMessage, TIER,
-  type Lead, type Message, type PlannerDeps, type PolicyContext, type Rule, type SenderPattern,
+  decideAction, originOf, planMessage, TIER,
+  type ConversationRecord, type Lead, type Message, type PlannerDeps, type PolicyContext, type Rule, type SenderPattern,
 } from "@app/core";
 import {
-  finishLabRun, getAccount, insertLabResult, LAB_JOB, listPatterns, listRulesForMatching, REPROCESSABLE, startLabRun,
+  finishLabRun, getAccount, insertLabResult, LAB_JOB, listLabResults, listPatterns, listRulesForMatching, REPROCESSABLE, startLabRun,
   type Db, type Job, type LabAction, type LabCustomEmail, type LabMatch, type NewLabResult,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
 import { enrichMessage, registerHandler, withDraftContext } from "../hooks";
+import { withContext, withFieldSupport } from "../message-context";
 import { accountEngine, type Engine } from "../pipeline";
 
 /**
@@ -17,14 +18,16 @@ import { accountEngine, type Engine } from "../pipeline";
  * or leads_contacted. Results go to lab_results only.
  */
 
-/** The only two provider calls a dry run can make. Both read. */
-export type ReadOnlyMail = Pick<MailProvider, "getMessage" | "listRecentMessageIds">;
+/** The only provider calls a dry run can make. All of them read. */
+export type ReadOnlyMail = Pick<MailProvider, "getMessage" | "listRecentMessageIds" | "getThread" | "listLabels">;
 
 /** Narrow a provider so the write methods are not reachable at all. */
 export function readOnly(provider: MailProvider): ReadOnlyMail {
   return {
     getMessage: (id) => provider.getMessage(id),
     listRecentMessageIds: (limit) => provider.listRecentMessageIds(limit),
+    getThread: (id) => provider.getThread(id),
+    listLabels: () => provider.listLabels(),
   };
 }
 
@@ -38,7 +41,8 @@ function counting(planner: PlannerDeps): { deps: PlannerDeps; calls: () => numbe
     return fn(...args);
   };
   return {
-    deps: { ...(planner.modelOff ? { modelOff: true } : {}), classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)) },
+    deps: { ...(planner.modelOff ? { modelOff: true } : {}), classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)),
+      ...(planner.fillFields ? { fillFields: wrap(planner.fillFields.bind(planner)) } : {}), ...(planner.fieldSupport ? { fieldSupport: planner.fieldSupport } : {}) },
     calls: () => calls,
   };
 }
@@ -52,7 +56,7 @@ export async function dryRunMessage(
   policyFor: (lead: Lead | undefined) => Promise<PolicyContext>,
 ): Promise<DryRunOutcome> {
   const base = {
-    messageId: message.id, fromEmail: message.from.email, subject: message.subject, receivedAt: message.receivedAt, authPass: message.authPass,
+    messageId: message.id, threadId: message.threadId, fromEmail: message.from.email, subject: message.subject, receivedAt: message.receivedAt, authPass: message.authPass,
     matched: false, ruleId: null, ruleName: null, source: null, confidence: null, matches: [] as LabMatch[], actions: [] as LabAction[], lead: null,
     model: null, tokensIn: 0, tokensOut: 0, modelCalls: 0, error: null,
   } satisfies Partial<DryRunOutcome>;
@@ -62,7 +66,7 @@ export async function dryRunMessage(
   const counted = counting(planner);
   const plan = await planMessage(message, rules, patterns, counted.deps);
   const usage = { model: plan.usage?.model ?? null, tokensIn: plan.usage?.tokensIn ?? 0, tokensOut: plan.usage?.tokensOut ?? 0, modelCalls: counted.calls() };
-  if (!plan.matched) return { ...base, ...usage, reason: plan.reason };
+  if (!plan.matched) return { ...base, ...usage, reason: plan.reason, heldBack: plan.heldBack };
 
   const ctx = await policyFor(plan.lead);
   const matches = plan.matches ?? [plan];
@@ -71,13 +75,14 @@ export async function dryRunMessage(
     const { rule } = matches.find((match) => match.rule.id === action.ruleId) ?? plan;
     return {
       type: action.type, tier: TIER[action.type], params: action.params, generated: action.generated, verdict, reason, ruleId: rule.id, ruleName: rule.name,
-      ...(action.delayMinutes ? { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] } : {}), ...(action.dropped ? { dropped: true } : {}),
+      ...(action.delayMinutes ? { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] } : {}), ...(action.dropped ? { dropped: true } : {}), ...(action.filled?.length ? { filled: action.filled } : {}),
     };
   });
   return {
     ...base, ...usage, matched: true, ruleId: plan.rule.id, ruleName: plan.rule.name, source: plan.source,
     reason: plan.reason, confidence: plan.confidence,
-    matches: matches.map(({ rule, source, reason, confidence }) => ({ ruleId: rule.id, ruleName: rule.name, source, reason, confidence })), actions, lead: plan.lead ?? null,
+    matches: matches.map((match) => ({ ruleId: match.rule.id, ruleName: match.rule.name, source: match.source, reason: match.reason, confidence: match.confidence, ...(match.source === "thread" ? { origin: originOf(match) } : {}) })),
+    heldBack: plan.heldBack, actions, lead: plan.lead ?? null,
   };
 }
 
@@ -101,6 +106,45 @@ function noteLeads(ledger: LeadLedger, actions: LabAction[]) {
     if (action.type !== "send_lead_email" || action.verdict !== "apply" || !action.params.to) continue;
     ledger.sent++;
     ledger.contacted.add(action.params.to.toLowerCase());
+  }
+}
+
+/**
+ * What the run has decided so far in each conversation, and the label names
+ * the AI "added". Like leads, these change what the pipeline does with the
+ * next email, so the run carries them forward.
+ */
+class RunMemory {
+  private byThread = new Map<string, ConversationRecord[]>();
+  readonly names = new Set<string>();
+
+  note(outcome: Pick<DryRunOutcome, "messageId" | "threadId" | "receivedAt" | "subject" | "matches" | "actions" | "error">) {
+    for (const action of outcome.actions) for (const field of action.filled ?? []) if (action.verdict !== "skip" && field.newName && field.result) this.names.add(field.result);
+    if (!outcome.threadId || !outcome.messageId || !outcome.receivedAt || outcome.error) return;
+    const at = new Date(outcome.receivedAt);
+    const answered = outcome.actions.filter((action) => (action.type === "reply" || action.type === "draft_reply") && action.verdict !== "skip").map((action) => action.ruleId ?? "");
+    this.byThread.set(outcome.threadId, [...(this.byThread.get(outcome.threadId) ?? []), {
+      messageId: outcome.messageId, receivedAt: at, recordedAt: at, byUser: false, outbound: false, subject: outcome.subject, judged: true, matches: outcome.matches, correctedRules: [], answeredRules: answered,
+    }]);
+  }
+
+  /**
+   * The message with this run's results added to its conversation. For an
+   * email the app has yet to handle, what it really did with the others comes
+   * first, as it will for the pipeline. For one it has handled, the run is
+   * asking "what would these rules do now", so its own results come first.
+   */
+  addTo(message: Message, handled: boolean): Message {
+    const mine = this.byThread.get(message.threadId);
+    const source = message.conversation;
+    if (!mine || !source) return message;
+    const records = async () => {
+      const stored = await source.records();
+      const real = (record: ConversationRecord) => record.matches.length > 0 && !handled;
+      const kept = stored.filter((record) => real(record) || !mine.some((other) => other.messageId === record.messageId));
+      return [...kept, ...mine.filter((record) => !kept.some((other) => other.messageId === record.messageId))];
+    };
+    return { ...message, conversation: { records, thread: source.thread } };
   }
 }
 
@@ -153,13 +197,14 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
     await startLabRun(db, runId, ids.length);
 
     const ledger: LeadLedger = { sent: 0, contacted: new Set() };
-    const recorded = new Map<number, LabAction[]>();
-    for (const row of await db.query<{ position: number; actions: LabAction[] }>("select position, actions from lab_results where run_id = $1", [runId])) recorded.set(row.position, row.actions);
+    const memory = new RunMemory();
+    const recorded = new Map((await listLabResults(db, runId)).map((result) => [result.position, result]));
 
     for (const [position, id] of ids.entries()) {
       const earlier = recorded.get(position);
       if (earlier) {
-        noteLeads(ledger, earlier);
+        noteLeads(ledger, earlier.actions);
+        memory.note(earlier);
         continue;
       }
       // Tell the queue this long job is alive, so it is not handed to a second worker.
@@ -167,24 +212,27 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
 
       let outcome: DryRunOutcome;
       let message: Message | null = custom;
+      const hadDecision = custom ? false : await hasDecision(db, account.id, id);
       try {
         message ??= await mail.getMessage(id);
-        const current = await enrichMessage({ engine, account, message });
+        // A dry run does not try again later: what cannot be read now is "not known".
+        const context = { db, account, mail, retry: false };
+        const current = memory.addTo(await withContext({ ...context, message: await enrichMessage({ engine, account, message }) }), hadDecision);
         const forAccount = await accountEngine(engine, account.id);
         const scoped = { ...engine, confidenceThreshold: forAccount.confidenceThreshold };
         // The same extra draft guidance the pipeline would use, so a dry-run draft reads like the real one.
-        const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(forAccount.planner, { engine, account });
+        const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(withFieldSupport(forAccount.planner, context, memory.names), { engine, account });
         outcome = await dryRunMessage(current, rules, patterns, planner, (lead) => policyContext(scoped, account.id, current, lead, ledger));
       } catch (error) {
         outcome = {
-          messageId: id, fromEmail: message?.from.email ?? "unknown", subject: message?.subject ?? "(could not be read)", receivedAt: message?.receivedAt ?? null,
+          messageId: id, threadId: message?.threadId ?? null, fromEmail: message?.from.email ?? "unknown", subject: message?.subject ?? "(could not be read)", receivedAt: message?.receivedAt ?? null,
           authPass: message?.authPass ?? false, matched: false, ruleId: null, ruleName: null, source: null, reason: "This email could not be checked",
           confidence: null, matches: [], actions: [], lead: null, model: null, tokensIn: 0, tokensOut: 0, modelCalls: 0, error: errorText(error),
         };
       }
       noteLeads(ledger, outcome.actions);
+      memory.note(outcome);
 
-      const hadDecision = custom ? false : await hasDecision(db, account.id, id);
       const alive = await insertLabResult(db, runId, position, { ...outcome, messageId: custom ? null : outcome.messageId, hadDecision });
       if (!alive) return;
     }

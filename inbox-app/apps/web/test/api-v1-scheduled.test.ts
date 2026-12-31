@@ -58,7 +58,7 @@ describe("scheduled actions over the API", () => {
     await db.query("insert into decision_rules (decision_id, position, rule_name, source, reason, confidence) values ($1, 0, 'First', 'static', 'r', 1)", [made.decisionId]);
     await db.query("insert into decision_rules (decision_id, position, rule_id, rule_name, source, reason, confidence) values ($1, 1, $2, 'Second', 'model', 'r', 0.5)", [made.decisionId, rule]);
     const { data } = (await api(decision, token, { params: { id: made.decisionId } })).json;
-    expect(data.matches).toEqual([{ ruleId: null, ruleName: "First", source: "static", reason: "r", confidence: 1 }, { ruleId: rule, ruleName: "Second", source: "model", reason: "r", confidence: 0.5 }]);
+    expect(data.matches).toEqual([{ ruleId: null, ruleName: "First", source: "static", reason: "r", confidence: 1, origin: null }, { ruleId: rule, ruleName: "Second", source: "model", reason: "r", confidence: 0.5, origin: null }]);
     expect(data.actions).toMatchObject([{ ruleId: rule, ruleName: "Second", runAt: made.runAt.toISOString() }]);
   });
 });
