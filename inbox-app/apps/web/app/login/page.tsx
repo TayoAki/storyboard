@@ -13,6 +13,7 @@ const ERRORS: Record<string, string> = {
   google_cancelled: "Google sign-in was cancelled. Nothing was changed.",
   google_state: "That sign-in attempt had expired or did not start in this browser. Please try again.",
   google_exchange: "Google did not confirm the sign-in. Please try again.",
+  google_taken: "That email address is already used here with a different Google account. Sign in with that account instead.",
   google_token: "Google's answer could not be verified, so you were not signed in. Check that your Google address is verified, then try again.",
 };
 

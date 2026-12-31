@@ -1,7 +1,8 @@
 import { getDb, selectMailbox } from "@app/db";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { currentSession, devAccessDenied } from "@/lib/account";
 import { loginPath } from "@/lib/auth/policy";
+import { redirectTo as to } from "@/lib/auth/session";
 import { connectorFromEnv } from "@/lib/connect/composio";
 import { completeConnection } from "@/lib/connect/flow";
 
@@ -15,7 +16,6 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const denied = devAccessDenied();
   if (denied) return denied;
-  const to = (path: string) => NextResponse.redirect(new URL(path, request.url));
   const session = await currentSession();
   if (!session) return to(loginPath("/accounts"));
   const connector = connectorFromEnv();

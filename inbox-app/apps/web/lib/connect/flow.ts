@@ -46,7 +46,7 @@ export async function completeConnection(
   let email: string | null;
   try {
     const connection = await connector.getConnection(attempt.connectedAccountId);
-    if (connection.status !== "ACTIVE" || (connection.toolkit && connection.toolkit !== "gmail")) {
+    if (connection.status !== "ACTIVE" || connection.toolkit !== "gmail") {
       return fail("inactive", `Connection is ${connection.status}${connection.statusReason ? `: ${connection.statusReason}` : ""}.`);
     }
     email = await connector.mailboxAddress({ userId: input.userId, connectedAccountId: attempt.connectedAccountId });
@@ -56,7 +56,11 @@ export async function completeConnection(
   if (!email) return fail("address", "The provider did not say which address was connected.");
 
   const saved = await upsertConnectedMailbox(db, { userId: input.userId, provider: "composio", email, externalId: attempt.connectedAccountId });
-  if (!saved.ok) return fail("taken", saved.error);
+  if (!saved.ok) {
+    // Access was granted but will not be used: give it back rather than leave it open at Composio.
+    const left = await connector.removeConnection(attempt.connectedAccountId).then(() => "", (error) => ` The unused connection could not be removed: ${error instanceof Error ? error.message : "unknown error"}`);
+    return fail("taken", `${saved.error}${left}`);
+  }
 
   let trigger: { triggerId: string; type: string | null; fallbackReason: string | null } | null = null;
   let warning: string | null = null;

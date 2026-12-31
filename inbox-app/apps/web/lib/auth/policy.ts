@@ -8,8 +8,8 @@ type Env = Record<string, string | undefined>;
 
 /**
  * - exempt:    not ours to guard. Health checks, the API-key API under /api/v1,
- *              provider webhooks under /api/ingest (they prove themselves by
- *              signature), and the framework's own /_next paths.
+ *              provider webhooks that prove themselves by their own signature or
+ *              secret (named one by one), and the framework's own /_next paths.
  * - public:    reachable signed out (the sign-in screen and its endpoints), but
  *              still protected against cross-site requests.
  * - protected: everything else. Needs a live session.
@@ -22,14 +22,19 @@ const PUBLIC_PATHS = new Set(["/login", "/favicon.ico", "/api/auth/dev", "/api/a
 /** The API routes that work signed out. The route-scan test checks this list against the routes that exist. */
 export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsWith("/api/"));
 
+/**
+ * Webhooks called by a provider, not a browser. Each route here MUST check the
+ * provider's signature or secret itself: nothing else protects it. Anything a
+ * signed-in person uses (such as /api/ingest/sandbox) does not belong here.
+ */
+export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
+
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
-  if (path === "/api/health" || under(path, "/api/v1")) return "exempt";
-  // The sandbox "deliver a test email" route lives beside the webhooks but is used by a signed-in person.
-  if (under(path, "/api/ingest")) return under(path, "/api/ingest/sandbox") ? "protected" : "exempt";
+  if (path === "/api/health" || under(path, "/api/v1") || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
   return PUBLIC_PATHS.has(path) ? "public" : "protected";
 }
 

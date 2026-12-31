@@ -418,7 +418,7 @@ activity, alert, archive, arrow-left, arrow-right, bell, calendar, chart, check,
 - `group` is one of `NAV_GROUPS` (same file), which also fixes the order of the headings. Screens without a group come first. A new heading is one more line in `NAV_GROUPS`; a misspelt group or icon is a type error.
 - An item is highlighted when the path equals its `href` or is below it; when two match (`/replies` and `/replies/settings`) the longer one wins.
 - `only: "dev"` hides a screen in production unless `ENABLE_KIT=1`; `only: "sandbox"` hides it unless the account is a sandbox account. This hides the link only: the page must also refuse (see `app/kit/page.tsx`, which calls `notFound()` when `devPagesEnabled()` is false, and `app/sandbox/layout.tsx`). Because pages stream, the not-found page arrives with status 200 and a `noindex` tag (Next's documented behaviour); a real 404 status needs a check in `proxy.ts`, which does not exist yet.
-- Headings fold. A folded group still shows the current screen, and shows the total of the counts it hides. The folded groups and the rail choice are kept in the `ui-nav` cookie, which the layout reads, so the first paint is already right. (It is per browser until sign-in exists.)
+- Headings fold. A folded group still shows the current screen, and shows the total of the counts it hides. The folded groups and the rail choice are kept in the `ui-nav` cookie, which the layout reads, so the first paint is already right. (It is kept per browser, not per person.)
 - The arrow button at the top of the sidebar switches to an icon-only rail: names become tooltips and stay available to screen readers, counts sit on the icons.
 - Keyboard: Tab reaches every entry; inside the list Up/Down, Home and End move between entries and Left/Right fold and unfold a heading.
 
@@ -434,7 +434,7 @@ drafts: { label: "drafts to finish", tone: "info", count: sql("select count(*)::
 
 | Prop | Where it shows | Today |
 |---|---|---|
-| `accountMenu` | Bottom of the sidebar, and again at the bottom of the phone menu while it is open | Not passed: the shell shows `AccountChip` (avatar, address, provider) |
+| `accountMenu` | Bottom of the sidebar, and again at the bottom of the phone menu while it is open | The mailbox switcher (`components/accounts/AccountSwitcher.tsx`). Not passed, the shell shows `AccountChip` |
 | `topbarActions` | Right side of the top bar. Phones: between the brand and the theme button. Desktop: a slim bar above the page, shown only when this is set | Not passed: no bar on desktop |
 
 ```tsx

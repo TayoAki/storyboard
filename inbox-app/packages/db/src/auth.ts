@@ -160,12 +160,15 @@ export async function findOrCreateUserByEmail(db: Queryable, email: string, name
  * The user for an identity at an outside provider. A known identity always
  * maps to the same user, even after the address changes there. A new identity
  * joins the user who already has that address (the caller must only pass an
- * address the provider says it verified), or becomes a new user.
+ * address the provider says it verified), or becomes a new user. It does not
+ * join a user who already signs in with a different identity at the same
+ * provider: an address can be given to someone else (a new employee, a lapsed
+ * domain), and that must not hand over the old person's mailboxes. Null then.
  */
 export async function findOrCreateUserByIdentity(
   db: Db,
   identity: { provider: string; subject: string; email: string; name?: string | null },
-): Promise<AuthUser & { created: boolean }> {
+): Promise<(AuthUser & { created: boolean }) | null> {
   return db.tx(async (tx) => {
     const [known] = await tx.query<AuthUser>(
       "select u.id, u.email, u.name from user_identities i join users u on u.id = i.user_id where i.provider = $1 and i.subject = $2",
@@ -173,7 +176,11 @@ export async function findOrCreateUserByIdentity(
     );
     if (known) return { ...known, created: false };
     const user = await findOrCreateUserByEmail(tx, identity.email, identity.name);
-    await tx.query("insert into user_identities (provider, subject, user_id, email) values ($1, $2, $3, $4)", [identity.provider, identity.subject, user.id, normalizeEmail(identity.email)]);
+    // Locks the user, so two first sign-ins with different identities cannot both pass the check.
+    await tx.query("select 1 from users where id = $1 for update", [user.id]);
+    const others = await tx.query("select 1 from user_identities where provider = $1 and user_id = $2 and subject <> $3", [identity.provider, user.id, identity.subject]);
+    if (others.length) return null;
+    await tx.query("insert into user_identities (provider, subject, user_id, email) values ($1, $2, $3, $4) on conflict do nothing", [identity.provider, identity.subject, user.id, normalizeEmail(identity.email)]);
     if (!user.name && identity.name?.trim()) await tx.query("update users set name = $2 where id = $1", [user.id, identity.name.trim()]);
     return user;
   });

@@ -75,7 +75,7 @@ describe("configuration", () => {
     expect(availableSignInMethods({ NODE_ENV: "production", GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s", AUTH_SECRET: SECRET, APP_URL: "https://app.example" }).map((method) => method.id)).toEqual(["google"]);
     const result = await call(start, { as: "nobody", url: "/api/auth/google/start" });
     expect(result.status).toBe(307);
-    expect(result.headers.get("location")).toBe("http://test.local/login?error=google_unavailable");
+    expect(result.headers.get("location")).toBe("/login?error=google_unavailable");
   });
 });
 
@@ -243,7 +243,7 @@ describe("GET /api/auth/google/callback (route)", () => {
     const { state, cookie } = await flowThroughRoutes({ email: "new.person@example.com", sub: "sub-new" });
     const result = await call(callback, { as: "nobody", url: `/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`, headers: { cookie } });
     expect(result.status).toBe(307);
-    expect(result.headers.get("location")).toBe("http://test.local/rules");
+    expect(result.headers.get("location")).toBe("/rules");
     const session = await findSession(db, sessionCookie(result.headers));
     expect(session).toMatchObject({ method: "google", user: { email: "new.person@example.com", name: "Ana" }, mailbox: null });
     expect(await db.query("select provider, subject from user_identities")).toEqual([{ provider: "google", subject: "sub-new" }]);
@@ -264,17 +264,27 @@ describe("GET /api/auth/google/callback (route)", () => {
     expect(await findSession(db, before)).toBeNull();
   });
 
+  it("does not hand a person's mailboxes to a different Google account that now has their address", async () => {
+    const first = await flowThroughRoutes({ email: "me@mycompany.test", sub: "sub-me" });
+    await call(callback, { as: "nobody", url: `/api/auth/google/callback?code=abc&state=${encodeURIComponent(first.state)}`, headers: { cookie: first.cookie } });
+    const newcomer = await flowThroughRoutes({ email: "me@mycompany.test", sub: "sub-newcomer" });
+    const result = await call(callback, { as: "nobody", url: `/api/auth/google/callback?code=abc&state=${encodeURIComponent(newcomer.state)}`, headers: { cookie: newcomer.cookie } });
+    expect(result.headers.get("location")).toMatch(/\/login\?error=google_taken$/);
+    expect(sessionCookie(result.headers)).toBeNull();
+    expect(await db.query("select subject from user_identities")).toEqual([{ subject: "sub-me" }]);
+  });
+
   it("signs nobody in when the answer does not verify, and says why on the sign-in screen", async () => {
     const { state, cookie } = await flowThroughRoutes({ email_verified: false });
     const users = (await db.query("select 1 from users")).length;
     const result = await call(callback, { as: "nobody", url: `/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}`, headers: { cookie } });
-    expect(result.headers.get("location")).toBe("http://test.local/login?error=google_token");
+    expect(result.headers.get("location")).toBe("/login?error=google_token");
     expect(sessionCookie(result.headers)).toBeNull();
     expect(await db.query("select 1 from users")).toHaveLength(users);
     const noCookie = await call(callback, { as: "nobody", url: `/api/auth/google/callback?code=abc&state=${encodeURIComponent(state)}` });
-    expect(noCookie.headers.get("location")).toBe("http://test.local/login?error=google_state");
+    expect(noCookie.headers.get("location")).toBe("/login?error=google_state");
     const cancelled = await call(callback, { as: "nobody", url: "/api/auth/google/callback?error=access_denied", headers: { cookie } });
-    expect(cancelled.headers.get("location")).toBe("http://test.local/login?error=google_cancelled");
+    expect(cancelled.headers.get("location")).toBe("/login?error=google_cancelled");
     expect((await db.query("select kind from audit_events")).map((row) => row.kind)).toEqual(["sign_in_refused", "sign_in_refused", "sign_in_refused"]);
   });
 });

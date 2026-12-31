@@ -11,6 +11,7 @@ import { GET as badges } from "@/app/api/nav/badges/route";
 import { DELETE as deleteRule, GET as readRule, PUT as replaceRule } from "@/app/api/rules/[id]/route";
 import { GET as listRules, POST as createRule } from "@/app/api/rules/route";
 import { GET as readSettings, PATCH as saveSettings } from "@/app/api/settings/route";
+import { screenAfterSwitch } from "@/components/accounts/AccountSwitcher";
 import { currentAccount, requireAccount } from "@/lib/account";
 import { runAs } from "@/lib/auth/context";
 import { ACCOUNT, OTHER, OTHER_USER, USER, VALID_RULE, actionRow, addAction, addRule, call, jobsOfType, reset, setupDb, tokenFor } from "./helpers";
@@ -234,5 +235,15 @@ describe("several mailboxes for one person", () => {
     await db.query("insert into mail_accounts (id, user_id, provider, email) values ('acct_direct', $1, 'sandbox', 'direct@mycompany.test')", [USER]);
     expect((await listMailboxes(db, USER)).map((mailbox) => mailbox.id)).toEqual([ACCOUNT, "acct_direct"]);
     expect((await listMailboxes(db, OTHER_USER)).map((mailbox) => mailbox.id)).toEqual([OTHER]);
+  });
+});
+
+describe("where switching mailbox lands", () => {
+  it("keeps the screen, but never a detail page of the old mailbox or a screen the new one does not have", () => {
+    const cases: [string, string, string][] = [
+      ["/rules", "sandbox", "/rules"], ["/rules/rule_1", "composio", "/rules"], ["/mail/compose/outbox", "composio", "/mail/compose/outbox"], ["/activity/dec_1", "sandbox", "/"],
+      ["/developers/keys/key_1", "sandbox", "/developers"], ["/sandbox", "sandbox", "/sandbox"], ["/sandbox", "composio", "/"], ["/", "sandbox", "/"],
+    ];
+    for (const [from, provider, to] of cases) expect(screenAfterSwitch(from, provider), from).toBe(to);
   });
 });

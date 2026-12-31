@@ -1,4 +1,4 @@
-import { getDb, getMailboxForUser, setMailboxStatus } from "@app/db";
+import { getDb, getMailboxForUser, latestConnections, setMailboxStatus } from "@app/db";
 import { NextResponse } from "next/server";
 import { currentSession, devAccessDenied, notSignedIn } from "@/lib/account";
 import { connectorFromEnv } from "@/lib/connect/composio";
@@ -19,8 +19,13 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   if (!connector) return NextResponse.json({ error: "The connection cannot be checked: COMPOSIO_API_KEY is not set." }, { status: 503 });
   try {
     const connection = await connector.getConnection(mailbox.externalId);
-    // A mailbox still waiting for its new-mail trigger keeps that mark while the connection itself is fine.
-    const status = connection.status === "ACTIVE" ? (mailbox.status === "needs_trigger" ? "needs_trigger" : "active") : "disconnected";
+    // A connection that works again goes back to what it was: a mailbox whose new-mail trigger was never made still needs it.
+    let status = mailbox.status;
+    if (connection.status !== "ACTIVE") status = "disconnected";
+    else if (status === "disconnected") {
+      const made = (await latestConnections(db, session.user.id))[id];
+      status = made && !made.triggerId ? "needs_trigger" : "active";
+    }
     await setMailboxStatus(db, { userId: session.user.id, mailboxId: id, status });
     return NextResponse.json({ ok: true, status, checked: true, detail: connection.statusReason });
   } catch (error) {

@@ -1,7 +1,7 @@
 import { findOrCreateUserByIdentity, getDb, recordAudit } from "@app/db";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { CALLBACK_PATH, completeAuthorization, googleConfig, OAUTH_COOKIE } from "@/lib/auth/google";
-import { startSession } from "@/lib/auth/session";
+import { redirectTo, startSession } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const config = googleConfig();
   const back = (error: string) => {
-    const response = NextResponse.redirect(new URL(`/login?error=${error}`, request.url));
+    const response = redirectTo(`/login?error=${error}`);
     response.cookies.set(OAUTH_COOKIE, "", { path: CALLBACK_PATH, maxAge: 0 });
     return response;
   };
@@ -26,7 +26,11 @@ export async function GET(request: NextRequest) {
   }
 
   const user = await findOrCreateUserByIdentity(getDb(), { provider: "google", subject: result.identity.subject, email: result.identity.email, name: result.identity.name });
-  const response = NextResponse.redirect(new URL(result.next, request.url));
+  if (!user) {
+    await recordAudit(getDb(), { userId: null, kind: "sign_in_refused", detail: { method: "google", reason: "taken", detail: "the address belongs to a user with another Google identity" } });
+    return back("google_taken");
+  }
+  const response = redirectTo(result.next);
   response.cookies.set(OAUTH_COOKIE, "", { path: CALLBACK_PATH, maxAge: 0 });
   await startSession(request, response, { userId: user.id, method: "google" });
   return response;

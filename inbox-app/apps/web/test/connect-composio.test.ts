@@ -169,6 +169,7 @@ describe("the connection flow", () => {
       [{}, { status: null }, "declined"],
       [{ account: { json: { id: "ca_123", status: "INITIATED", toolkit: { slug: "gmail" } } } }, {}, "inactive"],
       [{ account: { json: { id: "ca_123", status: "ACTIVE", toolkit: { slug: "slack" } } } }, {}, "inactive"],
+      [{ account: { json: { id: "ca_123", status: "ACTIVE" } } }, {}, "inactive"], // does not say it is Gmail
       [{ profile: { json: { successful: true, data: {} } } }, {}, "address"],
       [{ account: { status: 500, json: { error: { message: "boom" } } } }, {}, "provider"],
     ];
@@ -203,6 +204,8 @@ describe("the connection flow", () => {
     const theirs = fakeComposio({ link: { json: { redirect_url: "https://connect.composio.dev/link/3", connected_account_id: "ca_789" } } });
     const attempt = await beginConnection(db, theirs.connector, { userId: OTHER_USER, appOrigin: "https://app.example" });
     expect(await completeConnection(db, theirs.connector, { userId: OTHER_USER, attemptId: attempt.attemptId, status: "success", connectedAccountId: "ca_789" })).toEqual({ ok: false, reason: "taken" });
+    // The access just granted is given back, and only that one.
+    expect(theirs.sent.filter((request) => request.method === "DELETE").map((request) => request.url)).toEqual([`${BASE}/connected_accounts/ca_789?revoke_on_delete=true`]);
     expect(await listMailboxes(db, OTHER_USER)).toHaveLength(1);
     expect(await db.query("select external_id from mail_accounts where provider = 'composio'")).toEqual([{ external_id: "ca_456" }]);
   });
@@ -215,7 +218,7 @@ describe("the routes", () => {
     expect(composioConfigured({ COMPOSIO_API_KEY: "k" })).toBe(true);
     expect((await call(begin, { method: "POST" })).status).toBe(503);
     const back = await call(callback, { url: "/api/accounts/connect/composio/callback?attempt=x&status=success&connected_account_id=ca_1" });
-    expect(back.headers.get("location")).toBe("http://test.local/accounts?connect=unavailable");
+    expect(back.headers.get("location")).toBe("/accounts?connect=unavailable");
     expect((await call(begin, { method: "POST", as: "nobody" })).status).toBe(401);
   });
 
@@ -232,13 +235,13 @@ describe("the routes", () => {
 
     // Someone else, signed in, opening the return address gets nowhere.
     const hijack = await call(callback, { as: "other", url: `${callbackUrl.pathname}${callbackUrl.search}&status=success&connected_account_id=ca_123` });
-    expect(hijack.headers.get("location")).toBe("http://test.local/accounts?connect=attempt");
+    expect(hijack.headers.get("location")).toBe("/accounts?connect=attempt");
     // Signed out: back to sign-in.
     const signedOut = await call(callback, { as: { token: "gone" }, url: `${callbackUrl.pathname}${callbackUrl.search}&status=success&connected_account_id=ca_123` });
-    expect(signedOut.headers.get("location")).toBe("http://test.local/login?next=%2Faccounts");
+    expect(signedOut.headers.get("location")).toBe("/login?next=%2Faccounts");
 
     const back = await call(callback, { url: `${callbackUrl.pathname}${callbackUrl.search}&status=success&connected_account_id=ca_123` });
-    expect(back.headers.get("location")).toBe("http://test.local/accounts?connect=done");
+    expect(back.headers.get("location")).toBe("/accounts?connect=done");
     const [mailbox] = await db.query("select id, email from mail_accounts where provider = 'composio'");
     expect(mailbox.email).toBe("real.person@gmail.com");
     expect((await findSession(db, tokenFor("web")))?.mailbox).toEqual({ id: mailbox.id, provider: "composio" });
@@ -259,5 +262,18 @@ describe("the routes", () => {
     vi.stubGlobal("fetch", fakeComposio({ account: { json: { id: "ca_9", status: "EXPIRED", toolkit: { slug: "gmail" }, status_reason: "Token revoked" } } }).fetcher);
     expect((await call(check, { method: "POST", params: { id: "acct_real" } })).json).toMatchObject({ status: "disconnected", detail: "Token revoked" });
     expect((await db.query("select status from mail_accounts where id = 'acct_real'"))[0].status).toBe("disconnected");
+    // Working again: back to active.
+    vi.stubGlobal("fetch", fakeComposio().fetcher);
+    expect((await call(check, { method: "POST", params: { id: "acct_real" } })).json).toMatchObject({ status: "active" });
+  });
+
+  it("does not start a connection in production without APP_URL (the return address never comes from a header)", async () => {
+    vi.stubEnv("COMPOSIO_API_KEY", "key-abc");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_URL", "");
+    const composio = fakeComposio();
+    vi.stubGlobal("fetch", composio.fetcher);
+    expect((await call(begin, { method: "POST" })).status).toBe(503);
+    expect(composio.sent).toHaveLength(0);
   });
 });

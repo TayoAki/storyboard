@@ -25,7 +25,7 @@ function describe(mailbox: MailboxRow, composioReady: boolean): string {
   if (mailbox.provider === "sandbox") return "A practice mailbox stored inside this app. Nothing it sends leaves the app.";
   if (mailbox.provider !== "composio") return `Connected through ${mailbox.provider}.`;
   if (!composioReady) return "Gmail through Composio. This server has no Composio API key, so the mailbox cannot be read or changed right now.";
-  if (mailbox.status === "needs_trigger") return `Gmail through Composio. The new-mail trigger could not be created${mailbox.delivery?.note ? `: ${mailbox.delivery.note}` : "."} Connect it again to retry.`;
+  if (mailbox.status === "needs_trigger") return `Gmail through Composio. The new-mail trigger could not be created${mailbox.delivery?.note ? `: ${mailbox.delivery.note}` : "."} Until then the app does not act on this mailbox. Connect it again to retry.`;
   const how = mailbox.delivery?.type === "webhook" ? "New mail is pushed to the app within seconds." : mailbox.delivery?.type === "poll" ? "New mail is fetched every few minutes." : "";
   return `Gmail through Composio. ${how}`.trim();
 }

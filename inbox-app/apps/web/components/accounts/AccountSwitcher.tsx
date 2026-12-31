@@ -2,12 +2,24 @@
 
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { NAV } from "@/lib/nav";
 import { apiRequest, Avatar, DropdownMenu, type MenuItem } from "@/components/ui";
 
 export type SwitcherMailbox = { id: string; email: string; label: string | null; provider: string };
 
 const PROVIDER_NAME: Record<string, string> = { sandbox: "Test mailbox", composio: "Gmail" };
 export const providerName = (provider: string) => PROVIDER_NAME[provider] ?? provider;
+
+/**
+ * Where to land after switching: the listed screen this page belongs to. A
+ * detail page of the old mailbox does not exist in the new one, and the
+ * sandbox screen exists only for test mailboxes.
+ */
+export function screenAfterSwitch(pathname: string, provider: string | undefined): string {
+  const screens = NAV.filter((item) => item.href !== "/" && (pathname === item.href || pathname.startsWith(`${item.href}/`)));
+  const screen = screens.sort((a, b) => b.href.length - a.href.length)[0];
+  return !screen || (screen.only === "sandbox" && provider !== "sandbox") ? "/" : screen.href;
+}
 
 /**
  * The shell's account slot: shows the mailbox in use and opens a menu to
@@ -23,8 +35,8 @@ export function AccountSwitcher({ user, mailboxes, currentId }: { user: { email:
     if (id === currentId || busy) return;
     setBusy(true);
     const result = await apiRequest("/api/accounts/select", { body: { id } });
-    // A full load of the section's first screen: a detail page of the old mailbox does not exist in the new one.
-    if (result.ok) window.location.assign(`/${pathname.split("/")[1] ?? ""}`);
+    // A full load, so nothing of the old mailbox stays on the page.
+    if (result.ok) window.location.assign(screenAfterSwitch(pathname, mailboxes.find((mailbox) => mailbox.id === id)?.provider));
     else setBusy(false);
   }
   async function signOut() {

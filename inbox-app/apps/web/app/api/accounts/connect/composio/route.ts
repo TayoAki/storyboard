@@ -13,8 +13,11 @@ export async function POST(request: NextRequest) {
   if (!session) return notSignedIn();
   const connector = connectorFromEnv();
   if (!connector) return NextResponse.json({ error: "Connecting a real mailbox is not set up here (COMPOSIO_API_KEY is missing)." }, { status: 503 });
+  // As for Google sign-in: in production the return address comes from the server's settings, never from a request header.
+  const appOrigin = appOriginFromEnv();
+  if (!appOrigin && process.env.NODE_ENV === "production") return NextResponse.json({ error: "Connecting a real mailbox is not set up here (APP_URL is missing)." }, { status: 503 });
   try {
-    const started = await beginConnection(getDb(), connector, { userId: session.user.id, appOrigin: appOriginFromEnv() ?? new URL(request.url).origin });
+    const started = await beginConnection(getDb(), connector, { userId: session.user.id, appOrigin: appOrigin ?? new URL(request.url).origin });
     return NextResponse.json({ ok: true, redirectUrl: started.redirectUrl });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "The connection could not be started." }, { status: 502 });

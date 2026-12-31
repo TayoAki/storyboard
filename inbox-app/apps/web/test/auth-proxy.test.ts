@@ -100,7 +100,7 @@ describe("signed in", () => {
 
 describe("paths the proxy does not guard", () => {
   it("leaves health, the API-key API and provider webhooks alone, signed in or not", async () => {
-    const exempt = ["/api/health", "/api/v1", "/api/v1/rules", "/api/v1/anything/at/all", "/api/ingest/composio", "/api/ingest/some-future-provider", "/_next/static/chunk.js"];
+    const exempt = ["/api/health", "/api/v1", "/api/v1/rules", "/api/v1/anything/at/all", "/api/ingest/composio", "/api/telegram/webhook", "/_next/static/chunk.js"];
     for (const path of exempt) {
       expect(classifyPath(path), path).toBe("exempt");
       for (const as of ["nobody", "web"] as const) expect((await callProxy({ path, as })).passed, path).toBe(true);
@@ -122,7 +122,7 @@ describe("paths the proxy does not guard", () => {
   });
 
   it("is not fooled by look-alike paths", () => {
-    for (const path of ["/api/healthz", "/api/health/x", "/api/v10/rules", "/api/v1x", "/api/ingestion", "/api/rules", "/api", "/apix/v1", "/kit", "/sandbox", "/API/health"]) {
+    for (const path of ["/api/healthz", "/api/health/x", "/api/v10/rules", "/api/v1x", "/api/ingestion", "/api/ingest", "/api/ingest/some-future-provider", "/api/ingest/composiox", "/api/telegramx", "/api/developers/keys", "/api/rules", "/api", "/apix/v1", "/kit", "/sandbox", "/API/health"]) {
       expect(classifyPath(path), path).not.toBe("exempt");
     }
     for (const path of ["/loginx", "/login/x", "/api/auth/devx", "/api/auth/dev/x", "/api/auth/sessions"]) expect(classifyPath(path), path).toBe("protected");
@@ -134,7 +134,7 @@ describe("cross-site requests", () => {
   const request = (method: string, headers: Record<string, string>) => ({ method, headers: new Headers({ host: "app.test", ...headers }) });
 
   it("lets same-origin changes through and refuses everything else", () => {
-    const allowed = [
+    const allowed: Record<string, string>[] = [
       { origin: "http://app.test" },
       { origin: "https://app.test" },
       { "sec-fetch-site": "same-origin" },
@@ -142,7 +142,7 @@ describe("cross-site requests", () => {
     ];
     for (const headers of allowed) for (const method of ["POST", "PUT", "PATCH", "DELETE"]) expect(crossSiteProblem(request(method, headers), {}), JSON.stringify(headers)).toBeNull();
 
-    const refused = [
+    const refused: Record<string, string>[] = [
       { origin: "https://evil.test" },
       { origin: "https://app.test.evil.test" },
       { origin: "https://evil.test/app.test" },
@@ -280,8 +280,20 @@ describe("every API route is guarded", () => {
 
   it("exempts only what the contracts name", () => {
     const exempt = routes.filter((route) => classifyPath(route.url) === "exempt").map((route) => route.url);
-    for (const url of exempt) expect(url === "/api/health" || url.startsWith("/api/v1/") || url === "/api/v1" || (url.startsWith("/api/ingest/") && url !== "/api/ingest/sandbox"), url).toBe(true);
+    for (const url of exempt) expect(url === "/api/health" || url.startsWith("/api/v1/") || url === "/api/v1" || url === "/api/ingest/composio" || url.startsWith("/api/telegram/"), url).toBe(true);
     expect(exempt).toEqual(expect.arrayContaining(["/api/health", "/api/ingest/composio"]));
     expect(exempt).not.toContain("/api/ingest/sandbox");
+  });
+
+  it("every exempt route proves its caller some other way", () => {
+    const open = ["/api/health", "/api/v1/openapi.json"]; // no account's data in either
+    const unproven: string[] = [];
+    for (const route of routes.filter((entry) => classifyPath(entry.url) === "exempt" && !open.includes(entry.url))) {
+      const proof = route.url.startsWith("/api/v1/") ? /\bendpoint\(/ : /\bverify[A-Z]\w*\(|\btimingSafeEqual\(/;
+      if (!proof.test(route.source)) unproven.push(`${route.url}: no API key, signature or secret check`);
+      // The signed-in session must never be what lets such a route in: it has no cross-site protection.
+      if (/@\/lib\/(account|auth\/)/.test(route.source)) unproven.push(`${route.url}: uses the browser session on a path without cross-site protection`);
+    }
+    expect(unproven).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { createSession, deleteExpiredSessions, getDb, recordAudit, revokeSessionByToken, type SignInMethodId } from "@app/db";
-import type { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { callerOverride } from "./context";
 import { sessionCookieName, sessionCookieOptions } from "./policy";
 
@@ -14,7 +14,7 @@ export function presentedToken(request: RequestLike): string | null {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
     const at = part.indexOf("=");
-    if (at > 0 && part.slice(0, at).trim() === sessionCookieName()) return decodeURIComponent(part.slice(at + 1).trim());
+    if (at > 0 && part.slice(0, at).trim() === sessionCookieName()) return part.slice(at + 1).trim(); // tokens are base64url, so never percent-encoded
   }
   return null;
 }
@@ -33,6 +33,15 @@ export async function startSession(request: RequestLike, response: NextResponse,
   response.cookies.set(sessionCookieName(), session.token, sessionCookieOptions(session.expiresAt));
   await recordAudit(db, { userId: input.userId, kind: "sign_in", detail: { method: input.method, sessionId: session.id } });
   return { sessionId: session.id };
+}
+
+/**
+ * A redirect to a path on this site. The address is sent as a path, because a
+ * route handler sees the server's internal host in `request.url` (such as
+ * localhost:3000), not the public one the browser used.
+ */
+export function redirectTo(path: string): NextResponse {
+  return new NextResponse(null, { status: 307, headers: { location: path } });
 }
 
 /** Removes the session cookie from the browser. */

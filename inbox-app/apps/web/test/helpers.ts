@@ -61,6 +61,7 @@ export async function setupDb(): Promise<Db> {
 export async function reset(db: Db, provider = "sandbox") {
   await db.query("delete from users");
   await db.query("delete from jobs");
+  await db.query("delete from audit_events"); // outlives its user on purpose, so deleting users leaves it
   await db.query("insert into users (id, email) values ('user_web', $1), ('user_other', 'them@elsewhere.test')", [OWNER]);
   await db.query(
     `insert into mail_accounts (id, user_id, provider, email, created_at) values
