@@ -36,6 +36,7 @@ export const NAV: NavItem[] = [
   { href: "/settings", label: "Settings", group: "Account", icon: "settings" },
   { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox" },
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
+  { href: "/developers", label: "API", group: "Developer", icon: "key" },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */
