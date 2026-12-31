@@ -72,3 +72,4 @@ export * from "./sequence-answers";
 export * from "./sequence-enroll";
 export * from "./sequence-views";
 export * from "./people-scan";
+export * from "./people-sample";

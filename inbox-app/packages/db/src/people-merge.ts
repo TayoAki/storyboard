@@ -74,7 +74,7 @@ export async function mergePeople(db: Db, accountId: string, keepId: string, gon
       tags: await ids("select tag_id as id from contact_tags where contact_id = $1", [goneId]),
       tagsAdded: await ids("insert into contact_tags (contact_id, tag_id) select $1, tag_id from contact_tags where contact_id = $2 on conflict do nothing returning tag_id as id", [keepId, goneId]),
       values: await tx.query("select field_id, value from people_field_values where contact_id = $1", [goneId]),
-      valuesCopied: await tx.query("insert into people_field_values (field_id, contact_id, value) select field_id, $1, value from people_field_values where contact_id = $2 on conflict do nothing returning field_id, value", [keepId, goneId]),
+      valuesCopied: await tx.query("insert into people_field_values (field_id, contact_id, value, mail_account_id) select field_id, $1, value, mail_account_id from people_field_values where contact_id = $2 on conflict do nothing returning field_id, value", [keepId, goneId]),
       notes: await ids("update people_notes set contact_id = $1 where contact_id = $2 returning id", [keepId, goneId]),
       leads: await ids("update leads set contact_id = $1 where contact_id = $2 returning id", [keepId, goneId]),
       events: (await ids("update people_events set contact_id = $1 where contact_id = $2 returning id", [keepId, goneId])).map(String),
@@ -130,7 +130,7 @@ export async function undoMerge(db: Db, accountId: string, mergeId: string, user
     await back("people_merges", undo.merges, "kept_id");
     await tx.query("insert into contact_tags (contact_id, tag_id) select $1, id from people_tags where id = any($2)", [gone.id, undo.tags]);
     await tx.query("delete from contact_tags where contact_id = $1 and tag_id = any($2)", [keepId, undo.tagsAdded]);
-    for (const { field_id, value } of undo.values) await tx.query("insert into people_field_values (field_id, contact_id, value) select id, $2, $3 from people_fields where id = $1", [field_id, gone.id, value]);
+    for (const { field_id, value } of undo.values) await tx.query("insert into people_field_values (field_id, contact_id, value, mail_account_id) select id, $2, $3, mail_account_id from people_fields where id = $1", [field_id, gone.id, value]);
     for (const { field_id, value } of undo.valuesCopied) await tx.query("delete from people_field_values where field_id = $1 and contact_id = $2 and value = $3", [field_id, keepId, value]);
 
     const restored = Object.fromEntries((["name", "company_id", "job_title", "phone"] as const).map((column) => [column, keep![column] === undo.after[column] ? undo.before[column] : keep![column]]));

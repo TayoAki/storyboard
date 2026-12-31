@@ -107,7 +107,7 @@ export async function setFieldValues(tx: Queryable, accountId: string, ref: Reco
     const clean = cleanFieldValue(field, raw);
     if (!clean.ok) throw new PeopleError(clean.error, 400, `field:${fieldId}`);
     if (clean.value === null) await tx.query(`delete from people_field_values where field_id = $1 and ${column} = $2`, [fieldId, ref.id]);
-    else await tx.query(`insert into people_field_values (field_id, ${column}, value) values ($1, $2, $3) on conflict (field_id, coalesce(contact_id, company_id, lead_id)) do update set value = excluded.value`, [fieldId, ref.id, clean.value]);
+    else await tx.query(`insert into people_field_values (field_id, ${column}, value, mail_account_id) values ($1, $2, $3, $4) on conflict (field_id, coalesce(contact_id, company_id, lead_id)) do update set value = excluded.value`, [fieldId, ref.id, clean.value, accountId]);
   }
 }
 

@@ -53,6 +53,7 @@ create index leads_contact on leads(contact_id);
 -- Values of the user's own fields, and notes: about a person, a company or a lead (exactly one).
 create table people_field_values (
   id bigserial primary key,
+  mail_account_id text not null references mail_accounts(id) on delete cascade,   -- so that export and "delete my data" find every value
   field_id text not null references people_fields(id) on delete cascade,
   contact_id text references contacts(id) on delete cascade,
   company_id text references companies(id) on delete cascade,
