@@ -12,6 +12,7 @@ export * from "./rule-timing";
 export * from "./rule-explain";
 export * from "./rule-overlap";
 export * from "./rule-merge";
+export * from "./cleanup";
 export * from "./notify-targets";
 export * from "./notify-format";
 export * from "./notify-plan";

@@ -28,6 +28,7 @@ export const NAV: NavItem[] = [
   { href: "/senders", label: "Senders", group: "Mail", icon: "users" },
   { href: "/categories", label: "Categories", group: "Mail", icon: "tag", badge: "categorySuggestions" },
   { href: "/cold-email", label: "Cold email", group: "Mail", icon: "shield" },
+  { href: "/cleanup", label: "Clean up", group: "Mail", icon: "archive", badge: "cleanup" },
   { href: "/digest", label: "Digests", group: "Mail", icon: "mail" },
   { href: "/mail/compose", label: "Write an email", group: "Mail", icon: "edit" },
   { href: "/mail/compose/outbox", label: "Outbox", group: "Mail", icon: "send", badge: "outbox" },

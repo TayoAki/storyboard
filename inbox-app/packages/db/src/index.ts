@@ -21,6 +21,7 @@ export * from "./assistant";
 export * from "./assistant-facts";
 export * from "./mailbox";
 export * from "./mail-reader";
+export * from "./cleanup";
 export * from "./drafting";
 export * from "./drafting-runs";
 export * from "./mail-client";
