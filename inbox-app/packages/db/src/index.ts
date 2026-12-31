@@ -16,3 +16,4 @@ export * from "./sender-archive";
 export * from "./digest";
 export * from "./insights";
 export * from "./usage";
+export * from "./activity";
