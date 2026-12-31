@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ComposioGmailProvider, DraftNotFound, toMessage, type Inverse } from "../src";
+import { ComposioGmailProvider, dmarcPassed, DraftNotFound, toMessage, type Inverse } from "../src";
 
 /**
  * The Composio adapter has NOT been run against a live project. These tests
@@ -99,6 +99,39 @@ describe("composio: messages", () => {
     expect(mailWith([{ mimeType: "multipart/alternative", parts: [{ mimeType: "text/plain" }, calendar] }]).headers).toEqual({ calendar: { method: "request" } });
     expect(mailWith([{ mimeType: "text/plain" }, { mimeType: "message/rfc822", parts: [calendar] }]).headers).toBeUndefined();
     expect(toMessage(gmailMessage("s", { sender: "Someone Else <alias@x.test>", labelIds: ["SENT"] }), OWNER)).toMatchObject({ isOutbound: true, isArchived: false, isRead: true });
+  });
+});
+
+describe("composio: who an email is really from", () => {
+  const google = (rest: string) => `mx.google.com; ${rest}`;
+  const forged = { name: "Authentication-Results", value: google("spf=fail smtp.mailfrom=evil.test; dmarc=fail (p=NONE) header.from=x.test") };
+
+  it("does not take a forged owner's address for the owner's own mail", () => {
+    const fake = { sender: `Me <${OWNER}>`, payload: { headers: [forged] } };
+    expect(toMessage(gmailMessage("f", fake), OWNER)).toMatchObject({ isOutbound: false, authPass: false });
+    expect(toMessage(gmailMessage("f", { ...fake, labelIds: undefined }), OWNER)).toMatchObject({ isOutbound: false, authPass: false });
+  });
+  it("knows the owner's own mail, drafts included, and also when Gmail reported no labels", () => {
+    const own = { sender: `Me <${OWNER}>` };
+    for (const labelIds of [["SENT"], ["DRAFT"], ["SENT", "INBOX"], undefined]) expect(toMessage(gmailMessage("o", { ...own, labelIds }), OWNER).isOutbound).toBe(true);
+  });
+  it("believes a DMARC pass only when it is Gmail's own finding", () => {
+    for (const yes of [
+      google("dkim=pass header.i=@acme.test header.s=s1; spf=pass (google.com: domain of a@acme.test designates 1.2.3.4 as permitted sender) smtp.mailfrom=a@acme.test; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=acme.test"),
+      "mx.google.com;\r\n       dmarc=pass header.from=acme.test",
+    ]) expect(dmarcPassed(yes), yes).toBe(true);
+    for (const no of [
+      "", google("dmarc=fail header.from=a.test"), google("spf=pass smtp.mailfrom=a@b.test"),
+      google("spf=pass smtp.mailfrom=dmarc=pass@evil.test; dmarc=fail header.from=x.test"),
+      google("spf=pass smtp.mailfrom=dmarc=pass@evil.test"),
+      google('spf=pass smtp.mailfrom="a; dmarc=pass"@evil.test'),
+      google('spf=pass smtp.mailfrom="a\\"; dmarc=pass"@evil.test'),
+      google("spf=pass (google.com: domain of a; dmarc=pass b) smtp.mailfrom=a@evil.test"),
+      google("spf=pass (x (y); dmarc=pass z) smtp.mailfrom=a@evil.test"),
+      google('spf=pass smtp.mailfrom="a; dmarc=pass'), google("spf=pass a); dmarc=pass"),
+      google("dmarc=pass header.from=a.test; dmarc=fail header.from=b.test"),
+      "evil.test; dmarc=pass header.from=x.test", "dmarc=pass",
+    ]) expect(dmarcPassed(no), no).toBe(false);
   });
 });
 

@@ -115,6 +115,7 @@ export * from "./task-changes";
 export * from "./task-plans";
 export * from "./task-suggestions";
 export * from "./task-sample";
+export * from "./admin";
 export * from "./meeting-store";
 export * from "./meeting-content";
 export * from "./meeting-templates";
