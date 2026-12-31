@@ -3,13 +3,14 @@ import { PageHeader, SectionNav } from "@/components/ui";
 
 const SECURITY = [
   { href: "/security/account", label: "Check-up" },
-  { href: "/security/account/two-step", label: "Two-step sign-in" },
+  { href: "/security/account/two-step", label: "Two-step" },
+  { href: "/security/account/recovery-codes", label: "Recovery codes" },
   { href: "/security/account/sign-ins", label: "Sign-ins" },
   { href: "/security/account/log", label: "What you did" },
   { href: "/security/account/apps", label: "Connections" },
   { href: "/security/account/api-keys", label: "API keys" },
   { href: "/security/account/senders", label: "Trusted and blocked" },
-  { href: "/security/account/close", label: "Close account" },
+  { href: "/security/account/close", label: "Close" },
 ];
 const PRIVACY = [
   { href: "/privacy-choices", label: "Overview" },

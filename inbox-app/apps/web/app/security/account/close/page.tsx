@@ -43,7 +43,7 @@ export default async function ClosePage() {
             key: mailbox.id,
             cells: [
               <strong key="box" style={{ overflowWrap: "anywhere" }}>{mailbox.email}</strong>,
-              <div key="what"><Badge tone={WHAT[mailbox.outcome].tone}>{WHAT[mailbox.outcome].label}</Badge> {mailbox.outcome === "blocked" ? `You own it and ${mailbox.others === 1 ? "one other person uses" : `${mailbox.others} other people use`} it.` : WHAT[mailbox.outcome].about}</div>,
+              <div key="what"><Badge tone={WHAT[mailbox.outcome].tone}>{WHAT[mailbox.outcome].label}</Badge> {mailbox.outcome === "blocked" ? `You own it and ${mailbox.others === 1 ? "one other person uses" : `${mailbox.others} other people use`} it.` : mailbox.outcome === "delete" && mailbox.provider === "sandbox" ? "Everything goes, its emails too: this test mailbox exists only here." : WHAT[mailbox.outcome].about}</div>,
             ],
           }))} />
         </Card>

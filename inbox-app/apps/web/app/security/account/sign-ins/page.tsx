@@ -42,7 +42,7 @@ export default async function SignInsPage({ searchParams }: { searchParams: Prom
               {rows.map((entry) => {
                 const { title, tone, icon } = words(entry);
                 return (
-                  <TimelineItem key={entry.id} title={<Row gap={2}>{title}{entry.sessionId === session.id && <Badge tone="accent">This device</Badge>}{entry.newDevice && <Badge tone="info">New device</Badge>}{entry.live && entry.sessionId !== session.id && <Badge tone="good">Still signed in</Badge>}</Row>} time={<RelativeTime value={entry.at} />} tone={tone} icon={icon}>
+                  <TimelineItem key={entry.id} title={<>{title}{entry.sessionId === session.id && <> <Badge tone="accent">This device</Badge></>}{entry.newDevice && <> <Badge tone="info">New device</Badge></>}{entry.live && entry.sessionId !== session.id && <> <Badge tone="good">Still signed in</Badge></>}</>} time={<RelativeTime value={entry.at} />} tone={tone} icon={icon}>
                     {describeUserAgent(entry.userAgent)} · {METHOD[entry.method] ?? entry.method}{entry.secondStep === "code" ? " and a code" : entry.secondStep === "recovery" ? " and a recovery code" : ""}
                   </TimelineItem>
                 );

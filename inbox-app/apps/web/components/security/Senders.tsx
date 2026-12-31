@@ -21,9 +21,10 @@ function AddForm({ label, hint, name, placeholder, button, onAdd }: { label: str
       if (!problem) form.current?.reset();
     }}>
       <Row align="end" gap={3}>
-        <Grow style={{ flexBasis: 240 }}><Field label={label} hint={hint} error={error}><Input name={name} placeholder={placeholder} autoCapitalize="none" spellCheck={false} /></Field></Grow>
+        <Grow style={{ flexBasis: 240 }}><Field label={label} error={error}><Input name={name} placeholder={placeholder} autoCapitalize="none" spellCheck={false} /></Field></Grow>
         <Button type="submit" loading={busy}>{button}</Button>
       </Row>
+      <p className="ui-muted" style={{ margin: "var(--s-2) 0 0" }}>{hint}</p>
     </form>
   );
 }

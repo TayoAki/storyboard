@@ -8,10 +8,10 @@ const ANN = "act_ann", BEN = "act_ben", ELSEWHERE = "act_box";
 beforeAll(async () => { db = await setupDb(); });
 beforeEach(async () => {
   await reset(db);
-  await db.query("delete from users where id like 'act_%'");
   await db.query("delete from mail_accounts where id = $1", [ELSEWHERE]);
-  await db.query("insert into users (id, email, name) values ($1, 'ann@act.test', 'Ann'), ($2, 'ben@act.test', 'Ben')", [ANN, BEN]);
-  await db.query("insert into mail_accounts (id, email, provider) values ($1, 'elsewhere@act.test', 'sandbox')", [ELSEWHERE]);
+  await db.query("delete from users where id like 'act_%'");
+  await db.query("insert into users (id, email, name) values ($1, 'ann@act.test', 'Ann'), ($2, 'ben@act.test', 'Ben'), ('act_cat', 'cat@act.test', 'Cat')", [ANN, BEN]);
+  await db.query("insert into mail_accounts (id, user_id, email, provider) values ($1, 'act_cat', 'elsewhere@act.test', 'sandbox')", [ELSEWHERE]);
   await db.query("insert into mailbox_members (user_id, mailbox_id, role) values ($1, $3, 'admin'), ($2, $3, 'member')", [ANN, BEN, ACCOUNT]);
   await db.query("insert into audit_events (user_id, kind, detail) values ($1, 'sign_in', '{\"method\":\"dev\"}'), ($2, 'sign_out', '{}')", [ANN, BEN]);
   for (const account of [ACCOUNT, ELSEWHERE]) {
@@ -20,8 +20,8 @@ beforeEach(async () => {
   }
 });
 afterAll(async () => {
-  await db.query("delete from users where id like 'act_%'");
   await db.query("delete from mail_accounts where id = $1", [ELSEWHERE]);
+  await db.query("delete from users where id like 'act_%'");
   await db.close();
 });
 

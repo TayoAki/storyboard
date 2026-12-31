@@ -62,7 +62,7 @@ export function RetentionCard({ row, mayChange }: { row: RetentionRow; mayChange
         footer={<>
           <Button onClick={() => { setAsking(null); if (row.enabled) setDays(row.days); }}>{asking === "on" ? "Cancel" : "Close"}</Button>
           {asking === "on" ? <Button variant="danger" loading={sensitive.busy} onClick={() => save(true)}>Turn it on</Button>
-            : <Button variant="danger" disabled={!preview?.count} loading={sensitive.busy} onClick={removeNow}>Remove {preview ? records(preview.count) : ""} now</Button>}
+            : <Button variant="danger" disabled={!preview?.count} loading={sensitive.busy} onClick={removeNow}>{preview?.count ? `Remove ${records(preview.count)} now` : "Remove now"}</Button>}
         </>}>
         {preview && (
           <Stack gap={3}>

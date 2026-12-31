@@ -46,12 +46,12 @@ export default async function AiSeenPage({ searchParams }: { searchParams: Promi
           </Stack>
         </Card>
         <Section title="By purpose" description="What each kind of request contains.">
-          <Stack gap={3}>
-            {(Object.keys(AI_USES) as AiUse[]).map((key) => {
+          <Card flush>
+            <SimpleTable caption="What each kind of request contains" columns={[{ header: "Purpose" }, { header: "What is sent" }, { header: "On record" }]} rows={(Object.keys(AI_USES) as AiUse[]).map((key) => {
               const used = totals.filter((row) => row.use === key);
-              return <Card key={key} title={AI_USES[key].title} description={AI_USES[key].sent}>{used.length ? used.map((row) => <div key={row.model}><code>{row.model}</code>: {plural(row.calls, "time")}, last on <DateTime value={row.last} dateOnly /></div>) : <span className="ui-muted">Not used, or no longer on record.</span>}</Card>;
-            })}
-          </Stack>
+              return { key, cells: [<strong key="use">{AI_USES[key].title}</strong>, AI_USES[key].sent, used.length ? <div key="models">{used.map((row) => <div key={row.model}><code style={{ overflowWrap: "anywhere" }}>{row.model}</code>: {plural(row.calls, "time")}, last on <DateTime value={row.last} dateOnly /></div>)}</div> : <span key="none" className="ui-muted">Nothing</span>] };
+            })} />
+          </Card>
         </Section>
         <Alert tone="info" title="What this list cannot show">{AI_NOT_LISTED} Entries go when the record they belong to is deleted or removed for its age. What the model’s maker keeps is up to them.</Alert>
       </Stack>

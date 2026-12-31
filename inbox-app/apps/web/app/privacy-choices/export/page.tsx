@@ -2,8 +2,7 @@ import { getDb, listMailboxes, listPersonalExports } from "@app/db";
 import { HelpLink } from "@/components/help/HelpLink";
 import { PrivacyHeader } from "@/components/security/Headers";
 import { ExportButton } from "@/components/security/Personal";
-import { plural } from "@/components/security/words";
-import { Alert, Card, DateTime, Row, SimpleTable, Stack } from "@/components/ui";
+import { Alert, Card, DateTime, EmptyState, Row, SimpleTable, Stack } from "@/components/ui";
 import { currentSession } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +24,7 @@ export default async function ExportPage() {
           <Stack gap={4}>
             <ul style={{ margin: 0, paddingLeft: "1.2em", display: "grid", gap: "var(--s-2)" }}>
               <li>Your sign-in details, devices, sign-ins and account log.</li>
-              <li>{own.length ? <>Every record of the {plural(own.length, "mailbox", "mailboxes")} you own: <span style={{ overflowWrap: "anywhere" }}>{own.map((mailbox) => mailbox.email).join(", ")}</span>.</> : "You own no mailbox, so no mailbox records."}</li>
+              <li>{own.length ? <>Every record of {own.length === 1 ? "the mailbox" : `the ${own.length} mailboxes`} you own: <span style={{ overflowWrap: "anywhere" }}>{own.map((mailbox) => mailbox.email).join(", ")}</span>.</> : "You own no mailbox, so no mailbox records."}</li>
               {shared.length > 0 && <li>Not the mailboxes others share with you (<span style={{ overflowWrap: "anywhere" }}>{shared.map((mailbox) => mailbox.email).join(", ")}</span>). Their owners can export those.</li>}
               <li>Keys and passwords are left out.</li>
             </ul>
@@ -34,7 +33,9 @@ export default async function ExportPage() {
           </Stack>
         </Card>
         <Card flush title="Files you made">
-          <SimpleTable caption="Files you made" empty="None yet." columns={[{ header: "When" }, { header: "Mailboxes" }, { header: "Records", align: "right" }, { header: "Size", align: "right" }]} rows={made.map((entry) => ({ key: entry.id, cells: [<DateTime key="at" value={entry.createdAt} />, <span key="box" style={{ overflowWrap: "anywhere" }}>{entry.mailboxes.join(", ") || "None"}</span>, entry.rows.toLocaleString("en"), size(entry.bytes)] }))} />
+          {made.length === 0 ? <EmptyState compact icon="download" title="None yet" /> : (
+            <SimpleTable caption="Files you made" columns={[{ header: "When" }, { header: "Mailboxes" }, { header: "Records", align: "right" }, { header: "Size", align: "right" }]} rows={made.map((entry) => ({ key: entry.id, cells: [<DateTime key="at" value={entry.createdAt} />, <span key="box" style={{ overflowWrap: "anywhere" }}>{entry.mailboxes.join(", ") || "None"}</span>, entry.rows.toLocaleString("en"), size(entry.bytes)] }))} />
+          )}
         </Card>
       </Stack>
     </>
