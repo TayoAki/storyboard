@@ -14,6 +14,8 @@ export async function GET() {
     );
     return NextResponse.json({ ok: true, queue: row });
   } catch (error) {
-    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "unknown" }, { status: 503 });
+    // Anybody can open this address, and a database error names hosts, users and tables.
+    console.error("[health]", error);
+    return NextResponse.json({ ok: false, error: "The database could not be reached." }, { status: 503 });
   }
 }

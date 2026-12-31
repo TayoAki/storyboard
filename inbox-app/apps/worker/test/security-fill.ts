@@ -10,8 +10,12 @@ type Column = { table: string; column: string; type: string; notNull: boolean; h
 type Key = { table: string; column: string; parent: string; parentColumn: string };
 type Schema = { columns: Map<string, Column[]>; keys: Key[]; checks: Map<string, string[]> };
 
-/** Hold nothing about a person: the migration list, and anonymous counts. */
-export const NOT_PERSONAL = ["schema_migrations", "help_votes"];
+/**
+ * No row in these belongs to a person: the migration list, anonymous counts, and
+ * the operator's records about the service. Those can name somebody; migration 351
+ * takes the name out, which admin-forget.test.ts proves.
+ */
+export const NOT_PERSONAL = ["schema_migrations", "help_votes", "admin_log", "admin_workers", "admin_flags", "admin_announcements", "admin_incidents", "admin_incident_notes", "admin_model_prices", "admin_mailbox_pauses"];
 const quote = (name: string) => `"${name}"`;
 
 export async function readSchema(db: Db): Promise<Schema> {
