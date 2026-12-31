@@ -1,4 +1,4 @@
-import { getDb, getRule, getRuleVersion, managedRule } from "@app/db";
+import { getDb, getRule, getRuleVersion, listLibraryFiles, managedRule } from "@app/db";
 import { notFound } from "next/navigation";
 import { changeTitle, describeActor } from "@/components/rules/history";
 import { ManagedNotice } from "@/components/rules/ManagedNotice";
@@ -20,8 +20,9 @@ export default async function RuleVersionPage({ params }: { params: Promise<{ id
   if (!found) notFound();
   const { version: entry, previous, latest } = found;
   const managed = managedRule(account.id, id);
-  const now = rule ? ruleLines(rule) : null;
-  const then = ruleLines(entry.rule);
+  const files = Object.fromEntries((await listLibraryFiles(getDb(), account.id)).map((file) => [file.id, file.name]));
+  const now = rule ? ruleLines(rule, files) : null;
+  const then = ruleLines(entry.rule, files);
 
   return (
     <>
@@ -40,7 +41,7 @@ export default async function RuleVersionPage({ params }: { params: Promise<{ id
           ) : entry.change === "digest_added" || entry.change === "digest_removed" ? (
             <p style={{ margin: 0 }}>{changeTitle(entry)}. Every setting of the rule stayed the same.</p>
           ) : previous ? (
-            <DiffView before={ruleLines(previous.rule)} after={then} beforeLabel={`Version ${previous.version}`} afterLabel={`Version ${entry.version}`} context={1} same="Every setting stayed the same." />
+            <DiffView before={ruleLines(previous.rule, files)} after={then} beforeLabel={`Version ${previous.version}`} afterLabel={`Version ${entry.version}`} context={1} same="Every setting stayed the same." />
           ) : (
             <p style={{ margin: 0 }}>This is the first version on record, so there is nothing to compare it with.</p>
           )}

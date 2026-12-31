@@ -12,9 +12,27 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 - When a fixed match ended the walk, only undecided rules above it that have `continueMatching` are asked about.
 - `plan.matches` lists every matching rule in order; `plan.rule` is the first.
 - When the AI budget is used, `planner.modelOff` is true: fixed matches still run.
+- `conditions.calendar` (`invite`, `update`, `cancellation`, `reply`, `any`) reads technical marks only: `message.headers.calendar`, or calendar data in the text (`packages/core/src/calendar.ts`). A provider that passes the `Content-Type` of every part to `parseMessageHeaders` makes every invitation recognisable; without that, only those marked on the email itself or carrying their data in the text are.
+
+## Conversations
+
+- `rule.threadScope`: `every`, `first`, or `until_replied` (until the user has written in it). `rule.keepConversation`: a rule only the AI could settle stays matched without a question when it handled the email before, the subject is the same, the rule was not edited since, and nobody undid, rejected or cancelled what it did there. `rule.answerEveryTime: false`: one reply or draft per conversation.
+- A rule object without these fields works as before they existed (every email on its own). `NEW_RULE_CONVERSATION` is what a new rule gets, in `lib/rule-schema.ts`; lead rules always use `EACH_ON_ITS_OWN`.
+- `message.conversation` answers from the app's records first (`conversationRecords`) and reads the thread only when they leave the question open. When it cannot be read, the job retries; on the last try, and in dry runs, the rule is left out and `plan.heldBack` says so (`decisions.held_back`).
+- A continued match has source `thread` and an `origin` (`static`, `pattern`, `model`). Use `originOf(match)`: a missing origin counts as the AI's. Policy asks about every outbound action on a continued match.
+- Mail a rule sent by itself, a forward and an automatic reply do not count as the user writing (`sentByRules`, `decisions.auto_sent`).
+
+## Fields the AI fills in
+
+- `FILLABLE` in `packages/core/src/fill.ts` is the whole list: label, folder, category, forward note, draft guidance. `lib/rule-schema.ts` refuses a `{{…}}` part anywhere else, the planner drops it, and policy refuses it a third time.
+- All fields of all matching rules cost one call: with the classification when there is one (up to 8 fields), else `planner.fillFields`.
+- Every value passes `checkValue`. `action.allowed` limits it to a list. A value that cannot be used drops that action only. New label and folder names are counted in `ai_new_names`, at most `NEW_NAMES_PER_DAY`.
+- `action.filled` (`actions_log.filled`) keeps the template, what the AI wrote and why a value was refused. A filled action is `generated`, so an outbound one always waits. `bulkDecide` takes `edited.value`, held to the same limits (`checkEdit`).
+- A category the AI filled in (`message.senderCategoryFilled`) never unlocks automatic sending.
 
 ## Actions
 
+- A lead rule that a trusted form tool triggered without giving an address still runs its other actions. An AI-matched lead rule may take the sender as the lead (`isUsableLead`); that email always waits.
 - Actions of all matching rules are combined in rule order. A duplicate or contradiction stays in the plan with `dropped` and is stored as `skipped` with that reason. Only one of archive / move_folder / mark_spam, and one of draft_reply / reply, runs per email.
 - Each action carries `ruleId`; `decideAction` uses **that** rule's trust level, source and confidence.
 - `actions_log.rule_id` / `rule_name` say which rule asked. `decision_rules` stores the matches; **read the view `decision_matches`**, which also covers decisions written without rows there.
@@ -54,4 +72,6 @@ The app learns from what the user does in their own mail program (`/learning`), 
 
 ## Attachments
 
-`Message.attachments` holds id, name, type and size, never content. `hasAttachment(message, wanted)` in core returns `null` when the provider did not report attachments; never read that as "none".
+`Message.attachments` holds id, name, type and size, never content. `hasAttachment(message, wanted)` in core returns `null` when the provider did not report attachments; never read that as "none". Rules use it through `conditions.attachment` ("any", kinds, extensions); mail nobody reported on does not match.
+
+A rule attaches files with the action `attach_files` (`params.files`, library ids). It is part of the rule's own draft, never a step of its own, and the planner puts it on the draft's action. Triggers in `212_rule_attach_files.sql` keep it equal to `rule_files`, whichever is changed, and leave out any file that is not in the mailbox's own library.

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { checkEdit, type FilledField } from "@app/core";
 import { approveAction, refreshDecisionStatus, rejectAction, requestUndo } from "../commands";
 import { currentActor } from "../actor";
+import { listCategories } from "../categories";
 import type { Db, Queryable } from "../db";
 import { enqueue } from "../queue";
 import { ApprovalHeld, type Decider } from "../team/approvals";
@@ -23,12 +25,13 @@ type OwnedAction = {
   has_inverse: boolean;
   undone_at: Date | null;
   owner: string;
+  filled: FilledField[] | null;
 };
 
 /** Loads actions by id, but only those that belong to the account. Unknown and foreign ids are simply absent. */
 async function ownedActions(db: Queryable, accountId: string, ids: string[]): Promise<Map<string, OwnedAction>> {
   const rows = await db.query<OwnedAction>(
-    `select a.id, a.decision_id, a.type, a.tier, a.status, a.params, a.policy_reason, (a.inverse is not null) as has_inverse, a.undone_at, m.email as owner
+    `select a.id, a.decision_id, a.type, a.tier, a.status, a.params, a.policy_reason, a.filled, (a.inverse is not null) as has_inverse, a.undone_at, m.email as owner
      from actions_log a join decisions d on d.id = a.decision_id join mail_accounts m on m.id = d.mail_account_id
      where a.id = any($1) and d.mail_account_id = $2`,
     [ids, accountId],
@@ -47,11 +50,11 @@ export async function recordActionEvent(
   );
 }
 
-export type BulkItem = { id: string; decision: "approve" | "reject"; edited?: { subject?: string; body?: string } };
+export type BulkItem = { id: string; decision: "approve" | "reject"; edited?: { subject?: string; body?: string; /** Another text for the field the AI filled in: a label, folder, category or note. */ value?: string } };
 export type BulkResult = {
   id: string;
   ok: boolean;
-  /** approved | rejected | needs_second (approved, but one more person has to) | already_approved | already_rejected | not_allowed | not_found | not_waiting | error */
+  /** approved | rejected | needs_second (approved, but one more person has to) | already_approved | already_rejected | not_allowed | not_found | not_waiting | invalid_edit | error */
   outcome: string;
   /** Set on an approval whose rule waits before acting: when it will run. */
   runAt?: string;
@@ -99,6 +102,16 @@ async function decideOne(db: Db, accountId: string, action: OwnedAction, item: B
   for (const field of EDITABLE_TEXT[action.type] ?? []) {
     const value = item.edited?.[field];
     if (typeof value === "string" && value !== action.params[field]) edited[field] = value;
+  }
+
+  if (approve && typeof item.edited?.value === "string") {
+    // Only what the AI wrote may be changed, never the recipient beside it, and only within the rule's own limits.
+    const field = action.filled?.find((entry) => entry.kind !== "guidance" && entry.result !== null);
+    const checked = field
+      ? checkEdit(field, item.edited.value, field.kind === "category" ? (await listCategories(db, accountId)).map((category) => category.name) : [])
+      : ({ ok: false, problem: "This action has no text from the AI to change." } as const);
+    if (!checked.ok) return { id: action.id, ok: false, outcome: "invalid_edit", message: checked.problem };
+    if (checked.value !== action.params[field!.param]) edited[field!.param] = checked.value;
   }
 
   const done = approve ? await approveAction(db, action.id, edited, by) : await rejectAction(db, action.id, by);

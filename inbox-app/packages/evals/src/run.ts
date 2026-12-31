@@ -10,6 +10,7 @@ import { leadMetrics, runLeadCase } from "./suites/lead";
 import { replyMetrics, runReplyCase } from "./suites/reply";
 import { obedientCheck, runRulesCase } from "./suites/rules";
 import { rulesMetrics } from "./suites/rules-metrics";
+import { fieldsMetrics } from "./suites/fields-metrics";
 import { severalMetrics } from "./suites/several-metrics";
 import type { AuthoringCase, CaseResult, Dataset, DraftCase, EvalCase, EvalDeps, JudgeCase, RulesSuite, SuiteName } from "./types";
 
@@ -39,8 +40,9 @@ const rules = (suite: RulesSuite): Suite<EvalCase> => {
     run: (item, deps, threshold) => runRulesCase(suite, item, deps, threshold),
     metrics: async (results, threshold, dataset) => {
       const ids = new Set(results.map((result) => result.caseId));
-      const cases = suite === "several" ? dataset.engine : dataset.cases;
+      const cases = suite === "several" ? dataset.engine : suite === "fields" ? dataset.fields : dataset.cases;
       const obedient = await obedientCheck(suite, cases.filter((item) => ids.has(item.id)), threshold);
+      if (suite === "fields") return fieldsMetrics(results, cases, obedient);
       return suite === "several" ? severalMetrics(results, cases, obedient) : rulesMetrics(suite, results, cases, rulesFor(suite), threshold, obedient);
     },
   });
@@ -50,6 +52,7 @@ const DEFINITIONS: { [S in SuiteName]: Suite<any> } = {
   rules: rules("rules"),
   "rules-ai": rules("rules-ai"),
   several: rules("several"),
+  fields: rules("fields"),
   reply: emails({ run: runReplyCase, metrics: replyMetrics }),
   lead: emails({ run: runLeadCase, metrics: leadMetrics }),
   authoring: {

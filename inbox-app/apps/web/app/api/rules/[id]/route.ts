@@ -20,10 +20,10 @@ export async function PUT(request: Request, { params }: Ctx) {
   const denied = devAccessDenied();
   if (denied) return denied;
   const body = await request.json().catch(() => null);
-  const parsed = parseRule(body);
-  if (!parsed.ok) return NextResponse.json({ error: parsed.error, issues: parsed.issues }, { status: 400 });
   const { id } = await params;
   const account = await requireAccount();
+  const parsed = parseRule(body, (await getRule(getDb(), account.id, id)) ?? undefined);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error, issues: parsed.issues }, { status: 400 });
   const refused = managedRefusal(account.id, id);
   if (refused) return refused;
   try {

@@ -26,7 +26,7 @@ describe("drafting a rule from plain English", () => {
     const { proposal, usage } = await draft(receipts, "Label receipts and archive them");
     expect(proposal.rule).toEqual({
       name: "Receipts", enabled: true, kind: "standard", instructions: null, conditions: { subject: "receipt, invoice" }, matchMode: "any",
-      trustLevel: "auto_reversible", actions: [{ type: "label", params: { label: "Receipts" } }, { type: "archive" }], leadSource: null,
+      threadScope: "until_replied", keepConversation: true, answerEveryTime: false, trustLevel: "auto_reversible", actions: [{ type: "label", params: { label: "Receipts" } }, { type: "archive" }], leadSource: null,
     });
     expect(proposal.explanation).toContain("Receipts label");
     expect(proposal.unsure).toEqual([]);

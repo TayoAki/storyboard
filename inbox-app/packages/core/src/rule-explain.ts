@@ -1,5 +1,7 @@
+import { calendarKind } from "./calendar";
+import { continuedMatch, scopeProblem, type HeldBackWhy } from "./conversation";
 import { evaluateRule, isBulkMail, isExcluded, patternMatches, type StaticResult } from "./match";
-import type { Conditions, Message, Rule, SenderPattern } from "./types";
+import type { Conditions, Message, Rule, RuleMatch, SenderPattern } from "./types";
 
 /** What a rule was checked against. `sender` is the trusted-sender list of a lead rule. */
 export type CheckField = keyof Conditions | "sender";
@@ -21,7 +23,11 @@ export type RuleStep = {
    */
   outcome: "match" | "no" | "ai" | "off" | "unknown";
   /** Why, when it is not plainly the conditions below. */
-  by?: "exclusion" | "learned_never" | "learned_always";
+  by?: "exclusion" | "learned_never" | "learned_always" | "conversation" | "continued";
+  /** For "conversation": what about the email's place in its conversation keeps the rule out. */
+  outside?: HeldBackWhy;
+  /** For "continued": the match it carries on. */
+  continued?: Pick<RuleMatch, "origin" | "confidence" | "reason">;
   pattern?: SenderPattern;
   checks: ConditionCheck[];
   /**
@@ -33,7 +39,10 @@ export type RuleStep = {
   endedBy?: string;
 };
 
-const PICKING = ["from", "to", "cc", "subject", "body", "category", "mailType"] as const;
+/** What was found when the mail service did not say what is attached. The condition then does not count as met. */
+export const NOT_REPORTED = "(not reported)";
+
+const PICKING = ["from", "to", "cc", "subject", "body", "category", "mailType", "calendar", "attachment"] as const;
 
 function found(field: CheckField, message: Message): string {
   switch (field) {
@@ -43,6 +52,8 @@ function found(field: CheckField, message: Message): string {
     case "subject": case "notSubject": return message.subject || "(no subject)";
     case "category": return message.senderCategory ?? "(no category)";
     case "mailType": return isBulkMail(message) ? "bulk" : "personal";
+    case "calendar": return calendarKind(message) ?? "none";
+    case "attachment": return message.attachments === undefined ? NOT_REPORTED : message.attachments.map((file) => file.name).join(", ") || "(none)";
     case "body": return "";
   }
 }
@@ -96,16 +107,39 @@ function judge(rule: Rule, message: Message, patterns: SenderPattern[], unreadab
   return { outcome: result === "needs_ai" ? "ai" : result, checks };
 }
 
+/** What the conversation means for each rule: kept out, or carried on. */
+export type ConversationNotes = Record<string, { outside: HeldBackWhy | null; continued: RuleMatch | null }>;
+
+/** Look up, for the rules that care, where the email stands in its conversation. Uses the engine's own checks. */
+export async function conversationNotes(message: Message, rules: Rule[]): Promise<ConversationNotes> {
+  const notes: ConversationNotes = {};
+  for (const rule of rules) {
+    const outside = await scopeProblem(rule, message);
+    const continued = !outside && rule.keepConversation && message.conversation ? continuedMatch(rule, message, await message.conversation.records()) : null;
+    if (outside || continued) notes[rule.id] = { outside, continued };
+  }
+  return notes;
+}
+
+/** Fixed checks first, then the conversation, in the planner's order. */
+function withConversation(step: Pick<RuleStep, "outcome" | "by" | "pattern" | "checks">, note: ConversationNotes[string] | undefined): Omit<RuleStep, "rule" | "walk"> {
+  if (!note || step.outcome === "no" || step.outcome === "off") return step;
+  if (note.outside) return { checks: step.checks, outcome: note.outside === "unknown" ? "unknown" : "no", by: "conversation", outside: note.outside };
+  if (step.outcome === "ai" && note.continued) return { ...step, outcome: "match", by: "continued", continued: note.continued };
+  return step;
+}
+
 /**
  * Walk the rules in order for one email, as the planner would, without asking
  * a model: what each fixed check found, and where the search ended.
  * `unreadable` names what could not be loaded; a rule that depends on it is
  * "unknown" rather than guessed. `ownCheck` lists rules the app settles with a
- * check of their own when the search reaches them.
+ * check of their own when the search reaches them. `conversation` comes from
+ * `conversationNotes`.
  */
-export function explainRules(message: Message, rules: Rule[], patterns: SenderPattern[], unreadable: Iterable<CheckField> = [], ownCheck: string[] = []): RuleStep[] {
+export function explainRules(message: Message, rules: Rule[], patterns: SenderPattern[], unreadable: Iterable<CheckField> = [], ownCheck: string[] = [], conversation: ConversationNotes = {}): RuleStep[] {
   const missing = new Set(unreadable);
-  const steps: RuleStep[] = [...rules].sort((a, b) => a.position - b.position).map((rule) => ({ rule, ...judge(rule, message, patterns, missing), walk: "reached" as const }));
+  const steps: RuleStep[] = [...rules].sort((a, b) => a.position - b.position).map((rule) => ({ rule, ...withConversation(judge(rule, message, patterns, missing), conversation[rule.id]), walk: "reached" as const }));
   const end = steps.findIndex((step) => step.outcome === "match" && !step.rule.continueMatching);
   if (end < 0) return steps;
   const endedBy = steps[end]!.rule.id;

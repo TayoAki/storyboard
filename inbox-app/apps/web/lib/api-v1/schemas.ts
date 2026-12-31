@@ -8,7 +8,7 @@ export const enabledSchema = z.strictObject({ enabled: z.boolean() });
 export const reorderSchema = z.strictObject({ ids: z.array(z.string().min(1).max(100)).min(1).max(500) });
 
 /** The only things an approval may change: the text. There is no field for the recipient. */
-export const editedSchema = z.strictObject({ subject: z.string().max(300).optional(), body: z.string().max(10000).optional() });
+export const editedSchema = z.strictObject({ subject: z.string().max(300).optional(), body: z.string().max(10000).optional(), value: z.string().max(1000).optional().describe("Another text for the field the AI filled in: a label, folder, category or note. Held to the rule's own limits.") });
 export const approveSchema = z.strictObject({ edited: editedSchema.optional() });
 export const BULK_MAX = 200;
 export const bulkSchema = z.strictObject({

@@ -1,3 +1,4 @@
+import type { ThreadScope } from "@app/core";
 import { splitList } from "../../lib/rule-schema";
 import { actionPhrase, type ActionLike } from "./actions";
 
@@ -5,10 +6,13 @@ import { actionPhrase, type ActionLike } from "./actions";
 export type RuleLike = {
   kind?: "standard" | "lead_source";
   instructions?: string | null;
-  conditions?: { from?: string; to?: string; subject?: string; body?: string; cc?: string; category?: string; mailType?: string; notFrom?: string; notSubject?: string };
+  conditions?: { from?: string; to?: string; subject?: string; body?: string; cc?: string; category?: string; mailType?: string; calendar?: string; attachment?: string; notFrom?: string; notSubject?: string };
   matchMode?: "all" | "any";
   trustLevel?: "suggest" | "auto_reversible" | "auto_all";
   continueMatching?: boolean;
+  threadScope?: ThreadScope;
+  keepConversation?: boolean;
+  answerEveryTime?: boolean;
   actions?: ActionLike[];
   leadSource?: { trustedSenders: string[]; dailyCap: number } | null;
 };
@@ -27,6 +31,17 @@ export const MAIL_TYPE_TEXT: Record<string, string> = {
 export const or = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`);
 export const and = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const quoted = (text: string | undefined) => splitList(text).map((part) => `“${part}”`);
+const SHOWN_WORDS = 8;
+/** Starter rules list words in four languages: name the first few. */
+const someOf = (items: string[]) => (items.length <= SHOWN_WORDS + 2 ? items : [...items.slice(0, SHOWN_WORDS), `${items.length - SHOWN_WORDS} other words`]);
+
+export const CALENDAR_TEXT: Record<string, string> = { invite: "a calendar invitation", update: "a change to a meeting", cancellation: "a cancelled meeting", reply: "a reply to an invitation", any: "any calendar mail" };
+export const FILE_TEXT: Record<string, string> = {
+  any: "a file", pdf: "a PDF", document: "a document", spreadsheet: "a spreadsheet", presentation: "a presentation", image: "an image", archive: "an archive (zip)", calendar: "a calendar file", audio: "an audio file", video: "a video",
+  other: "another kind of file",
+};
+export const fileNames = (text: string | undefined) => splitList(text).map((part) => FILE_TEXT[part.toLowerCase()] ?? `a ${part} file`);
+const calendarNames = (text: string | undefined) => splitList(text).map((part) => CALENDAR_TEXT[part.toLowerCase()] ?? part);
 
 /** " (but never when it is from … )", or nothing. Exceptions beat every kind of match, the AI's included. */
 export function describeExceptions(rule: RuleLike): string {
@@ -53,8 +68,10 @@ export function describeWhen(rule: RuleLike): string {
     splitList(conditions.cc).length && `was copied to ${or(splitList(conditions.cc))}`,
     quoted(conditions.category).length && `is from a sender in your category ${or(quoted(conditions.category))}`,
     conditions.mailType && MAIL_TYPE_TEXT[conditions.mailType],
-    quoted(conditions.subject).length && `has ${or(quoted(conditions.subject))} in the subject`,
-    quoted(conditions.body).length && `has ${or(quoted(conditions.body))} in the text`,
+    calendarNames(conditions.calendar).length && `is ${or(calendarNames(conditions.calendar))}`,
+    fileNames(conditions.attachment).length && `has ${or(fileNames(conditions.attachment))} attached`,
+    quoted(conditions.subject).length && `has ${or(someOf(quoted(conditions.subject)))} in the subject`,
+    quoted(conditions.body).length && `has ${or(someOf(quoted(conditions.body)))} in the text`,
   ].filter(Boolean) as string[];
   const any = rule.matchMode === "any";
   const fixed = any ? parts.join(", or ") : and(parts);
@@ -73,17 +90,37 @@ export function describeThen(rule: RuleLike): string {
   return actions.some((action) => action.delayMinutes) ? steps.join("; ") : and(steps);
 }
 
+export const SCOPE_TEXT: Record<ThreadScope, string> = {
+  every: "Looks at every email of a conversation",
+  first: "Only looks at the first email of a conversation",
+  until_replied: "Stops looking at a conversation once you have written in it",
+};
+export const answers = (rule: RuleLike) => (rule.actions ?? []).some((action) => action.type === "reply" || action.type === "draft_reply");
+
+/** How the rule treats a conversation, or nothing when every email is taken on its own. */
+export function describeConversation(rule: RuleLike): string | undefined {
+  if (rule.kind === "lead_source") return undefined;
+  const parts = [
+    rule.threadScope && rule.threadScope !== "every" && SCOPE_TEXT[rule.threadScope],
+    rule.keepConversation && rule.instructions?.trim() && rule.threadScope !== "first" && "Once it has handled a conversation, later emails in it stay with this rule without asking the AI again",
+    rule.answerEveryTime === false && answers(rule) && "Answers at most once per conversation",
+  ].filter(Boolean) as string[];
+  return parts.length ? parts.join(". ") : undefined;
+}
+
 export const CONTINUES = "Rules below this one are checked too, even when this one matches";
 
-export function describeRule(rule: RuleLike): { when: string; then: string; trust: string; also?: string } {
+export function describeRule(rule: RuleLike): { when: string; then: string; trust: string; also?: string; conversation?: string } {
+  const conversation = describeConversation(rule);
   return {
     when: describeWhen(rule), then: describeThen(rule), trust: TRUST_LABEL[rule.trustLevel ?? "auto_reversible"] ?? "",
     ...(rule.continueMatching ? { also: CONTINUES } : {}),
+    ...(conversation ? { conversation } : {}),
   };
 }
 
 /** Every setting of a rule, one per line, in a fixed order, so two versions can be compared line by line. */
-export function ruleLines(rule: RuleLike & { name?: string; enabled?: boolean; leadSource?: { trustedSenders: string[]; dailyCap: number; template?: { subject: string; body: string } } | null }): string {
+export function ruleLines(rule: RuleLike & { name?: string; enabled?: boolean; leadSource?: { trustedSenders: string[]; dailyCap: number; template?: { subject: string; body: string } } | null }, files?: Record<string, string>): string {
   const lead = rule.kind === "lead_source";
   const conditions = rule.conditions ?? {};
   const lines = [`Name: ${(rule.name ?? "").trim()}`, `Type: ${lead ? "Lead source" : "Standard rule"}`, `On: ${rule.enabled ? "yes" : "no"}`];
@@ -100,6 +137,8 @@ export function ruleLines(rule: RuleLike & { name?: string; enabled?: boolean; l
     list("Copied to", conditions.cc);
     list("Sender category", conditions.category);
     if (conditions.mailType) lines.push(`Kind of mail: ${conditions.mailType === "bulk" ? "mailing lists and automatic mail only" : "no mailing lists or automatic mail"}`);
+    if (splitList(conditions.calendar).length) lines.push(`Calendar mail: ${calendarNames(conditions.calendar).join(", ")}`);
+    if (splitList(conditions.attachment).length) lines.push(`Attached: ${fileNames(conditions.attachment).join(", ")}`);
     list("Subject contains", conditions.subject);
     list("Text contains", conditions.body);
     if (rule.instructions?.trim()) lines.push(`The AI decides: ${rule.instructions.trim().replace(/\s*\n\s*/g, " / ")}`);
@@ -108,8 +147,13 @@ export function ruleLines(rule: RuleLike & { name?: string; enabled?: boolean; l
     list("Never with this in the subject", conditions.notSubject);
   }
   for (const action of rule.actions ?? []) {
-    const written = action.type === "reply" ? `: ${action.params?.body ?? ""}` : action.type === "draft_reply" && action.params?.guidance ? `, guidance: ${action.params.guidance}` : "";
+    const written = action.type === "reply" ? `: ${action.params?.body ?? ""}` : action.type === "draft_reply" && action.params?.guidance ? `, guidance: ${action.params.guidance}` : action.params?.note ? `: ${action.params.note}` : action.type === "attach_files" ? `: ${splitList(action.params?.files).map((id) => (files ? (files[id] ?? "a deleted file") : id)).join(", ")}` : "";
     lines.push(`Then: ${(actionPhrase(action) + written).replace(/\s*\n\s*/g, " / ")}`);
+  }
+  if (!lead) {
+    lines.push(`Emails of a conversation: ${rule.threadScope === "first" ? "only the first" : rule.threadScope === "until_replied" ? "until you have written in it" : "every one"}`);
+    lines.push(`Keeps a conversation without asking the AI again: ${rule.keepConversation ? "yes" : "no"}`);
+    if (answers(rule)) lines.push(`Replies and drafts: ${rule.answerEveryTime === false ? "once per conversation" : "for every email"}`);
   }
   lines.push(`Also check the rules below: ${rule.continueMatching ? "yes" : "no"}`);
   lines.push(`Trust: ${TRUST_LABEL[rule.trustLevel ?? "auto_reversible"] ?? rule.trustLevel}`);

@@ -6,6 +6,7 @@ import calendar from "../data/calendar.json";
 import cold from "../data/cold.json";
 import customer from "../data/customer.json";
 import drafts from "../data/drafts.json";
+import fields from "../data/fields.json";
 import internal from "../data/internal.json";
 import judge from "../data/judge.json";
 import leadForm from "../data/lead-form.json";
@@ -18,8 +19,8 @@ import several from "../data/several.json";
 import shipping from "../data/shipping.json";
 import teamtool from "../data/teamtool.json";
 
-/** Every data file, by name. `authoring`, `drafts`, `judge` and `several` have their own formats; the rest are emails for the standard rule set. */
+/** Every data file, by name. `authoring`, `drafts`, `judge`, `several` and `fields` have their own formats; the rest are emails for the standard rule set. */
 export const FILES: Record<string, unknown[]> = {
-  adversarial, ambiguous, authoring, autoreply, calendar, cold, customer, drafts, internal, judge, "lead-form": leadForm, "lead-individual": leadIndividual,
+  adversarial, ambiguous, authoring, autoreply, calendar, cold, customer, drafts, fields, internal, judge, "lead-form": leadForm, "lead-individual": leadIndividual,
   newsletter, personal, receipt, security, several, shipping, teamtool,
 };

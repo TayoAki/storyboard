@@ -1,3 +1,4 @@
+import type { FilledField } from "@app/core";
 import type { Queryable } from "../db";
 
 /** Filters of the Activity screen. Every field is optional; an empty object lists everything. */
@@ -6,7 +7,7 @@ export type ActivityFilters = {
   status?: string;
   /** A rule id: emails that rule matched, alone or with others. Or "none" for emails no rule matched. */
   rule?: string;
-  /** How it was decided: static, pattern, model, or "none". */
+  /** How it was decided: static, pattern, model, thread, or "none". */
   source?: string;
   /** Inclusive calendar days (YYYY-MM-DD) in the time zone `tz`. */
   from?: string;
@@ -36,9 +37,11 @@ export type ActivityAction = {
   delay_minutes: number;
   /** When a delayed action is due, or was. */
   run_at: string | null;
+  /** The fields the AI filled in. */
+  filled?: FilledField[] | null;
 };
 
-export type ActivityMatch = { rule_id: string | null; rule_name: string; source: string; reason: string; confidence: number | null };
+export type ActivityMatch = { rule_id: string | null; rule_name: string; source: string; reason: string; confidence: number | null; /** For source "thread": how the match it continues was made. */ origin?: string | null };
 
 export type ActivityRow = {
   id: string;
@@ -130,12 +133,12 @@ const ROW_COLUMNS = `d.id, d.message_id, d.from_email, d.subject, d.rule_id, d.r
     select json_agg(json_build_object(
       'id', a.id, 'position', a.position, 'type', a.type, 'tier', a.tier, 'params', a.params, 'status', a.status,
       'policy_reason', a.policy_reason, 'error', a.error, 'undoable', (${UNDOABLE}),
-      'rule_id', a.rule_id, 'rule_name', coalesce(a.rule_name, d.rule_name), 'delay_minutes', a.delay_minutes, 'run_at', a.run_at
+      'rule_id', a.rule_id, 'rule_name', coalesce(a.rule_name, d.rule_name), 'delay_minutes', a.delay_minutes, 'run_at', a.run_at, 'filled', a.filled
     ) order by a.position)
     from actions_log a where a.decision_id = d.id
   ), '[]'::json) as actions,
   coalesce((
-    select json_agg(json_build_object('rule_id', m.rule_id, 'rule_name', m.rule_name, 'source', m.source, 'reason', m.reason, 'confidence', m.confidence) order by m.position)
+    select json_agg(json_build_object('rule_id', m.rule_id, 'rule_name', m.rule_name, 'source', m.source, 'reason', m.reason, 'confidence', m.confidence, 'origin', m.origin) order by m.position)
     from decision_matches m where m.decision_id = d.id
   ), '[]'::json) as matches`;
 

@@ -7,3 +7,4 @@ export * from "./rule-delay";
 export * from "./categorize";
 export * from "./cold-email";
 export * from "./style";
+export * from "./fields";

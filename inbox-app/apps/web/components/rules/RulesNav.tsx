@@ -5,6 +5,7 @@ const PAGES = [
   { href: "/rules/sets", label: "Rule sets" },
   { href: "/rules/order", label: "Order and overlap" },
   { href: "/rules/explain", label: "Explain an email" },
+  { href: "/rules/fields", label: "Written by the AI" },
   { href: "/rules/deleted", label: "Deleted rules" },
 ] as const;
 

@@ -10,6 +10,7 @@ import { POST as rotateKey } from "@/app/api/developers/keys/[id]/rotate/route";
 import { POST as createKey } from "@/app/api/developers/keys/route";
 import { POST as mailOps } from "@/app/api/mail/ops/route";
 import * as rule from "@/app/api/rules/[id]/route";
+import { PUT as limitRuleField } from "@/app/api/rules/fields/route";
 import { POST as reorder } from "@/app/api/rules/reorder/route";
 import * as rules from "@/app/api/rules/route";
 import { POST as makeSet } from "@/app/api/rules/sets/route";
@@ -202,6 +203,13 @@ describe("rules an admin has locked", () => {
     expect((await lockRule(db, await ownerActor(), locked, "For the accountant")).ok).toBe(true);
   });
   const untouched = async () => expect(await db.query("select enabled, name from rules where id = $1", [locked])).toEqual([{ enabled: true, name: "Keep every invoice" }]);
+
+  it("cannot have a field limited, though that address names the rule only in the body", async () => {
+    const body = { ruleId: locked, type: "label", param: "label", template: "{{choose}}", allowed: ["A"] };
+    expect(await callThroughProxy(limitRuleField, { path: "/api/rules/fields", method: "PUT", as: "other", body })).toMatchObject({ status: 403, json: { error: expect.stringMatching(/locked/) } });
+    expect((await callThroughProxy(limitRuleField, { path: "/api/rules/fields", method: "PUT", body })).json.error).not.toMatch(/locked/);
+    await untouched();
+  });
 
   it("cannot be switched off, edited or deleted by a member: not in the app, not with a key", async () => {
     const attempts = [["PATCH", { enabled: false }], ["PUT", { ...VALID_RULE, name: "Other" }], ["DELETE", undefined]] as const;

@@ -1,6 +1,7 @@
-import { analyseRules, explainRules, sharedMail, type CheckField, type Message, type OverlapFinding, type Rule, type RuleStep, type SharedMail } from "@app/core";
+import { analyseRules, conversationNotes, explainRules, isFirst, sharedMail, userTookPart, type CheckField, type HeldBack, type MatchOrigin, type Message, type OverlapFinding, type Rule, type RuleStep, type SharedMail } from "@app/core";
 import { senderCategoryName } from "./category-assign";
 import { coldRuleId } from "./cold-email";
+import { conversationSource } from "./conversation";
 import type { Queryable } from "./db";
 import { managedRule, type ManagedRule } from "./managed-rules";
 import { mailReaderFor } from "./mail-reader";
@@ -73,11 +74,15 @@ export async function ruleOrderReport(db: Queryable, accountId: string, limit = 
   };
 }
 
-export type StoredMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null };
+export type StoredMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null; /** For source "thread": how the match it continues was made. */ origin: MatchOrigin | null };
 export type EmailExplanation = {
-  decision: { id: string; fromEmail: string; subject: string; status: string; reason: string; ruleName: string | null; at: Date; usedAi: boolean };
+  decision: { id: string; threadId: string; fromEmail: string; subject: string; status: string; reason: string; ruleName: string | null; at: Date; usedAi: boolean };
   /** What matched when the email was handled. */
   stored: StoredMatch[];
+  /** Rules that were left out then because of where the email stood in its conversation. */
+  heldBack: HeldBack[];
+  /** Where it stands in its conversation. Null: it could not be found out. */
+  place: { first: boolean | null; userTookPart: boolean | null };
   /** The rules as they are now, each checked against the email. */
   steps: (RuleStep & { /** Changed after the email was handled. */ changedSince: boolean; /** The set that keeps it off right now. */ offBecauseOf: string | null; managed: ManagedRule | null })[];
   /** Null when the email was read. Otherwise why only its sender and subject could be checked. */
@@ -95,7 +100,7 @@ export async function explainEmail(db: Queryable, account: MailAccount, messageI
   const [decision] = await db.query("select * from decisions where mail_account_id = $1 and message_id = $2", [account.id, messageId]);
   if (!decision) return null;
   const at: Date = decision.reprocessed_at ?? decision.created_at;
-  const stored = await db.query("select rule_id, rule_name, source, reason, confidence from decision_matches where decision_id = $1 order by position", [decision.id]);
+  const stored = await db.query("select rule_id, rule_name, source, reason, confidence, origin from decision_matches where decision_id = $1 order by position", [decision.id]);
 
   let message: Message;
   let unreadable: string | null = null;
@@ -105,15 +110,17 @@ export async function explainEmail(db: Queryable, account: MailAccount, messageI
   } catch (error) {
     console.error("[explain]", error instanceof Error ? error.message : error);
     unreadable = "The email could not be opened. It may have been deleted from the mailbox, or the mailbox could not be reached.";
-    missing.push("to", "cc", "body", "mailType");
+    missing.push("to", "cc", "body", "mailType", "calendar", "attachment");
     message = {
       id: messageId, threadId: decision.thread_id, from: { email: decision.from_email }, to: [], subject: decision.subject, bodyText: "",
-      receivedAt: decision.created_at, isOutbound: false, authPass: false,
+      receivedAt: decision.received_at ?? decision.created_at, isOutbound: false, authPass: false,
     };
   }
   // The category is the app's own record, so it is known even when the email is gone.
   const category = await senderCategoryName(db, account.id, message.from.email);
   if (category) message = { ...message, senderCategory: category };
+
+  message = { ...message, conversation: conversationSource(db, account.id, message, { getThread: async (id) => mailReaderFor(db, account, env).getThread(id) }) };
 
   const all = await listRules(db, account.id);
   const active = new Map((await listRulesForMatching(db, account.id)).map((rule) => [rule.id, rule]));
@@ -123,11 +130,13 @@ export async function explainEmail(db: Queryable, account: MailAccount, messageI
 
   return {
     decision: {
-      id: decision.id, fromEmail: decision.from_email, subject: decision.subject, status: decision.status, reason: decision.reason,
+      id: decision.id, threadId: decision.thread_id, fromEmail: decision.from_email, subject: decision.subject, status: decision.status, reason: decision.reason,
       ruleName: decision.rule_name, at, usedAi: Boolean(decision.model),
     },
-    stored: stored.map((row) => ({ ruleId: row.rule_id, ruleName: row.rule_name, source: row.source, reason: row.reason, confidence: row.confidence })),
-    steps: explainRules(message, [...active.values()], await listPatterns(db, account.id), missing, [coldRuleId(account.id)]).map((step) => {
+    stored: stored.map((row) => ({ ruleId: row.rule_id, ruleName: row.rule_name, source: row.source, reason: row.reason, confidence: row.confidence, origin: row.origin })),
+    heldBack: decision.held_back ?? [],
+    place: { first: await isFirst(message), userTookPart: await userTookPart(message) },
+    steps: explainRules(message, [...active.values()], await listPatterns(db, account.id), missing, [coldRuleId(account.id)], await conversationNotes(message, [...active.values()])).map((step) => {
       const own = all.find((rule) => rule.id === step.rule.id)!;
       return {
         ...step, rule: own, changedSince: changedIds.has(own.id), managed: managedRule(account.id, own.id),

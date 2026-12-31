@@ -1,7 +1,8 @@
 // Builds the timeline of one email from what is on record. Plain data in, plain data out.
 import type { DecisionDetail, DetailAction, DetailEvent, DetailJob, DetailMatch } from "@app/db";
 import { describePlan } from "@/components/scheduled/text";
-import { describeAction, SOURCE_TEXT } from "@/lib/labels";
+import { describeAction, matchedBy, showParts } from "@/lib/labels";
+import { heldBackSentence, type FilledField } from "@app/core";
 
 export type StoryTone = "neutral" | "good" | "warn" | "bad" | "info";
 export type StoryItem = { key: string; at: string | null; title: string; detail?: string; tone: StoryTone; icon: string; /** The time an action was moved from, and to: shown in the reader's own time zone. */ times?: { from: string; to?: string } };
@@ -30,18 +31,20 @@ export function eventText(event: DetailEvent, what: string): Pick<StoryItem, "ti
 }
 
 const matchTitle = (match: DetailMatch) =>
-  match.source === "model" ? `The AI chose the rule “${match.rule_name}”${match.confidence != null ? `, ${Math.round(match.confidence * 100)}% sure` : ""}` : `Matched the rule “${match.rule_name}” by ${match.source === "pattern" ? "a learned pattern" : "a fixed condition"}`;
+  match.source === "model" ? `The AI chose the rule “${match.rule_name}”${match.confidence != null ? `, ${Math.round(match.confidence * 100)}% sure` : ""}` : match.source === "thread" ? `The rule “${match.rule_name}” kept the conversation` : `Matched the rule “${match.rule_name}” by ${matchedBy(match)}`;
 
 /** One item for each rule that matched, in rule order. */
 function matchItems(d: DecisionDetail["decision"], matches: DetailMatch[]): StoryItem[] {
-  if (matches.length < 2) return [matchItem(d)];
+  if (matches.length < 2) return [matchItem(d, matches[0])];
   return matches.map((match, index) => ({
     key: `match:${index}`, at: d.created_at, title: `${matchTitle(match)}${match.rule_id ? "" : " (this rule has since been deleted)"}`,
-    detail: match.source === "model" ? `The model's reason: ${match.reason}` : match.source === "static" ? undefined : match.reason, tone: "info", icon: match.source === "model" ? "zap" : "filter",
+    detail: match.source === "model" ? `The model's reason: ${match.reason}` : match.source === "static" ? undefined : match.source === "thread" ? threadDetail(match) : match.reason, tone: "info", icon: match.source === "model" ? "zap" : "filter",
   }));
 }
 
-function matchItem(d: DecisionDetail["decision"]): StoryItem {
+const threadDetail = (match: DetailMatch) => `Decided by ${matchedBy(match)}. ${match.reason}`;
+
+function matchItem(d: DecisionDetail["decision"], match?: DetailMatch): StoryItem {
   const base = { key: "match", at: d.created_at };
   if (!d.rule_name) {
     return d.status === "no_match"
@@ -53,8 +56,15 @@ function matchItem(d: DecisionDetail["decision"]): StoryItem {
     const sure = d.confidence != null ? `, ${Math.round(d.confidence * 100)}% sure` : "";
     return { ...base, title: `The AI chose the rule “${d.rule_name}”${sure}${gone}`, detail: `The model's reason: ${d.reason}`, tone: "info", icon: "zap" };
   }
-  const how = d.source === "pattern" ? "a learned pattern" : d.source === "static" ? "a fixed condition" : (SOURCE_TEXT[d.source ?? ""] ?? "a rule");
-  return { ...base, title: `Matched the rule “${d.rule_name}” by ${how}${gone}`, detail: `${d.reason}. No AI was involved.`.replace("..", "."), tone: "info", icon: "filter" };
+  if (d.source === "thread" && match) return { ...base, title: `The rule “${d.rule_name}” kept the conversation${gone}`, detail: `${threadDetail(match)}. The AI was not asked which rule applies.`.replace("..", "."), tone: "info", icon: "reply" };
+  const how = d.source ? matchedBy({ source: d.source }) : "a rule";
+  return { ...base, title: `Matched the rule “${d.rule_name}” by ${how}${gone}`, detail: `${d.reason}. ${d.model ? "The AI was not asked which rule applies." : "No AI was involved."}`.replace("..", "."), tone: "info", icon: "filter" };
+}
+
+/** What the AI wrote into the action, or why it could not. */
+function filledText(filled: FilledField[] | null): string | undefined {
+  if (!filled?.length) return undefined;
+  return filled.map((field) => (field.result === null ? `The AI was to write “${showParts(field.template)}”` : `The AI wrote ${field.parts.map((part) => `“${part.value}” for “${part.instruction}”`).join(" and ")}${field.newName ? ", a new name in your mailbox" : ""}`)).join(". ");
 }
 
 function resultText(action: DetailAction): string | undefined {
@@ -83,7 +93,7 @@ function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJo
     at: decidedAt,
     title: `${held ? "Held for approval" : action.status === "skipped" ? "Skipped" : later ? "Scheduled" : "Planned"}: ${what}${asker}`,
     // Why it had to ask is kept on record (ask_reason) after a person decides. Only actions decided before that was recorded fall back to the general line.
-    detail: [held ? (action.ask_reason ?? (decidedByUser ? "It needed a person's approval before it could run." : action.policy_reason)) : action.status === "cancelled" ? "" : action.policy_reason, later].filter(Boolean).join(". "),
+    detail: [held ? (action.ask_reason ?? (decidedByUser ? "It needed a person's approval before it could run." : action.policy_reason)) : action.status === "cancelled" ? "" : action.policy_reason, filledText(action.filled), later].filter(Boolean).join(". "),
     tone: held ? "warn" : "neutral",
     icon: held || later ? "clock" : action.status === "skipped" ? "close" : "list",
   });
@@ -136,6 +146,8 @@ export function buildStory(detail: DecisionDetail): StoryItem[] {
     title: "Email received", detail: `“${decision.subject || "(no subject)"}” from ${decision.from_email}`, tone: "neutral", icon: "mail",
   };
   const items = [received, ...matchItems(decision, matches)];
+  // For "no rule matched" the reason already says it.
+  if (matches.length > 0 && detail.held_back.length > 0) items.push({ key: "held-back", at: decision.created_at, title: "Left out because of the conversation", detail: heldBackSentence(detail.held_back), tone: "neutral", icon: "reply" });
   for (const action of actions) {
     const mine = actionItems(action, events.filter((event) => event.action_id === action.id), jobs.filter((job) => job.action_id === action.id), decision.created_at, matches.length > 1);
     items.push(...mine);

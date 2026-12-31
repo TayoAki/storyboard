@@ -121,9 +121,9 @@ describe("dry run", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("can only reach the two read methods of a provider", () => {
+  it("can only reach the read methods of a provider that it needs", () => {
     const narrowed = readOnly(new SandboxMailProvider(new MemorySandboxStore(), OWNER));
-    expect(Object.keys(narrowed).sort()).toEqual(["getMessage", "listRecentMessageIds"]);
+    expect(Object.keys(narrowed).sort()).toEqual(["getMessage", "getThread", "listLabels", "listRecentMessageIds"]);
   });
 
   it("predicts exactly what the real pipeline then does with the same emails", async () => {

@@ -1,9 +1,13 @@
 "use client";
 
-import { Alert, Badge, Card, Checkbox, Field, RadioGroup, Row, Stack, TagInput } from "@/components/ui";
+import { Alert, Badge, Card, Checkbox, Field, RadioGroup, Row, Stack, TagInput, Textarea } from "@/components/ui";
+import { hasParts } from "@app/core";
+import { paramOf, type RuleActionType } from "@/lib/rule-actions";
 import { cannotBeUndone, fieldFor, OFFERED } from "./actions";
+import { AiFill } from "./AiFill";
 import { ActionInput } from "./ActionInput";
 import { DelayControl } from "./DelayControl";
+import { showParts } from "@/lib/labels";
 import { timingKey, type RuleDraft, type Timing } from "./draft";
 import type { SectionProps } from "./WhenSection";
 
@@ -33,12 +37,25 @@ export function ThenSection({ draft, set, error }: SectionProps) {
   const details = (type: string) => {
     const field = fieldFor(type);
     const problem = error(`action.${type}`);
+    const value = draft.chosen[type] ?? "";
+    const change = (next: string) => set({ chosen: { ...draft.chosen, [type]: next } }, `action.${type}`);
+    const param = paramOf(type as RuleActionType);
+    // A category the AI chooses has no list to pick from.
+    const control = field.input && !(field.input.kind === "choice" && hasParts(value));
     return (
       <Stack gap={2} style={{ paddingLeft: "var(--s-5)" }}>
-        {field.input && (
-          <ActionInput spec={field.input} value={draft.chosen[type] ?? ""} onChange={(value) => set({ chosen: { ...draft.chosen, [type]: value } }, `action.${type}`)} error={problem} />
+        {control && <ActionInput spec={field.input!} value={value} onChange={change} error={problem} />}
+        {!control && field.input && problem && <Alert tone="bad">{problem}</Alert>}
+        {param && <AiFill type={type} param={param} value={value} onChange={change} allowed={draft.allowed[timingKey(type, value)] ?? []} onAllowed={(values) => set({ allowed: { ...draft.allowed, [timingKey(type, value)]: values } }, `action.${type}`)} />}
+        {type === "forward" && (
+          <>
+            <Field label="Note above the email" optional hint="With a note, the email is sent on as text and its attachments stay behind.">
+              <Textarea rows={2} value={draft.note} maxLength={1000} placeholder="For the books, please." onChange={(event) => set({ note: event.target.value }, "action.forward")} />
+            </Field>
+            <AiFill type="forward" param="note" value={draft.note} onChange={(note) => set({ note }, "action.forward")} allowed={[]} onAllowed={() => {}} />
+          </>
         )}
-        <DelayControl what={field.label} value={draft.timing[type]} onChange={(timing) => setTiming([type], timing, `action.${type}`)} />
+        {type !== "attach_files" && <DelayControl what={field.label} value={draft.timing[type]} onChange={(timing) => setTiming([type], timing, `action.${type}`)} />}
         {!field.input && problem && <Alert tone="bad">{problem}</Alert>}
       </Stack>
     );
@@ -67,7 +84,7 @@ export function ThenSection({ draft, set, error }: SectionProps) {
           {place !== "stay" && details(place)}
         </Stack>
 
-        {OTHERS.map((type) => {
+        {OTHERS.filter((type) => type !== "attach_files" || draft.chosen.draft_reply !== undefined || draft.chosen.attach_files !== undefined).map((type) => {
           const field = fieldFor(type);
           const on = draft.chosen[type] !== undefined;
           return (
@@ -77,7 +94,7 @@ export function ThenSection({ draft, set, error }: SectionProps) {
                   label={field.label}
                   hint={field.help}
                   checked={on}
-                  onChange={(event) => (event.target.checked ? set({ chosen: { ...draft.chosen, [type]: "" } }, "actions") : set(without([type]), "actions"))}
+                  onChange={(event) => (event.target.checked ? set({ chosen: { ...draft.chosen, [type]: "" } }, "actions") : set(without(type === "draft_reply" ? [type, "attach_files"] : [type]), "actions"))}
                 />
                 {on && cannotBeUndone(type) && <Badge tone="warn">Sends email · cannot be undone</Badge>}
               </Row>
@@ -107,6 +124,15 @@ function Labels({ draft, set, error, setTiming }: SectionProps & { setTiming: Se
       <Field label={spec.label} optional hint={spec.hint} error={error("action.label")}>
         <TagInput value={draft.labels} onChange={change} placeholder={draft.kind === "lead_source" ? "Lead" : spec.placeholder} max={5} />
       </Field>
+      <AiFill adds type="label" param="label" value="" onChange={(label) => change([...new Set([...draft.labels, label])])} allowed={[]} onAllowed={() => {}} />
+      {draft.labels.map((label, index) =>
+        hasParts(label) ? (
+          <Stack gap={1} key={`ai:${keys[index]}`}>
+            <strong>“{showParts(label)}”</strong>
+            <AiFill type="label" param="label" value={label} onChange={() => {}} allowed={draft.allowed[keys[index]!] ?? []} onAllowed={(values) => set({ allowed: { ...draft.allowed, [keys[index]!]: values } }, "action.label")} />
+          </Stack>
+        ) : null,
+      )}
       {draft.labels.length > 0 && shared && <DelayControl what="Add labels" value={timings[0]} onChange={(timing) => setTiming(keys, timing, "action.label")} />}
       {!shared &&
         draft.labels.map((label, index) => (

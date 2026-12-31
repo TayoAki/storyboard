@@ -12,8 +12,8 @@ import { ACTION_LABEL } from "@/lib/labels";
 export const dynamic = "force-dynamic";
 
 const sum = (days: EmailDay[], pick: (day: EmailDay) => number) => days.reduce((total, day) => total + pick(day), 0);
-const withoutAi = (day: EmailDay) => day.byCondition + day.byPattern;
-const decided = (day: EmailDay) => day.byCondition + day.byPattern + day.byModel;
+const withoutAi = (day: EmailDay) => day.byCondition + day.byPattern + day.byConversation;
+const decided = (day: EmailDay) => withoutAi(day) + day.byModel;
 
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ days?: string | string[] }> }) {
   const account = await currentAccount();
@@ -108,11 +108,12 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                     series={[
                       { name: "Fixed condition", values: days.map((day) => day.byCondition) },
                       { name: "Learned pattern", values: days.map((day) => day.byPattern) },
+                      { name: "Same conversation", values: days.map((day) => day.byConversation) },
                       { name: "AI", values: days.map((day) => day.byModel) },
                     ]}
                   />
                   <p className="ui-muted" style={{ marginTop: "var(--s-3)" }}>
-                    “AI” counts every email where a model was asked, including those where it found no matching rule.
+                    “AI” counts every email where a model was asked, including those where it found no matching rule. “Same conversation” counts emails that stayed with the rule that handled the one before.
                   </p>
                 </Card>
               </Stack>
