@@ -22,6 +22,7 @@ export const COUNTERS = {
   review: { label: "waiting for your approval", tone: "warn", count: sql(`select count(*)::int as n ${OWNED_ACTION} and a.status = 'awaiting_approval'`) },
   failures: { label: "failed", tone: "bad", count: sql(`select (select count(*) ${OWNED_ACTION} and a.status in ('failed', 'unknown'))::int + (select count(*) from jobs j where j.status = 'dead' and ${OWNED_JOB})::int as n`) },
   replies: { label: "waiting for your reply", tone: "info", count: sql("select count(*)::int as n from reply_threads where mail_account_id = $1 and state = 'needs_reply' and (snoozed_until is null or snoozed_until <= now())") },
+  mail: { label: "unread conversations in your inbox", tone: "info", count: sql("select count(distinct thread_id)::int as n from sandbox_messages where mail_account_id = $1 and kind = 'inbound' and not is_read and not archived") },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;
