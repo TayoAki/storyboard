@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Icon, ThemeToggle } from "@/components/ui";
-import { Portal } from "@/components/ui/layers";
 import { HEADER_LINKS, type SiteLink } from "@/lib/site/nav";
 
 /**
@@ -56,8 +55,6 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
           {links}
         </nav>
         <div className="site-head-end">
-          {/* The kit places a menu only once some portal has been mounted. The app's shell always has one; here nothing else does. */}
-          <Portal>{null}</Portal>
           <ThemeToggle />
           <span className="site-signin">
             <DoorLink {...door} />
