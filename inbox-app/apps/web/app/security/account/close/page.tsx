@@ -1,5 +1,6 @@
 import { CLOSURE_DAYS, countStopped, getDb, listAccountEvents, planClosure } from "@app/db";
 import Link from "next/link";
+import { PaidNote } from "@/components/billing/PaidNote";
 import { HelpLink } from "@/components/help/HelpLink";
 import { SecurityHeader } from "@/components/security/Headers";
 import { CloseAccountForm } from "@/components/security/Personal";
@@ -48,6 +49,7 @@ export default async function ClosePage() {
             ],
           }))} />
         </Card>
+        <PaidNote userId={session.user.id} when="close" />
         {blocked.length > 0 ? (
           <Alert tone="warn" title="Hand over what others use first" actions={<Row><LinkButton size="sm" variant="primary" href="/team/transfer">Hand over a mailbox</LinkButton><LinkButton size="sm" href="/accounts">Remove one</LinkButton></Row>}>
             Closing your account would delete {blocked.length === 1 ? blocked[0]!.email : plural(blocked.length, "mailbox", "mailboxes")} for everyone who uses it, so it is not possible yet. The hand-over screen works on the mailbox you have open; switch to the right one first.

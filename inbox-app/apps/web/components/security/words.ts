@@ -44,6 +44,10 @@ function accountWords(kind: string, detail: Record<string, unknown>): Words {
     case "team_left": return { title: "You left a team", tone: "neutral", icon: "users" };
     case "team_removed": return { title: "You were removed from a team", tone: "warn", icon: "users" };
     case "ownership_transferred": return { title: "You handed over a mailbox", tone: "warn", icon: "key" };
+    case "billing_checkout": return { title: `You went to Stripe to buy the plan ${text(detail.plan)}`, detail: box, tone: "info", icon: "star" };
+    case "billing_changed": return { title: `You changed the plan to ${text(detail.plan)}`, detail: box, tone: "info", icon: "star" };
+    case "billing_cancelled": return { title: "You cancelled the plan", detail: box, tone: "warn", icon: "star" };
+    case "billing_resumed": return { title: "You kept the plan after all", detail: box, tone: "good", icon: "star" };
     default: return { title: kind.replace(/_/g, " ").replace(/^./, (letter) => letter.toUpperCase()), tone: "neutral", icon: "dot" };
   }
 }

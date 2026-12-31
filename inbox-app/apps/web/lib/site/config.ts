@@ -1,3 +1,5 @@
+import { limitLines, parsePlans, type BillingPlan } from "@app/core";
+import { billingSetup } from "@app/db";
 import type { Metadata } from "next";
 import { z } from "zod";
 import { appOriginFromEnv } from "@/lib/auth/policy";
@@ -16,27 +18,19 @@ export function contactEmail(env: Env = process.env): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-const planSchema = z.object({
-  name: z.string().trim().min(1).max(40),
-  /** Exactly as it should read, for example with its currency. Never worked out or invented here. */
-  price: z.string().trim().min(1).max(40),
-  period: z.string().trim().max(40).optional(),
-  summary: z.string().trim().max(200).optional(),
-  includes: z.array(z.string().trim().min(1).max(120)).max(12).default([]),
-});
-export type SitePlan = z.infer<typeof planSchema>;
+export type SitePlan = Pick<BillingPlan, "name" | "price" | "period" | "summary" | "includes">;
 
-/** Plans to show on the pricing page, from SITE_PLANS_JSON (a list of name, price, period, summary, includes). Anything unreadable shows no plans rather than wrong ones. */
+/** Plans to show on the pricing page: the same SITE_PLANS_JSON the app sells from (packages/core/src/plans.ts). Anything unreadable shows no plans rather than wrong ones. */
 export function sitePlans(env: Env = process.env): SitePlan[] {
-  if (!env.SITE_PLANS_JSON?.trim()) return [];
-  try {
-    const parsed = z.array(planSchema).max(6).safeParse(JSON.parse(env.SITE_PLANS_JSON));
-    if (parsed.success) return parsed.data;
-    console.error("[site] SITE_PLANS_JSON is not a list of plans, so none are shown:", parsed.error.issues[0]?.message);
-  } catch {
-    console.error("[site] SITE_PLANS_JSON is not JSON, so no plans are shown.");
-  }
-  return [];
+  const { plans, problem } = parsePlans(env.SITE_PLANS_JSON);
+  if (problem) console.error(`[site] SITE_PLANS_JSON cannot be used, so no plans are shown: ${problem}`);
+  return plans.map(({ name, price, period, summary, includes }) => ({ name, price, ...(period !== undefined ? { period } : {}), ...(summary !== undefined ? { summary } : {}), includes }));
+}
+
+/** What each shown plan allows, by name. Null where nothing is sold: limits are not applied there, so the page must not name any. */
+export function planLimitLines(env: Env = process.env): Record<string, string[]> | null {
+  const setup = billingSetup(env);
+  return setup.on ? Object.fromEntries(setup.plans.map((plan) => [plan.name, limitLines(plan.limits)])) : null;
 }
 
 /** Title, description, address and robots for one public page. `index: false` keeps drafts and result pages out of search engines. */

@@ -1,4 +1,4 @@
-import { findSession, getDb, memberAccess, renewSession, ruleLockProblem } from "@app/db";
+import { billingSetup, findSession, getDb, memberAccess, renewSession, ruleLockProblem } from "@app/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { accessProblem, classifyRequest, NEED_HEADER, ruleTouched } from "@/lib/auth/access";
 import { classifyPath, crossSiteProblem, gatedPage, isApiPath, isSitePath, loginPath, safeNextPath, sessionCookieName, sessionCookieOptions } from "@/lib/auth/policy";
@@ -64,6 +64,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  if (gate === "billing" && !billingSetup().on) return notFound();
   if (gate === "sandbox" && session.mailbox?.provider !== "sandbox") return notFound();
   // Everything but the mailbox and sign-in screens and routes works on a mailbox: without one, pages go to
   // the Mailboxes screen and API routes say so plainly instead of failing inside the route.

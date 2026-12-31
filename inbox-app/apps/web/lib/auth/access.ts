@@ -148,6 +148,10 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/team/conversations/**", "act"),
   on("WRITE", "/api/team/comments/*", "act"),
   on("WRITE", "/api/team/**", "team"),
+  // The plan. Whoever pays keeps these two whatever their role is by now: the routes check who it is.
+  on("POST", "/api/billing/cancel", "self"),
+  on("POST", "/api/billing/portal", "self"),
+  on("WRITE", "/api/billing/**", "mailbox"),
 ];
 
 const covers = (entry: Entry, method: string) => entry.methods === "ANY" || entry.methods === method || (entry.methods === "WRITE" && isStateChanging(method));

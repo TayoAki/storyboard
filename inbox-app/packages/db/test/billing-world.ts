@@ -1,4 +1,4 @@
-import { billingSetup, billingCustomer, memberAccess, readBillingEvent, receiveBillingEvent, startCheckout, type BillingContext, type BillingSetup, type Db, type Stripe } from "@app/db";
+import { billingSetup, billingCustomer, memberAccess, readBillingEvent, receiveBillingEvent, startCheckout, type BillingContext, type BillingSetup, type Db, type Stripe } from "../src";
 import { stripeHttp } from "../src/billing/stripe-http";
 import { FakeStripe } from "./fake-stripe";
 

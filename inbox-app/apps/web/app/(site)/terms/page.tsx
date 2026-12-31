@@ -1,3 +1,4 @@
+import { billingSetup } from "@app/db";
 import Link from "next/link";
 import { Blank, LegalDraft } from "@/components/site/LegalDraft";
 import { pageMeta } from "@/lib/site/config";
@@ -32,7 +33,9 @@ export default function TermsPage() {
       <p>The app relies on an AI service, on Composio for Gmail, and on your mail provider. Their own terms apply to what they do. <Blank>Responsibility when one of them fails</Blank></p>
 
       <h2>Price and payment</h2>
-      <p><Blank>Decide whether anything is charged. The app takes no payments today</Blank></p>
+      {billingSetup().on
+        ? <p>Plans and prices are on the <Link href="/pricing">pricing page</Link>. Payments go through Stripe. A plan renews by itself until it is cancelled, which is possible at any time on the Plan and billing screen. <Blank>Refunds, taxes and changes of price</Blank></p>
+        : <p>This installation takes no payments. <Blank>Decide whether anything is charged</Blank></p>}
 
       <h2>Availability</h2>
       <p><Blank>Any promise about uptime or support. None is made today</Blank></p>

@@ -2,6 +2,7 @@ import { getDb, type Queryable } from "@app/db";
 import { countSuggestedItems } from "@app/db";
 import { countToolProblems } from "@app/db";
 import { countSequencesWaiting } from "@app/db";
+import { countPlanProblems } from "@app/db";
 import { countMyMentions } from "./team";
 
 /**
@@ -37,6 +38,7 @@ export const COUNTERS = {
   sequences: { label: "sequence drafts or questions for you", tone: "warn", count: countSequencesWaiting },
   bookings: { label: "new bookings", tone: "info", count: sql("select count(*)::int as n from bookings where mail_account_id = $1 and status = 'confirmed' and seen_at is null and ends_at > now()") },
   mentions: { label: "comments that mention you", tone: "info", count: countMyMentions },
+  billing: { label: "plan limits or payments that need a look", tone: "warn", count: countPlanProblems },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;
