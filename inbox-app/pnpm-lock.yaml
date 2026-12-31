@@ -72,6 +72,9 @@ importers:
       '@app/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@app/evals':
+        specifier: workspace:*
+        version: link:../../packages/evals
       '@app/mail':
         specifier: workspace:*
         version: link:../../packages/mail
@@ -98,6 +101,15 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+
+  packages/evals:
+    dependencies:
+      '@app/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@app/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/mail:
     dependencies:

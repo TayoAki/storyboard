@@ -14,7 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web --noEmit",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check": "pnpm check:boundaries && pnpm typecheck && pnpm test"
+    "check": "pnpm check:boundaries && pnpm typecheck && pnpm test",
+    "evals": "tsx packages/evals/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

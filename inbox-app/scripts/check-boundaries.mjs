@@ -10,7 +10,8 @@ const ALLOWED = {
   "packages/mail": ["@app/core"],
   "packages/ai": ["@app/core"],
   "packages/db": ["@app/core", "@app/mail"],
-  "apps/worker": ["@app/core", "@app/mail", "@app/ai", "@app/db"],
+  "packages/evals": ["@app/core", "@app/ai"],
+  "apps/worker": ["@app/core", "@app/mail", "@app/ai", "@app/db", "@app/evals"],
   // The web app never imports the worker or the AI layer, and never calls a mail provider.
   "apps/web": ["@app/core", "@app/mail", "@app/db"],
 };
