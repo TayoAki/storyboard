@@ -101,7 +101,9 @@ describe("deciding", () => {
     expect((await call(decide.POST, { params, body: { decision: "approve", digest: "0" } })).status).toBe(400);
     expect((await actionRow(db, ids.toolAction)).status).toBe("awaiting_approval");
     // The general approval route cannot do it.
-    expect((await call(approvals.POST, { params: { id: ids.toolAction }, body: { decision: "approve" } }).catch((error) => ({ status: 500, error }))).status).toBeGreaterThanOrEqual(400);
+    const elsewhere = await call(approvals.POST, { params: { id: ids.toolAction }, body: { decision: "approve" } });
+    expect(elsewhere.status).toBeGreaterThanOrEqual(400);
+    expect(elsewhere.status).toBeLessThan(500);
     expect((await actionRow(db, ids.toolAction)).status).toBe("awaiting_approval");
     expect((await call(decide.POST, { params, body: { decision: "approve", digest } })).status).toBe(200);
     expect(await actionRow(db, ids.toolAction)).toMatchObject({ status: "pending", policy_reason: "Approved by user" });

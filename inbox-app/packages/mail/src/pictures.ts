@@ -1,6 +1,7 @@
 import { lookup as systemLookup } from "node:dns";
 import { request } from "node:https";
-import { BlockList, isIP, type LookupFunction } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
+import { isPublicAddress } from "./public-address";
 
 /**
  * Fetching a picture that an email asks for, on the reader's behalf. The
@@ -22,25 +23,6 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
  * That is why nothing is fetched until the reader asks.
  */
 export const PICTURE_LIMITS = { bytes: 2 * 1024 * 1024, allBytes: 8 * 1024 * 1024, eachMs: 6_000, allMs: 15_000, count: 40, atOnce: 5 } as const;
-
-const closed = new BlockList();
-for (const [net, bits] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.31.196.0", 24], ["192.52.193.0", 24],
-  ["192.88.99.0", 24], ["192.168.0.0", 16], ["192.175.48.0", 24], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
-] as const) closed.addSubnet(net, bits, "ipv4");
-/** Only 2000::/3 is public at all. Inside it, these are not, or lead back to IPv4 addresses (6to4, Teredo). */
-const open6 = new BlockList();
-open6.addSubnet("2000::", 3, "ipv6");
-const closed6 = new BlockList();
-for (const [net, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) closed6.addSubnet(net, bits, "ipv6");
-
-/** True for an address on the public internet. Anything private, local, reserved or unclear is not. */
-export function isPublicAddress(address: string): boolean {
-  const kind = isIP(address);
-  if (kind === 4) return !closed.check(address, "ipv4");
-  if (kind === 6) return !address.includes("%") && open6.check(address, "ipv6") && !closed6.check(address, "ipv6");
-  return false;
-}
 
 export class PictureRefused extends Error {
   constructor(reason: string) {

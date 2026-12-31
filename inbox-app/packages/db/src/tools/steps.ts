@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { stepProblems, type StepValues } from "@app/core";
+import { toolStepProblems, type StepValues } from "@app/core";
 import type { Db, Queryable } from "../db";
 import { assertMayChangeRules } from "../team/locks";
 import { getDefinition, rulesUsingSteps, stillUsed, type Definition, type ToolResult } from "./connections";
@@ -43,7 +43,7 @@ export async function saveStep(db: Db, accountId: string, input: StepInput, id?:
   if (current) await assertMayChangeRules(db, accountId, current.rules.map((rule) => rule.id));
   const found = await getDefinition(db, accountId, current?.toolId ?? input.toolId);
   if (!found || (!current && found.tool.state !== "allowed")) return { ok: false, field: "toolId", error: "Choose a tool you have allowed." };
-  const problems = stepProblems(found.tool.inputSchema, input.values);
+  const problems = toolStepProblems(found.tool.inputSchema, input.values);
   if (Object.keys(problems).length) return { ok: false, error: "Some values need another look.", problems };
   const values = JSON.stringify(Object.fromEntries(Object.entries(input.values).filter(([, value]) => value.source !== "fixed" || value.text)));
   return db.tx(async (tx) => {

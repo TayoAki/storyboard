@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  actionsByType, createDb, deleteModelPrice, emailsPerDay, insightRange, leadEmails, listModelPrices, migrate, reliability, insightRuleStats, setModelPrice, usage, usageCsv,
+  actionsByType, createDb, deleteModelPrice, emailsPerDay, insightRange, leadEmails, listModelPrices, clearTestSchema, migrate, reliability, insightRuleStats, setModelPrice, usage, usageCsv,
   type Db,
 } from "../src/index";
 
@@ -40,7 +40,7 @@ async function seedDecision(seed: Seed) {
 
 beforeAll(async () => {
   db = createDb(TEST_URL);
-  await db.query("drop schema public cascade; create schema public;");
+  await clearTestSchema(db);
   await migrate(db);
   await db.query("insert into users (id, email) values ('u1', 'me@x.test'), ('u2', 'other@x.test')");
   await db.query("insert into mail_accounts (id, user_id, provider, email) values ($1, 'u1', 'sandbox', 'me@x.test'), ('acct_other', 'u2', 'sandbox', 'other@x.test')", [ME]);

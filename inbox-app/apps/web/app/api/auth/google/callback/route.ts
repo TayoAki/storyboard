@@ -32,6 +32,5 @@ export async function GET(request: NextRequest) {
   }
   const response = redirectTo(result.next);
   response.cookies.set(OAUTH_COOKIE, "", { path: CALLBACK_PATH, maxAge: 0 });
-  await startSession(request, response, { userId: user.id, method: "google" });
-  return response;
+  return (await startSession(request, response, { userId: user.id, method: "google" })).response;
 }

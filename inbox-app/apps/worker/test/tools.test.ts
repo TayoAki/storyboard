@@ -60,7 +60,7 @@ describe("a rule that uses a tool", () => {
     const { call, action } = await waiting(server);
     const id = (await action()).id;
     const [result] = await bulkDecide(db, ACCOUNT, [{ id, decision: "approve" }]);
-    expect(result).toMatchObject({ ok: false, outcome: "error", message: expect.stringContaining("Connected tools, Waiting") });
+    expect(result).toMatchObject({ ok: false, outcome: "not_waiting", message: expect.stringContaining("Connected tools, Waiting") });
     await expect(approveAction(db, id)).rejects.toThrow("Connected tools");
     for (const status of ["pending", "scheduled", "executing", "applied"]) await expect(db.query("update actions_log set status = $2 where id = $1", [id, status])).rejects.toThrow("Connected tools");
     await drain(db);

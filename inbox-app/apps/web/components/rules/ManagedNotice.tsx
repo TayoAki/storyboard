@@ -4,6 +4,7 @@ import { Alert, Badge, LinkButton } from "@/components/ui";
 const WHAT: Record<ManagedRule["kind"], string> = {
   blocked: "It follows the list of senders you stopped, and changes when that list does.",
   cold: "It is your cold-email filter. What it does, and whether it is on, is chosen on that screen.",
+  domains: "It follows your lists of blocked domains and trusted senders, and changes when they do.",
 };
 
 export const ManagedBadge = () => <Badge tone="accent" icon="settings">Kept by the app</Badge>;

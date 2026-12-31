@@ -21,6 +21,20 @@ export async function migrate(db: Db): Promise<string[]> {
   return applied;
 }
 
+/**
+ * Empty a test database. PostgreSQL locks everything a statement drops until
+ * it ends, and that room is shared by every database on the server, so
+ * dropping the whole schema at once makes test runs side by side fail with
+ * "out of shared memory". A few tables at a time does not.
+ */
+export async function clearTestSchema(db: Db): Promise<void> {
+  const [{ name } = { name: "" }] = await db.query<{ name: string }>("select current_database() as name");
+  if (!name.includes("test")) throw new Error(`${name} is not a test database, so it was not emptied.`);
+  const tables = (await db.query<{ t: string }>("select quote_ident(tablename) as t from pg_tables where schemaname = 'public'")).map((row) => `public.${row.t}`);
+  for (let at = 0; at < tables.length; at += 15) await db.query(`drop table if exists ${tables.slice(at, at + 15).join(", ")} cascade`);
+  await db.query("drop schema public cascade; create schema public;");
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const db = createDb();
   const applied = await migrate(db);

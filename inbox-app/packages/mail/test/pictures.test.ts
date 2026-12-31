@@ -72,7 +72,7 @@ describe("fetching a picture for the reader", () => {
   });
 
   it("knows which addresses are public", () => {
-    for (const address of ["0.0.0.0", "10.0.0.1", "100.64.1.1", "127.8.8.8", "169.254.1.1", "172.16.0.1", "172.31.255.255", "192.168.0.1", "198.18.0.1", "224.0.0.1", "255.255.255.255", "::", "::1", "fe80::1", "fc00::1", "ff02::1", "::ffff:8.8.8.8", "64:ff9b::a00:1", "2002:7f00:1::", "2001:db8::1", "2001::1", "nonsense", ""]) expect(isPublicAddress(address), address).toBe(false);
+    for (const address of ["0.0.0.0", "10.0.0.1", "100.64.1.1", "127.8.8.8", "169.254.1.1", "172.16.0.1", "172.31.255.255", "192.168.0.1", "168.63.129.16", "2620:4f:8000::1", "198.18.0.1", "224.0.0.1", "255.255.255.255", "::", "::1", "fe80::1", "fc00::1", "ff02::1", "::ffff:8.8.8.8", "64:ff9b::a00:1", "2002:7f00:1::", "2001:db8::1", "2001::1", "nonsense", ""]) expect(isPublicAddress(address), address).toBe(false);
     for (const address of ["8.8.8.8", "93.184.216.34", "172.32.0.1", "2606:4700::1111", "2a00:1450:4001::1"]) expect(isPublicAddress(address), address).toBe(true);
   });
 

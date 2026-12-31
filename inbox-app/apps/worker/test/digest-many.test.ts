@@ -5,6 +5,7 @@ import { addDays, localDay } from "@app/core";
 import {
   addDigestItem, createDb, createDigest, DEFAULT_DIGEST_SETTINGS, deleteDigest, DIGEST_JOB, digestJobKey, getDigestDefinition, itemsOfRun, listDigestDefinitions, listDigests, migrate,
   requestUndo, runUntilEmpty, undoAllForDecision, updateDigest, upcomingDigests, waitingDigestItems, type Db, type DigestSettings,
+  clearTestSchema,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -220,7 +221,8 @@ describe("moving the single digest's settings", () => {
     const dir = fileURLToPath(new URL("../../../packages/db/migrations", import.meta.url));
     const old = createDb(TEST_URL);
     try {
-      await old.query("drop schema public cascade; create schema public; create table schema_migrations (name text primary key, applied_at timestamptz not null default now())");
+      await clearTestSchema(old);
+      await old.query("create table schema_migrations (name text primary key, applied_at timestamptz not null default now())");
       for (const file of readdirSync(dir).filter((name) => name.endsWith(".sql") && name < "185").sort()) {
         await old.query(readFileSync(join(dir, file), "utf8"));
         await old.query("insert into schema_migrations (name) values ($1)", [file]);
@@ -258,7 +260,7 @@ describe("moving the single digest's settings", () => {
       expect((await sent(old)).map((mail) => mail.to_email)).toEqual(["b@x.test"]);
     } finally {
       await old.close();
-      await db.query("drop schema public cascade; create schema public;");
+      await clearTestSchema(db);
       await migrate(db);
     }
   });

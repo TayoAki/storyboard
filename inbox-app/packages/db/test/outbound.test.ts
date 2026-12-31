@@ -3,7 +3,8 @@ import { createServer as createPlainServer, type Socket } from "node:net";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { isPublicAddress, outboundRequest, retryAfter, setOutboundTestNetwork, type OutboundRequest } from "../src";
+import { isPublicAddress } from "@app/mail";
+import { outboundRequest, retryAfter, setOutboundTestNetwork, type OutboundRequest } from "../src";
 import { makeCertificate, serve, type LocalServer } from "./local-https";
 
 /** The one client that calls addresses users typed, against servers and names that try to turn it on its owner. */

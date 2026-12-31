@@ -1,5 +1,5 @@
 import type { CancelCondition, TIER } from "@app/core";
-import { enqueue, getAccount, refreshDecisionStatus, type Db, type Job, type MailAccount } from "@app/db";
+import { doNotContactMatch, enqueue, getAccount, refreshDecisionStatus, type Db, type Job, type MailAccount } from "@app/db";
 import { moveToFolder, type Inverse, type MailProvider } from "@app/mail";
 import { actionImplementation } from "./hooks";
 import type { Engine } from "./pipeline";
@@ -34,16 +34,19 @@ export async function executeAction(engine: Engine, provider: MailProvider, acco
 
   // Reserve the lead before sending, so two jobs can never email the same lead.
   if (action.type === "send_lead_email") {
-    const reserved = await db.tx(async (tx) => {
+    const refused = await db.tx(async (tx): Promise<string | null> => {
+      const lead = action.params.to!.toLowerCase();
+      const blocked = await doNotContactMatch(tx, account.id, [lead]);
+      if (blocked) return `Not sent: ${blocked.value} is on your do-not-contact list`;
       const rows = await tx.query(
         "insert into leads_contacted (mail_account_id, email, action_id) values ($1, $2, $3) on conflict do nothing returning email",
-        [account.id, action.params.to!.toLowerCase(), action.id],
+        [account.id, lead, action.id],
       );
       if (rows.length > 0) await tx.query("update actions_log set status = 'executing' where id = $1", [action.id]);
-      return rows.length > 0;
+      return rows.length > 0 ? null : "This lead was already contacted";
     });
-    if (!reserved) {
-      await db.query("update actions_log set status = 'skipped', policy_reason = 'This lead was already contacted' where id = $1 and status = 'pending'", [action.id]);
+    if (refused) {
+      await db.query("update actions_log set status = 'skipped', policy_reason = $2 where id = $1 and status = 'pending'", [action.id, refused]);
       return;
     }
   } else {
