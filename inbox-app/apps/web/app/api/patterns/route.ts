@@ -2,6 +2,7 @@ import { addPattern, getDb, getRule, listRulePatterns, normalizePatternValue, su
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+import { ruleChange } from "@/lib/rule-refusal";
 
 const noRule = () => NextResponse.json({ error: "That rule no longer exists." }, { status: 404 });
 
@@ -26,7 +27,7 @@ const body = z.object({
 });
 
 /** Add a pattern by hand. Adding the same sender or subject again replaces the earlier pattern. */
-export async function POST(request: Request) {
+export const POST = ruleChange(async (request: Request) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const parsed = body.safeParse(await request.json().catch(() => null));
@@ -35,4 +36,4 @@ export async function POST(request: Request) {
   if (!value.ok) return NextResponse.json({ error: value.error }, { status: 400 });
   const pattern = await addPattern(getDb(), (await requireAccount()).id, { ...parsed.data, value: value.value, source: "user" });
   return pattern ? NextResponse.json({ ok: true, pattern }) : noRule();
-}
+});

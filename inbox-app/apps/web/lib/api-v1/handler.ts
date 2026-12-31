@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { may, refusal, scopeNeed } from "@app/core";
 import {
-  abandonIdempotent, asRuleActor, beginIdempotent, finishIdempotent, getAccount, getDb, isRuleLocked, logApiRequest, pruneApiRecords, ruleLockProblem, takeApiRateLimit, verifyApiKey,
+  abandonIdempotent, asRuleActor, beginIdempotent, finishIdempotent, getAccount, getDb, isRuleLocked, isRuleRefused, logApiRequest, pruneApiRecords, ruleLockProblem, takeApiRateLimit, verifyApiKey,
   withActor, type Actor, type ApiKey, type ApiScope, type Db, type MailAccount, type RateLimitState,
 } from "@app/db";
 import type { z } from "zod";
@@ -154,7 +154,7 @@ export function endpoint(scope: ApiScope, run: (context: ApiContext) => Promise<
         idem = null;
       }
     } catch (error) {
-      const known = error instanceof ApiError ? error : new ApiError(isRuleLocked(error) ? "rule_locked" : "internal_error");
+      const known = error instanceof ApiError ? error : isRuleLocked(error) ? new ApiError("rule_locked") : isRuleRefused(error) ? new ApiError("not_permitted", error.message) : new ApiError("internal_error");
       if (known.status >= 500) console.error(`[api v1] ${requestId} ${request.method} ${url.pathname}`, error);
       if (idem) await abandonIdempotent(db, idem).catch(() => {});
       status = known.status;

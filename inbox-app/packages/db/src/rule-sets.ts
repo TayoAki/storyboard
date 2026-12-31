@@ -3,6 +3,7 @@ import { nextScheduleChange, ruleSetState, type Rule, type RuleSetSchedule, type
 import type { Db, Queryable } from "./db";
 import { listRules } from "./repo";
 import { getAccountSettings } from "./settings";
+import { assertMayChangeRules } from "./team/locks";
 
 /** Named groups of rules, turned on and off together. A rule is in at most one set. */
 export type RuleSet = {
@@ -49,6 +50,12 @@ async function writeMembers(tx: Queryable, accountId: string, setId: string, rul
   return true;
 }
 
+/** Being in a set decides when a rule runs, so whoever changes one must be allowed to change the rules in it. */
+async function checkMembers(db: Queryable, accountId: string, setId: string | null, ruleIds: string[] = []): Promise<void> {
+  const now = setId ? await db.query("select m.rule_id from rule_set_rules m join rule_sets s on s.id = m.set_id where s.id = $1 and s.mail_account_id = $2", [setId, accountId]) : [];
+  await assertMayChangeRules(db, accountId, [...now.map((row) => row.rule_id as string), ...ruleIds]);
+}
+
 class UnknownRule extends Error {}
 const orUnknownRule = (error: unknown) => {
   if (error instanceof UnknownRule) return "unknown_rule" as const;
@@ -59,6 +66,7 @@ const orUnknownRule = (error: unknown) => {
 export async function createRuleSet(db: Db, accountId: string, input: RuleSetInput): Promise<string | "unknown_rule"> {
   return db
     .tx(async (tx) => {
+      await checkMembers(tx, accountId, null, input.ruleIds);
       const id = `set_${randomUUID()}`;
       await tx.query("insert into rule_sets (id, mail_account_id, name, enabled, schedule) values ($1,$2,$3,$4,$5)", [id, accountId, input.name, input.enabled, input.schedule ? JSON.stringify(input.schedule) : null]);
       if (!(await writeMembers(tx, accountId, id, input.ruleIds))) throw new UnknownRule();
@@ -70,6 +78,7 @@ export async function createRuleSet(db: Db, accountId: string, input: RuleSetInp
 export async function updateRuleSet(db: Db, accountId: string, id: string, input: RuleSetInput): Promise<boolean | "unknown_rule"> {
   return db
     .tx(async (tx) => {
+      await checkMembers(tx, accountId, id, input.ruleIds);
       const rows = await tx.query("update rule_sets set name = $3, enabled = $4, schedule = $5, updated_at = now() where id = $1 and mail_account_id = $2 returning id", [
         id, accountId, input.name, input.enabled, input.schedule ? JSON.stringify(input.schedule) : null,
       ]);
@@ -81,11 +90,13 @@ export async function updateRuleSet(db: Db, accountId: string, id: string, input
 }
 
 export async function setRuleSetEnabled(db: Queryable, accountId: string, id: string, enabled: boolean): Promise<boolean> {
+  if (enabled) await checkMembers(db, accountId, id);
   return (await db.query("update rule_sets set enabled = $3, updated_at = now() where id = $1 and mail_account_id = $2 returning id", [id, accountId, enabled])).length > 0;
 }
 
 /** Delete the set. Its rules stay, and from then on only their own on/off switch counts. */
 export async function deleteRuleSet(db: Queryable, accountId: string, id: string): Promise<boolean> {
+  await checkMembers(db, accountId, id);
   return (await db.query("delete from rule_sets where id = $1 and mail_account_id = $2 returning id", [id, accountId])).length > 0;
 }
 
