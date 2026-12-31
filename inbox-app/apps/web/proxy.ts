@@ -72,6 +72,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 /** What a signed-in person can use before they have a mailbox. */
 const MAILBOX_FREE = ["/accounts", "/api/accounts", "/api/auth"];
+MAILBOX_FREE.push("/security", "/privacy-choices", "/api/security"); // about the person; the parts about a mailbox say so when there is none
 
 /** Lets the request through, telling the root layout which frame to draw. A value the caller sent is always replaced. */
 function forward(request: NextRequest, site: boolean, rewriteTo?: URL, status = 200): NextResponse {

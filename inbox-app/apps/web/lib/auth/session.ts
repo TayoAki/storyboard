@@ -2,6 +2,7 @@ import { createSession, deleteExpiredSessions, getDb, recordAudit, revokeSession
 import { NextResponse } from "next/server";
 import { callerOverride } from "./context";
 import { sessionCookieName, sessionCookieOptions } from "./policy";
+import { afterSignIn, holdSignIn } from "@/lib/security/sign-in";
 
 type RequestLike = { headers: Headers; cookies?: { get(name: string): { value: string } | undefined } };
 
@@ -24,15 +25,20 @@ export function presentedToken(request: RequestLike): string | null {
  * presented is ended, and a session with a fresh token is created and set as
  * the cookie. The token therefore always changes at sign-in, so a token
  * planted in the browser beforehand is useless afterwards.
+ *
+ * Send the `response` it returns, not the one passed in: with two-step sign-in
+ * on there is no session yet and the answer leads to the second step.
  */
-export async function startSession(request: RequestLike, response: NextResponse, input: { userId: string; method: SignInMethodId }): Promise<{ sessionId: string }> {
+export async function startSession(request: RequestLike, response: NextResponse, input: { userId: string; method: SignInMethodId }): Promise<{ sessionId: string | null; response: NextResponse }> {
   const db = getDb();
   await revokeSessionByToken(db, presentedToken(request));
   await deleteExpiredSessions(db);
+  const held = await holdSignIn(request, response, input);
+  if (held) return { sessionId: null, response: held };
   const session = await createSession(db, { userId: input.userId, method: input.method, userAgent: request.headers.get("user-agent") });
   response.cookies.set(sessionCookieName(), session.token, sessionCookieOptions(session.expiresAt));
   await recordAudit(db, { userId: input.userId, kind: "sign_in", detail: { method: input.method, sessionId: session.id } });
-  return { sessionId: session.id };
+  return { sessionId: session.id, response: await afterSignIn(request, response, { ...input, sessionId: session.id }) };
 }
 
 /**

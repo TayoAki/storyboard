@@ -1,0 +1,46 @@
+import { getChannel, getMailboxForUser, removeChannel, setMailboxStatus } from "@app/db";
+import { NextResponse } from "next/server";
+import { connectorFromEnv } from "@/lib/connect/composio";
+import { audit, bad, NOT_OWNER, requirePersonWithMailbox } from "@/lib/security/person";
+
+const NOT_FOUND = "That connection was not found.";
+
+/**
+ * Withdraw one connection. `id` is "mailbox:<id>" (the app loses access to the
+ * mail; its own records stay) or "channel:<id>" (nothing is sent there any
+ * more and the saved address is deleted).
+ */
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const person = await requirePersonWithMailbox();
+  if (person instanceof NextResponse) return person;
+  const [kind, id = ""] = decodeURIComponent((await context.params).id).split(/:(.*)/s);
+  const { db, userId, account } = person;
+
+  if (kind === "channel") {
+    const channel = await getChannel(db, account.id, id);
+    if (!channel) return bad(NOT_FOUND, 404);
+    if (!person.owner) return bad(NOT_OWNER, 403);
+    const result = await removeChannel(db, account.id, id);
+    if (!result.ok) return bad(result.error, 409);
+    await audit(person, "channel_revoked", { channel: channel.name, mailbox: account.email });
+    return NextResponse.json({ ok: true, note: null });
+  }
+
+  const mailbox = kind === "mailbox" ? await getMailboxForUser(db, userId, id) : null;
+  if (!mailbox || mailbox.provider !== "composio" || !mailbox.externalId) return bad(NOT_FOUND, 404);
+  if (mailbox.role !== "owner") return bad(NOT_OWNER, 403);
+  // The app stops first, whatever the provider answers.
+  await setMailboxStatus(db, { userId, mailboxId: mailbox.id, status: "disconnected" });
+  let note: string | null = null;
+  const connector = connectorFromEnv();
+  if (!connector) note = "The app has stopped using this mailbox, but could not end the connection itself: no Composio key is set here. Remove the access in your Google account too.";
+  else {
+    try {
+      await connector.removeConnection(mailbox.externalId);
+    } catch {
+      note = "The app has stopped using this mailbox, but Composio did not confirm that the connection ended. Remove the access in your Google account too.";
+    }
+  }
+  await audit(person, "mailbox_access_revoked", { mailbox: mailbox.email, confirmed: note === null });
+  return NextResponse.json({ ok: true, note });
+}

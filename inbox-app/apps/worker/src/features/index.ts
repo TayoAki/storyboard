@@ -18,4 +18,5 @@ import "./drafting";
 import "./learning";
 import "./attachments";
 import "./reports";
+import "./security";
 export {};
