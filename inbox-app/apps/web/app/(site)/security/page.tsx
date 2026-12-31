@@ -41,9 +41,11 @@ export default function SecurityPage() {
         <Ledger
           rows={[
             { term: "Slack and Telegram", detail: "The addresses and bot tokens you save are encrypted before they are stored, and left out of exports." },
+            { term: "API keys", detail: "A key is shown once. Only a fingerprint is kept. Each key does only what you ticked, and never more than the person who made it may do." },
+            { term: "Connected tools", detail: "You can let rules use other services. Each call waits until a person has read exactly what would be sent, and to whom. The app calls only public https addresses, and follows no redirects. It cannot tell what the other service does with what you approve." },
+            { term: "Webhooks", detail: "The app can tell your own program that something happened. Such messages are signed and carry ids, states and names of rules, never the text, subject or sender of an email." },
             { term: "Outside calendars", detail: "If you connect one, the app asks only to read. The key it gets is encrypted before it is stored." },
             { term: "Booking links", detail: "The links in a guest’s email hold a long random code. Each does one thing, and only a fingerprint of it is kept." },
-            { term: "API keys", detail: "A key is shown once. Only a fingerprint is kept. Each key does only what you ticked." },
             { term: "Email as text", detail: "Emails are shown as text. If you ask for the design, it is cleaned first and shown in a closed-off frame. Scripts never run. Outside pictures load only when you ask, through this app. Links that disguise where they go are pointed out." },
             { term: "The AI service", detail: <>Parts of emails are sent to the AI service this installation uses. <Link href="/help/what-the-ai-sees">Exactly what is sent, and when</Link></> },
             { term: "The database", detail: "Subjects, senders, rules and the texts the app sent or drafted are stored unencrypted by the app. Whoever runs the server should encrypt its disks and backups." },
