@@ -10,6 +10,20 @@ export const BILLING_SYNC_JOB = "billing-sync";
 export const queueBillingSync = (db: Queryable, customerId: string, reason: string) =>
   enqueue(db, { type: BILLING_SYNC_JOB, key: `billing-sync:${customerId}:${reason}`, payload: { customerId }, maxAttempts: 8 });
 
+export const BILLING_DAILY_JOB = "billing-daily";
+/** One a day, for as long as anybody pays. */
+async function queueDailyCheck(db: Queryable, now = new Date()): Promise<void> {
+  const day = Math.floor(now.getTime() / 86_400_000) + 1;
+  await enqueue(db, { type: BILLING_DAILY_JOB, key: `billing-daily:${day}`, runAt: new Date(day * 86_400_000), maxAttempts: 5 });
+}
+/** Looks again at everybody who pays, in case events were lost: the endpoint switched off, or Stripe out of reach for longer than a job is tried. */
+export async function checkEverybodyWhoPays(db: Db, now = new Date()): Promise<number> {
+  const rows = await db.query<{ id: string }>("select distinct customer_id as id from billing_subscriptions where status not in ('canceled', 'incomplete_expired')");
+  if (rows.length) await queueDailyCheck(db, now); // first, so a failure below cannot end the chain
+  for (const row of rows) await queueBillingSync(db, row.id, `day-${Math.floor(now.getTime() / 86_400_000)}`);
+  return rows.length;
+}
+
 /**
  * Reads everything about one customer from Stripe and writes it down.
  *
@@ -30,6 +44,7 @@ export async function syncBilling(db: Db, stripe: Stripe, setup: BillingSetup, c
       await tx.query("update billing_customers set open_checkout_id = null where id = $1", [customer.id]);
     }
     await onlyOne(tx, customer.mailboxId);
+    if (found.some((entry) => mayStillCharge(entry.status))) await queueDailyCheck(tx);
     return "synced";
   });
 }

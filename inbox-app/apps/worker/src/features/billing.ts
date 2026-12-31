@@ -1,5 +1,5 @@
 import {
-  BILLING_ENDINGS_JOB, BILLING_EVENT_JOB, BILLING_SYNC_JOB, billingSetup, endingsWaiting, processBillingEvent, pruneBillingEvents, queueNextEndings, runBillingEndings, stripeAccess, stripeFor, syncBilling, type Stripe, type StripeAccess,
+  BILLING_DAILY_JOB, BILLING_ENDINGS_JOB, BILLING_EVENT_JOB, BILLING_SYNC_JOB, billingSetup, checkEverybodyWhoPays, endingsWaiting, processBillingEvent, pruneBillingEvents, queueNextEndings, runBillingEndings, stripeAccess, stripeFor, syncBilling, type Stripe, type StripeAccess,
 } from "@app/db";
 import { registerHandler } from "../hooks";
 
@@ -26,6 +26,8 @@ registerHandler(BILLING_SYNC_JOB, async ({ db }, job) => {
   const setup = billingSetup();
   if (setup.on) await syncBilling(db, make(setup), setup, (job.payload as { customerId: string }).customerId);
 });
+
+registerHandler(BILLING_DAILY_JOB, async ({ db }) => { await checkEverybodyWhoPays(db); });
 
 registerHandler(BILLING_ENDINGS_JOB, async ({ db }) => {
   if (!(await endingsWaiting(db))) return;

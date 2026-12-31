@@ -136,6 +136,19 @@ describe("events from Stripe", () => {
     expect(await db.query("select 1 from billing_events where processed_at is null")).toHaveLength(0);
   });
 
+  it("that never arrive are made up for by a daily look at everybody who pays", async () => {
+    const subscription = await buy(me, fake);
+    await deliverEvents(db, fake);
+    await drain();
+    await me.stripe.endNow(subscription.id);
+    fake.events = [];
+    expect(await plan()).toEqual(["small", "paid"]);
+    const due = () => db.query("update jobs set run_at = now() where type = 'billing-daily' and status = 'queued' returning id");
+    expect(await due()).toHaveLength(1);
+    await drain();
+    expect(await plan()).toEqual(["free", null]);
+  });
+
   it("about other things or other customers change nothing", async () => {
     expect(await receiveBillingEvent(db, { id: "evt_a", type: "payout.paid", createdAt: new Date(), customerId: null, subscriptionId: null, installation: null })).toBe("ignored");
     expect(await receiveBillingEvent(db, { id: "evt_b", type: "customer.subscription.created", createdAt: new Date(), customerId: "cus_elsewhere", subscriptionId: "sub_elsewhere", installation: "https://other.example" })).toBe("queued");
