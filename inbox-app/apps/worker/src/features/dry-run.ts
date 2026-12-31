@@ -8,7 +8,7 @@ import {
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
 import { registerHandler } from "../hooks";
-import type { Engine } from "../pipeline";
+import { accountEngine, type Engine } from "../pipeline";
 
 /**
  * Dry run: plan and judge emails exactly as the pipeline does (planMessage,
@@ -164,7 +164,9 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
       try {
         message ??= await mail.getMessage(id);
         const current = message;
-        outcome = await dryRunMessage(current, rules, patterns, engine.planner, (lead) => policyContext(engine, account.id, current, lead, ledger));
+        const forAccount = await accountEngine(engine, account.id);
+        const scoped = { ...engine, confidenceThreshold: forAccount.confidenceThreshold };
+        outcome = await dryRunMessage(current, rules, patterns, forAccount.planner, (lead) => policyContext(scoped, account.id, current, lead, ledger));
       } catch (error) {
         outcome = {
           messageId: id, fromEmail: message?.from.email ?? "unknown", subject: message?.subject ?? "(could not be read)", receivedAt: message?.receivedAt ?? null,

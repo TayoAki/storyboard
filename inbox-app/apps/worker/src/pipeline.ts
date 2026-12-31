@@ -1,19 +1,52 @@
 import { randomUUID } from "node:crypto";
 import { decideAction, planMessage, TIER, type PlannerDeps, type PolicyContext } from "@app/core";
 import {
-  createSandboxStore, getAccount, listPatterns, listRules, refreshDecisionStatus,
+  createSandboxStore, getAccount, listPatterns, listRules, loadEngineSettings, refreshDecisionStatus,
   type Db, type Handlers, type Job, type MailAccount,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type Inverse, type MailProvider } from "@app/mail";
 import "./features";
 import { featureHandlers, runMessageHooks } from "./hooks";
 
+export type ModelChoice = { classifyModel: string; draftModel: string };
+
 export type Engine = {
   db: Db;
+  /** Model steps using the deployment's models. */
   planner: PlannerDeps;
+  /** Model steps for an account that chose its own models. Falls back to `planner` when absent. */
+  plannerFor?: (models: ModelChoice) => PlannerDeps;
+  /** The deployment's model names, used when an account has not chosen its own. */
+  deploymentModels?: ModelChoice;
+  /** Deployment default; an account's saved setting takes precedence. */
   confidenceThreshold: number;
   providerFor(account: MailAccount): MailProvider;
 };
+
+/** Thrown in place of a model call once an account has used its daily token budget. */
+export class BudgetReached extends Error {
+  constructor() {
+    super("Daily AI budget reached");
+  }
+}
+
+/**
+ * What to use for one account: its saved confidence threshold and models, and
+ * model steps that refuse to run once its daily token budget is spent.
+ */
+export async function accountEngine(engine: Engine, accountId: string): Promise<{ planner: PlannerDeps; confidenceThreshold: number; overBudget: boolean }> {
+  const deployment = engine.deploymentModels ?? { classifyModel: "", draftModel: "" };
+  const settings = await loadEngineSettings(engine.db, accountId, deployment);
+  const custom = settings.classifyModel !== deployment.classifyModel || settings.draftModel !== deployment.draftModel;
+  let planner = custom && engine.plannerFor ? engine.plannerFor({ classifyModel: settings.classifyModel, draftModel: settings.draftModel }) : engine.planner;
+  if (settings.overBudget) {
+    const stop = async (): Promise<never> => {
+      throw new BudgetReached();
+    };
+    planner = { classify: stop, extractLead: stop, draftReply: stop };
+  }
+  return { planner, confidenceThreshold: settings.confidenceThreshold, overBudget: settings.overBudget };
+}
 
 export function defaultProviderFor(db: Db, env: Record<string, string | undefined> = process.env) {
   return (account: MailAccount): MailProvider => {
@@ -54,7 +87,17 @@ export async function processMessage(engine: Engine, payload: { accountId: strin
       return;
     }
 
-    const plan = await planMessage(message, await listRules(db, account.id), await listPatterns(db, account.id), engine.planner);
+    const forAccount = await accountEngine(engine, account.id);
+    let plan: Awaited<ReturnType<typeof planMessage>>;
+    try {
+      plan = await planMessage(message, await listRules(db, account.id), await listPatterns(db, account.id), forAccount.planner);
+    } catch (error) {
+      if (!(error instanceof BudgetReached)) throw error;
+      // Fixed-condition rules never reach a model, so only AI-dependent mail lands here.
+      await db.query(insertDecision, [randomUUID(), ...base, null, null, null, "Daily AI budget reached, so this email was not checked by AI", null, null, 0, 0, "skipped"]);
+      await runMessageHooks({ engine, account, message, decisionId: null, plan: null });
+      return;
+    }
     const usage = plan.usage;
 
     if (!plan.matched) {
@@ -64,7 +107,7 @@ export async function processMessage(engine: Engine, payload: { accountId: strin
     }
 
     const ctx: PolicyContext = {
-      confidenceThreshold: engine.confidenceThreshold,
+      confidenceThreshold: forAccount.confidenceThreshold,
       leadsSentToday: Number((await db.query("select count(*)::int as n from leads_contacted where mail_account_id = $1 and contacted_at >= date_trunc('day', now())", [account.id]))[0].n),
       leadAlreadyContacted: plan.lead
         ? (await db.query("select 1 from leads_contacted where mail_account_id = $1 and email = $2", [account.id, plan.lead.email])).length > 0

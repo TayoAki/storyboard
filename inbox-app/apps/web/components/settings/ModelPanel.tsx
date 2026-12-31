@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, DescriptionList, Field, FormActions, Grid, Input, Stack, useToast } from "@/components/ui";
-import { NotAppliedYet, type DeploymentView, type SettingsView } from "./shared";
+import { type DeploymentView, type SettingsView } from "./shared";
 import { useSaveSettings } from "./useSaveSettings";
 
 export function ModelPanel({ settings, deployment }: { settings: SettingsView; deployment: DeploymentView }) {
@@ -74,10 +74,7 @@ export function ModelPanel({ settings, deployment }: { settings: SettingsView; d
                 />
               </Field>
             </Grid>
-            <NotAppliedYet>
-              The mail worker does not read these names yet, so the default models above keep being used. A different model can mean a different company
-              sees your email; that will apply as soon as this setting takes effect.
-            </NotAppliedYet>
+            <p>Applies to emails processed after you save. A different model can mean a different company sees your email.</p>
             <FormActions error={saver.error}>
               <Button type="submit" variant="primary" loading={saver.busy} disabled={!dirty}>
                 Save

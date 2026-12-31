@@ -3,9 +3,12 @@ import { createDb, requeueStale, runOne } from "@app/db";
 import { createHandlers, defaultProviderFor } from "./pipeline";
 
 const db = createDb();
+const ai = aiConfigFromEnv();
 const handlers = createHandlers({
   db,
-  planner: createPlannerDeps(aiConfigFromEnv()),
+  planner: createPlannerDeps(ai),
+  plannerFor: (models) => createPlannerDeps({ ...ai, ...models }),
+  deploymentModels: { classifyModel: ai.classifyModel, draftModel: ai.draftModel },
   confidenceThreshold: Number(process.env.CONFIDENCE_THRESHOLD ?? 0.7),
   providerFor: defaultProviderFor(db),
 });

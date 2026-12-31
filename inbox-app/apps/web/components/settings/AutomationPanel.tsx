@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, Field, FormActions, Input, NumberInput, ProgressBar, Stack, useToast } from "@/components/ui";
-import { NotAppliedYet, number, type DeploymentView, type Limits, type SettingsView } from "./shared";
+import { number, type DeploymentView, type Limits, type SettingsView } from "./shared";
 import { useSaveSettings } from "./useSaveSettings";
 
 /** In plain words, what a threshold value means for the user's mail. */
@@ -57,9 +57,7 @@ export function AutomationPanel({ settings, limits, deployment, tokensToday }: {
               <li>Lower it if the review queue fills with decisions you always approve: more will run on their own, and stay undoable.</li>
               <li>Whatever the value, the AI alone can never make the app send an email.</li>
             </ul>
-            <NotAppliedYet>
-              The mail worker does not read this value yet. Until it does, it uses the deployment’s threshold, currently {deployment.confidenceThreshold}.
-            </NotAppliedYet>
+            <p>Applies to emails processed after you save.</p>
           </Stack>
         </Card>
 
@@ -88,10 +86,9 @@ export function AutomationPanel({ settings, limits, deployment, tokensToday }: {
                 Used today: <strong>{number(tokensToday)}</strong> tokens (since midnight, {settings.timezone.replaceAll("_", " ")} time).
               </p>
             )}
-            <NotAppliedYet>
-              Today’s count above is real, but the mail worker does not stop at the budget yet. When it does, emails that need the AI after the budget is used will wait in the
-              review queue instead; fixed-condition rules will keep running.
-            </NotAppliedYet>
+            <p>
+              Once the budget is used, emails that need the AI are recorded in Activity as not checked and left untouched until the next day. Rules with fixed conditions keep running.
+            </p>
           </Stack>
         </Card>
 
