@@ -110,6 +110,13 @@ describe("policy", () => {
     expect(decideAction(cautious.actions[0]!, cautious, m, ctx).verdict).toBe("ask");
   });
 
+  it("asks before forwarding mail whose sender failed authentication, even from a trusted rule", async () => {
+    const forged = msg({ from: { email: "alerts@bank.test" }, authPass: false });
+    const r = rule({ conditions: { from: "@bank.test" }, trustLevel: "auto_all", actions: [{ type: "forward", params: { to: "books@mycompany.com" } }] });
+    const p = await plan(forged, [r], [], deps());
+    expect(decideAction(p.actions[0]!, p, forged, ctx)).toEqual({ verdict: "ask", reason: "Sender failed authentication checks" });
+  });
+
   it("never auto-sends model-written text", async () => {
     const r = rule({ conditions: { subject: "question" }, trustLevel: "auto_all", actions: [{ type: "draft_reply" }] });
     const d = deps({ draftReply: async () => ({ body: "Sure, here is the answer." }) });

@@ -66,6 +66,8 @@ export function decideAction(
       return apply("Trusted lead source, fixed template, under daily cap");
     }
     case "forward":
+      // A forged sender could otherwise have the app pass a fake invoice on under the user's name.
+      if (!message.authPass) return ask("Sender failed authentication checks");
       return action.params.to ? apply("Recipient is fixed in the rule") : ask("No fixed recipient");
     case "reply":
       if (!message.authPass) return ask("Sender failed authentication checks");

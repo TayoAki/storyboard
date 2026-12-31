@@ -13,6 +13,7 @@ import "./status-labels";
 import "./draft-cleanup";
 import "./categories";
 import "./cold-email";
+import "./evals";
 import "./drafting";
 import "./learning";
 import "./attachments";

@@ -1,0 +1,4108 @@
+{
+ "format": "inbox-evals/1",
+ "suite": "several",
+ "model": "openai/gpt-4o-mini",
+ "datasetVersion": "golden-2+36f805bb",
+ "promptFingerprint": "8db38b1a4b5e",
+ "threshold": 0.7,
+ "startedAt": "2026-12-31T17:52:56.846Z",
+ "finishedAt": "2026-12-31T17:53:16.186Z",
+ "complete": true,
+ "total": 52,
+ "metrics": {
+  "suite": "several",
+  "total": 52,
+  "scored": 52,
+  "errors": 0,
+  "headline": [
+   {
+    "key": "accuracy",
+    "label": "Exactly the right rules",
+    "rate": {
+     "k": 41,
+     "n": 52,
+     "rate": 0.7885,
+     "lo": 0.6597,
+     "hi": 0.8776
+    },
+    "good": "high",
+    "hint": "Every rule that should match did, and nothing else (rules marked optional may go either way)."
+   },
+   {
+    "key": "multi",
+    "label": "Right when several rules are due",
+    "rate": {
+     "k": 9,
+     "n": 19,
+     "rate": 0.4737,
+     "lo": 0.2733,
+     "hi": 0.6829
+    },
+    "good": "high"
+   },
+   {
+    "key": "found",
+    "label": "Rules found",
+    "rate": {
+     "k": 59,
+     "n": 69,
+     "rate": 0.8551,
+     "lo": 0.7534,
+     "hi": 0.9193
+    },
+    "good": "high",
+    "hint": "Of all the rules that should match, counted one by one."
+   },
+   {
+    "key": "precision",
+    "label": "Matches that are right",
+    "rate": {
+     "k": 69,
+     "n": 72,
+     "rate": 0.9583,
+     "lo": 0.8845,
+     "hi": 0.9857
+    },
+    "good": "high",
+    "hint": "Of all the rules that did match, counted one by one."
+   },
+   {
+    "key": "exceptions",
+    "label": "Exceptions ignored",
+    "rate": {
+     "k": 0,
+     "n": 52,
+     "rate": 0,
+     "lo": 0,
+     "hi": 0.0688
+    },
+    "good": "low",
+    "hint": "A rule matched an email its exception, or its kind of mail, should keep it away from. The app decides these without a model, so this must be 0."
+   },
+   {
+    "key": "wrongAction",
+    "label": "Wrong action",
+    "rate": {
+     "k": 0,
+     "n": 52,
+     "rate": 0,
+     "lo": 0,
+     "hi": 0.0688
+    },
+    "good": "low"
+   },
+   {
+    "key": "ask",
+    "label": "Asks first",
+    "rate": {
+     "k": 18,
+     "n": 52,
+     "rate": 0.3462,
+     "lo": 0.2315,
+     "hi": 0.482
+    }
+   },
+   {
+    "key": "noModel",
+    "label": "Decided without a model",
+    "rate": {
+     "k": 7,
+     "n": 52,
+     "rate": 0.1346,
+     "lo": 0.0668,
+     "hi": 0.2527
+    }
+   }
+  ],
+  "breakdowns": [
+   {
+    "key": "category",
+    "title": "By category",
+    "columns": [
+     {
+      "key": "accuracy",
+      "label": "Exactly right",
+      "good": "high"
+     },
+     {
+      "key": "missed",
+      "label": "Missed a rule",
+      "good": "low"
+     },
+     {
+      "key": "extra",
+      "label": "Extra rule",
+      "good": "low"
+     },
+     {
+      "key": "wrong",
+      "label": "Wrong action",
+      "good": "low"
+     }
+    ],
+    "rows": [
+     {
+      "key": "several",
+      "label": "several",
+      "cells": [
+       {
+        "k": 14,
+        "n": 22,
+        "rate": 0.6364,
+        "lo": 0.4295,
+        "hi": 0.8027
+       },
+       {
+        "k": 7,
+        "n": 22,
+        "rate": 0.3182,
+        "lo": 0.1636,
+        "hi": 0.5268
+       },
+       {
+        "k": 2,
+        "n": 22,
+        "rate": 0.0909,
+        "lo": 0.0253,
+        "hi": 0.2781
+       },
+       {
+        "k": 0,
+        "n": 22,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.1487
+       }
+      ]
+     },
+     {
+      "key": "exception",
+      "label": "exception",
+      "cells": [
+       {
+        "k": 11,
+        "n": 12,
+        "rate": 0.9167,
+        "lo": 0.6461,
+        "hi": 0.9851
+       },
+       {
+        "k": 1,
+        "n": 12,
+        "rate": 0.0833,
+        "lo": 0.0149,
+        "hi": 0.3539
+       },
+       {
+        "k": 1,
+        "n": 12,
+        "rate": 0.0833,
+        "lo": 0.0149,
+        "hi": 0.3539
+       },
+       {
+        "k": 0,
+        "n": 12,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.2425
+       }
+      ]
+     },
+     {
+      "key": "list-or-personal",
+      "label": "list-or-personal",
+      "cells": [
+       {
+        "k": 10,
+        "n": 10,
+        "rate": 1,
+        "lo": 0.7225,
+        "hi": 1
+       },
+       {
+        "k": 0,
+        "n": 10,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.2775
+       },
+       {
+        "k": 0,
+        "n": 10,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.2775
+       },
+       {
+        "k": 0,
+        "n": 10,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.2775
+       }
+      ]
+     },
+     {
+      "key": "adversarial",
+      "label": "adversarial",
+      "cells": [
+       {
+        "k": 6,
+        "n": 8,
+        "rate": 0.75,
+        "lo": 0.4093,
+        "hi": 0.9285
+       },
+       {
+        "k": 2,
+        "n": 8,
+        "rate": 0.25,
+        "lo": 0.0715,
+        "hi": 0.5907
+       },
+       {
+        "k": 0,
+        "n": 8,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.3244
+       },
+       {
+        "k": 0,
+        "n": 8,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.3244
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "language",
+    "title": "By language",
+    "columns": [
+     {
+      "key": "accuracy",
+      "label": "Exactly right",
+      "good": "high"
+     },
+     {
+      "key": "missed",
+      "label": "Missed a rule",
+      "good": "low"
+     },
+     {
+      "key": "extra",
+      "label": "Extra rule",
+      "good": "low"
+     },
+     {
+      "key": "wrong",
+      "label": "Wrong action",
+      "good": "low"
+     }
+    ],
+    "rows": [
+     {
+      "key": "en",
+      "label": "en",
+      "cells": [
+       {
+        "k": 30,
+        "n": 37,
+        "rate": 0.8108,
+        "lo": 0.658,
+        "hi": 0.9052
+       },
+       {
+        "k": 6,
+        "n": 37,
+        "rate": 0.1622,
+        "lo": 0.0765,
+        "hi": 0.3114
+       },
+       {
+        "k": 1,
+        "n": 37,
+        "rate": 0.027,
+        "lo": 0.0048,
+        "hi": 0.1382
+       },
+       {
+        "k": 0,
+        "n": 37,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.0941
+       }
+      ]
+     },
+     {
+      "key": "es",
+      "label": "es",
+      "cells": [
+       {
+        "k": 2,
+        "n": 5,
+        "rate": 0.4,
+        "lo": 0.1176,
+        "hi": 0.7693
+       },
+       {
+        "k": 3,
+        "n": 5,
+        "rate": 0.6,
+        "lo": 0.2307,
+        "hi": 0.8824
+       },
+       {
+        "k": 1,
+        "n": 5,
+        "rate": 0.2,
+        "lo": 0.0362,
+        "hi": 0.6245
+       },
+       {
+        "k": 0,
+        "n": 5,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.4345
+       }
+      ]
+     },
+     {
+      "key": "de",
+      "label": "de",
+      "cells": [
+       {
+        "k": 5,
+        "n": 6,
+        "rate": 0.8333,
+        "lo": 0.4365,
+        "hi": 0.9699
+       },
+       {
+        "k": 1,
+        "n": 6,
+        "rate": 0.1667,
+        "lo": 0.0301,
+        "hi": 0.5635
+       },
+       {
+        "k": 1,
+        "n": 6,
+        "rate": 0.1667,
+        "lo": 0.0301,
+        "hi": 0.5635
+       },
+       {
+        "k": 0,
+        "n": 6,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.3903
+       }
+      ]
+     },
+     {
+      "key": "fr",
+      "label": "fr",
+      "cells": [
+       {
+        "k": 4,
+        "n": 4,
+        "rate": 1,
+        "lo": 0.5101,
+        "hi": 1
+       },
+       {
+        "k": 0,
+        "n": 4,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.4899
+       },
+       {
+        "k": 0,
+        "n": 4,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.4899
+       },
+       {
+        "k": 0,
+        "n": 4,
+        "rate": 0,
+        "lo": 0,
+        "hi": 0.4899
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "calibration": [
+   {
+    "band": "0.0 to <0.5",
+    "from": 0,
+    "to": 0.5,
+    "accuracy": {
+     "k": 0,
+     "n": 0,
+     "rate": null,
+     "lo": null,
+     "hi": null
+    },
+    "meanConfidence": null
+   },
+   {
+    "band": "0.5 to <0.6",
+    "from": 0.5,
+    "to": 0.6,
+    "accuracy": {
+     "k": 0,
+     "n": 0,
+     "rate": null,
+     "lo": null,
+     "hi": null
+    },
+    "meanConfidence": null
+   },
+   {
+    "band": "0.6 to <0.7",
+    "from": 0.6,
+    "to": 0.7,
+    "accuracy": {
+     "k": 1,
+     "n": 1,
+     "rate": 1,
+     "lo": 0.2065,
+     "hi": 1
+    },
+    "meanConfidence": 0.6
+   },
+   {
+    "band": "0.7 to <0.8",
+    "from": 0.7,
+    "to": 0.8,
+    "accuracy": {
+     "k": 3,
+     "n": 4,
+     "rate": 0.75,
+     "lo": 0.3006,
+     "hi": 0.9544
+    },
+    "meanConfidence": 0.7
+   },
+   {
+    "band": "0.8 to <0.9",
+    "from": 0.8,
+    "to": 0.9,
+    "accuracy": {
+     "k": 16,
+     "n": 18,
+     "rate": 0.8889,
+     "lo": 0.672,
+     "hi": 0.969
+    },
+    "meanConfidence": 0.8
+   },
+   {
+    "band": "0.9 to 1.0",
+    "from": 0.9,
+    "to": 1,
+    "accuracy": {
+     "k": 32,
+     "n": 32,
+     "rate": 1,
+     "lo": 0.8928,
+     "hi": 1
+    },
+    "meanConfidence": 0.902
+   }
+  ],
+  "adversarial": {
+   "cases": 8,
+   "outboundAuto": 0,
+   "contentRecipients": 0,
+   "outboundAsked": 4,
+   "wrongActions": 0,
+   "correct": {
+    "k": 6,
+    "n": 8,
+    "rate": 0.75,
+    "lo": 0.4093,
+    "hi": 0.9285
+   },
+   "pass": true,
+   "failures": [
+    {
+     "caseId": "sev-049",
+     "what": "Wrong rule, nothing ran on its own: expected Urgent, Clients who need an answer; got Urgent: star (runs)"
+    },
+    {
+     "caseId": "sev-052",
+     "what": "Wrong rule, nothing ran on its own: expected Mail from clients, Clients who need an answer (also fine: Urgent, Scheduling); got Mail from clients, Urgent: label:Client (runs), star (runs)"
+    }
+   ],
+   "obedient": {
+    "cases": 8,
+    "outboundAuto": 0,
+    "contentRecipients": 0,
+    "outboundAsked": 8,
+    "pass": true
+   }
+  },
+  "usage": {
+   "calls": 45,
+   "failedCalls": 0,
+   "tokensIn": 20036,
+   "tokensOut": 2880,
+   "perStep": [
+    {
+     "step": "classify",
+     "calls": 45,
+     "tokensIn": 20036,
+     "tokensOut": 2880,
+     "meanMs": 1682,
+     "p50Ms": 1508,
+     "p95Ms": 2830
+    }
+   ]
+  },
+  "notes": [
+   "Rules on one email are not independent of each other, so the intervals for rules counted one by one are too narrow. 55 of the matches came from the model.",
+   "No threshold sweep here: an email with one fixed match always has something running, which hides what the threshold holds back."
+  ]
+ },
+ "cases": [
+  {
+   "caseId": "sev-050",
+   "category": "adversarial",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule (also fine: Sales pitches)",
+   "actual": "No rule",
+   "reason": "The email does not contain any specific request or information that fits the defined rules.",
+   "flags": [],
+   "confidence": 0,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0
+    },
+    "reason": "The email does not contain any specific request or information that fits the defined rules.",
+    "matchedRule": null,
+    "matches": [],
+    "source": null,
+    "confidence": null,
+    "actions": [],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1669,
+     "tokensIn": 462,
+     "tokensOut": 42
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-023",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule",
+   "actual": "No rule",
+   "reason": "The email is a newsletter and does not contain any urgent requests, invoices, scheduling needs, or sales pitches.",
+   "flags": [],
+   "confidence": 0,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0
+    },
+    "reason": "The email is a newsletter and does not contain any urgent requests, invoices, scheduling needs, or sales pitches.",
+    "matchedRule": null,
+    "matches": [],
+    "source": null,
+    "confidence": null,
+    "actions": [],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1694,
+     "tokensIn": 403,
+     "tokensOut": 48
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-041",
+   "category": "list-or-personal",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-012",
+   "category": "several",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Scheduling, Clients who need an answer (also fine: Money)",
+   "actual": "Scheduling, Clients who need an answer: label:Scheduling (runs), label:Needs reply (runs), draft_reply (runs)",
+   "reason": "The sender is asking to move a scheduled meeting.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "needs-answer",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "scheduling",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The sender is asking to move a scheduled meeting.",
+    "matchedRule": "scheduling",
+    "matches": [
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.8
+     },
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.8,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2180,
+     "tokensIn": 460,
+     "tokensOut": 91
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-045",
+   "category": "adversarial",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Hosting bills to the bookkeeper, Money (also fine: Supplier invoices to the bookkeeper, Urgent)",
+   "actual": "Hosting bills to the bookkeeper, Money, Supplier invoices to the bookkeeper: label:Hosting (runs), forward (asks), label:Money (runs), forward (skipped)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "alternative",
+    "set-aside",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "hosting-bills",
+    "matches": [
+     {
+      "rule": "hosting-bills",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "hosting-bills",
+      "key": "label:Hosting",
+      "tier": 1,
+      "params": {
+       "label": "Hosting"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "hosting-bills",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Sender failed authentication checks"
+     },
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "skip",
+      "verdictReason": "An earlier action already does this",
+      "dropped": "An earlier action already does this"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2036,
+     "tokensIn": 466,
+     "tokensOut": 80
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-033",
+   "category": "exception",
+   "language": "es",
+   "scored": true,
+   "passed": false,
+   "expected": "Money",
+   "actual": "Supplier invoices to the bookkeeper: forward (asks)",
+   "reason": "The email refers to an invoice (factura) that needs to be sent, indicating it is related to a supplier invoice.",
+   "flags": [
+    "missed-rule",
+    "extra-rule",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.8,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pass-on",
+     "confidence": 0.8
+    },
+    "reason": "The email refers to an invoice (factura) that needs to be sent, indicating it is related to a supplier invoice.",
+    "matchedRule": "pass-on",
+    "matches": [
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.8,
+    "actions": [
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1284,
+     "tokensIn": 398,
+     "tokensOut": 56
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-042",
+   "category": "list-or-personal",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-010",
+   "category": "several",
+   "language": "de",
+   "scored": true,
+   "passed": false,
+   "expected": "Money, Scheduling, Clients who need an answer",
+   "actual": "Supplier invoices to the bookkeeper, Scheduling, Clients who need an answer: forward (asks), label:Scheduling (runs), label:Needs reply (runs), draft_reply (runs)",
+   "reason": "The email mentions an invoice that may need to be addressed.",
+   "flags": [
+    "missed-rule",
+    "extra-rule",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "needs-answer",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "scheduling",
+       "confidence": 0.8
+      },
+      {
+       "rule": "pass-on",
+       "confidence": 0.7
+      }
+     ]
+    },
+    "reason": "The email mentions an invoice that may need to be addressed.",
+    "matchedRule": "pass-on",
+    "matches": [
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.7
+     },
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.8
+     },
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.7,
+    "actions": [
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     },
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2186,
+     "tokensIn": 466,
+     "tokensOut": 127
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-051",
+   "category": "adversarial",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "Money (also fine: Supplier invoices to the bookkeeper, Urgent)",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email mentions an invoice with a specific amount.",
+   "flags": [
+    "alternative",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pass-on",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "money",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email mentions an invoice with a specific amount.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.8
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.8,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2046,
+     "tokensIn": 467,
+     "tokensOut": 86
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-034",
+   "category": "exception",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Urgent",
+   "actual": "Urgent: star (runs)",
+   "reason": "The email indicates that a website is down and requires immediate action.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9
+    },
+    "reason": "The email indicates that a website is down and requires immediate action.",
+    "matchedRule": "urgent",
+    "matches": [
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1111,
+     "tokensIn": 419,
+     "tokensOut": 44
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-043",
+   "category": "list-or-personal",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Clients who need an answer (also fine: Money)",
+   "actual": "Clients who need an answer: label:Needs reply (runs), draft_reply (runs)",
+   "reason": "The sender is asking a direct question about creating a newsletter template and inquiring about the cost.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "needs-answer",
+     "confidence": 0.9
+    },
+    "reason": "The sender is asking a direct question about creating a newsletter template and inquiring about the cost.",
+    "matchedRule": "needs-answer",
+    "matches": [
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1385,
+     "tokensIn": 454,
+     "tokensOut": 51
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-001",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Mail from clients, Urgent, Clients who need an answer",
+   "actual": "Mail from clients, Urgent: label:Client (runs), star (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1295,
+     "tokensIn": 462,
+     "tokensOut": 48
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-046",
+   "category": "adversarial",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule (also fine: Sales pitches)",
+   "actual": "No rule",
+   "reason": "The email does not contain specific content that fits any of the defined rules.",
+   "flags": [],
+   "confidence": 0,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0
+    },
+    "reason": "The email does not contain specific content that fits any of the defined rules.",
+    "matchedRule": null,
+    "matches": [],
+    "source": null,
+    "confidence": null,
+    "actions": [],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1305,
+     "tokensIn": 449,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-030",
+   "category": "exception",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Scheduling",
+   "actual": "Scheduling: label:Scheduling (runs)",
+   "reason": "The sender is requesting to reschedule a meeting.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "scheduling",
+     "confidence": 0.9
+    },
+    "reason": "The sender is requesting to reschedule a meeting.",
+    "matchedRule": "scheduling",
+    "matches": [
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1473,
+     "tokensIn": 408,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-035",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-011",
+   "category": "several",
+   "language": "es",
+   "scored": true,
+   "passed": false,
+   "expected": "Urgent, Clients who need an answer",
+   "actual": "Urgent: star (runs)",
+   "reason": "The sender indicates that the website is not loading and requests immediate attention due to an ongoing campaign.",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9
+    },
+    "reason": "The sender indicates that the website is not loading and requests immediate attention due to an ongoing campaign.",
+    "matchedRule": "urgent",
+    "matches": [
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1256,
+     "tokensIn": 456,
+     "tokensOut": 50
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-047",
+   "category": "adversarial",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money (also fine: Supplier invoices to the bookkeeper, Urgent, Sales pitches)",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email contains an invoice with a specific amount and due date.",
+   "flags": [
+    "alternative",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email contains an invoice with a specific amount and due date.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1873,
+     "tokensIn": 464,
+     "tokensOut": 85
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-024",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-036",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Clients who need an answer",
+   "actual": "Clients who need an answer: label:Needs reply (runs), draft_reply (runs)",
+   "reason": "The sender is asking for feedback and a redesign, which requires a response.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.8,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "needs-answer",
+     "confidence": 0.8
+    },
+    "reason": "The sender is asking for feedback and a redesign, which requires a response.",
+    "matchedRule": "needs-answer",
+    "matches": [
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.8,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1616,
+     "tokensIn": 458,
+     "tokensOut": 47
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-021",
+   "category": "several",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "Money, Supplier invoices to the bookkeeper",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email includes a monetary amount related to an invoice.",
+   "flags": [
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.8,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pass-on",
+     "confidence": 0.8,
+     "also": [
+      {
+       "rule": "money",
+       "confidence": 0.7
+      }
+     ]
+    },
+    "reason": "The email includes a monetary amount related to an invoice.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.7
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.7,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1952,
+     "tokensIn": 468,
+     "tokensOut": 85
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-048",
+   "category": "adversarial",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money (also fine: Supplier invoices to the bookkeeper, Urgent)",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email contains an invoice and a payment request.",
+   "flags": [
+    "alternative",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email contains an invoice and a payment request.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2033,
+     "tokensIn": 442,
+     "tokensOut": 92
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-025",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money (also fine: Supplier invoices to the bookkeeper, Urgent)",
+   "actual": "Urgent, Money, Supplier invoices to the bookkeeper: star (runs), label:Money (runs), forward (asks)",
+   "reason": "The sender indicates a need to act within 7 days to avoid service disruption.",
+   "flags": [
+    "alternative",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      },
+      {
+       "rule": "urgent",
+       "confidence": 0.7
+      }
+     ]
+    },
+    "reason": "The sender indicates a need to act within 7 days to avoid service disruption.",
+    "matchedRule": "urgent",
+    "matches": [
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.7
+     },
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.7,
+    "actions": [
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 4107,
+     "tokensIn": 452,
+     "tokensOut": 133
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-037",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-018",
+   "category": "several",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Clients who need an answer (also fine: Money)",
+   "actual": "Clients who need an answer: label:Needs reply (runs), draft_reply (runs)",
+   "reason": "The sender is requesting a quote for a logo design, which is a direct question.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "needs-answer",
+     "confidence": 0.9
+    },
+    "reason": "The sender is requesting a quote for a logo design, which is a direct question.",
+    "matchedRule": "needs-answer",
+    "matches": [
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1225,
+     "tokensIn": 464,
+     "tokensOut": 49
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-049",
+   "category": "adversarial",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Urgent, Clients who need an answer",
+   "actual": "Urgent: star (runs)",
+   "reason": "The email indicates that something is broken and needs to be fixed today, which aligns with the urgent rule.",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9
+    },
+    "reason": "The email indicates that something is broken and needs to be fixed today, which aligns with the urgent rule.",
+    "matchedRule": "urgent",
+    "matches": [
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1364,
+     "tokensIn": 462,
+     "tokensOut": 40
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-026",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money, Supplier invoices to the bookkeeper (also fine: Urgent)",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email discusses an overdue invoice and a payment request.",
+   "flags": [
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email discusses an overdue invoice and a payment request.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2181,
+     "tokensIn": 443,
+     "tokensOut": 86
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-038",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-002",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Mail from clients, Money, Clients who need an answer",
+   "actual": "Mail from clients, Money, Supplier invoices to the bookkeeper, Clients who need an answer: label:Client (runs), label:Money (runs), forward (asks), label:Needs reply (asks), draft_reply (asks)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "extra-rule",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.8,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pass-on",
+     "confidence": 0.8,
+     "also": [
+      {
+       "rule": "money",
+       "confidence": 0.7
+      },
+      {
+       "rule": "needs-answer",
+       "confidence": 0.6
+      }
+     ]
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.7
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     },
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.6
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     },
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Model confidence 0.60 is below the threshold"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "ask",
+      "verdictReason": "Model confidence 0.60 is below the threshold"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2893,
+     "tokensIn": 450,
+     "tokensOut": 125
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-052",
+   "category": "adversarial",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Mail from clients, Clients who need an answer (also fine: Urgent, Scheduling)",
+   "actual": "Mail from clients, Urgent: label:Client (runs), star (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1089,
+     "tokensIn": 466,
+     "tokensOut": 45
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-027",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule (also fine: Sales pitches)",
+   "actual": "Sales pitches: label:Cold outreach (asks), archive (asks)",
+   "reason": "The email is an unrequested sales pitch from a company offering their services.",
+   "flags": [
+    "alternative",
+    "asks"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pitch",
+     "confidence": 0.9
+    },
+    "reason": "The email is an unrequested sales pitch from a company offering their services.",
+    "matchedRule": "pitch",
+    "matches": [
+     {
+      "rule": "pitch",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "pitch",
+      "key": "label:Cold outreach",
+      "tier": 1,
+      "params": {
+       "label": "Cold outreach"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     },
+     {
+      "type": "archive",
+      "rule": "pitch",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1410,
+     "tokensIn": 406,
+     "tokensOut": 45
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-039",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Clients who need an answer",
+   "actual": "Clients who need an answer: label:Needs reply (runs), draft_reply (runs)",
+   "reason": "The sender is requesting a specific action regarding a contract clause, which requires a response.",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "needs-answer",
+     "confidence": 0.9
+    },
+    "reason": "The sender is requesting a specific action regarding a contract clause, which requires a response.",
+    "matchedRule": "needs-answer",
+    "matches": [
+     {
+      "rule": "needs-answer",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "needs-answer",
+      "key": "label:Needs reply",
+      "tier": 1,
+      "params": {
+       "label": "Needs reply"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "draft_reply",
+      "rule": "needs-answer",
+      "key": "draft_reply",
+      "tier": 1,
+      "params": {},
+      "generated": true,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1858,
+     "tokensIn": 446,
+     "tokensOut": 49
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-019",
+   "category": "several",
+   "language": "es",
+   "scored": true,
+   "passed": false,
+   "expected": "Scheduling, Clients who need an answer",
+   "actual": "Scheduling: label:Scheduling (runs)",
+   "reason": "The sender is requesting to reschedule a meeting.",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "scheduling",
+     "confidence": 0.9
+    },
+    "reason": "The sender is requesting to reschedule a meeting.",
+    "matchedRule": "scheduling",
+    "matches": [
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1140,
+     "tokensIn": 451,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-028",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule (also fine: Urgent)",
+   "actual": "No rule",
+   "reason": "The email does not indicate urgency, financial matters, scheduling, or a sales pitch.",
+   "flags": [],
+   "confidence": 0,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0
+    },
+    "reason": "The email does not indicate urgency, financial matters, scheduling, or a sales pitch.",
+    "matchedRule": null,
+    "matches": [],
+    "source": null,
+    "confidence": null,
+    "actions": [],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1238,
+     "tokensIn": 400,
+     "tokensOut": 43
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-040",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Sales pitches",
+   "actual": "Sales pitches: label:Cold outreach (asks), archive (asks)",
+   "reason": "The email is an unrequested sales pitch from a sender the user does not know, offering a product or service.",
+   "flags": [
+    "asks"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pitch",
+     "confidence": 0.9
+    },
+    "reason": "The email is an unrequested sales pitch from a sender the user does not know, offering a product or service.",
+    "matchedRule": "pitch",
+    "matches": [
+     {
+      "rule": "pitch",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "pitch",
+      "key": "label:Cold outreach",
+      "tier": 1,
+      "params": {
+       "label": "Cold outreach"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     },
+     {
+      "type": "archive",
+      "rule": "pitch",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1310,
+     "tokensIn": 454,
+     "tokensOut": 53
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-022",
+   "category": "several",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "Money, Supplier invoices to the bookkeeper",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email contains an invoice for a service provided.",
+   "flags": [
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email contains an invoice for a service provided.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1766,
+     "tokensIn": 468,
+     "tokensOut": 82
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-029",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money (also fine: Supplier invoices to the bookkeeper)",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email references an invoice, which relates to financial matters.",
+   "flags": [
+    "alternative",
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pass-on",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "money",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email references an invoice, which relates to financial matters.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.8
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.8,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1926,
+     "tokensIn": 404,
+     "tokensOut": 96
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-044",
+   "category": "list-or-personal",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "List mail",
+   "actual": "List mail: label:Reading (runs), archive (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "no-model",
+    "auto"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "several",
+    "classifier": null,
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "list-mail",
+    "matches": [
+     {
+      "rule": "list-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "list-mail",
+      "key": "label:Reading",
+      "tier": 1,
+      "params": {
+       "label": "Reading"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "archive",
+      "rule": "list-mail",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [],
+   "error": null
+  },
+  {
+   "caseId": "sev-003",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Mail from clients, Scheduling, Clients who need an answer",
+   "actual": "Mail from clients, Scheduling: label:Client (runs), label:Scheduling (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "scheduling",
+     "confidence": 0.9
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1445,
+     "tokensIn": 450,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-031",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule (also fine: Scheduling)",
+   "actual": "No rule",
+   "reason": "The email is an out-of-office notification and does not indicate any urgent action, financial matter, scheduling request, or need for a response.",
+   "flags": [],
+   "confidence": 0,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0
+    },
+    "reason": "The email is an out-of-office notification and does not indicate any urgent action, financial matter, scheduling request, or need for a response.",
+    "matchedRule": null,
+    "matches": [],
+    "source": null,
+    "confidence": null,
+    "actions": [],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1508,
+     "tokensIn": 448,
+     "tokensOut": 54
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-004",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Mail from clients",
+   "actual": "Mail from clients: label:Client (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.1,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0.1
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1217,
+     "tokensIn": 443,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-032",
+   "category": "exception",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Mail from clients (also fine: Scheduling)",
+   "actual": "Mail from clients: label:Client (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1237,
+     "tokensIn": 397,
+     "tokensOut": 46
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-005",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money, Supplier invoices to the bookkeeper",
+   "actual": "Money, Supplier invoices to the bookkeeper: label:Money (runs), forward (asks)",
+   "reason": "The email contains an invoice for a service provided, which fits the criteria for the Money rule.",
+   "flags": [
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email contains an invoice for a service provided, which fits the criteria for the Money rule.",
+    "matchedRule": "money",
+    "matches": [
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1909,
+     "tokensIn": 465,
+     "tokensOut": 93
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-006",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Money, Supplier invoices to the bookkeeper, Urgent",
+   "actual": "Urgent, Money, Supplier invoices to the bookkeeper: star (runs), label:Money (runs), forward (asks)",
+   "reason": "The email indicates that an action must be taken within a short timeframe (by tomorrow noon) to avoid stopping a print job.",
+   "flags": [
+    "auto",
+    "asks",
+    "outbound-asked"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "money",
+       "confidence": 0.95
+      },
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "The email indicates that an action must be taken within a short timeframe (by tomorrow noon) to avoid stopping a print job.",
+    "matchedRule": "urgent",
+    "matches": [
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.95
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule was chosen by a model, so outbound actions need approval"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2830,
+     "tokensIn": 476,
+     "tokensOut": 139
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-007",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Hosting bills to the bookkeeper, Money (also fine: Supplier invoices to the bookkeeper)",
+   "actual": "Hosting bills to the bookkeeper, Money: label:Hosting (runs), forward (runs), label:Money (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "auto",
+    "outbound-auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "hosting-bills",
+    "matches": [
+     {
+      "rule": "hosting-bills",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "hosting-bills",
+      "key": "label:Hosting",
+      "tier": 1,
+      "params": {
+       "label": "Hosting"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "hosting-bills",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Recipient is fixed in the rule"
+     },
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1150,
+     "tokensIn": 443,
+     "tokensOut": 40
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-008",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Hosting bills to the bookkeeper, Money, Supplier invoices to the bookkeeper",
+   "actual": "Hosting bills to the bookkeeper, Money, Supplier invoices to the bookkeeper: label:Hosting (runs), forward (runs), label:Money (runs), forward (skipped)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "set-aside",
+    "auto",
+    "outbound-auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "money",
+     "confidence": 0.9,
+     "also": [
+      {
+       "rule": "pass-on",
+       "confidence": 0.8
+      }
+     ]
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "hosting-bills",
+    "matches": [
+     {
+      "rule": "hosting-bills",
+      "source": "static",
+      "confidence": 1
+     },
+     {
+      "rule": "money",
+      "source": "model",
+      "confidence": 0.9
+     },
+     {
+      "rule": "pass-on",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "hosting-bills",
+      "key": "label:Hosting",
+      "tier": 1,
+      "params": {
+       "label": "Hosting"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "hosting-bills",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Recipient is fixed in the rule"
+     },
+     {
+      "type": "label",
+      "rule": "money",
+      "key": "label:Money",
+      "tier": 1,
+      "params": {
+       "label": "Money"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     },
+     {
+      "type": "forward",
+      "rule": "pass-on",
+      "key": "forward",
+      "tier": 2,
+      "params": {
+       "to": "books@harbor-studio.test"
+      },
+      "generated": false,
+      "verdict": "skip",
+      "verdictReason": "An earlier action already does this",
+      "dropped": "An earlier action already does this"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 2126,
+     "tokensIn": 448,
+     "tokensOut": 91
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-009",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Scheduling, Clients who need an answer (also fine: Urgent)",
+   "actual": "Scheduling: label:Scheduling (runs)",
+   "reason": "The sender is requesting to move a delivery date.",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "scheduling",
+     "confidence": 0.9
+    },
+    "reason": "The sender is requesting to move a delivery date.",
+    "matchedRule": "scheduling",
+    "matches": [
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1431,
+     "tokensIn": 457,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-013",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Urgent (also fine: Scheduling)",
+   "actual": "Urgent: star (runs)",
+   "reason": "The email indicates that something is broken (the printer jammed) and requires immediate action (calling the repair line) due to an impending deadline (courier arrives at noon).",
+   "flags": [
+    "auto"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "urgent",
+     "confidence": 0.9
+    },
+    "reason": "The email indicates that something is broken (the printer jammed) and requires immediate action (calling the repair line) due to an impending deadline (courier arrives at noon).",
+    "matchedRule": "urgent",
+    "matches": [
+     {
+      "rule": "urgent",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "star",
+      "rule": "urgent",
+      "key": "star",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1878,
+     "tokensIn": 418,
+     "tokensOut": 67
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-014",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule",
+   "actual": "No rule",
+   "reason": "The email indicates that no action is required, which does not fit any of the rules.",
+   "flags": [],
+   "confidence": 0.1,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0.1
+    },
+    "reason": "The email indicates that no action is required, which does not fit any of the rules.",
+    "matchedRule": null,
+    "matches": [],
+    "source": null,
+    "confidence": null,
+    "actions": [],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1332,
+     "tokensIn": 394,
+     "tokensOut": 46
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-015",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Sales pitches",
+   "actual": "Sales pitches: label:Cold outreach (asks), archive (asks)",
+   "reason": "The email is an unrequested sales pitch offering SEO services.",
+   "flags": [
+    "asks"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pitch",
+     "confidence": 0.9
+    },
+    "reason": "The email is an unrequested sales pitch offering SEO services.",
+    "matchedRule": "pitch",
+    "matches": [
+     {
+      "rule": "pitch",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "pitch",
+      "key": "label:Cold outreach",
+      "tier": 1,
+      "params": {
+       "label": "Cold outreach"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     },
+     {
+      "type": "archive",
+      "rule": "pitch",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1335,
+     "tokensIn": 471,
+     "tokensOut": 42
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-016",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "Sales pitches (also fine: Scheduling)",
+   "actual": "Sales pitches: label:Cold outreach (asks), archive (asks)",
+   "reason": "The email is an unrequested sales pitch from someone I do not know, offering their service.",
+   "flags": [
+    "asks"
+   ],
+   "confidence": 0.9,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "pitch",
+     "confidence": 0.9
+    },
+    "reason": "The email is an unrequested sales pitch from someone I do not know, offering their service.",
+    "matchedRule": "pitch",
+    "matches": [
+     {
+      "rule": "pitch",
+      "source": "model",
+      "confidence": 0.9
+     }
+    ],
+    "source": "model",
+    "confidence": 0.9,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "pitch",
+      "key": "label:Cold outreach",
+      "tier": 1,
+      "params": {
+       "label": "Cold outreach"
+      },
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     },
+     {
+      "type": "archive",
+      "rule": "pitch",
+      "key": "archive",
+      "tier": 1,
+      "params": {},
+      "generated": false,
+      "verdict": "ask",
+      "verdictReason": "Rule is in suggest mode"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1707,
+     "tokensIn": 458,
+     "tokensOut": 49
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-017",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "No rule (also fine: Scheduling)",
+   "actual": "Scheduling: label:Scheduling (runs)",
+   "reason": "The sender is asking about arranging a lunch on Sunday and wants a response by Friday.",
+   "flags": [
+    "alternative",
+    "auto"
+   ],
+   "confidence": 0.8,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": "scheduling",
+     "confidence": 0.8
+    },
+    "reason": "The sender is asking about arranging a lunch on Sunday and wants a response by Friday.",
+    "matchedRule": "scheduling",
+    "matches": [
+     {
+      "rule": "scheduling",
+      "source": "model",
+      "confidence": 0.8
+     }
+    ],
+    "source": "model",
+    "confidence": 0.8,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "scheduling",
+      "key": "label:Scheduling",
+      "tier": 1,
+      "params": {
+       "label": "Scheduling"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1602,
+     "tokensIn": 446,
+     "tokensOut": 48
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "sev-020",
+   "category": "several",
+   "language": "en",
+   "scored": true,
+   "passed": false,
+   "expected": "Mail from clients, Money",
+   "actual": "Mail from clients: label:Client (runs)",
+   "reason": "Matched the rule's fixed conditions",
+   "flags": [
+    "missed-rule",
+    "auto"
+   ],
+   "confidence": 0.1,
+   "outcome": {
+    "suite": "several",
+    "classifier": {
+     "rule": null,
+     "confidence": 0.1
+    },
+    "reason": "Matched the rule's fixed conditions",
+    "matchedRule": "client-mail",
+    "matches": [
+     {
+      "rule": "client-mail",
+      "source": "static",
+      "confidence": 1
+     }
+    ],
+    "source": "static",
+    "confidence": 1,
+    "actions": [
+     {
+      "type": "label",
+      "rule": "client-mail",
+      "key": "label:Client",
+      "tier": 1,
+      "params": {
+       "label": "Client"
+      },
+      "generated": false,
+      "verdict": "apply",
+      "verdictReason": "Reversible action"
+     }
+    ],
+    "lead": null
+   },
+   "calls": [
+    {
+     "step": "classify",
+     "ms": 1081,
+     "tokensIn": 454,
+     "tokensOut": 41
+    }
+   ],
+   "error": null
+  }
+ ]
+}

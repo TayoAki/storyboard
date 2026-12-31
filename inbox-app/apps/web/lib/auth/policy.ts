@@ -123,7 +123,8 @@ export function sandboxMailboxesEnabled(env: Env = process.env): boolean {
 
 /** Pages that answer "not found" unless a condition holds. The proxy turns these into a real 404. */
 export function gatedPage(pathname: string): "kit" | "sandbox" | null {
-  if (under(pathname, "/kit")) return "kit";
+  // Developer pages share one switch.
+  if (under(pathname, "/kit") || under(pathname, "/evals")) return "kit";
   if (under(pathname, "/sandbox")) return "sandbox";
   return null;
 }
