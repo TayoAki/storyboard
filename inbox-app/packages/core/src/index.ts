@@ -6,3 +6,4 @@ export * from "./policy";
 export * from "./templates";
 export * from "./unsubscribe";
 export * from "./digest";
+export * from "./headers";

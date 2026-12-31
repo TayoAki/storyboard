@@ -52,6 +52,31 @@ describe("sender statistics", () => {
     expect(await sender(NEWS)).toMatchObject({ total: 4, archived: 2 });
   });
 
+  it("prefers the List-Unsubscribe header over the body, with the same safety checks", async () => {
+    const header = "https://mail.brand.test/list/unsubscribe?u=9";
+    // Header and body both have a link: the header wins.
+    await deliver(db, { from: NEWS, subject: "One", body: `Deals.\n\nUnsubscribe: ${UNSUB}`, headers: { "List-Unsubscribe": `<mailto:leave@brand.test>, <${header}>` } });
+    await drain();
+    expect(await sender(NEWS)).toMatchObject({ unsubscribeUrl: header, unsubscribeHost: "mail.brand.test" });
+
+    // A header with only a mailto address is not a link: the body is used.
+    await deliver(db, { from: "only-mailto@list.test", subject: "Two", body: `Unsubscribe: ${UNSUB}`, headers: { "List-Unsubscribe": "<mailto:leave@list.test>" } });
+    // An http or otherwise unsafe header link is ignored, never repaired, and the body is used instead.
+    await deliver(db, { from: "plain-http@list.test", subject: "Three", body: `Unsubscribe: ${UNSUB}`, headers: { "List-Unsubscribe": "<http://list.test/u>" } });
+    await deliver(db, { from: "ip@list.test", subject: "Four", body: "No link in the body.", headers: { "List-Unsubscribe": "<https://10.0.0.8/u>" } });
+    await deliver(db, { from: "creds@list.test", subject: "Five", body: "No link in the body.", headers: { "List-Unsubscribe": "<https://user:pw@list.test/u>" } });
+    // A header link with no unsubscribe wording anywhere still counts: the header itself says what it is.
+    await deliver(db, { from: "header-only@list.test", subject: "Six", body: "Nothing here.", headers: { "List-Unsubscribe": "<https://list.test/x/42>" } });
+    await drain();
+    expect((await sender("only-mailto@list.test")).unsubscribeUrl).toBe(UNSUB);
+    expect((await sender("plain-http@list.test")).unsubscribeUrl).toBe(UNSUB);
+    expect((await sender("ip@list.test")).unsubscribeUrl).toBeNull();
+    expect((await sender("creds@list.test")).unsubscribeUrl).toBeNull();
+    expect((await sender("header-only@list.test")).unsubscribeUrl).toBe("https://list.test/x/42");
+    // Nothing was stored that is not https.
+    expect(await db.query("select 1 from senders where unsubscribe_url is not null and unsubscribe_url not like 'https://%'")).toEqual([]);
+  });
+
   it("does not count mail the owner sent, and refuses to store an unsafe link", async () => {
     await createSandboxStore(db, ACCOUNT).insert({
       id: "sbx_out", threadId: "t_out", kind: "sent", fromName: null, fromEmail: OWNER, toEmail: "client@x.test", subject: "Re: hi", body: "Unsubscribe: https://x.test/unsubscribe",

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isValidEmail } from "@app/core";
 import type { Inverse } from "@app/mail";
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
@@ -219,13 +220,19 @@ export function enqueueReplyClassify(db: Queryable, accountId: string, threadId:
 
 export type FollowUpRequest = { ok: true; id: string } | { ok: false; error: string };
 
-/** Queue a follow-up draft for a thread that is waiting on the other person. The worker writes it; nothing is sent. */
+/**
+ * Queue a follow-up draft for a thread that is waiting on the other person,
+ * whoever started the conversation. The worker writes it and addresses it to
+ * the thread's tracked contact; nothing is sent.
+ */
 export async function requestFollowUp(db: Db, accountId: string, threadRowId: string): Promise<FollowUpRequest> {
   return db.tx(async (tx) => {
     const thread = (await tx.query<ReplyThread>("select * from reply_threads where mail_account_id = $1 and id = $2 for update", [accountId, threadRowId]))[0];
     if (!thread) return { ok: false, error: "That conversation was not found." };
     if (thread.state !== "waiting") return { ok: false, error: "A follow-up only makes sense while you are waiting on them." };
-    if (!thread.last_inbound_message_id) return { ok: false, error: "A follow-up draft needs an earlier email from this person in the conversation." };
+    // A conversation the user started has no email from the other person yet. That is fine: the draft is addressed to the tracked contact.
+    if (!thread.last_outbound_message_id) return { ok: false, error: "A follow-up draft needs an email you sent in this conversation." };
+    if (!isValidEmail(thread.contact_email)) return { ok: false, error: "This conversation has no usable address to write to." };
     const active = await tx.query("select 1 from reply_followups where reply_thread_id = $1 and status in ('queued','drafting','drafted','undo_requested')", [thread.id]);
     if (active.length > 0) return { ok: false, error: "There is already a follow-up draft for this conversation." };
     const id = `fu_${randomUUID()}`;

@@ -15,12 +15,12 @@ export type Job = {
  */
 export async function enqueue(
   db: Queryable,
-  job: { type: string; key: string; payload?: Record<string, unknown>; maxAttempts?: number },
+  job: { type: string; key: string; payload?: Record<string, unknown>; maxAttempts?: number; /** Do not start before this time. Default: now. */ runAt?: Date },
 ): Promise<boolean> {
   const rows = await db.query(
-    `insert into jobs (type, key, payload, max_attempts) values ($1, $2, $3, $4)
+    `insert into jobs (type, key, payload, max_attempts, run_at) values ($1, $2, $3, $4, coalesce($5, now()))
      on conflict (key) do nothing returning id`,
-    [job.type, job.key, JSON.stringify(job.payload ?? {}), job.maxAttempts ?? 5],
+    [job.type, job.key, JSON.stringify(job.payload ?? {}), job.maxAttempts ?? 5, job.runAt ?? null],
   );
   return rows.length > 0;
 }

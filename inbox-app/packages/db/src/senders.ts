@@ -55,6 +55,8 @@ export async function recordSenderMessage(
     matched: boolean;
     archived: boolean;
     neededApproval: boolean;
+    /** Set when the email was processed again: an email already counted gets its matched/archived/approval flags updated. */
+    refresh?: boolean;
   },
 ): Promise<{ counted: boolean }> {
   const email = input.from.email.trim().toLowerCase();
@@ -74,7 +76,15 @@ export async function recordSenderMessage(
        values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing returning message_id`,
       [input.accountId, input.messageId, sender!.id, input.receivedAt, input.matched, input.archived, input.neededApproval],
     );
-    if (inserted.length === 0) return { counted: false };
+    if (inserted.length === 0) {
+      if (input.refresh) {
+        await tx.query(
+          "update sender_messages set matched = $3, archived = $4, needed_approval = $5 where mail_account_id = $1 and message_id = $2",
+          [input.accountId, input.messageId, input.matched, input.archived, input.neededApproval],
+        );
+      }
+      return { counted: false };
+    }
     await tx.query(
       `update senders set message_count = message_count + 1,
          name = case when $3::timestamptz >= last_seen_at then coalesce($2, name) else coalesce(name, $2) end,

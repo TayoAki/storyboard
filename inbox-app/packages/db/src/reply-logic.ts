@@ -1,4 +1,4 @@
-import type { Message, Plan } from "@app/core";
+import { isAutoReply, isListMail, type Message, type Plan } from "@app/core";
 
 /**
  * Reply tracking decisions. Pure: no database, no network, no clock (callers
@@ -22,12 +22,22 @@ export function isAutomatedAddress(email: string): boolean {
   return AUTOMATED_LOCAL.test(local) || AUTOMATED_ANYWHERE.test(local);
 }
 
-/** Returns why a sender is automated, or null for a person. */
-export function automatedSenderReason(message: Pick<Message, "from" | "bodyText">): string | null {
+/**
+ * Returns why an email is automated or list mail, or null for a person
+ * writing by hand. The headers decide first, because they are what the
+ * sending system itself declared: `Auto-Submitted` (anything but "no") or
+ * `Precedence: auto_reply` is an automatic reply; `List-Id`,
+ * `List-Unsubscribe` or `Precedence: bulk|list|junk` is list mail. Without
+ * those headers it falls back to the address and the footer text.
+ */
+export function automatedSenderReason(message: Pick<Message, "from" | "bodyText" | "headers">): string | null {
+  if (isAutoReply(message)) return AUTO_REPLY_REASON;
   if (isAutomatedAddress(message.from.email)) return "Sent from an automated address";
-  if (LIST_BODY.test(message.bodyText)) return "Mailing-list email";
+  if (isListMail(message) || LIST_BODY.test(message.bodyText)) return "Mailing-list email";
   return null;
 }
+
+export const AUTO_REPLY_REASON = "Automatic reply (out of office or similar)";
 
 /** True when the rules already dealt with the email as bulk mail, so no reply is owed. */
 export function bulkHandledReason(plan: Plan | null): string | null {
@@ -89,8 +99,12 @@ export type TrackerSnapshot = { state: ReplyState; closedReason: ClosedReason | 
 export type ReplyEvent =
   /** The user sent a message on the thread. */
   | { kind: "outbound"; at: Date; closes: boolean }
-  /** Mail from the other side that was not judged: bulk, automated or a never-track sender. */
-  | { kind: "inbound_skipped"; at: Date; reason: string }
+  /**
+   * Mail from the other side that was not judged: bulk, automated or a never-track sender.
+   * `autoReply` marks an automatic reply (out-of-office and the like, by its headers):
+   * nobody has answered yet, so it never ends a wait.
+   */
+  | { kind: "inbound_skipped"; at: Date; reason: string; autoReply?: boolean }
   | { kind: "inbound_judged"; at: Date; verdict: ReplyVerdict }
   /** The model call failed; the thread is kept so it can be retried. */
   | { kind: "inbound_unjudged"; at: Date }
@@ -120,7 +134,9 @@ export function transition(current: TrackerSnapshot | null, event: ReplyEvent): 
 
     case "inbound_skipped":
       if (!current) return { next: null };
-      // An automated message answers nothing the user was asked, but it does end a wait.
+      // An out-of-office note is not an answer: keep waiting, with the original start time.
+      if (current.state === "waiting" && event.autoReply) return { next: null };
+      // Any other automated message answers nothing the user was asked, but it does end a wait.
       if (current.state === "waiting") return { next: { state: "closed", closedReason: "answered", since: event.at, reason: event.reason, urgency: null, clearSnooze: true } };
       if (current.state === "unclassified") return { next: { state: "closed", closedReason: "no_reply_expected", since: event.at, reason: event.reason, urgency: null, clearSnooze: true } };
       return { next: null };

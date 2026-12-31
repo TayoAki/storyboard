@@ -1,19 +1,44 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Message } from "@app/core";
-import type { Inverse, MailProvider } from "./provider";
+import { makeSnippet, type Address, type Message } from "@app/core";
+import { labelIdsOf, STATE_LABELS, toDraft, toMessage } from "./composio-parse";
+import {
+  applyStateInverse, DraftNotFound, pageLimit,
+  type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
+  type ThreadDetail, type ThreadPage, type ThreadSummary, type ThreadView,
+} from "./provider";
+
+export { verifyComposioWebhook } from "./composio-parse";
 
 /**
  * Gmail through Composio's REST API (v3.1).
  *
- * STATUS: written against Composio's published docs (tool slugs, execute
- * endpoint, webhook signature) but NOT yet run against a live Composio
- * project. Response shapes are read defensively; expect to adjust
- * `toMessage` after the first real call.
+ * STATUS: written against Composio's published docs (tool slugs and their
+ * input parameters, the execute endpoint, the webhook signature) but NOT yet
+ * run against a live Composio project. The docs describe every tool's output
+ * only as "data", so response shapes here are assumptions read defensively,
+ * with Gmail's own field names as the fallback. Expect to adjust
+ * `composio-parse.ts` and the `data.…` reads below after the first real call.
+ * The unit tests stub `fetch`; they prove the requests match the docs and the
+ * parsing matches the assumed shapes, nothing more.
  */
 const BASE = "https://backend.composio.dev/api/v3.1";
 
+/** Gmail search terms for each view. "archived" is narrowed further from the messages returned. */
+const VIEW_QUERY: Record<ThreadView, string> = {
+  inbox: "in:inbox",
+  archived: "-in:inbox -in:sent -in:drafts -in:chats",
+  sent: "in:sent",
+  drafts: "in:drafts",
+  starred: "is:starred",
+  all: "-in:chats",
+};
+
+const isMissing = (error: unknown) => /not found|404|invalid id/i.test(error instanceof Error ? error.message : String(error));
+const reSubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
+const sentId = (data: any) => String(data.id ?? data.response_data?.id ?? data.message?.id ?? "");
+
 export class ComposioGmailProvider implements MailProvider {
-  private labelIds = new Map<string, string>();
+  /** Label name -> id, and id -> name, loaded once per provider from GMAIL_LIST_LABELS. */
+  private labelCache: { byName: Map<string, string>; byId: Map<string, { name: string; type: string }> } | null = null;
 
   constructor(private opts: { apiKey: string; userId: string; connectedAccountId: string; ownerEmail: string }) {}
 
@@ -30,8 +55,59 @@ export class ComposioGmailProvider implements MailProvider {
     return json.data ?? {};
   }
 
+  // ---- labels -------------------------------------------------------------
+
+  private async labelMaps() {
+    if (!this.labelCache) {
+      const data = await this.exec("GMAIL_LIST_LABELS", {});
+      const labels: any[] = data.labels ?? data.response_data?.labels ?? [];
+      const cache = { byName: new Map<string, string>(), byId: new Map<string, { name: string; type: string }>() };
+      for (const label of labels) {
+        if (!label?.id || !label?.name) continue;
+        cache.byName.set(String(label.name), String(label.id));
+        cache.byId.set(String(label.id), { name: String(label.name), type: String(label.type ?? "user").toLowerCase() });
+      }
+      this.labelCache = cache;
+    }
+    return this.labelCache;
+  }
+
+  /** The id of a label by name, without creating it. */
+  private async existingLabelId(name: string): Promise<string | null> {
+    return (await this.labelMaps()).byName.get(name) ?? null;
+  }
+
+  private async labelId(name: string): Promise<string> {
+    const existing = await this.existingLabelId(name);
+    if (existing) return existing;
+    const data = await this.exec("GMAIL_CREATE_LABEL", { label_name: name });
+    const id: string | undefined = data.id ?? data.label?.id ?? data.response_data?.id;
+    if (!id) throw new Error(`Could not resolve Gmail label "${name}"`);
+    this.labelCache?.byName.set(name, id);
+    this.labelCache?.byId.set(id, { name, type: "user" });
+    return id;
+  }
+
+  async listLabels(): Promise<MailLabel[]> {
+    const { byId } = await this.labelMaps();
+    return [...byId.entries()]
+      .filter(([id]) => !STATE_LABELS.has(id))
+      .map(([, label]) => ({ name: label.name, type: label.type === "system" ? ("system" as const) : ("user" as const) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // ---- reads --------------------------------------------------------------
+
+  /** Messages carry label ids; the names are looked up only when a message has a non-state label. */
+  private async toMessages(items: any[]): Promise<Message[]> {
+    const needsNames = items.some((item) => (labelIdsOf(item) ?? []).some((id) => !STATE_LABELS.has(id)));
+    const byId = needsNames ? (await this.labelMaps()).byId : null;
+    return items.map((item) => toMessage(item, this.opts.ownerEmail, (id) => byId?.get(id)?.name ?? id));
+  }
+
   async getMessage(id: string): Promise<Message> {
-    return toMessage(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: id, format: "full" }), this.opts.ownerEmail);
+    const data = await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: id, format: "full" });
+    return (await this.toMessages([data]))[0]!;
   }
 
   /**
@@ -63,16 +139,112 @@ export class ComposioGmailProvider implements MailProvider {
     return ids.slice(0, limit);
   }
 
-  private async labelId(name: string): Promise<string> {
-    const cached = this.labelIds.get(name);
-    if (cached) return cached;
-    // Per the docs, creating an existing label returns the existing one.
-    const data = await this.exec("GMAIL_CREATE_LABEL", { label_name: name });
-    const id: string | undefined = data.id ?? data.label?.id ?? data.response_data?.id;
-    if (!id) throw new Error(`Could not resolve Gmail label "${name}"`);
-    this.labelIds.set(name, id);
-    return id;
+  /** Every message of a thread (drafts included), oldest first, as Composio returned them. */
+  private async threadItems(threadId: string): Promise<any[]> {
+    const items: any[] = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const data = await this.exec("GMAIL_FETCH_MESSAGE_BY_THREAD_ID", { thread_id: threadId, ...(pageToken ? { page_token: pageToken } : {}) });
+      items.push(...((data.messages ?? data.response_data?.messages ?? []) as any[]));
+      pageToken = data.nextPageToken || data.response_data?.nextPageToken || undefined;
+      if (!pageToken) break;
+    }
+    return items;
   }
+
+  private summarize(threadId: string, all: Message[], draftIds: Set<string>, fallbackSnippet: string): ThreadSummary {
+    const owner = this.opts.ownerEmail.toLowerCase();
+    const sorted = [...all].sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
+    const messages = sorted.filter((m) => !draftIds.has(m.id));
+    const newest = messages[messages.length - 1] ?? sorted[sorted.length - 1];
+    const participants: Address[] = [];
+    const add = (address: Address) => {
+      if (address.email && address.email !== owner && !participants.some((p) => p.email === address.email)) participants.push(address);
+    };
+    for (const m of messages.length > 0 ? messages : sorted) {
+      add(m.from);
+      for (const email of [...m.to, ...(m.cc ?? [])]) add({ email });
+    }
+    return {
+      threadId,
+      participants,
+      subject: newest?.subject ?? "",
+      snippet: newest?.snippet || makeSnippet(newest?.bodyText) || fallbackSnippet,
+      latestAt: sorted[sorted.length - 1]?.receivedAt ?? new Date(0),
+      messageCount: messages.length,
+      unread: messages.some((m) => !m.isOutbound && m.isRead === false),
+      starred: sorted.some((m) => m.isStarred),
+      labels: [...new Set(sorted.flatMap((m) => m.labels ?? []))].sort(),
+      hasDraft: draftIds.size > 0,
+    };
+  }
+
+  /**
+   * GMAIL_LIST_THREADS with `verbose` so each thread comes with its messages;
+   * a thread that arrives without them is fetched on its own. The cursor is
+   * Gmail's page token. For "archived", threads that still have a message in
+   * the inbox are dropped after the fact, so a page can be shorter than `limit`.
+   */
+  async listThreads(input: ListThreadsInput): Promise<ThreadPage> {
+    const terms = [VIEW_QUERY[input.view]];
+    if (input.label) terms.push(`label:"${input.label.replace(/"/g, "")}"`);
+    if (input.query?.trim()) terms.push(input.query.trim());
+    const data = await this.exec("GMAIL_LIST_THREADS", {
+      query: terms.filter(Boolean).join(" "),
+      max_results: pageLimit(input.limit),
+      verbose: true,
+      ...(input.cursor ? { page_token: input.cursor } : {}),
+    });
+    const listed: any[] = data.threads ?? data.response_data?.threads ?? [];
+    const threads: ThreadSummary[] = [];
+    for (const thread of listed) {
+      const threadId = String(thread?.id ?? thread?.threadId ?? "");
+      if (!threadId) continue;
+      const items: any[] = Array.isArray(thread.messages) ? thread.messages : await this.threadItems(threadId);
+      const messages = await this.toMessages(items);
+      const draftIds = new Set(items.filter((item) => labelIdsOf(item)?.includes("DRAFT")).map((item) => String(item.messageId ?? item.id)));
+      if (input.view === "archived" && items.some((item) => labelIdsOf(item)?.includes("INBOX"))) continue;
+      threads.push(this.summarize(threadId, messages, draftIds, String(thread.snippet ?? "")));
+    }
+    return { threads, nextCursor: data.nextPageToken || data.response_data?.nextPageToken || null };
+  }
+
+  /** Draft ids are not on thread messages, so they are matched through GMAIL_LIST_DRAFTS, only when the thread has a draft. */
+  private async draftsOnThread(threadId: string): Promise<Draft[]> {
+    const drafts: Draft[] = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const data = await this.exec("GMAIL_LIST_DRAFTS", { max_results: 100, verbose: false, ...(pageToken ? { page_token: pageToken } : {}) });
+      for (const entry of (data.drafts ?? data.response_data?.drafts ?? []) as any[]) {
+        const onThread = String(entry?.message?.threadId ?? entry?.message?.thread_id ?? entry?.threadId ?? "") === threadId;
+        const draft = onThread && entry?.id ? await this.getDraft(String(entry.id)) : null;
+        if (draft) drafts.push({ ...draft, threadId });
+      }
+      pageToken = data.nextPageToken || data.response_data?.nextPageToken || undefined;
+      if (!pageToken) break;
+    }
+    return drafts.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+  }
+
+  async getThread(threadId: string): Promise<ThreadDetail> {
+    const items = await this.threadItems(threadId);
+    if (items.length === 0) throw new Error(`Thread ${threadId} not found`);
+    const isDraft = (item: any) => labelIdsOf(item)?.includes("DRAFT") === true;
+    const messages = (await this.toMessages(items.filter((item) => !isDraft(item)))).sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
+    const first = messages[0] ?? (await this.toMessages(items))[0]!;
+    return { threadId, subject: first.subject, messages, drafts: items.some(isDraft) ? await this.draftsOnThread(threadId) : [] };
+  }
+
+  async getDraft(draftId: string): Promise<Draft | null> {
+    try {
+      return toDraft(await this.exec("GMAIL_GET_DRAFT", { draft_id: draftId, format: "full" }));
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  }
+
+  // ---- reversible writes --------------------------------------------------
 
   private modify(messageId: string, add: string[], remove: string[]) {
     return this.exec("GMAIL_ADD_LABEL_TO_EMAIL", {
@@ -82,125 +254,113 @@ export class ComposioGmailProvider implements MailProvider {
     });
   }
 
-  async addLabel(messageId: string, label: string): Promise<Inverse> {
-    await this.modify(messageId, [await this.labelId(label)], []);
-    return { op: "remove_label", messageId, label };
+  /**
+   * Add or remove one label id and return `inverse`, or null when the message
+   * was already in that state. The current labels are read first (one extra
+   * call) so that undo never touches something this change did not do. If the
+   * read does not report labels, the change is made and the inverse returned.
+   */
+  private async change(messageId: string, labelId: string, direction: "add" | "remove", inverse: Inverse): Promise<Inverse | null> {
+    const current = labelIdsOf(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: messageId, format: "minimal" }));
+    if (current && current.includes(labelId) === (direction === "add")) return null;
+    await this.modify(messageId, direction === "add" ? [labelId] : [], direction === "remove" ? [labelId] : []);
+    return inverse;
   }
-  async archive(messageId: string): Promise<Inverse> {
-    await this.modify(messageId, [], ["INBOX"]);
-    return { op: "unarchive", messageId };
+
+  async addLabel(messageId: string, label: string) {
+    return this.change(messageId, await this.labelId(label), "add", { op: "remove_label", messageId, label });
   }
-  async markRead(messageId: string): Promise<Inverse> {
-    await this.modify(messageId, [], ["UNREAD"]);
-    return { op: "mark_unread", messageId };
+  async removeLabel(messageId: string, label: string) {
+    const id = await this.existingLabelId(label);
+    // A label that does not exist is on no message: nothing to remove, and it is not created just to find that out.
+    return id ? this.change(messageId, id, "remove", { op: "add_label", messageId, label }) : null;
   }
-  async star(messageId: string): Promise<Inverse> {
-    await this.modify(messageId, ["STARRED"], []);
-    return { op: "unstar", messageId };
+  archive(messageId: string) {
+    return this.change(messageId, "INBOX", "remove", { op: "unarchive", messageId });
   }
+  unarchive(messageId: string) {
+    return this.change(messageId, "INBOX", "add", { op: "archive", messageId });
+  }
+  markRead(messageId: string) {
+    return this.change(messageId, "UNREAD", "remove", { op: "mark_unread", messageId });
+  }
+  markUnread(messageId: string) {
+    return this.change(messageId, "UNREAD", "add", { op: "mark_read", messageId });
+  }
+  star(messageId: string) {
+    return this.change(messageId, "STARRED", "add", { op: "unstar", messageId });
+  }
+  unstar(messageId: string) {
+    return this.change(messageId, "STARRED", "remove", { op: "star", messageId });
+  }
+
+  // ---- drafts -------------------------------------------------------------
 
   async createDraft(messageId: string, body: string) {
     const original = await this.getMessage(messageId);
-    const data = await this.exec("GMAIL_CREATE_EMAIL_DRAFT", {
-      recipient_email: original.from.email,
-      subject: /^re:/i.test(original.subject) ? original.subject : `Re: ${original.subject}`,
-      body,
-      thread_id: original.threadId,
-    });
-    const draftId: string | undefined = data.id ?? data.draft?.id ?? data.response_data?.id;
-    if (!draftId) throw new Error("Composio did not return a draft id");
+    const { draftId } = await this.saveDraft({ threadId: original.threadId, to: [original.from.email], subject: reSubject(original.subject), body });
     return { draftId, inverse: { op: "delete_draft", draftId } as Inverse };
   }
 
+  async saveDraft(input: SaveDraftInput): Promise<SaveDraftResult> {
+    const to = [...new Set(input.to.map((address) => address.trim()).filter(Boolean))];
+    if (to.length === 0) throw new Error("A draft needs at least one recipient");
+    const recipients = {
+      recipient_email: to[0],
+      ...(to.length > 1 ? { extra_recipients: to.slice(1) } : {}),
+      ...(input.cc?.length ? { cc: input.cc } : {}),
+    };
+    if (input.draftId) {
+      try {
+        await this.exec("GMAIL_UPDATE_DRAFT", { draft_id: input.draftId, ...recipients, subject: input.subject, body: input.body, is_html: false });
+      } catch (error) {
+        throw isMissing(error) ? new DraftNotFound(input.draftId) : error;
+      }
+      return { draftId: input.draftId, created: false, inverse: null };
+    }
+    const threadId = input.threadId ?? (input.inReplyToMessageId ? (await this.getMessage(input.inReplyToMessageId)).threadId : undefined);
+    const data = await this.exec("GMAIL_CREATE_EMAIL_DRAFT", {
+      ...recipients,
+      body: input.body,
+      is_html: false,
+      // Per the docs, a subject on a threaded draft starts a NEW thread, so on a reply the thread's own subject is kept.
+      ...(threadId ? { thread_id: threadId } : { subject: input.subject }),
+    });
+    const draftId: string | undefined = data.id ?? data.draft?.id ?? data.response_data?.id;
+    if (!draftId) throw new Error("Composio did not return a draft id");
+    return { draftId: String(draftId), created: true, inverse: { op: "delete_draft", draftId: String(draftId) } };
+  }
+
+  async deleteDraft(draftId: string): Promise<void> {
+    try {
+      await this.exec("GMAIL_DELETE_DRAFT", { draft_id: draftId });
+    } catch (error) {
+      if (!isMissing(error)) throw error; // already deleted, or already sent
+    }
+  }
+
+  // ---- outbound -----------------------------------------------------------
+
   async send(input: { to: string; subject: string; body: string }) {
-    const data = await this.exec("GMAIL_SEND_EMAIL", { recipient_email: input.to, subject: input.subject, body: input.body });
-    return { messageId: String(data.id ?? data.response_data?.id ?? "") };
+    return { messageId: sentId(await this.exec("GMAIL_SEND_EMAIL", { recipient_email: input.to, subject: input.subject, body: input.body })) };
   }
   async reply(messageId: string, body: string) {
     const original = await this.getMessage(messageId);
-    const data = await this.exec("GMAIL_REPLY_TO_THREAD", { thread_id: original.threadId, message_body: body, recipient_email: original.from.email });
-    return { messageId: String(data.id ?? data.response_data?.id ?? "") };
+    return { messageId: sentId(await this.exec("GMAIL_REPLY_TO_THREAD", { thread_id: original.threadId, message_body: body, recipient_email: original.from.email })) };
   }
   async forward(messageId: string, to: string) {
-    const data = await this.exec("GMAIL_FORWARD_MESSAGE", { message_id: messageId, recipients: [to] });
-    return { messageId: String(data.id ?? data.response_data?.id ?? "") };
+    return { messageId: sentId(await this.exec("GMAIL_FORWARD_MESSAGE", { message_id: messageId, recipients: [to] })) };
+  }
+  async sendDraft(draftId: string) {
+    try {
+      return { messageId: sentId(await this.exec("GMAIL_SEND_DRAFT", { draft_id: draftId })) };
+    } catch (error) {
+      throw isMissing(error) ? new DraftNotFound(draftId) : error;
+    }
   }
 
   async applyInverse(inverse: Inverse): Promise<void> {
-    switch (inverse.op) {
-      case "remove_label":
-        await this.modify(inverse.messageId, [], [await this.labelId(inverse.label)]);
-        return;
-      case "unarchive":
-        await this.modify(inverse.messageId, ["INBOX"], []);
-        return;
-      case "mark_unread":
-        await this.modify(inverse.messageId, ["UNREAD"], []);
-        return;
-      case "unstar":
-        await this.modify(inverse.messageId, [], ["STARRED"]);
-        return;
-      case "delete_draft":
-        await this.exec("GMAIL_DELETE_DRAFT", { draft_id: inverse.draftId });
-        return;
-    }
+    if (inverse.op === "delete_draft") return this.deleteDraft(inverse.draftId);
+    return applyStateInverse(this, inverse);
   }
-}
-
-function header(payload: any, name: string): string {
-  const headers: any[] = payload?.headers ?? [];
-  return headers.find((h) => String(h.name).toLowerCase() === name)?.value ?? "";
-}
-
-function parseAddress(raw: string): { name?: string; email: string } {
-  const match = raw.match(/^\s*"?([^"<]*)"?\s*<([^>]+)>\s*$/);
-  return match ? { name: match[1]!.trim() || undefined, email: match[2]!.trim().toLowerCase() } : { email: raw.trim().toLowerCase() };
-}
-
-function decodeBody(payload: any): string {
-  const parts: any[] = [];
-  const walk = (part: any) => {
-    if (!part) return;
-    parts.push(part);
-    (part.parts ?? []).forEach(walk);
-  };
-  walk(payload);
-  const plain = parts.find((p) => p.mimeType === "text/plain" && p.body?.data);
-  return plain ? Buffer.from(plain.body.data, "base64url").toString("utf8") : "";
-}
-
-function toMessage(data: any, ownerEmail: string): Message {
-  const payload = data.payload ?? {};
-  const from = parseAddress(data.sender ?? header(payload, "from"));
-  const authResults = header(payload, "authentication-results").toLowerCase();
-  return {
-    id: String(data.messageId ?? data.id),
-    threadId: String(data.threadId ?? data.thread_id ?? data.messageId ?? data.id),
-    from,
-    to: String(data.to ?? header(payload, "to")).split(",").map((t) => parseAddress(t).email).filter(Boolean),
-    subject: String(data.subject ?? header(payload, "subject")),
-    bodyText: String(data.messageText ?? data.message_text ?? decodeBody(payload)),
-    receivedAt: new Date(data.messageTimestamp ?? Number(data.internalDate ?? Date.now())),
-    isOutbound: from.email === ownerEmail.toLowerCase(),
-    // Conservative: only true when Gmail's own header reports a DMARC pass.
-    authPass: /dmarc=pass/.test(authResults),
-  };
-}
-
-/**
- * Verify a Composio webhook: base64 HMAC-SHA256 over `${id}.${timestamp}.${rawBody}`,
- * sent as `v1,<signature>`. Rejects deliveries older than five minutes.
- */
-export function verifyComposioWebhook(input: { secret: string; id: string | null; timestamp: string | null; signature: string | null; rawBody: string; now?: number }): boolean {
-  const { secret, id, timestamp, signature, rawBody } = input;
-  if (!secret || !id || !timestamp || !signature) return false;
-  const age = Math.abs((input.now ?? Date.now()) / 1000 - Number(timestamp));
-  if (!Number.isFinite(age) || age > 300) return false;
-  const expected = createHmac("sha256", secret).update(`${id}.${timestamp}.${rawBody}`).digest();
-  return signature.split(" ").some((candidate) => {
-    const [version, value] = candidate.split(",");
-    if (version !== "v1" || !value) return false;
-    const given = Buffer.from(value, "base64");
-    return given.length === expected.length && timingSafeEqual(given, expected);
-  });
 }

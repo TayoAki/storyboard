@@ -1,5 +1,5 @@
 import type { Rule, SenderPattern } from "@app/core";
-import type { SandboxMessage, SandboxStore } from "@app/mail";
+import type { SandboxMessage, SandboxPatch, SandboxStore } from "@app/mail";
 import type { Queryable } from "./db";
 
 export type MailAccount = { id: string; user_id: string; provider: string; email: string; external_id: string | null; status: string };
@@ -52,9 +52,16 @@ const toSandbox = (row: any): SandboxMessage => ({
   id: row.id, threadId: row.thread_id, kind: row.kind, fromName: row.from_name, fromEmail: row.from_email,
   toEmail: row.to_email, subject: row.subject, body: row.body, labels: row.labels, archived: row.archived,
   isRead: row.is_read, starred: row.starred, authPass: row.auth_pass, createdAt: row.created_at,
+  toEmails: row.to_emails ?? [row.to_email], cc: row.cc ?? [], headers: row.headers ?? {}, inReplyTo: row.in_reply_to ?? null,
 });
 
-/** Postgres-backed storage for the development mailbox. */
+/** Sandbox columns a patch may change, by SandboxMessage field. */
+const PATCH_COLUMN: Record<keyof SandboxPatch, string> = {
+  labels: "labels", archived: "archived", isRead: "is_read", starred: "starred", kind: "kind", toEmail: "to_email",
+  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at",
+};
+
+/** Postgres-backed storage for the development mailbox. Every query is limited to the one account. */
 export function createSandboxStore(db: Queryable, accountId: string): SandboxStore {
   return {
     async get(id) {
@@ -63,17 +70,20 @@ export function createSandboxStore(db: Queryable, accountId: string): SandboxSto
     },
     async insert(m) {
       await db.query(
-        `insert into sandbox_messages (id, mail_account_id, thread_id, kind, from_name, from_email, to_email, subject, body, labels, archived, is_read, starred, auth_pass, created_at)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [m.id, accountId, m.threadId, m.kind, m.fromName, m.fromEmail, m.toEmail, m.subject, m.body, m.labels, m.archived, m.isRead, m.starred, m.authPass, m.createdAt],
+        `insert into sandbox_messages (id, mail_account_id, thread_id, kind, from_name, from_email, to_email, subject, body, labels, archived, is_read, starred, auth_pass, created_at,
+           to_emails, cc, headers, in_reply_to)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+        [
+          m.id, accountId, m.threadId, m.kind, m.fromName, m.fromEmail, m.toEmail, m.subject, m.body, m.labels, m.archived, m.isRead, m.starred, m.authPass, m.createdAt,
+          m.toEmails ?? null, m.cc ?? [], JSON.stringify(m.headers ?? {}), m.inReplyTo ?? null,
+        ],
       );
     },
     async update(id, patch) {
-      await db.query(
-        `update sandbox_messages set labels = coalesce($3, labels), archived = coalesce($4, archived),
-           is_read = coalesce($5, is_read), starred = coalesce($6, starred) where id = $1 and mail_account_id = $2`,
-        [id, accountId, patch.labels ?? null, patch.archived ?? null, patch.isRead ?? null, patch.starred ?? null],
-      );
+      const fields = (Object.keys(patch) as (keyof SandboxPatch)[]).filter((field) => patch[field] !== undefined && PATCH_COLUMN[field]);
+      if (fields.length === 0) return;
+      const sets = fields.map((field, index) => `${PATCH_COLUMN[field]} = $${index + 3}`);
+      await db.query(`update sandbox_messages set ${sets.join(", ")} where id = $1 and mail_account_id = $2`, [id, accountId, ...fields.map((field) => patch[field])]);
     },
     async remove(id) {
       await db.query("delete from sandbox_messages where id = $1 and mail_account_id = $2", [id, accountId]);
@@ -84,6 +94,12 @@ export function createSandboxStore(db: Queryable, accountId: string): SandboxSto
         [accountId, Math.max(0, Math.floor(limit))],
       );
       return rows.map((row) => row.id);
+    },
+    async listAll() {
+      return (await db.query("select * from sandbox_messages where mail_account_id = $1", [accountId])).map(toSandbox);
+    },
+    async listThread(threadId) {
+      return (await db.query("select * from sandbox_messages where mail_account_id = $1 and thread_id = $2", [accountId, threadId])).map(toSandbox);
     },
   };
 }

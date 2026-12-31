@@ -26,10 +26,14 @@ async function seedDecision(seed: Seed) {
   );
   for (const [position, [type, status, extra]] of (seed.actions ?? []).entries()) {
     await db.query(
-      `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, applied_at)
-       values ($1, $2, $3, $4, $5, '{}', $6, $7, $8)`,
-      [`${seed.id}_${position}`, seed.id, position, type, type === "send_lead_email" ? 2 : 1, status, extra?.approved ? "Approved by user" : "Reversible action",
-        ["applied", "undone"].includes(status) ? (extra?.appliedAt ?? seed.at) : null],
+      `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, applied_at, asked, ask_reason)
+       values ($1, $2, $3, $4, $5, '{}', $6, $7, $8, $9, $10)`,
+      [`${seed.id}_${position}`, seed.id, position, type, type === "send_lead_email" ? 2 : 1, status,
+        // As the app writes it: once a person decides, policy_reason says so and the reason for asking stays in ask_reason.
+        extra?.approved ? "Approved by user" : status === "rejected" ? "Rejected by user" : status === "awaiting_approval" ? "Rule is in suggest mode" : "Reversible action",
+        ["applied", "undone"].includes(status) ? (extra?.appliedAt ?? seed.at) : null,
+        Boolean(extra?.approved) || ["awaiting_approval", "rejected"].includes(status),
+        extra?.approved || ["awaiting_approval", "rejected"].includes(status) ? "Rule is in suggest mode" : null],
     );
   }
 }
@@ -65,9 +69,11 @@ beforeAll(async () => {
   for (const seed of seeds) await seedDecision(seed);
 
   await db.query(
-    `insert into inbound_events (mail_account_id, provider, provider_event_id, payload, received_at) values
-       ($1, 'sandbox', 'e1', '{}', '2026-06-15T09:00Z'), ($1, 'sandbox', 'e2', '{}', '2026-06-14T09:00Z'), ($1, 'sandbox', 'e3', '{}', '2026-06-10T09:00Z'),
-       ($1, 'sandbox', 'e4', '{}', '2026-05-01T09:00Z'), ('acct_other', 'sandbox', 'e5', '{}', '2026-06-15T09:00Z')`,
+    // e1 is about an email with a decision (d1), e2 about one that was never processed, e3 predates email ids on events.
+    // e5 names d1 too, but belongs to another account, so it must not match this account's decision.
+    `insert into inbound_events (mail_account_id, provider, provider_event_id, payload, received_at, message_id) values
+       ($1, 'sandbox', 'e1', '{}', '2026-06-15T09:00Z', 'd1'), ($1, 'sandbox', 'e2', '{}', '2026-06-14T09:00Z', 'never_processed'), ($1, 'sandbox', 'e3', '{}', '2026-06-10T09:00Z', null),
+       ($1, 'sandbox', 'e4', '{}', '2026-05-01T09:00Z', 'd11'), ('acct_other', 'sandbox', 'e5', '{}', '2026-06-15T09:00Z', 'd1')`,
     [ME],
   );
   const mine = JSON.stringify({ accountId: ME });
@@ -154,6 +160,9 @@ describe("insight queries", () => {
   it("reports reliability for this account only", async () => {
     const result = await reliability(db, week());
     expect(result.eventsReceived).toBe(3);
+    // Matched exactly on the email id: one processed, one not, one stored before ids were recorded.
+    expect(result).toMatchObject({ eventsProcessed: 1, eventsNotProcessed: 1, eventsUntracked: 1 });
+    expect(await reliability(db, insightRange("acct_other", 7, "UTC", NOW))).toMatchObject({ eventsReceived: 1, eventsProcessed: 0, eventsNotProcessed: 1 });
     expect(result.messages).toEqual({ total: 4, done: 2, waiting: 1, dead: 1, retried: 2, extraAttempts: 6 });
     // j3 and j8 are waiting; tomorrow's digest (j7) is scheduled, not stuck; j9 belongs to someone else.
     expect(result.backlog).toBe(2);
@@ -167,7 +176,7 @@ describe("insight queries", () => {
     expect(await insightRuleStats(db, range)).toEqual([]);
     expect(await actionsByType(db, range)).toEqual([]);
     expect(await leadEmails(db, range)).toMatchObject({ total: 0, caps: [] });
-    expect(await reliability(db, range)).toEqual({ eventsReceived: 0, messages: { total: 0, done: 0, waiting: 0, dead: 0, retried: 0, extraAttempts: 0 }, backlog: 0, oldestWaitingSince: null, deadNow: 0 });
+    expect(await reliability(db, range)).toEqual({ eventsReceived: 0, eventsProcessed: 0, eventsNotProcessed: 0, eventsUntracked: 0, messages: { total: 0, done: 0, waiting: 0, dead: 0, retried: 0, extraAttempts: 0 }, backlog: 0, oldestWaitingSince: null, deadNow: 0 });
     expect((await usage(db, range)).totals).toMatchObject({ emails: 0, tokensIn: 0, cost: null });
   });
 });

@@ -1,4 +1,4 @@
-import { findUnsubscribeLink } from "@app/core";
+import { findMessageUnsubscribeLink } from "@app/core";
 import { ARCHIVE_JOB, ARCHIVE_UNDO_JOB, getAccount, recordSenderMessage, type Job } from "@app/db";
 import type { Inverse } from "@app/mail";
 import { onMessage, registerHandler } from "../hooks";
@@ -7,10 +7,12 @@ import { onMessage, registerHandler } from "../hooks";
  * Senders: counts every inbound email for its sender, and runs the
  * "archive existing mail" batches started from the senders screen.
  *
- * The unsubscribe link is read from the body text and only stored. Nothing
- * here, or anywhere in the app, requests it: the user opens it themselves.
+ * The unsubscribe link comes from the email's List-Unsubscribe header when it
+ * has a safe https link there, otherwise from the body text, and is only
+ * stored. Nothing here, or anywhere in the app, requests it: the user opens
+ * it themselves. A "mailto:" unsubscribe address is never used.
  */
-onMessage("senders", async ({ engine, account, message, decisionId, plan }) => {
+onMessage("senders", async ({ engine, account, message, decisionId, plan, reprocessed }) => {
   if (message.isOutbound) return;
   let archived = false;
   let neededApproval = false;
@@ -25,10 +27,12 @@ onMessage("senders", async ({ engine, account, message, decisionId, plan }) => {
     messageId: message.id,
     from: message.from,
     receivedAt: message.receivedAt,
-    unsubscribeUrl: findUnsubscribeLink(message.bodyText)?.url ?? null,
+    unsubscribeUrl: findMessageUnsubscribeLink(message)?.url ?? null,
     matched: Boolean(plan?.matched),
     archived,
     neededApproval,
+    // An email processed again was counted the first time; only what became of it is brought up to date.
+    refresh: reprocessed,
   });
 });
 

@@ -42,14 +42,14 @@ function actionItems(action: DetailAction, events: DetailEvent[], jobs: DetailJo
   const what = describeAction(action.type, action.params ?? {});
   const items: StoryItem[] = [];
   const decidedByUser = action.policy_reason === "Approved by user" || action.policy_reason === "Rejected by user";
-  const held = decidedByUser || action.status === "awaiting_approval";
+  const held = action.asked || decidedByUser || action.status === "awaiting_approval";
 
   items.push({
     key: `${action.id}:plan`,
     at: decidedAt,
     title: held ? `Held for approval: ${what}` : action.status === "skipped" ? `Skipped: ${what}` : `Planned: ${what}`,
-    // Once a person decides, the original reason for asking is replaced on record.
-    detail: decidedByUser ? "It needed a person's approval before it could run." : action.policy_reason,
+    // Why it had to ask is kept on record (ask_reason) after a person decides. Only actions decided before that was recorded fall back to the general line.
+    detail: held ? (action.ask_reason ?? (decidedByUser ? "It needed a person's approval before it could run." : action.policy_reason)) : action.policy_reason,
     tone: held ? "warn" : "neutral",
     icon: held ? "clock" : action.status === "skipped" ? "close" : "list",
   });

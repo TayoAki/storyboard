@@ -9,7 +9,7 @@ export type ReplyItem = {
   urgency: "low" | "normal" | "high";
   since: string;
   snoozedUntil: string | null;
-  /** False when the conversation holds no email from the other person to reply to. */
+  /** No longer limits anything: a follow-up can be drafted on any waiting conversation, addressed to its tracked contact. */
   canFollowUp: boolean;
   followUp: { id: string; status: "queued" | "drafting" | "drafted" | "failed" | "undo_requested"; body: string | null; error: string | null } | null;
 };

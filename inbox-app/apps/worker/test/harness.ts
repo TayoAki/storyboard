@@ -57,12 +57,15 @@ export async function addRule(db: Db, rule: Partial<Rule> & { name: string }): P
 }
 
 /** Deliver an email to the sandbox mailbox and push the event, as a provider would. */
-export async function deliver(db: Db, email: { from: string; subject: string; body: string; authPass?: boolean; id?: string }) {
+export async function deliver(
+  db: Db,
+  email: { from: string; subject: string; body: string; authPass?: boolean; id?: string; threadId?: string; cc?: string[]; headers?: Record<string, string> },
+) {
   const id = email.id ?? `sbx_${randomUUID()}`;
   await createSandboxStore(db, ACCOUNT).insert({
-    id, threadId: `t_${id}`, kind: "inbound", fromName: null, fromEmail: email.from, toEmail: OWNER,
+    id, threadId: email.threadId ?? `t_${id}`, kind: "inbound", fromName: null, fromEmail: email.from, toEmail: OWNER,
     subject: email.subject, body: email.body, labels: [], archived: false, isRead: false, starred: false,
-    authPass: email.authPass ?? true, createdAt: new Date(),
+    authPass: email.authPass ?? true, createdAt: new Date(), cc: email.cc, headers: email.headers,
   });
   await ingestMessageEvent(db, { accountId: ACCOUNT, provider: "sandbox", eventId: `evt_${id}`, messageId: id, payload: { messageId: id } });
   return id;

@@ -103,7 +103,7 @@ export async function senderHistory(db: Queryable, accountId: string, ruleId?: s
      from (
        select d.rule_id, lower(d.from_email) as sender, d.created_at,
          exists (select 1 from actions_log a where a.decision_id = d.id and a.status in ('rejected', 'undone')) as refused,
-         exists (select 1 from actions_log a where a.decision_id = d.id and (a.status = 'applied' or a.policy_reason = 'Approved by user')) as kept
+         exists (select 1 from actions_log a where a.decision_id = d.id and (a.status = 'applied' or (a.asked and a.status not in ('awaiting_approval', 'rejected')))) as kept
        from decisions d
        where d.mail_account_id = $1 and d.source = 'model' and d.rule_id is not null
          and ($2::text is null or d.rule_id = $2) and d.created_at >= now() - interval '90 days'

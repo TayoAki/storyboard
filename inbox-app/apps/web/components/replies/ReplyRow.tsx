@@ -76,7 +76,7 @@ export function ReplyRow({ item, now, overdueDays, sandbox }: { item: ReplyItem;
           <Row gap={2}>
             {item.state === "unclassified" && <Button size="sm" icon="refresh" disabled={api.busy} onClick={() => act({ action: "recheck" }, "Checking again")}>Check again</Button>}
             {waiting && !draft && (
-              <Button size="sm" variant="primary" icon="edit" disabled={api.busy || !item.canFollowUp} onClick={followUp}>
+              <Button size="sm" variant="primary" icon="edit" disabled={api.busy} onClick={followUp}>
                 Draft a follow-up
               </Button>
             )}
@@ -92,9 +92,6 @@ export function ReplyRow({ item, now, overdueDays, sandbox }: { item: ReplyItem;
           </Row>
         </Row>
 
-        {waiting && !draft && !item.canFollowUp && (
-          <div className="ui-muted">A follow-up draft needs an earlier email from this person to reply to, and this conversation has none yet.</div>
-        )}
         {draft && (draft.status === "queued" || draft.status === "drafting") && <Spinner size="sm" label="Writing a follow-up draft" />}
         {draft?.status === "undo_requested" && <Spinner size="sm" label="Removing the draft" />}
         {draft?.status === "failed" && (

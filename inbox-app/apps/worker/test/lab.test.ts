@@ -272,4 +272,66 @@ describe("backfill", () => {
     await drain();
     expect(await counts()).toEqual({ decisions: 3, actions: 5, sent: 0 });
   });
+
+  it("applies a new rule to mail the app has already seen, once", async () => {
+    // Three emails arrive and are processed before any rule exists; a fourth is never seen by the app.
+    for (const id of ["m_r1", "m_r2", "m_other"]) await arrive({ id, from: id === "m_other" ? "friend@x.test" : "billing@shop.test", subject: id === "m_other" ? "Lunch?" : `Receipt ${id}`, body: "x" });
+    for (const id of ["m_r1", "m_r2", "m_other"]) await push(id);
+    await drain();
+    await arrive({ id: "m_unseen", from: "billing@shop.test", subject: "Receipt unseen", body: "x" });
+    expect((await db.query("select status from decisions order by message_id")).map((row) => row.status)).toEqual(["no_match", "no_match", "no_match"]);
+    const firstIds = await db.query("select id, message_id, created_at from decisions order by message_id");
+
+    // The user writes the rule afterwards and tries it in the lab.
+    await addRule(db, { name: "Receipts", conditions: { subject: "receipt" }, actions: [{ type: "label", params: { label: "Receipts" } }, { type: "archive" }] });
+    const { run, results } = await dryRun({ kind: "recent", limit: 10 });
+    // Mail that only ever got "no rule matched" is not shown as already handled.
+    expect(results.filter((r) => r.matched).map((r) => [r.messageId, r.hadDecision])).toEqual([["m_r1", false], ["m_r2", false], ["m_unseen", false]]);
+    expect(await labBackfillState(db, ACCOUNT, run)).toMatchObject({ blocked: null, eligible: 3, requested: 0 });
+
+    expect(await requestLabBackfill(db, ACCOUNT, run)).toEqual({ ok: true, queued: 3 });
+    expect(await labBackfillState(db, ACCOUNT, run)).toMatchObject({ eligible: 0, requested: 3, done: 0, failed: 0 });
+    // Seen mail is queued as a reprocess request named after the run; unseen mail under its normal key.
+    expect((await db.query("select key, payload->>'reprocess' as reprocess from jobs where type = 'process-message' and status = 'queued' order by key"))).toEqual([
+      { key: `msg:${ACCOUNT}:m_r1:re:${run.id}`, reprocess: "true" }, { key: `msg:${ACCOUNT}:m_r2:re:${run.id}`, reprocess: "true" }, { key: `msg:${ACCOUNT}:m_unseen`, reprocess: null },
+    ]);
+    await drain();
+
+    const state = async () => ({
+      decisions: await db.query("select id, message_id, created_at, status, rule_name, reprocess_count from decisions order by message_id"),
+      actions: await db.query("select d.message_id, a.type, a.status from actions_log a join decisions d on d.id = a.decision_id order by d.message_id, a.position"),
+      mailbox: await db.query("select id, labels, archived from sandbox_messages order by id"),
+    });
+    const applied = await state();
+    expect(applied.decisions.map((d) => [d.message_id, d.status, d.rule_name, d.reprocess_count])).toEqual([
+      ["m_other", "no_match", null, 0], ["m_r1", "applied", "Receipts", 1], ["m_r2", "applied", "Receipts", 1], ["m_unseen", "applied", "Receipts", 0],
+    ]);
+    // The old decisions were replaced in place: same ids and dates, still one decision per email.
+    for (const old of firstIds) expect(applied.decisions.find((d) => d.message_id === old.message_id)).toMatchObject({ id: old.id, created_at: old.created_at });
+    expect(applied.actions).toHaveLength(6);
+    expect(applied.mailbox.filter((m) => m.archived).map((m) => m.id)).toEqual(["m_r1", "m_r2", "m_unseen"]);
+    expect(await labBackfillState(db, ACCOUNT, run)).toMatchObject({ eligible: 0, requested: 3, done: 3, failed: 0 });
+
+    // Running it twice changes nothing more: from the same run, from a fresh run, or by running the old jobs again.
+    expect(await requestLabBackfill(db, ACCOUNT, run)).toEqual({ ok: true, queued: 0 });
+    const again = await dryRun({ kind: "recent", limit: 10 });
+    expect(again.results.filter((r) => r.matched).every((r) => r.hadDecision)).toBe(true);
+    expect(await labBackfillState(db, ACCOUNT, again.run)).toMatchObject({ eligible: 0 });
+    expect(await requestLabBackfill(db, ACCOUNT, again.run)).toEqual({ ok: true, queued: 0 });
+    await db.query("update jobs set status = 'queued', run_at = now() where type = 'process-message'");
+    await drain();
+    expect(await state()).toEqual(applied);
+  });
+
+  it("does not offer mail that already has an action, whatever its status", async () => {
+    await addRule(db, { name: "Ask first", trustLevel: "suggest", conditions: { subject: "invoice" }, actions: [{ type: "archive" }] });
+    await arrive({ id: "m_inv", from: "billing@shop.test", subject: "Invoice", body: "x" });
+    await push("m_inv");
+    await drain();
+    const { run, results } = await dryRun({ kind: "recent", limit: 10 });
+    expect(results[0]).toMatchObject({ matched: true, hadDecision: true });
+    expect(await labBackfillState(db, ACCOUNT, run)).toMatchObject({ eligible: 0 });
+    expect(await requestLabBackfill(db, ACCOUNT, run)).toEqual({ ok: true, queued: 0 });
+    expect(await db.query("select 1 from jobs where key like '%:re:%'")).toEqual([]);
+  });
 });

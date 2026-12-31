@@ -1,32 +1,252 @@
-import type { Message } from "@app/core";
+import type { Address, Message } from "@app/core";
+
+/**
+ * A reversible change to one message. The same shape describes a change to
+ * make (`MailOp` + a message id) and how to reverse one (`Inverse`), so every
+ * state change has a counterpart: add_label/remove_label, archive/unarchive,
+ * mark_read/mark_unread, star/unstar.
+ */
+export type MailOp =
+  | { op: "add_label"; label: string }
+  | { op: "remove_label"; label: string }
+  | { op: "archive" }
+  | { op: "unarchive" }
+  | { op: "mark_read" }
+  | { op: "mark_unread" }
+  | { op: "star" }
+  | { op: "unstar" };
+
+export type MailOpName = MailOp["op"];
+export const MAIL_OP_NAMES: readonly MailOpName[] = ["add_label", "remove_label", "archive", "unarchive", "mark_read", "mark_unread", "star", "unstar"];
 
 /** How to reverse a reversible action. Stored with every applied action. */
 export type Inverse =
+  | { op: "add_label"; messageId: string; label: string }
   | { op: "remove_label"; messageId: string; label: string }
+  | { op: "archive"; messageId: string }
   | { op: "unarchive"; messageId: string }
+  | { op: "mark_read"; messageId: string }
   | { op: "mark_unread"; messageId: string }
+  | { op: "star"; messageId: string }
   | { op: "unstar"; messageId: string }
   | { op: "delete_draft"; draftId: string };
+
+/** Which threads `listThreads` returns. */
+export type ThreadView =
+  /** At least one received message is in the inbox. */
+  | "inbox"
+  /** Has received mail, none of it in the inbox. */
+  | "archived"
+  /** The account owner sent at least one message. */
+  | "sent"
+  /** Has an unsent draft (including a new draft that is not a reply). */
+  | "drafts"
+  /** At least one message is starred. */
+  | "starred"
+  /** Everything, drafts included. */
+  | "all";
+export const THREAD_VIEWS: readonly ThreadView[] = ["inbox", "archived", "sent", "drafts", "starred", "all"];
+
+export type ListThreadsInput = {
+  view: ThreadView;
+  /** Only threads where a message carries this label (a label name, as in `listLabels`). */
+  label?: string;
+  /**
+   * Free-text search. The sandbox matches the words, case-insensitively, as a
+   * substring of subject, sender, recipients or body. Gmail receives it as a
+   * Gmail search query, so its operators (from:, has:attachment, ...) work there only.
+   */
+  query?: string;
+  /** `nextCursor` from the previous page. Omit for the first page. */
+  cursor?: string;
+  /** Page size, 1 to 100. Default 25. */
+  limit?: number;
+};
+
+export type ThreadSummary = {
+  threadId: string;
+  /** Everyone on the thread except the account owner, in order of first appearance. On a draft-only thread: its recipients. */
+  participants: Address[];
+  /** Subject of the newest message (or of the draft on a draft-only thread). */
+  subject: string;
+  /** Preview of the newest message. */
+  snippet: string;
+  /** When the newest message (or draft change) happened. Threads are listed newest first by this. */
+  latestAt: Date;
+  /** Sent and received messages. Drafts are not counted. */
+  messageCount: number;
+  /** True when any received message is unread. */
+  unread: boolean;
+  starred: boolean;
+  /** Label names found on any message of the thread, sorted. */
+  labels: string[];
+  hasDraft: boolean;
+};
+
+export type ThreadPage = {
+  threads: ThreadSummary[];
+  /** Pass back as `cursor` for the next page. Null on the last page. */
+  nextCursor: string | null;
+};
+
+export type Draft = {
+  draftId: string;
+  /** The conversation the draft belongs to. Always set: a new draft gets a thread of its own. */
+  threadId: string;
+  /** The message the draft answers, when the provider reports it. */
+  inReplyToMessageId: string | null;
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  updatedAt: Date;
+};
+
+export type ThreadDetail = {
+  threadId: string;
+  /** Subject of the first message. */
+  subject: string;
+  /** Sent and received messages, oldest first, with full text bodies, recipients and flags. Drafts are not here. */
+  messages: Message[];
+  /** Unsent drafts on the thread, oldest first. Usually none or one. */
+  drafts: Draft[];
+};
+
+export type MailLabel = {
+  /** What to pass as `label` everywhere in this interface: the label's name. */
+  name: string;
+  /** "user" for labels the user (or this app) made; "system" for provider categories. State labels (inbox, unread, starred, ...) are never listed. */
+  type: "user" | "system";
+};
+
+export type SaveDraftInput = {
+  /** Set to update an existing draft; omit to create one. */
+  draftId?: string;
+  /** Put the draft on this conversation. Omit for a new conversation. Ignored on update. */
+  threadId?: string;
+  /** The message being answered. Its thread is used when `threadId` is omitted. Ignored on update. */
+  inReplyToMessageId?: string;
+  /** Recipients, at least one. Always supplied by the caller; a provider never picks or adds one. */
+  to: string[];
+  cc?: string[];
+  subject: string;
+  body: string;
+};
+
+export type SaveDraftResult = {
+  draftId: string;
+  /** True when a new draft was made, false when an existing one was changed. */
+  created: boolean;
+  /** `delete_draft` for a new draft. Null for an update: the earlier text is not kept, so an edit cannot be undone. */
+  inverse: Inverse | null;
+};
+
+/** Thrown by draft methods when the draft does not exist (deleted, or already sent). */
+export class DraftNotFound extends Error {
+  constructor(draftId: string) {
+    super(`Draft ${draftId} was not found. It may have been deleted or already sent.`);
+    this.name = "DraftNotFound";
+  }
+}
+
+/** The read-only half of a mail provider. Safe to hand to code that must never change a mailbox. */
+export interface MailReader {
+  getMessage(id: string): Promise<Message>;
+  /** Read-only: ids of the most recent received messages, newest first. Used by dry runs and backfill. */
+  listRecentMessageIds(limit: number): Promise<string[]>;
+  /** One page of conversations, newest first, with a cursor that stays valid when new mail arrives. */
+  listThreads(input: ListThreadsInput): Promise<ThreadPage>;
+  /** One conversation in full. Throws when the thread does not exist. */
+  getThread(threadId: string): Promise<ThreadDetail>;
+  listLabels(): Promise<MailLabel[]>;
+  /** Null when the draft does not exist (deleted or already sent). */
+  getDraft(draftId: string): Promise<Draft | null>;
+}
 
 /**
  * The only way the app touches a mailbox. Reversible writes return their
  * inverse, or null when nothing changed (so there is nothing to undo).
  */
-export interface MailProvider {
-  getMessage(id: string): Promise<Message>;
-  /** Read-only: ids of the most recent received messages, newest first. Used by dry runs and backfill. */
-  listRecentMessageIds(limit: number): Promise<string[]>;
-
+export interface MailProvider extends MailReader {
   addLabel(messageId: string, label: string): Promise<Inverse | null>;
+  removeLabel(messageId: string, label: string): Promise<Inverse | null>;
   archive(messageId: string): Promise<Inverse | null>;
+  unarchive(messageId: string): Promise<Inverse | null>;
   markRead(messageId: string): Promise<Inverse | null>;
+  markUnread(messageId: string): Promise<Inverse | null>;
   star(messageId: string): Promise<Inverse | null>;
+  unstar(messageId: string): Promise<Inverse | null>;
+
+  /** A reply draft to the sender of `messageId`. Kept for rule actions; new code should use `saveDraft`. */
   createDraft(messageId: string, body: string): Promise<{ draftId: string; inverse: Inverse }>;
+  /** Create a draft, or replace the recipients, subject and body of an existing one. Nothing is sent. */
+  saveDraft(input: SaveDraftInput): Promise<SaveDraftResult>;
+  /** Delete an unsent draft. Deleting a draft that is already gone is not an error. Cannot be undone. */
+  deleteDraft(draftId: string): Promise<void>;
 
   /** Outbound: cannot be undone. */
   send(input: { to: string; subject: string; body: string }): Promise<{ messageId: string }>;
   reply(messageId: string, body: string): Promise<{ messageId: string }>;
   forward(messageId: string, to: string): Promise<{ messageId: string }>;
+  /** Outbound: sends a draft exactly as saved, to the recipients saved on it. Throws DraftNotFound when it is gone. */
+  sendDraft(draftId: string): Promise<{ messageId: string }>;
 
+  /** Reverse one change. Handles every member of `Inverse`; applying one twice changes nothing more. */
   applyInverse(inverse: Inverse): Promise<void>;
+}
+
+/** Run one reversible change on one message through the provider's own method. Returns its inverse, or null when nothing changed. */
+export function applyMailOp(provider: MailProvider, messageId: string, op: MailOp): Promise<Inverse | null> {
+  switch (op.op) {
+    case "add_label":
+      return provider.addLabel(messageId, op.label);
+    case "remove_label":
+      return provider.removeLabel(messageId, op.label);
+    case "archive":
+      return provider.archive(messageId);
+    case "unarchive":
+      return provider.unarchive(messageId);
+    case "mark_read":
+      return provider.markRead(messageId);
+    case "mark_unread":
+      return provider.markUnread(messageId);
+    case "star":
+      return provider.star(messageId);
+    case "unstar":
+      return provider.unstar(messageId);
+  }
+}
+
+const OPPOSITE: Record<MailOpName, MailOpName> = {
+  add_label: "remove_label", remove_label: "add_label", archive: "unarchive", unarchive: "archive",
+  mark_read: "mark_unread", mark_unread: "mark_read", star: "unstar", unstar: "star",
+};
+
+/** The inverse a change would have if it did change something. Used only to repair a record after a crash. */
+export function inverseOf(messageId: string, op: MailOp): Inverse {
+  const opposite = OPPOSITE[op.op];
+  return (opposite === "add_label" || opposite === "remove_label" ? { op: opposite, messageId, label: (op as { label: string }).label } : { op: opposite, messageId }) as Inverse;
+}
+
+/**
+ * Apply a message-state inverse (everything except `delete_draft`) through
+ * the provider's direct methods. Shared by both providers' `applyInverse`.
+ */
+export async function applyStateInverse(provider: MailProvider, inverse: Exclude<Inverse, { op: "delete_draft" }>): Promise<void> {
+  await applyMailOp(provider, inverse.messageId, inverse as MailOp);
+}
+
+/** Clamp a page size to 1..100, default 25. */
+export const pageLimit = (limit: number | undefined) => Math.min(100, Math.max(1, Math.floor(limit ?? 25) || 25));
+
+/** A wrapper that exposes only the read methods, so a holder cannot change the mailbox even by casting. */
+export function readOnly(provider: MailReader): MailReader {
+  return {
+    getMessage: (id) => provider.getMessage(id),
+    listRecentMessageIds: (limit) => provider.listRecentMessageIds(limit),
+    listThreads: (input) => provider.listThreads(input),
+    getThread: (threadId) => provider.getThread(threadId),
+    listLabels: () => provider.listLabels(),
+    getDraft: (draftId) => provider.getDraft(draftId),
+  };
 }

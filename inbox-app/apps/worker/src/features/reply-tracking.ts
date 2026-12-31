@@ -1,5 +1,5 @@
 import { aiConfigFromEnv, draftFollowUp, expectsReply } from "@app/ai";
-import type { Message, ModelUsage } from "@app/core";
+import { isAutoReply, isValidEmail, type Message, type ModelUsage } from "@app/core";
 import {
   applyReplyMessage, automatedSenderReason, bulkHandledReason, closesConversation, daysWaiting, enqueueReplyClassify,
   getAccount, getFollowUp, getReplySettings, getReplyThread, getReplyThreadById, isAutomatedAddress, isNeverTracked, REPLY_JOBS,
@@ -11,7 +11,7 @@ import type { Engine } from "../pipeline";
 /**
  * Reply tracking. Keeps one tracker row per thread up to date as mail arrives
  * and leaves, and writes follow-up drafts on request. It never sends mail: the
- * only mailbox calls here are getMessage, createDraft and applyInverse.
+ * only mailbox calls here are getMessage, saveDraft and applyInverse.
  */
 export type ReplyModel = {
   expectsReply(message: Message, ownerEmail: string): Promise<ReplyVerdict & { usage?: ModelUsage }>;
@@ -65,7 +65,8 @@ async function trackMessage({ engine, account, message, plan }: MessageContext):
     ? "You chose not to track this sender"
     : (bulkHandledReason(plan) ?? automatedSenderReason(message));
   if (skip) {
-    await applyReplyMessage(db, { ...base, direction: "inbound", contact, event: { kind: "inbound_skipped", at: message.receivedAt, reason: skip } });
+    // An out-of-office note or other automatic reply is not an answer, so it must not end a "waiting on them" wait.
+    await applyReplyMessage(db, { ...base, direction: "inbound", contact, event: { kind: "inbound_skipped", at: message.receivedAt, reason: skip, autoReply: isAutoReply(message) } });
     return;
   }
 
@@ -122,9 +123,10 @@ async function writeFollowUp(engine: Engine, job: Job): Promise<void> {
   const thread = await getReplyThreadById(db, followUp.mail_account_id, followUp.reply_thread_id);
   if (!account || account.status !== "active" || !thread) return void (await setFollowUp(engine, followUp.id, "failed", { error: "The conversation is no longer available." }));
   if (thread.state !== "waiting") return void (await setFollowUp(engine, followUp.id, "failed", { error: "This conversation is no longer waiting on them." }));
-  if (!thread.last_inbound_message_id || !thread.last_outbound_message_id) {
-    return void (await setFollowUp(engine, followUp.id, "failed", { error: "A follow-up draft needs an earlier email from this person in the conversation." }));
-  }
+  if (!thread.last_outbound_message_id) return void (await setFollowUp(engine, followUp.id, "failed", { error: "A follow-up draft needs an email you sent in this conversation." }));
+  // The recipient is the contact recorded on the tracked thread: the person the user wrote to, or who wrote to them. Never a model's choice.
+  const recipient = thread.contact_email;
+  if (!isValidEmail(recipient)) return void (await setFollowUp(engine, followUp.id, "failed", { error: "This conversation has no usable address to write to." }));
 
   const finalAttempt = job.attempts >= job.max_attempts;
   try {
@@ -134,12 +136,15 @@ async function writeFollowUp(engine: Engine, job: Job): Promise<void> {
 
     const claimed = await db.query("update reply_followups set status = 'drafting' where id = $1 and status = 'queued' returning id", [followUp.id]);
     if (claimed.length === 0) return;
-    // The draft is a reply to the other person's latest email, so the mailbox addresses it to them. The model never picks a recipient.
-    const draft = await provider.createDraft(thread.last_inbound_message_id, nudge.body);
+    // A draft on the same conversation, following the user's own last email. This works whether or not the other person has ever written.
+    const draft = await provider.saveDraft({
+      threadId: thread.thread_id, inReplyToMessageId: thread.last_outbound_message_id, to: [recipient],
+      subject: /^re:/i.test(sentMessage.subject) ? sentMessage.subject : `Re: ${sentMessage.subject}`, body: nudge.body,
+    });
     await db.query(
       `update reply_followups set status = 'drafted', body = $2, draft_id = $3, inverse = $4, error = null, model = $5, tokens_in = $6, tokens_out = $7, drafted_at = now()
        where id = $1`,
-      [followUp.id, nudge.body, draft.draftId, JSON.stringify(draft.inverse), nudge.usage?.model ?? null, nudge.usage?.tokensIn ?? 0, nudge.usage?.tokensOut ?? 0],
+      [followUp.id, nudge.body, draft.draftId, JSON.stringify(draft.inverse ?? { op: "delete_draft", draftId: draft.draftId }), nudge.usage?.model ?? null, nudge.usage?.tokensIn ?? 0, nudge.usage?.tokensOut ?? 0],
     );
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);

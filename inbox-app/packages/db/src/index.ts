@@ -19,3 +19,5 @@ export * from "./usage";
 export * from "./activity";
 export * from "./assistant";
 export * from "./assistant-facts";
+export * from "./mailbox";
+export * from "./mail-reader";

@@ -5,4 +5,5 @@ import "./reply-tracking";
 import "./senders";
 import "./digest";
 import "./assistant";
+import "./mailbox";
 export {};

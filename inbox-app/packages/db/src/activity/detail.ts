@@ -7,7 +7,12 @@ export type DetailAction = {
   tier: number;
   params: Record<string, string>;
   status: string;
+  /** Why the action is in its present state. "Approved by user" or "Rejected by user" once a person decided it. */
   policy_reason: string;
+  /** True when policy said "ask" for this action, whatever became of it. */
+  asked: boolean;
+  /** Policy's reason for asking. Null when it did not ask, and for actions decided before this was recorded. */
+  ask_reason: string | null;
   error: string | null;
   has_inverse: boolean;
   result: Record<string, unknown> | null;
@@ -78,7 +83,7 @@ export async function getDecisionDetail(db: Queryable, accountId: string, decisi
   if (!d) return null;
 
   const actions = await db.query(
-    `select id, position, type, tier, params, status, policy_reason, error, (inverse is not null) as has_inverse, result, applied_at, undone_at
+    `select id, position, type, tier, params, status, policy_reason, asked, ask_reason, error, (inverse is not null) as has_inverse, result, applied_at, undone_at
      from actions_log where decision_id = $1 order by position`,
     [decisionId],
   );
@@ -96,7 +101,7 @@ export async function getDecisionDetail(db: Queryable, accountId: string, decisi
   );
   const [received] = await db.query(
     `select min(received_at) as at from inbound_events
-     where mail_account_id = $1 and (payload->>'messageId' = $2 or provider_event_id = $3)`,
+     where mail_account_id = $1 and (message_id = $2 or payload->>'messageId' = $2 or provider_event_id = $3)`,
     [accountId, d.message_id, `evt_${d.message_id}`],
   );
 

@@ -1,7 +1,7 @@
 import type { Plan, Rule } from "@app/core";
 import { describe, expect, it } from "vitest";
 import {
-  automatedSenderReason, bulkHandledReason, closesConversation, daysWaiting, isAutomatedAddress, isNeverTracked, isOverdue, isSnoozed,
+  AUTO_REPLY_REASON, automatedSenderReason, bulkHandledReason, closesConversation, daysWaiting, isAutomatedAddress, isNeverTracked, isOverdue, isSnoozed,
   normalizeNeverTrackEntry, ownText, transition, type ReplyVerdict, type TrackerSnapshot,
 } from "../src/reply-logic";
 
@@ -22,6 +22,28 @@ describe("automated senders", () => {
   it("spots list mail by its footer", () => {
     expect(automatedSenderReason({ from: { email: "maria@brand.test" }, bodyText: "Big sale!\n\nUnsubscribe at any time." })).toBe("Mailing-list email");
     expect(automatedSenderReason({ from: { email: "maria@brand.test" }, bodyText: "Can you send the contract?" })).toBeNull();
+  });
+});
+
+describe("automated mail by its headers", () => {
+  const person = { from: { email: "dana@acme.test" }, bodyText: "Can you send the contract?" };
+  it("an Auto-Submitted or auto_reply header marks an automatic reply", () => {
+    expect(automatedSenderReason({ ...person, headers: { autoSubmitted: "auto-replied" } })).toBe(AUTO_REPLY_REASON);
+    expect(automatedSenderReason({ ...person, headers: { autoSubmitted: "auto-generated" } })).toBe(AUTO_REPLY_REASON);
+    expect(automatedSenderReason({ ...person, headers: { precedence: "auto_reply" } })).toBe(AUTO_REPLY_REASON);
+  });
+  it("Auto-Submitted: no is a person", () => {
+    expect(automatedSenderReason({ ...person, headers: { autoSubmitted: "no" } })).toBeNull();
+  });
+  it("List-Id, List-Unsubscribe or a bulk Precedence marks list mail", () => {
+    expect(automatedSenderReason({ ...person, headers: { listId: "News <news.brand.test>" } })).toBe("Mailing-list email");
+    expect(automatedSenderReason({ ...person, headers: { precedence: "bulk" } })).toBe("Mailing-list email");
+    expect(automatedSenderReason({ ...person, headers: { precedence: "list" } })).toBe("Mailing-list email");
+    expect(automatedSenderReason({ ...person, headers: { listUnsubscribe: { url: "https://brand.test/u" } } })).toBe("Mailing-list email");
+  });
+  it("no headers at all changes nothing", () => {
+    expect(automatedSenderReason({ ...person, headers: undefined })).toBeNull();
+    expect(automatedSenderReason({ ...person, headers: {} })).toBeNull();
   });
 });
 
@@ -96,6 +118,13 @@ describe("state transitions", () => {
     expect(transition(snap("waiting"), { kind: "inbound_judged", at: t2, verdict: no }).next).toMatchObject({ state: "closed", closedReason: "answered" });
     expect(transition(snap("waiting"), { kind: "inbound_judged", at: t2, verdict: yes }).next).toMatchObject({ state: "needs_reply", since: t2 });
     expect(transition(snap("waiting"), { kind: "inbound_skipped", at: t2, reason: "Sent from an automated address" }).next).toMatchObject({ state: "closed", closedReason: "answered" });
+  });
+  it("an automatic reply does not end a wait; any other automated message still does", () => {
+    expect(transition(snap("waiting"), { kind: "inbound_skipped", at: t2, reason: "Automatic reply", autoReply: true }).next).toBeNull();
+    expect(transition(snap("waiting"), { kind: "inbound_skipped", at: t2, reason: "Mailing-list email", autoReply: false }).next).toMatchObject({ state: "closed", closedReason: "answered" });
+    // It still settles a thread that was only waiting to be classified, and never starts one.
+    expect(transition(snap("unclassified"), { kind: "inbound_skipped", at: t2, reason: "Automatic reply", autoReply: true }).next).toMatchObject({ state: "closed", closedReason: "no_reply_expected" });
+    expect(transition(null, { kind: "inbound_skipped", at: t2, reason: "Automatic reply", autoReply: true }).next).toBeNull();
   });
   it("an automated message does not clear something the user still owes", () => {
     expect(transition(snap("needs_reply"), { kind: "inbound_skipped", at: t1, reason: "bulk" }).next).toBeNull();

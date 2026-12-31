@@ -2,6 +2,27 @@
 
 export type Address = { name?: string; email: string };
 
+/**
+ * The few message headers the app reads, already parsed. Every field is
+ * absent when the header was not sent. Built by `parseMessageHeaders`.
+ */
+export type MessageHeaders = {
+  /**
+   * `List-Unsubscribe`. `url` is the first https link, exactly as sent (http
+   * links are dropped). `mailto` is the first "mailto:address?query" entry
+   * whose address is well formed. `oneClick` is true when the sender also set
+   * `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058).
+   * These come from the sender: check `url` with `unsubscribeHost` before showing it.
+   */
+  listUnsubscribe?: { url?: string; mailto?: string; oneClick?: boolean };
+  /** `List-Id`, trimmed. Present on mailing-list mail. */
+  listId?: string;
+  /** `Precedence`, lower-cased: "bulk", "list", "junk", "auto_reply", ... */
+  precedence?: string;
+  /** `Auto-Submitted`, lower-cased, without parameters: "auto-replied", "auto-generated", "no", ... */
+  autoSubmitted?: string;
+};
+
 export type Message = {
   id: string;
   threadId: string;
@@ -14,6 +35,20 @@ export type Message = {
   isOutbound: boolean;
   /** True when the provider reports the sender passed SPF/DKIM/DMARC. */
   authPass: boolean;
+
+  // Everything below is optional: a provider fills in what it knows, and
+  // absent means "not reported", never "false".
+  /** Cc recipients, lower-cased addresses. */
+  cc?: string[];
+  /** The user's own label names on this message. State such as inbox, unread and starred is in the flags below, not here. */
+  labels?: string[];
+  isRead?: boolean;
+  /** True when the message is out of the inbox (and not a draft or sent-only mail). */
+  isArchived?: boolean;
+  isStarred?: boolean;
+  /** A short one-line preview of the body. */
+  snippet?: string;
+  headers?: MessageHeaders;
 };
 
 /** Tier 1: reversible. Tier 2: outbound, cannot be undone. */
@@ -123,7 +158,12 @@ export type ClassifyResult = {
 export type PlannerDeps = {
   classify(message: Message, candidates: Rule[]): Promise<ClassifyResult>;
   extractLead(message: Message): Promise<{ lead: Lead | null; usage?: ModelUsage }>;
-  draftReply(message: Message, guidance: string | undefined): Promise<{ body: string; usage?: ModelUsage }>;
+  /**
+   * `context` is extra guidance about how the user writes (their style, saved
+   * snippets), supplied by the app from the user's own settings. It is never
+   * email content, and implementations must keep it apart from the email block.
+   */
+  draftReply(message: Message, guidance: string | undefined, context?: string): Promise<{ body: string; usage?: ModelUsage }>;
 };
 
 export type Verdict = "apply" | "ask" | "skip";

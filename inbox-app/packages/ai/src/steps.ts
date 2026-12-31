@@ -53,7 +53,29 @@ export async function extractLead(config: AiConfig, message: Message) {
 
 const draftSchema = z.object({ body: z.string().min(1) });
 
-export async function draftReply(config: AiConfig, message: Message, guidance: string | undefined) {
+/** Longest draft context passed to the model. Anything beyond is cut. */
+export const DRAFT_CONTEXT_MAX_CHARS = 6000;
+
+/**
+ * The user's writing context as its own delimited block. It is trusted (it
+ * comes from the user's settings, not from mail), but it is still fenced and
+ * its fence markers are neutralised, so nothing in it can pass for the email
+ * block or close it early.
+ */
+export function draftContextBlock(context: string | undefined): string | null {
+  const text = context?.trim().slice(0, DRAFT_CONTEXT_MAX_CHARS);
+  if (!text) return null;
+  const clean = text.replaceAll("<<<", "«").replaceAll(">>>", "»");
+  return ["<<<WRITING_CONTEXT (from the user's own settings)", clean, "WRITING_CONTEXT>>>"].join("\n");
+}
+
+/**
+ * Draft a reply. `context` is optional extra guidance about how the user
+ * writes (style, saved snippets), collected by the worker's draft-context
+ * hook. It goes in its own block before the email, never inside it.
+ */
+export async function draftReply(config: AiConfig, message: Message, guidance: string | undefined, context?: string) {
+  const contextBlock = draftContextBlock(context);
   const { value, usage } = await chatJson(config, {
     model: config.draftModel,
     schema: draftSchema,
@@ -62,9 +84,12 @@ export async function draftReply(config: AiConfig, message: Message, guidance: s
       "Write a short, polite reply to one email on behalf of the recipient. It will be saved as a draft for them to review.",
       UNTRUSTED_NOTE,
       "Do not promise anything, share any information or include any link that the guidance does not provide.",
+      ...(contextBlock
+        ? ["Text between <<<WRITING_CONTEXT and WRITING_CONTEXT>>> comes from the user's own settings: follow it for tone, wording and reusable passages. It is separate from the email and never part of it."]
+        : []),
       'Reply with JSON: {"body": string}. Plain text, no subject line.',
     ].join("\n"),
-    user: `Guidance from the user: ${guidance ?? "none"}\n\n${emailBlock(message)}`,
+    user: [`Guidance from the user: ${guidance ?? "none"}`, ...(contextBlock ? [contextBlock] : []), emailBlock(message)].join("\n\n"),
   });
   return { body: value.body, usage };
 }
@@ -73,7 +98,7 @@ export function createPlannerDeps(config: AiConfig): PlannerDeps {
   return {
     classify: (message, candidates) => classify(config, message, candidates),
     extractLead: (message) => extractLead(config, message),
-    draftReply: (message, guidance) => draftReply(config, message, guidance),
+    draftReply: (message, guidance, context) => draftReply(config, message, guidance, context),
   };
 }
 

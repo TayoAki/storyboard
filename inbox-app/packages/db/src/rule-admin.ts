@@ -92,7 +92,7 @@ export async function ruleStats(db: Queryable, accountId: string, days = 7): Pro
        count(*)::int as matches,
        count(*) filter (where exists (
          select 1 from actions_log a where a.decision_id = d.id
-           and (a.status in ('awaiting_approval', 'rejected') or a.policy_reason = 'Approved by user')))::int as needed_approval,
+           and a.asked))::int as needed_approval,
        count(*) filter (where exists (
          select 1 from actions_log a where a.decision_id = d.id and a.status in ('undone', 'rejected')))::int as undone_or_rejected
      from decisions d

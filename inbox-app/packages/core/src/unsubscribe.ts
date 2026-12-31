@@ -1,3 +1,5 @@
+import type { Message } from "./types";
+
 /**
  * Pure helpers for the senders screen: finding an unsubscribe link in an
  * email body, checking that a stored link is safe to show, and deciding which
@@ -128,8 +130,8 @@ function clean(text: string, keep: "end" | "start"): string {
  * links live in the footer. Being careful matters more than finding every
  * link: a wrong link would send the user somewhere they did not mean to go.
  *
- * Limits: this reads the body only. The List-Unsubscribe header, which is the
- * reliable source, is not available on the Message type.
+ * This reads the body only. `findMessageUnsubscribeLink` checks the
+ * List-Unsubscribe header first, which is the reliable source.
  */
 export function findUnsubscribeLink(bodyText: string | null | undefined): UnsubscribeLink | null {
   if (!bodyText) return null;
@@ -173,6 +175,24 @@ export function findUnsubscribeLink(bodyText: string | null | undefined): Unsubs
     if (!best || score <= best.score) best = { link: { url, host }, score };
   });
   return best ? (best as { link: UnsubscribeLink }).link : null;
+}
+
+export type MessageUnsubscribeLink = UnsubscribeLink & { source: "header" | "body" };
+
+/**
+ * The unsubscribe link for a message: the https link in its List-Unsubscribe
+ * header when there is one and it passes the same safety checks as a body
+ * link (`unsubscribeHost`: https only, public host name, no credentials, no
+ * port), otherwise the link found in the body, otherwise null. A header link
+ * that fails the checks is ignored, never "repaired"; mailto entries are not
+ * links and are never returned here.
+ */
+export function findMessageUnsubscribeLink(message: Pick<Message, "bodyText" | "headers">): MessageUnsubscribeLink | null {
+  const fromHeader = message.headers?.listUnsubscribe?.url;
+  const host = unsubscribeHost(fromHeader);
+  if (fromHeader && host) return { url: fromHeader, host, source: "header" };
+  const fromBody = findUnsubscribeLink(message.bodyText);
+  return fromBody ? { ...fromBody, source: "body" } : null;
 }
 
 function decodeURIComponentSafe(text: string): string {

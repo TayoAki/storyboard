@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { decideAction, planMessage, TIER, type PlannerDeps, type PolicyContext } from "@app/core";
+import { decideAction, planMessage, TIER, type Message, type Plan, type PlannerDeps, type PolicyContext } from "@app/core";
 import {
-  createSandboxStore, getAccount, listPatterns, listRules, loadEngineSettings, refreshDecisionStatus,
-  type Db, type Handlers, type Job, type MailAccount,
+  createSandboxStore, getAccount, listPatterns, listRules, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE,
+  type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type Inverse, type MailProvider } from "@app/mail";
 import "./features";
-import { featureHandlers, runMessageHooks } from "./hooks";
+import { featureHandlers, runMessageHooks, withDraftContext } from "./hooks";
 
 export type ModelChoice = { classifyModel: string; draftModel: string };
 
@@ -61,48 +61,128 @@ export function defaultProviderFor(db: Db, env: Record<string, string | undefine
 
 type ActionRow = { id: string; decision_id: string; type: keyof typeof TIER; tier: number; params: Record<string, string>; status: string };
 
+export type ProcessMessagePayload = {
+  accountId: string;
+  messageId: string;
+  /**
+   * Process the message again even though it has a decision. Honoured only
+   * while that decision is "no rule matched" or "skipped" with no actions;
+   * otherwise the job behaves like a normal retry. Queue it with
+   * `requestReprocess` so each request has its own idempotency key.
+   */
+  reprocess?: boolean;
+};
+
+type DecisionValues = {
+  ruleId: string | null; ruleName: string | null; source: string | null; reason: string; confidence: number | null;
+  model: string | null; tokensIn: number; tokensOut: number; status: string;
+};
+type NewAction = { type: keyof typeof TIER; params: Record<string, string>; verdict: string; reason: string };
+
+/** Policy's verdict as stored: "ask" is remembered in `asked` and `ask_reason` for good, whatever a person decides later. */
+async function insertActions(tx: Queryable, decisionId: string, actions: NewAction[]): Promise<void> {
+  for (const [position, action] of actions.entries()) {
+    const status = action.verdict === "apply" ? "pending" : action.verdict === "ask" ? "awaiting_approval" : "skipped";
+    const asked = action.verdict === "ask";
+    await tx.query(
+      "insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, asked, ask_reason) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+      [randomUUID(), decisionId, position, action.type, TIER[action.type], JSON.stringify(action.params), status, action.reason, asked, asked ? action.reason : null],
+    );
+  }
+}
+
+/**
+ * Write the decision for a message, with its actions, in one transaction.
+ *
+ * First time: insert. Returns null when another worker got there first.
+ * Reprocess (`replaceId` set): replace the earlier decision in place, keeping
+ * its id and its date and adding the new model usage to the old. The row is
+ * locked and checked again first, so a decision that has gained actions, or
+ * is no longer "no rule matched"/"skipped", is never replaced (returns null).
+ */
+async function writeDecision(
+  db: Db, message: Message, accountId: string, values: DecisionValues, actions: NewAction[], replaceId: string | null,
+): Promise<string | null> {
+  return db.tx(async (tx) => {
+    if (replaceId) {
+      const still = await tx.query(`select d.id from decisions d where d.id = $1 and ${REPROCESSABLE} for update of d`, [replaceId]);
+      if (still.length === 0) return null;
+      await tx.query(
+        `update decisions set thread_id = $2, from_email = $3, subject = $4, rule_id = $5, rule_name = $6, source = $7, reason = $8, confidence = $9,
+           model = coalesce($10, model), tokens_in = tokens_in + $11, tokens_out = tokens_out + $12, status = $13,
+           reprocessed_at = now(), reprocess_count = reprocess_count + 1
+         where id = $1`,
+        [replaceId, message.threadId, message.from.email, message.subject, values.ruleId, values.ruleName, values.source, values.reason, values.confidence,
+          values.model, values.tokensIn, values.tokensOut, values.status],
+      );
+      await insertActions(tx, replaceId, actions);
+      return replaceId;
+    }
+    const id = randomUUID();
+    const rows = await tx.query(
+      `insert into decisions (id, mail_account_id, message_id, thread_id, from_email, subject, rule_id, rule_name, source, reason, confidence, model, tokens_in, tokens_out, status)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict (mail_account_id, message_id) do nothing returning id`,
+      [id, accountId, message.id, message.threadId, message.from.email, message.subject, values.ruleId, values.ruleName, values.source, values.reason, values.confidence,
+        values.model, values.tokensIn, values.tokensOut, values.status],
+    );
+    if (rows.length === 0) return null;
+    await insertActions(tx, id, actions);
+    return id;
+  });
+}
+
+const NOTHING = { ruleId: null, ruleName: null, source: null, confidence: null, model: null, tokensIn: 0, tokensOut: 0 } as const;
+
 /**
  * Plan one message and run what policy allows. Safe to run twice for the same
  * message: the decision row is unique per (account, message), and a retry
  * resumes the actions that had not finished.
+ *
+ * With `payload.reprocess`, a message whose decision is "no rule matched" or
+ * "skipped" with no actions is planned again and the decision replaced
+ * atomically; a message with any action is never planned twice.
  */
-export async function processMessage(engine: Engine, payload: { accountId: string; messageId: string }, job?: Job): Promise<void> {
+export async function processMessage(engine: Engine, payload: ProcessMessagePayload, job?: Job): Promise<void> {
   const { db } = engine;
   const account = await getAccount(db, payload.accountId);
   if (!account || account.status !== "active") return;
 
   const existing = (await db.query<{ id: string }>("select id from decisions where mail_account_id = $1 and message_id = $2", [account.id, payload.messageId]))[0];
+  const replaceId =
+    payload.reprocess && existing && (await db.query(`select 1 from decisions d where d.id = $1 and ${REPROCESSABLE}`, [existing.id])).length > 0 ? existing.id : null;
   let decisionId = existing?.id;
 
-  if (!decisionId) {
+  if (!decisionId || replaceId) {
     const provider = engine.providerFor(account);
     const message = await provider.getMessage(payload.messageId);
-    const base = [account.id, message.id, message.threadId, message.from.email, message.subject] as const;
-    const insertDecision = `insert into decisions (id, mail_account_id, message_id, thread_id, from_email, subject, rule_id, rule_name, source, reason, confidence, model, tokens_in, tokens_out, status)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) on conflict (mail_account_id, message_id) do nothing returning id`;
+    const reprocessed = replaceId !== null;
+    const hooks = (id: string | null, plan: Plan | null) => runMessageHooks({ engine, account, message, decisionId: id, plan, ...(reprocessed ? { reprocessed } : {}) });
 
     if (message.isOutbound) {
-      await db.query(insertDecision, [randomUUID(), ...base, null, null, null, "Sent by the account owner", null, null, 0, 0, "skipped"]);
-      await runMessageHooks({ engine, account, message, decisionId: null, plan: null });
+      // The owner's own mail is never planned, so there is nothing a reprocess could change.
+      if (reprocessed) return;
+      await writeDecision(db, message, account.id, { ...NOTHING, reason: "Sent by the account owner", status: "skipped" }, [], null);
+      await hooks(null, null);
       return;
     }
 
     const forAccount = await accountEngine(engine, account.id);
-    let plan: Awaited<ReturnType<typeof planMessage>>;
+    const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(forAccount.planner, { engine, account });
+    let plan: Plan;
     try {
-      plan = await planMessage(message, await listRules(db, account.id), await listPatterns(db, account.id), forAccount.planner);
+      plan = await planMessage(message, await listRules(db, account.id), await listPatterns(db, account.id), planner);
     } catch (error) {
       if (!(error instanceof BudgetReached)) throw error;
       // Fixed-condition rules never reach a model, so only AI-dependent mail lands here.
-      await db.query(insertDecision, [randomUUID(), ...base, null, null, null, "Daily AI budget reached, so this email was not checked by AI", null, null, 0, 0, "skipped"]);
-      await runMessageHooks({ engine, account, message, decisionId: null, plan: null });
+      const written = await writeDecision(db, message, account.id, { ...NOTHING, reason: "Daily AI budget reached, so this email was not checked by AI", status: "skipped" }, [], replaceId);
+      if (written) await hooks(null, null);
       return;
     }
-    const usage = plan.usage;
+    const usage = { model: plan.usage?.model ?? null, tokensIn: plan.usage?.tokensIn ?? 0, tokensOut: plan.usage?.tokensOut ?? 0 };
 
     if (!plan.matched) {
-      await db.query(insertDecision, [randomUUID(), ...base, null, null, null, plan.reason, null, usage?.model ?? null, usage?.tokensIn ?? 0, usage?.tokensOut ?? 0, "no_match"]);
-      await runMessageHooks({ engine, account, message, decisionId: null, plan });
+      const written = await writeDecision(db, message, account.id, { ...NOTHING, ...usage, reason: plan.reason, status: "no_match" }, [], replaceId);
+      if (written) await hooks(null, plan);
       return;
     }
 
@@ -113,36 +193,31 @@ export async function processMessage(engine: Engine, payload: { accountId: strin
         ? (await db.query("select 1 from leads_contacted where mail_account_id = $1 and email = $2", [account.id, plan.lead.email])).length > 0
         : false,
     };
-
-    const id = randomUUID();
-    const created = await db.tx(async (tx) => {
-      const rows = await tx.query(insertDecision, [
-        id, ...base, plan.rule.id, plan.rule.name, plan.source, plan.reason, plan.confidence,
-        usage?.model ?? null, usage?.tokensIn ?? 0, usage?.tokensOut ?? 0, "planned",
-      ]);
-      if (rows.length === 0) return false; // another worker got here first
-      for (const [position, action] of plan.actions.entries()) {
-        const { verdict, reason } = decideAction(action, plan, message, ctx);
-        const status = verdict === "apply" ? "pending" : verdict === "ask" ? "awaiting_approval" : "skipped";
-        await tx.query(
-          "insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason) values ($1,$2,$3,$4,$5,$6,$7,$8)",
-          [randomUUID(), id, position, action.type, TIER[action.type], JSON.stringify(action.params), status, reason],
-        );
-      }
-      return true;
-    });
-    if (!created) return;
-    decisionId = id;
-    await runMessageHooks({ engine, account, message, decisionId: id, plan });
+    const actions: NewAction[] = plan.actions.map((action) => ({ type: action.type, params: action.params, ...decideVerdict(action, plan, message, ctx) }));
+    const written = await writeDecision(
+      db, message, account.id,
+      { ruleId: plan.rule.id, ruleName: plan.rule.name, source: plan.source, reason: plan.reason, confidence: plan.confidence, ...usage, status: "planned" },
+      actions, replaceId,
+    );
+    if (!written) return; // another worker got here first, or the decision may no longer be replaced
+    decisionId = written;
+    await hooks(written, plan);
   }
 
   const provider = engine.providerFor(account);
   const actions = await db.query<ActionRow>("select * from actions_log where decision_id = $1 and status in ('pending','executing') order by position", [decisionId]);
+  // A decision with no actions at all keeps its status: a duplicate job must not turn "no rule matched" into "skipped".
+  if (actions.length === 0 && (await db.query("select 1 from actions_log where decision_id = $1 limit 1", [decisionId])).length === 0) return;
   try {
     for (const action of actions) await executeAction(engine, provider, account, payload.messageId, action, isFinalAttempt(job));
   } finally {
     await refreshDecisionStatus(db, decisionId);
   }
+}
+
+function decideVerdict(...args: Parameters<typeof decideAction>): { verdict: string; reason: string } {
+  const { verdict, reason } = decideAction(...args);
+  return { verdict, reason };
 }
 
 const isFinalAttempt = (job?: Job) => !job || job.attempts >= job.max_attempts;

@@ -3,11 +3,11 @@ import {
   type Lead, type Message, type PlannerDeps, type PolicyContext, type Rule, type SenderPattern,
 } from "@app/core";
 import {
-  finishLabRun, getAccount, insertLabResult, LAB_JOB, listPatterns, listRules, startLabRun,
+  finishLabRun, getAccount, insertLabResult, LAB_JOB, listPatterns, listRules, REPROCESSABLE, startLabRun,
   type Db, type Job, type LabAction, type LabCustomEmail, type NewLabResult,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
-import { registerHandler } from "../hooks";
+import { registerHandler, withDraftContext } from "../hooks";
 import { accountEngine, type Engine } from "../pipeline";
 
 /**
@@ -166,7 +166,9 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
         const current = message;
         const forAccount = await accountEngine(engine, account.id);
         const scoped = { ...engine, confidenceThreshold: forAccount.confidenceThreshold };
-        outcome = await dryRunMessage(current, rules, patterns, forAccount.planner, (lead) => policyContext(scoped, account.id, current, lead, ledger));
+        // The same extra draft guidance the pipeline would use, so a dry-run draft reads like the real one.
+        const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(forAccount.planner, { engine, account });
+        outcome = await dryRunMessage(current, rules, patterns, planner, (lead) => policyContext(scoped, account.id, current, lead, ledger));
       } catch (error) {
         outcome = {
           messageId: id, fromEmail: message?.from.email ?? "unknown", subject: message?.subject ?? "(could not be read)", receivedAt: message?.receivedAt ?? null,
@@ -186,8 +188,9 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
   }
 }
 
+/** True when the email was really handled. One recorded as "no rule matched" or "skipped" with no actions can still be backfilled, so it does not count. */
 async function hasDecision(db: Db, accountId: string, messageId: string): Promise<boolean> {
-  return (await db.query("select 1 from decisions where mail_account_id = $1 and message_id = $2", [accountId, messageId])).length > 0;
+  return (await db.query(`select 1 from decisions d where d.mail_account_id = $1 and d.message_id = $2 and not (${REPROCESSABLE})`, [accountId, messageId])).length > 0;
 }
 
 registerHandler(LAB_JOB, (engine, job) => runDryRun(engine, String(job.payload.runId), job));

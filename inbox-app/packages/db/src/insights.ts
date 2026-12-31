@@ -16,8 +16,8 @@ export function insightRange(accountId: string, days: number, timezone: string, 
 const params = (range: InsightRange) => [range.accountId, range.start, range.end, range.timezone];
 /** Incoming mail only: the owner's own sent mail is recorded as skipped with no rule. */
 const INCOMING = "not (d.status = 'skipped' and d.rule_id is null)";
-/** An action that had to ask: still waiting, rejected, or approved by the user. */
-const ASKED = "(a.status in ('awaiting_approval', 'rejected') or a.policy_reason = 'Approved by user')";
+/** An action that had to ask, whatever became of it: the flag is set when policy says "ask" and never cleared. */
+const ASKED = "a.asked";
 
 function fillDays<T extends { day: string }>(range: InsightRange, rows: T[], blank: Omit<T, "day">): T[] {
   const byDay = new Map(rows.map((row) => [row.day, row]));
@@ -170,6 +170,12 @@ export async function leadEmails(db: Queryable, range: InsightRange): Promise<Le
 export type Reliability = {
   /** Pushes stored in the period. */
   eventsReceived: number;
+  /** Of those, pushes whose email now has a decision (matched exactly on the email's id). */
+  eventsProcessed: number;
+  /** Pushes whose email has no decision yet: still queued, or its job failed. */
+  eventsNotProcessed: number;
+  /** Pushes stored without an email id (before ids were recorded), which cannot be matched. */
+  eventsUntracked: number;
   /** Message jobs created in the period, by where they are now. */
   messages: { total: number; done: number; waiting: number; dead: number; retried: number; extraAttempts: number };
   /** Now, across every kind of job for this account. */
@@ -183,7 +189,16 @@ const ACCOUNT_JOB = `(j.payload->>'accountId' = $1 or (j.payload ? 'actionId' an
   select 1 from actions_log a join decisions d on d.id = a.decision_id where a.id = j.payload->>'actionId' and d.mail_account_id = $1)))`;
 
 export async function reliability(db: Queryable, range: InsightRange): Promise<Reliability> {
-  const [events] = await db.query("select count(*)::int as n from inbound_events where mail_account_id = $1 and received_at >= $2 and received_at < $3", params(range).slice(0, 3));
+  const [events] = await db.query(
+    `select count(*)::int as n,
+       count(*) filter (where e.message_id is not null and d.id is not null)::int as processed,
+       count(*) filter (where e.message_id is not null and d.id is null)::int as not_processed,
+       count(*) filter (where e.message_id is null)::int as untracked
+     from inbound_events e
+     left join decisions d on d.mail_account_id = e.mail_account_id and d.message_id = e.message_id
+     where e.mail_account_id = $1 and e.received_at >= $2 and e.received_at < $3`,
+    params(range).slice(0, 3),
+  );
   const [messages] = await db.query(
     `select count(*)::int as total,
        count(*) filter (where status = 'done')::int as done,
@@ -203,5 +218,5 @@ export async function reliability(db: Queryable, range: InsightRange): Promise<R
      from jobs j where j.status in ('queued', 'running', 'dead') and ${ACCOUNT_JOB}`,
     [range.accountId],
   );
-  return { eventsReceived: events.n, messages, backlog: now.backlog, oldestWaitingSince: now.oldest, deadNow: now.dead };
+  return { eventsReceived: events.n, eventsProcessed: events.processed, eventsNotProcessed: events.not_processed, eventsUntracked: events.untracked, messages, backlog: now.backlog, oldestWaitingSince: now.oldest, deadNow: now.dead };
 }

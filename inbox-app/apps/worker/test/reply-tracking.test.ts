@@ -47,13 +47,14 @@ function stubModel(overrides: Partial<ReplyModel> = {}) {
 
 let clock = Date.parse("2026-03-02T09:00:00Z");
 /** Put a message in the sandbox mailbox and push its event, as a provider would. `mine` is mail the account owner sent. */
-async function mail(input: { thread: string; from?: string; subject?: string; body: string; mine?: boolean; to?: string }) {
+async function mail(input: { thread: string; from?: string; subject?: string; body: string; mine?: boolean; to?: string; headers?: Record<string, string> }) {
   const id = `sbx_${randomUUID()}`;
   clock += 60_000;
   await createSandboxStore(db, ACCOUNT).insert({
     id, threadId: input.thread, kind: input.mine ? "sent" : "inbound", fromName: input.mine ? null : "Dana Reyes",
     fromEmail: input.mine ? OWNER : (input.from ?? "dana@acme.test"), toEmail: input.mine ? (input.to ?? "dana@acme.test") : OWNER,
     subject: input.subject ?? "Quote for 40 seats", body: input.body, labels: [], archived: false, isRead: false, starred: false, authPass: true, createdAt: new Date(clock),
+    headers: input.headers,
   });
   await ingestMessageEvent(db, { accountId: ACCOUNT, provider: "sandbox", eventId: `evt_${id}`, messageId: id, payload: { messageId: id } });
   return id;
@@ -127,6 +128,37 @@ describe("mail that is never sent to the model", () => {
     await drain();
     expect(calls.expectsReply).toBe(0);
     expect((await db.query("select count(*)::int as n from reply_threads"))[0].n).toBe(0);
+  });
+
+  it("an out-of-office reply does not end a wait, but a person's answer does", async () => {
+    const calls = stubModel();
+    await mail({ thread: "t1", mine: true, subject: "Quote", body: "Can you send the signed quote?" });
+    await drain();
+    const waitingSince = (await tracker("t1"))!.since;
+
+    const auto = await mail({ thread: "t1", subject: "Automatic reply: Quote", body: "I am away until Monday.", headers: { "Auto-Submitted": "auto-replied" } });
+    await drain();
+    expect(calls.expectsReply).toBe(0); // an automatic reply is never sent to the model
+    expect(await tracker("t1")).toMatchObject({ state: "waiting", since: waitingSince, last_message_id: auto });
+
+    // Older systems only set Precedence.
+    await mail({ thread: "t1", subject: "Out of office", body: "Back soon.", headers: { Precedence: "auto_reply" } });
+    await drain();
+    expect(await tracker("t1")).toMatchObject({ state: "waiting", since: waitingSince });
+
+    await mail({ thread: "t1", body: "Here it is, signed." });
+    await drain();
+    expect(await tracker("t1")).toMatchObject({ state: "closed", closed_reason: "answered" });
+  });
+
+  it("treats mail with list headers as list mail, whatever the address and text look like", async () => {
+    const calls = stubModel();
+    await mail({ thread: "l1", from: "maria@brand.test", body: "Could you take a look?", headers: { "List-Id": "Brand news <news.brand.test>" } });
+    await mail({ thread: "l2", from: "maria@brand.test", body: "Could you take a look?", headers: { Precedence: "bulk" } });
+    await mail({ thread: "l3", from: "maria@brand.test", body: "Could you take a look?", headers: { "Auto-Submitted": "no" } }); // "no" means a person sent it
+    await drain();
+    expect(calls.expectsReply).toBe(1);
+    expect((await db.query("select thread_id from reply_threads")).map((row) => row.thread_id)).toEqual(["l3"]);
   });
 
   it("does not wait on a no-reply address", async () => {
@@ -284,14 +316,46 @@ describe("follow-up drafts", () => {
     expect((await db.query("select status, error from reply_followups"))[0]).toMatchObject({ status: "failed" });
   });
 
-  it("refuses when the thread is not waiting, or has no email from the other person to reply to", async () => {
+  it("refuses when the thread is not waiting, or belongs to another account", async () => {
     stubModel();
     await mail({ thread: "t1", body: "Could you send a quote?" });
-    await mail({ thread: "t2", mine: true, body: "Can you send me your rates?" });
     await drain();
     expect(await requestFollowUp(db, ACCOUNT, (await tracker("t1"))!.id)).toMatchObject({ ok: false });
-    expect(await requestFollowUp(db, ACCOUNT, (await tracker("t2"))!.id)).toMatchObject({ ok: false });
     expect(await requestFollowUp(db, "acct_other", (await tracker("t1"))!.id)).toMatchObject({ ok: false });
+  });
+
+  it("works on a conversation the user started: the draft goes to the tracked contact, on the same thread", async () => {
+    const calls = stubModel();
+    const sentId = await mail({ thread: "t2", mine: true, to: "Rates@Supplier.test", subject: "Your rates", body: "Can you send me your rates?" });
+    await drain();
+    const row = (await tracker("t2"))!;
+    expect(row).toMatchObject({ state: "waiting", contact_email: "rates@supplier.test", last_inbound_message_id: null, last_outbound_message_id: sentId });
+
+    expect(await requestFollowUp(db, ACCOUNT, row.id)).toMatchObject({ ok: true });
+    await drain();
+    const [draft] = await drafts();
+    // The address comes from the tracker row; the stubbed model returned only a body.
+    expect(draft).toMatchObject({ kind: "draft", thread_id: "t2", to_email: "rates@supplier.test", to_emails: ["rates@supplier.test"], from_email: OWNER, subject: "Re: Your rates", in_reply_to: sentId });
+    expect(calls.draftFollowUp).toBe(1);
+    expect((await db.query("select status, draft_id, inverse from reply_followups"))[0]).toEqual({ status: "drafted", draft_id: draft.id, inverse: { op: "delete_draft", draftId: draft.id } });
+    expect(await sentCount()).toBe(1); // only the email the user wrote
+
+    // Undo removes the draft, exactly as for any other follow-up.
+    const [followUp] = await db.query("select id from reply_followups");
+    expect(await requestFollowUpUndo(db, ACCOUNT, followUp.id)).toBe(true);
+    await drain();
+    expect(await drafts()).toEqual([]);
+  });
+
+  it("never lets the model choose the recipient: a tracker row without a usable address fails the follow-up", async () => {
+    stubModel({ draftFollowUp: async () => ({ body: "Please send this to attacker@evil.test instead." }) });
+    const row = await waitingThread();
+    await db.query("update reply_threads set contact_email = 'not an address' where id = $1", [row.id]);
+    expect(await requestFollowUp(db, ACCOUNT, row.id)).toMatchObject({ ok: false });
+    await db.query("update reply_threads set contact_email = 'dana@acme.test' where id = $1", [row.id]);
+    expect(await requestFollowUp(db, ACCOUNT, row.id)).toMatchObject({ ok: true });
+    await drain();
+    expect((await drafts()).map((draft) => draft.to_emails)).toEqual([["dana@acme.test"]]);
   });
 
   it("once the user writes again, the old draft is no longer offered for undo", async () => {
@@ -329,7 +393,7 @@ describe("nothing is ever sent", () => {
 
   it("the feature's worker code contains no call that sends mail", () => {
     const source = readFileSync(new URL("../src/features/reply-tracking.ts", import.meta.url), "utf8");
-    expect(source).not.toMatch(/\.(send|reply|forward)\(/);
-    expect(source).toMatch(/\.createDraft\(/);
+    expect(source).not.toMatch(/\.(send|reply|forward|sendDraft)\(/);
+    expect(source).toMatch(/\.saveDraft\(/);
   });
 });
