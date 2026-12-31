@@ -57,6 +57,7 @@ export const NAV: NavItem[] = [
   { href: "/evals", label: "Evaluations", group: "Developer", icon: "chart", only: "dev" },
   { href: "/people", label: "People", group: "People", icon: "user" },
   { href: "/leads", label: "Leads", group: "People", icon: "star", badge: "sequences" },
+  { href: "/reports", label: "Email reports", group: "Reports", icon: "chart" },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */

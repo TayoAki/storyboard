@@ -30,3 +30,7 @@ export * from "./attachments";
 export * from "./csv";
 export * from "./people";
 export * from "./sequence";
+export * from "./report-waits";
+export * from "./report-stats";
+export * from "./report-time";
+export * from "./report-text";

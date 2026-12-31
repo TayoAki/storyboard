@@ -19,4 +19,5 @@ import "./learning";
 import "./attachments";
 import "./people";
 import "./sequences";
+import "./reports";
 export {};
