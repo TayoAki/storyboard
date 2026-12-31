@@ -14,6 +14,8 @@ export type Inverse =
  */
 export interface MailProvider {
   getMessage(id: string): Promise<Message>;
+  /** Read-only: ids of the most recent received messages, newest first. Used by dry runs and backfill. */
+  listRecentMessageIds(limit: number): Promise<string[]>;
 
   addLabel(messageId: string, label: string): Promise<Inverse | null>;
   archive(messageId: string): Promise<Inverse | null>;

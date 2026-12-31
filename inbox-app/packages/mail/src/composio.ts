@@ -34,6 +34,35 @@ export class ComposioGmailProvider implements MailProvider {
     return toMessage(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: id, format: "full" }), this.opts.ownerEmail);
   }
 
+  /**
+   * Read-only listing through GMAIL_FETCH_EMAILS with `ids_only`, following
+   * `nextPageToken`. Like the rest of this adapter it is written from the docs
+   * and has not been run against a live Composio project.
+   */
+  async listRecentMessageIds(limit: number): Promise<string[]> {
+    const ids: string[] = [];
+    let pageToken: string | undefined;
+    // Gmail lists newest first. At most 500 per page; a small page cap bounds a misbehaving token loop.
+    for (let page = 0; page < 10 && ids.length < limit; page++) {
+      const data = await this.exec("GMAIL_FETCH_EMAILS", {
+        query: "-in:sent -in:drafts -in:chats",
+        max_results: Math.min(500, limit - ids.length),
+        ids_only: true,
+        include_payload: false,
+        verbose: false,
+        ...(pageToken ? { page_token: pageToken } : {}),
+      });
+      const messages: any[] = data.messages ?? data.response_data?.messages ?? [];
+      for (const message of messages) {
+        const id = message?.messageId ?? message?.id;
+        if (id && !ids.includes(String(id))) ids.push(String(id));
+      }
+      pageToken = data.nextPageToken || data.response_data?.nextPageToken || undefined;
+      if (!pageToken || messages.length === 0) break;
+    }
+    return ids.slice(0, limit);
+  }
+
   private async labelId(name: string): Promise<string> {
     const cached = this.labelIds.get(name);
     if (cached) return cached;

@@ -25,6 +25,8 @@ export interface SandboxStore {
   insert(message: SandboxMessage): Promise<void>;
   update(id: string, patch: Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred">>): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Ids of received messages, newest first. */
+  listRecentInbound(limit: number): Promise<string[]>;
 }
 
 /** A fake mailbox that behaves like a real provider, for development and tests. */
@@ -53,6 +55,10 @@ export class SandboxMailProvider implements MailProvider {
       isOutbound: m.kind !== "inbound",
       authPass: m.authPass,
     };
+  }
+
+  listRecentMessageIds(limit: number): Promise<string[]> {
+    return this.store.listRecentInbound(limit);
   }
 
   async addLabel(messageId: string, label: string): Promise<Inverse | null> {
@@ -147,5 +153,12 @@ export class MemorySandboxStore implements SandboxStore {
   }
   async remove(id: string) {
     this.messages.delete(id);
+  }
+  async listRecentInbound(limit: number) {
+    return [...this.messages.values()]
+      .filter((message) => message.kind === "inbound")
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, Math.max(0, limit))
+      .map((message) => message.id);
   }
 }

@@ -78,6 +78,13 @@ export function createSandboxStore(db: Queryable, accountId: string): SandboxSto
     async remove(id) {
       await db.query("delete from sandbox_messages where id = $1 and mail_account_id = $2", [id, accountId]);
     },
+    async listRecentInbound(limit) {
+      const rows = await db.query<{ id: string }>(
+        "select id from sandbox_messages where mail_account_id = $1 and kind = 'inbound' order by created_at desc, id limit $2",
+        [accountId, Math.max(0, Math.floor(limit))],
+      );
+      return rows.map((row) => row.id);
+    },
   };
 }
 
