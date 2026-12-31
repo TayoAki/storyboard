@@ -6,7 +6,7 @@ import { MessageBody } from "./MessageBody";
 import { COMPOSE, type MailMessage } from "./types";
 
 /** One message of a conversation. Older, read messages start folded to a single line. */
-export function MessageCard({ message, startOpen, onNavigate }: { message: MailMessage; startOpen: boolean; onNavigate: (href: string) => void }) {
+export function MessageCard({ message, startOpen, returnTo, onNavigate }: { message: MailMessage; startOpen: boolean; returnTo: string; onNavigate: (href: string) => void }) {
   const [open, setOpen] = useState(startOpen);
   const sender = message.isOutbound ? "You" : (message.from.name ?? message.from.email);
   const preview = message.snippet ?? message.bodyText.replace(/\s+/g, " ").slice(0, 140);
@@ -40,9 +40,9 @@ export function MessageCard({ message, startOpen, onNavigate }: { message: MailM
           label={`Actions for the message from ${sender}`}
           trigger={<IconButton icon="more" size="sm" label="Message actions" />}
           items={[
-            { label: "Reply", icon: "reply", onSelect: () => onNavigate(COMPOSE.reply(message.id)) },
-            { label: "Reply all", icon: "users", onSelect: () => onNavigate(COMPOSE.replyAll(message.id)) },
-            { label: "Forward", icon: "arrow-right", onSelect: () => onNavigate(COMPOSE.forward(message.id)) },
+            { label: "Reply", icon: "reply", onSelect: () => onNavigate(COMPOSE.reply(message.id, returnTo)) },
+            { label: "Reply all", icon: "users", onSelect: () => onNavigate(COMPOSE.replyAll(message.id, returnTo)) },
+            { label: "Forward", icon: "arrow-right", onSelect: () => onNavigate(COMPOSE.forward(message.id, returnTo)) },
           ]}
         />
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { Icon, useNavBadges } from "@/components/ui";
+import Link from "next/link";
+import { Icon, Row, useNavBadges } from "@/components/ui";
 import { mailHref, VIEWS, type MailFilters } from "./types";
 
 type Props = { filters: MailFilters; labels: string[]; onGo: (filters: MailFilters) => void };
@@ -34,7 +35,10 @@ export function FolderPane({ filters, labels, onGo }: Props) {
     <nav aria-label="Mailbox views" style={{ padding: "var(--s-2)", display: "grid", gap: "var(--s-3)", alignContent: "start" }}>
       <ul style={list}>{VIEWS.map((view) => entry({ view: view.id }, view.label, view.icon, filters.view === view.id && !filters.label, view.id === "inbox" ? unread : undefined))}</ul>
       <div>
-        <div className="ui-muted" style={{ padding: "0 var(--s-3) var(--s-1)", fontWeight: 600 }}>Labels</div>
+        <Row gap={2} nowrap style={{ padding: "0 var(--s-3) var(--s-1)", justifyContent: "space-between" }}>
+          <span className="ui-muted" style={{ fontWeight: 600 }}>Labels</span>
+          <Link href="/mail/labels" className="ui-muted">See all</Link>
+        </Row>
         {labels.length === 0 ? (
           <p className="ui-muted" style={{ padding: "0 var(--s-3)", margin: 0 }}>No labels yet. Press l on a conversation to add one.</p>
         ) : (

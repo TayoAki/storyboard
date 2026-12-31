@@ -70,6 +70,13 @@ describe("GET /api/mail/threads", () => {
     expect(byId).toEqual({ [`t_${done.messageId}`]: "done", [`t_${waiting.messageId}`]: "waiting", t_plain: null });
   });
 
+  it("does not say a rule acted when nothing came of it, and tells failed and scheduled apart", async () => {
+    const made: Record<string, string> = {};
+    for (const status of ["rejected", "skipped", "cancelled", "scheduled", "failed", "unknown", "undone"]) made[status] = (await addAction(db, ACCOUNT, { status })).messageId;
+    const byId = Object.fromEntries((await list()).json.threads.map((thread: any) => [thread.threadId, thread.acted]));
+    expect(Object.fromEntries(Object.entries(made).map(([status, id]) => [status, byId[`t_${id}`]]))).toEqual({ rejected: null, skipped: null, cancelled: null, scheduled: "scheduled", failed: "failed", unknown: "failed", undone: "done" });
+  });
+
   it("refuses a view, limit or cursor it does not know", async () => {
     expect((await list("?view=trash")).status).toBe(400);
     expect((await list("?limit=1000")).status).toBe(400);
@@ -93,7 +100,7 @@ describe("GET /api/mail/threads/[id]", () => {
     expect(result.json.thread.messages.map((message: any) => [message.id, message.isOutbound])).toEqual([["m1", false], ["m2", true]]);
     expect(result.json.thread.messages[0].bodyText).toBe("First <b>message</b>");
     expect(result.json.thread.drafts.map((draft: any) => draft.draftId)).toEqual(["d1"]);
-    expect(result.json.decisions).toEqual([expect.objectContaining({ id: "dec1", messageId: "m1", ruleName: "Receipts", source: "static", status: "applied", actions: [expect.objectContaining({ id: "act1", type: "label", status: "applied", params: { label: "Receipts" } })] })]);
+    expect(result.json.decisions).toEqual([expect.objectContaining({ id: "dec1", messageId: "m1", matches: [{ ruleId: null, ruleName: "Receipts", source: "static", reason: "Matched the subject", confidence: null }], status: "applied", actions: [expect.objectContaining({ id: "act1", type: "label", status: "applied", params: { label: "Receipts" } })] })]);
   });
 
   it("answers not found for another account's conversation, and for one that does not exist", async () => {
@@ -262,6 +269,8 @@ describe("nav badge", () => {
     await put("archived", { archived: true });
     await put("sent", { kind: "sent" });
     await put("theirs", {}, OTHER);
+    await put("junk");
+    await createSandboxStore(db, ACCOUNT).update("junk", { spam: true });
     expect((await navBadges(ACCOUNT, db)).mail).toEqual({ count: 2, label: "unread conversations in your inbox", tone: "info" });
   });
 });

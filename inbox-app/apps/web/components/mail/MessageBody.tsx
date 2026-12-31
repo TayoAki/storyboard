@@ -39,7 +39,7 @@ function Piece({ segment }: { segment: Segment }) {
   }
   return (
     <>
-      <a href={segment.href} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" style={{ color: "var(--accent)", textDecoration: "underline" }}>
+      <a href={segment.href} title={segment.href} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" style={{ color: "var(--accent)", textDecoration: "underline" }}>
         {segment.text}
       </a>
       {segment.showHost && <span className="ui-muted"> (goes to {segment.host})</span>}

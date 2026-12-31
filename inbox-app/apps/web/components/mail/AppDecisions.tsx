@@ -1,48 +1,73 @@
 "use client";
 
-import { Badge, Collapsible, LinkButton, RelativeTime, Row, Stack, type Tone } from "@/components/ui";
+import { Badge, Collapsible, DateTime, LinkButton, RelativeTime, Row, Stack, type Tone } from "@/components/ui";
 import { describeAction, SOURCE_TEXT, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
-import type { Decision, MailMessage } from "./types";
+import type { Decision, DecisionAction, DecisionMatch, MailMessage } from "./types";
 
 const tone = (status: string): Tone => (STATUS_TONE[status] as Tone) || "neutral";
+const URGENT = ["awaiting_approval", "failed", "unknown"];
+/** Statuses whose reason is worth reading: something the rule asked for did not simply happen. */
+const EXPLAINED = ["awaiting_approval", "skipped", "cancelled", "rejected"];
+
+const how = (match: DecisionMatch) => `Matched by ${SOURCE_TEXT[match.source] ?? match.source}${match.source === "model" && match.confidence !== null ? ` (${Math.round(match.confidence * 100)}% sure)` : ""}`;
+
+function ActionLine({ action, nameRule }: { action: DecisionAction; nameRule: boolean }) {
+  const why = action.error ?? (EXPLAINED.includes(action.status) ? action.note : null);
+  return (
+    <li>
+      <Row gap={2} align="center">
+        <span style={{ overflowWrap: "anywhere" }}>{describeAction(action.type, action.params ?? {})}</span>
+        <Badge tone={tone(action.status)} icon={action.status === "scheduled" ? "clock" : undefined}>{STATUS_TEXT[action.status] ?? action.status}</Badge>
+        {action.status === "scheduled" && action.runAt && <span className="ui-muted">for <DateTime value={action.runAt} /></span>}
+        {nameRule && action.ruleName && <span className="ui-muted">from “{action.ruleName}”</span>}
+      </Row>
+      {why && <div className="ui-muted" style={{ overflowWrap: "anywhere" }}>{why}</div>}
+    </li>
+  );
+}
+
+/** "Rule “Receipts”", "3 rules", or "No rule matched", for the folded heading. */
+function summarize(decisions: Decision[]): string {
+  const names = [...new Set(decisions.flatMap((decision) => decision.matches.map((match) => match.ruleName)))];
+  return names.length === 0 ? "No rule matched" : names.length === 1 ? `Rule “${names[0]}”` : `${names.length} rules`;
+}
 
 /** What the app's rules decided about the messages of the open conversation, with a link to each full story. */
 export function AppDecisions({ decisions, messages }: { decisions: Decision[]; messages: MailMessage[] }) {
-  if (decisions.length === 0) return <p className="ui-muted">The app’s rules have not acted on this conversation.</p>;
-  const acted = decisions.filter((decision) => decision.actions.length > 0);
-  const urgent = decisions.some((decision) => decision.actions.some((action) => ["awaiting_approval", "failed", "unknown"].includes(action.status)));
-  const summary = acted.length === 0 ? "No rule matched" : acted.length === 1 ? `Rule “${acted[0]!.ruleName ?? "deleted rule"}”` : `${acted.length} decisions`;
+  if (decisions.length === 0) return <p className="ui-muted" style={{ margin: 0 }}>The app’s rules have not looked at this conversation.</p>;
+  const actions = decisions.flatMap((decision) => decision.actions);
+  const urgent = actions.some((action) => URGENT.includes(action.status));
+  const scheduled = actions.filter((action) => action.status === "scheduled").length;
+  const meta = (
+    <Row gap={1}>
+      <Badge tone={urgent ? "warn" : actions.length ? "accent" : "neutral"} icon="zap">{summarize(decisions)}</Badge>
+      {scheduled > 0 && <Badge icon="clock">{scheduled} scheduled</Badge>}
+    </Row>
+  );
   return (
-    <Collapsible title="What the app did" defaultOpen={urgent} meta={<Badge tone={urgent ? "warn" : acted.length ? "accent" : "neutral"} icon="zap">{summary}</Badge>}>
+    <Collapsible title="What the app did" defaultOpen={urgent || scheduled > 0} meta={meta}>
       <Stack gap={3}>
         {decisions.map((decision) => {
           const message = messages.find((entry) => entry.id === decision.messageId);
-          const how = decision.source ? `Matched by ${SOURCE_TEXT[decision.source] ?? decision.source}${decision.source === "model" && decision.confidence !== null ? ` (${Math.round(decision.confidence * 100)}% sure)` : ""}` : null;
           return (
-            <div key={decision.id} style={{ borderLeft: "3px solid var(--line)", paddingLeft: "var(--s-3)" }}>
+            <div key={decision.id} data-decision={decision.id} style={{ borderLeft: "3px solid var(--line)", paddingLeft: "var(--s-3)" }}>
               <Row gap={2} align="center">
-                <strong>{decision.ruleName ? `Rule “${decision.ruleName}”` : (STATUS_TEXT[decision.status] ?? "No rule matched")}</strong>
-                <Badge tone={tone(decision.status)}>{STATUS_TEXT[decision.status] ?? decision.status}</Badge>
                 <span className="ui-muted">
-                  {message ? `on the message from ${message.from.name ?? message.from.email}, ` : ""}
+                  {message ? `Message from ${message.from.name ?? message.from.email}, ` : "A message, "}
                   <RelativeTime value={decision.createdAt} />
                 </span>
+                <Badge tone={tone(decision.status)}>{STATUS_TEXT[decision.status] ?? decision.status}</Badge>
               </Row>
-              <div className="ui-muted" style={{ marginTop: 2 }}>
-                {how ? `${how}. ` : ""}
-                {decision.reason}
-              </div>
+              {decision.matches.length === 0 && <div className="ui-muted" style={{ marginTop: 2 }}>{decision.reason}</div>}
+              {decision.matches.map((match, index) => (
+                <div key={index} style={{ marginTop: "var(--s-2)" }}>
+                  <strong style={{ overflowWrap: "anywhere" }}>Rule “{match.ruleName}”</strong>
+                  <div className="ui-muted" style={{ overflowWrap: "anywhere" }}>{how(match)}. {match.reason}</div>
+                </div>
+              ))}
               {decision.actions.length > 0 && (
                 <ul style={{ listStyle: "none", margin: "var(--s-2) 0 0", padding: 0, display: "grid", gap: 4 }}>
-                  {decision.actions.map((action) => (
-                    <li key={action.id}>
-                      <Row gap={2} align="center">
-                        <span>{describeAction(action.type, action.params ?? {})}</span>
-                        <Badge tone={tone(action.status)}>{STATUS_TEXT[action.status] ?? action.status}</Badge>
-                        {action.error && <span className="ui-muted">{action.error}</span>}
-                      </Row>
-                    </li>
-                  ))}
+                  {decision.actions.map((action) => <ActionLine key={action.id} action={action} nameRule={decision.matches.length > 1} />)}
                 </ul>
               )}
               <Row style={{ marginTop: "var(--s-2)" }}>

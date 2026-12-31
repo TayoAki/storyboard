@@ -12,6 +12,7 @@ type Props = {
   filters: MailFilters;
   density: Density;
   selection: ReadonlySet<string>;
+  selectedRows: ThreadRow[];
   onSelect: (row: ThreadRow, range: boolean) => void;
   onSelectAll: (all: boolean) => void;
   activeIndex: number;
@@ -30,13 +31,13 @@ type Props = {
 };
 
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
-export function ThreadListPane({ list, filters, density, selection, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onBulk, onLabel, onClearFilters, progress, boxRef, emptyAction }: Props) {
+export function ThreadListPane({ list, filters, density, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onBulk, onLabel, onClearFilters, progress, boxRef, emptyAction }: Props) {
   const { rows } = list;
-  const picked = selection.size;
+  const picked = selectedRows.length;
   const allPicked = rows.length > 0 && picked >= rows.length;
   const filtered = !!filters.q || !!filters.unread;
   const view = VIEWS.find((entry) => entry.id === filters.view)!;
-  const anyUnstarred = rows.some((row) => selection.has(row.threadId) && !row.starred);
+  const anyUnstarred = selectedRows.some((row) => !row.starred);
 
   const empty = filtered ? (
     <EmptyState
@@ -97,7 +98,7 @@ export function ThreadListPane({ list, filters, density, selection, onSelect, on
       )}
 
       <div ref={boxRef} style={{ flex: 1, minHeight: 0 }}>
-        {list.loading ? (
+        {list.loading || (list.loadingMore && rows.length === 0) ? (
           <div style={{ padding: "var(--s-4)" }} aria-busy="true"><Skeleton lines={8} /></div>
         ) : list.error && rows.length === 0 ? (
           <div style={{ padding: "var(--s-4)" }}><ErrorState title="The list could not be loaded" message={list.error} action={<Button onClick={() => void list.refresh("replace")}>Try again</Button>} /></div>
@@ -120,7 +121,7 @@ export function ThreadListPane({ list, filters, density, selection, onSelect, on
         )}
       </div>
 
-      {(list.loadingMore || (list.error && rows.length > 0)) && (
+      {((list.loadingMore && rows.length > 0) || (list.error && rows.length > 0)) && (
         <div className="ui-muted" style={{ padding: "var(--s-1) var(--s-3)", borderTop: "1px solid var(--line)", flex: "none" }} role="status">
           {list.loadingMore ? "Loading more…" : <>More could not be loaded: {list.error} <Button size="sm" variant="ghost" onClick={() => void list.loadMore()}>Try again</Button></>}
         </div>

@@ -10,6 +10,8 @@ const CHUNK = 500;
 const WAIT_MS = 90_000;
 
 export type Progress = { title: string; done: number; total: number } | null;
+/** What this needs from the list on screen. A page without a list passes one that does nothing. */
+export type ActionList = Pick<ThreadList, "listKey" | "refresh" | "applyNow" | "settle" | "restore">;
 type Target = Pick<ThreadRow, "threadId"> & Partial<ThreadRow>;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -36,7 +38,7 @@ async function follow(batchId: string, until: Batch["status"][], onProgress?: (b
  * until the mailbox has caught up, failures are put back and reported, and a
  * finished change can be undone as a whole.
  */
-export function useMailActions(list: ThreadList, hooks: { onSettled?: (threadIds: string[], quiet: boolean) => void } = {}) {
+export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds: string[], quiet: boolean) => void } = {}) {
   const toast = useToast();
   const { refreshBadges } = useShell();
   const [progress, setProgress] = useState<Progress>(null);
@@ -49,7 +51,7 @@ export function useMailActions(list: ThreadList, hooks: { onSettled?: (threadIds
     latest.current.hooks.onSettled?.(ids, quiet);
   }, [refreshBadges]);
 
-  const undo = useCallback(async (batchIds: string[], snapshot: Target[], title: string) => {
+  const undo = useCallback(async (batchIds: string[], snapshot: Target[], title: string, listKey?: string) => {
     const ids = snapshot.map((row) => row.threadId);
     const results = await Promise.all(batchIds.map((id) => apiRequest(`/api/mail/batches/${encodeURIComponent(id)}/undo`)));
     const refused = results.find((result) => !result.ok);
@@ -57,7 +59,7 @@ export function useMailActions(list: ThreadList, hooks: { onSettled?: (threadIds
       toast.error("Could not undo", refused.error ?? undefined);
       return false;
     }
-    latest.current.list.restore(snapshot.filter((row): row is ThreadRow => row.subject !== undefined));
+    latest.current.list.restore(snapshot.filter((row): row is ThreadRow => row.subject !== undefined), listKey);
     const finished = await Promise.all(batchIds.map((id) => follow(id, ["undone", "done"])));
     const left = finished.filter((batch) => batch?.status !== "undone").length;
     if (left > 0) toast.error("Part of the change could not be undone", "Open Recent changes to try again.");
@@ -75,6 +77,8 @@ export function useMailActions(list: ThreadList, hooks: { onSettled?: (threadIds
     if (targets.length === 0) return;
     const ids = targets.map((row) => row.threadId);
     const title = describeChange(action, ids.length);
+    // The rows belong to the list they were taken from: by the time a change fails or is undone, another view may be open.
+    const listKey = latest.current.list.listKey();
     latest.current.list.applyNow(ids, action);
     const large = ids.length > 20 && !options.quiet;
     if (large) setProgress({ title, done: 0, total: ids.length });
@@ -103,7 +107,7 @@ export function useMailActions(list: ThreadList, hooks: { onSettled?: (threadIds
     const failures = batches.flatMap((batch) => (batch?.items ?? []).filter((item) => item.status === "failed"));
     const slow = batches.filter((batch) => batch === null).length;
     const failedIds = new Set([...notSent, ...failures.map((item) => item.target.id)]);
-    if (failedIds.size > 0) latest.current.list.restore(targets.filter((row): row is ThreadRow => failedIds.has(row.threadId) && row.subject !== undefined));
+    if (failedIds.size > 0) latest.current.list.restore(targets.filter((row): row is ThreadRow => failedIds.has(row.threadId) && row.subject !== undefined), listKey);
     after(ids, !!options.quiet);
 
     if (failedIds.size > 0) {
@@ -123,11 +127,16 @@ export function useMailActions(list: ThreadList, hooks: { onSettled?: (threadIds
       return;
     }
     const okRows = targets.filter((row) => !failedIds.has(row.threadId));
-    toast({ title: describeChange(action, changed), tone: "good", duration: 9000, action: { label: "Undo", onClick: () => void undo(undoable, okRows, describeChange(action, changed)) } });
+    toast({ title: describeChange(action, changed), tone: "good", duration: 9000, action: { label: "Undo", onClick: () => void undo(undoable, okRows, describeChange(action, changed), listKey) } });
   }, [after, toast, undo]);
 
   /** Undo a batch from the recent changes panel, where the rows it touched are not known. */
-  const undoBatch = useCallback((batch: Batch) => undo([batch.id], (batch.items ?? []).map((item) => ({ threadId: item.target.id })), batch.label ?? "The change was put back."), [undo]);
+  const undoBatch = useCallback(async (batch: Batch) => {
+    const undone = await undo([batch.id], (batch.items ?? []).map((item) => ({ threadId: item.target.id })), batch.label ?? "The change was put back.");
+    // Rows further down than the first page may have changed too.
+    void latest.current.list.refresh("replace");
+    return undone;
+  }, [undo]);
 
   return { run, undoBatch, progress };
 }

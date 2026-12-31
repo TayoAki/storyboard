@@ -4,7 +4,7 @@ import { Badge, Button, CodeBlock, DateTime, EmptyState, ErrorState, IconButton,
 import { AppDecisions } from "./AppDecisions";
 import { threadState } from "./list-state";
 import { MessageCard } from "./MessageCard";
-import { COMPOSE, type MailAction, type MailMessage, type ThreadData } from "./types";
+import { COMPOSE, threadHref, type MailAction, type MailMessage, type ThreadData } from "./types";
 
 type Props = {
   threadId: string | null;
@@ -16,13 +16,17 @@ type Props = {
   onAction: (action: MailAction) => void;
   onLabel: () => void;
   onNavigate: (href: string) => void;
+  /** The address of this screen, for coming back from the writing screen. */
+  returnTo: string;
+  /** True on the page that shows one conversation only: there is no list beside it. */
+  alone?: boolean;
 };
 
 /** The message a reply answers: the newest one someone else sent, or the newest of all. */
 export const replyTarget = (messages: MailMessage[]) => [...messages].reverse().find((message) => !message.isOutbound) ?? messages[messages.length - 1] ?? null;
 
 /** The reading pane: one conversation, every message in order, with its actions and what the app did. */
-export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onNavigate }: Props) {
+export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onNavigate, returnTo, alone }: Props) {
   if (!threadId) {
     return (
       <div style={{ display: "grid", placeItems: "center", height: "100%", padding: "var(--s-5)" }}>
@@ -52,9 +56,10 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
       <header style={{ display: "grid", gap: "var(--s-2)" }}>
         <Row align="start" gap={2} nowrap>
           <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "var(--text-xl)", overflowWrap: "anywhere" }}>{thread.subject || "(no subject)"}</h2>
-          <Tooltip content="Close" decorative><IconButton icon="close" label="Close the conversation" onClick={onClose} /></Tooltip>
+          {!alone && <Tooltip content="Open on its own page" decorative><IconButton icon="external" label="Open the conversation on its own page" onClick={() => onNavigate(threadHref(threadId))} /></Tooltip>}
+          {!alone && <Tooltip content="Close" decorative><IconButton icon="close" label="Close the conversation" onClick={onClose} /></Tooltip>}
         </Row>
-        {(state.labels.length > 0 || state.starred || !state.inInbox) && (
+        {(state.labels.length > 0 || state.starred || (state.hasReceived && !state.inInbox)) && (
           <Row gap={1}>
             {state.starred && <Badge tone="warn" icon="star">Starred</Badge>}
             {state.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
@@ -66,9 +71,9 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
         <Row gap={2}>
           {target && (
             <>
-              <Button variant="primary" size="sm" icon="reply" onClick={() => onNavigate(COMPOSE.reply(target.id))}>Reply</Button>
-              <Button size="sm" icon="users" onClick={() => onNavigate(COMPOSE.replyAll(target.id))}>Reply all</Button>
-              <Button size="sm" icon="arrow-right" onClick={() => onNavigate(COMPOSE.forward(target.id))}>Forward</Button>
+              <Button variant="primary" size="sm" icon="reply" onClick={() => onNavigate(COMPOSE.reply(target.id, returnTo))}>Reply</Button>
+              <Button size="sm" icon="users" onClick={() => onNavigate(COMPOSE.replyAll(target.id, returnTo))}>Reply all</Button>
+              <Button size="sm" icon="arrow-right" onClick={() => onNavigate(COMPOSE.forward(target.id, returnTo))}>Forward</Button>
             </>
           )}
           {state.hasReceived && (state.inInbox
@@ -84,7 +89,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
 
       <Stack gap={3}>
         {thread.messages.map((message, index) => (
-          <MessageCard key={message.id} message={message} startOpen={index === lastIndex || message.isRead === false} onNavigate={onNavigate} />
+          <MessageCard key={message.id} message={message} startOpen={index === lastIndex || message.isRead === false} returnTo={returnTo} onNavigate={onNavigate} />
         ))}
         {thread.messages.length === 0 && thread.drafts.length === 0 && <p className="ui-muted">This conversation has no messages.</p>}
         {thread.drafts.map((draft) => (
@@ -94,7 +99,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
               <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>To {draft.to.join(", ") || "(no one yet)"} · saved <DateTime value={draft.updatedAt} /></span>
             </Row>
             <CodeBlock>{draft.body || "(empty)"}</CodeBlock>
-            <Row><Button size="sm" icon="edit" onClick={() => onNavigate(COMPOSE.draft(draft.draftId))}>Continue writing</Button></Row>
+            <Row><Button size="sm" icon="edit" onClick={() => onNavigate(COMPOSE.draft(draft.draftId, returnTo))}>Continue writing</Button></Row>
           </section>
         ))}
       </Stack>

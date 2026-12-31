@@ -84,6 +84,18 @@ export function mergeFirstPage(current: ThreadRow[], page: ThreadPage, options: 
   return { rows: rows.sort(byNewest), incoming };
 }
 
+/**
+ * True when a fresh first page does not reach down to the newest row on
+ * screen, so there may be conversations in between that neither has. Happens
+ * when more than a page of mail arrived since the last look.
+ */
+export function leavesGap(current: ThreadRow[], page: ThreadPage): boolean {
+  const last = page.threads[page.threads.length - 1];
+  if (page.nextCursor === null || !last || current.length === 0) return false;
+  const onScreen = new Set(current.map((row) => row.threadId));
+  return !page.threads.some((row) => onScreen.has(row.threadId)) && byNewest(last, current[0]!) < 0;
+}
+
 /** The open conversation after an action, before the mailbox has confirmed it. */
 export function applyToThread(data: ThreadData, action: MailAction): ThreadData {
   const change = (message: MailMessage): MailMessage => {

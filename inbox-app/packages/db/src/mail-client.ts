@@ -12,8 +12,13 @@ import type { MailAccount } from "./repo";
 
 export const MAIL_VIEWS = ["inbox", "starred", "drafts", "sent", "archived", "all"] as const satisfies readonly ThreadView[];
 
-/** "done": a rule acted on the conversation. "waiting": a rule's action is waiting for approval. */
-export type RuleMarker = "done" | "waiting" | null;
+/**
+ * The most pressing thing a rule left on a conversation. "waiting": an action
+ * needs approval. "failed": an action failed or could not be confirmed.
+ * "done": a rule acted. "scheduled": an action is due later. Null: no rule
+ * did anything (no match, or everything was skipped, rejected or cancelled).
+ */
+export type RuleMarker = "waiting" | "failed" | "done" | "scheduled" | null;
 export type MailThreadRow = ThreadSummary & { acted: RuleMarker };
 export type MailThreadPage = { threads: MailThreadRow[]; nextCursor: string | null };
 
@@ -48,28 +53,36 @@ export async function listMailThreads(db: Queryable, account: MailAccount, input
   return { threads: threads.map((thread) => ({ ...thread, acted: markers.get(thread.threadId) ?? null })), nextCursor };
 }
 
-/** Which of these conversations a rule acted on (a decision with at least one action). */
+/** What the rules did on each of these conversations. Conversations without a marker are left out. */
 export async function ruleMarkers(db: Queryable, accountId: string, threadIds: string[]): Promise<Map<string, RuleMarker>> {
   if (threadIds.length === 0) return new Map();
-  const rows = await db.query<{ thread_id: string; waiting: boolean }>(
-    `select d.thread_id, bool_or(a.status = 'awaiting_approval') as waiting
+  const rows = await db.query<{ thread_id: string; marker: Exclude<RuleMarker, null> }>(
+    `select d.thread_id,
+            case when bool_or(a.status = 'awaiting_approval') then 'waiting'
+                 when bool_or(a.status in ('failed', 'unknown')) then 'failed'
+                 when bool_or(a.status <> 'scheduled') then 'done'
+                 else 'scheduled' end as marker
      from decisions d join actions_log a on a.decision_id = d.id
-     where d.mail_account_id = $1 and d.thread_id = any($2::text[])
+     where d.mail_account_id = $1 and d.thread_id = any($2::text[]) and a.status not in ('skipped', 'rejected', 'cancelled')
      group by d.thread_id`,
     [accountId, threadIds],
   );
-  return new Map(rows.map((row) => [row.thread_id, row.waiting ? "waiting" : "done"]));
+  return new Map(rows.map((row) => [row.thread_id, row.marker]));
 }
 
-export type ThreadDecisionAction = { id: string; type: string; params: Record<string, string>; status: string; tier: number; error: string | null };
+export type ThreadDecisionAction = {
+  id: string; type: string; params: Record<string, string>; status: string; tier: number; error: string | null;
+  /** The rule that asked for it, why it has its status, and when it is due (scheduled actions). */
+  ruleName: string | null; note: string | null; runAt: string | null;
+};
+/** A rule that matched the message. `source`: static | pattern | model. */
+export type ThreadDecisionMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null };
 export type ThreadDecision = {
   id: string;
   messageId: string;
-  ruleName: string | null;
-  /** static | pattern | model | null */
-  source: string | null;
+  /** Every rule that matched, in rule order. Empty when none did; `reason` then says why. */
+  matches: ThreadDecisionMatch[];
   reason: string;
-  confidence: number | null;
   status: string;
   createdAt: Date;
   actions: ThreadDecisionAction[];
@@ -78,8 +91,11 @@ export type ThreadDecision = {
 /** The app's decisions about the messages of one conversation, oldest first. Only this account's. */
 export async function threadDecisions(db: Queryable, accountId: string, threadId: string, messageIds: string[] = []): Promise<ThreadDecision[]> {
   const rows = await db.query(
-    `select d.id, d.message_id, d.rule_name, d.source, d.reason, d.confidence, d.status, d.created_at,
-            coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'type', a.type, 'params', a.params, 'status', a.status, 'tier', a.tier, 'error', a.error) order by a.position)
+    `select d.id, d.message_id, d.reason, d.status, d.created_at,
+            coalesce((select jsonb_agg(jsonb_build_object('ruleId', m.rule_id, 'ruleName', m.rule_name, 'source', m.source, 'reason', m.reason, 'confidence', m.confidence) order by m.position)
+                      from decision_matches m where m.decision_id = d.id), '[]'::jsonb) as matches,
+            coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'type', a.type, 'params', a.params, 'status', a.status, 'tier', a.tier, 'error', a.error,
+                                                          'ruleName', a.rule_name, 'note', a.policy_reason, 'runAt', a.run_at) order by a.position)
                       from actions_log a where a.decision_id = d.id), '[]'::jsonb) as actions
      from decisions d
      where d.mail_account_id = $1 and (d.thread_id = $2 or d.message_id = any($3::text[]))
@@ -87,15 +103,14 @@ export async function threadDecisions(db: Queryable, accountId: string, threadId
     [accountId, threadId, messageIds],
   );
   return rows.map((row) => ({
-    id: row.id, messageId: row.message_id, ruleName: row.rule_name, source: row.source, reason: row.reason,
-    confidence: row.confidence === null ? null : Number(row.confidence), status: row.status, createdAt: row.created_at, actions: row.actions,
+    id: row.id, messageId: row.message_id, matches: row.matches, reason: row.reason, status: row.status, createdAt: row.created_at, actions: row.actions,
   }));
 }
 
 export type MailThread = { thread: ThreadDetail; decisions: ThreadDecision[] };
 
 /** True for the error a provider raises when a conversation or message does not exist (or is not this account's). */
-export const isMailNotFound = (error: unknown) => error instanceof Error && /not found|404|does not exist/i.test(error.message);
+export const isMailNotFound = (error: unknown) => error instanceof Error && /not found|\b404\b|does not exist/i.test(error.message);
 
 /** One conversation with the app's decisions. Null when the mailbox has no such conversation; other provider errors are thrown. */
 export async function getMailThread(db: Queryable, account: MailAccount, threadId: string, reader: MailReader = mailReaderFor(db, account)): Promise<MailThread | null> {
@@ -107,6 +122,34 @@ export async function getMailThread(db: Queryable, account: MailAccount, threadI
     throw error;
   }
   return { thread, decisions: await threadDecisions(db, account.id, threadId, thread.messages.map((message) => message.id)) };
+}
+
+export type LabelCount = { name: string; conversations: number; unread: number };
+export type LabelCounts = { labels: LabelCount[]; /** Conversations looked at. */ scanned: number; /** False when the mailbox has more than were looked at. */ complete: boolean };
+
+/**
+ * How many conversations carry each label. A mailbox reader has no count of
+ * its own, so the newest conversations are read, `maxPages` hundreds at most.
+ */
+export async function countLabels(reader: MailReader, options: { maxPages: number }): Promise<LabelCounts> {
+  const counts = new Map<string, LabelCount>((await reader.listLabels()).map(({ name }) => [name, { name, conversations: 0, unread: 0 }]));
+  let scanned = 0;
+  let cursor: string | null = null;
+  for (let page = 0; page < options.maxPages; page++) {
+    const { threads, nextCursor }: { threads: ThreadSummary[]; nextCursor: string | null } = await reader.listThreads({ view: "all", limit: 100, cursor: cursor ?? undefined });
+    scanned += threads.length;
+    for (const thread of threads) {
+      for (const label of thread.labels) {
+        const count = counts.get(label);
+        if (!count) continue;
+        count.conversations++;
+        if (thread.unread) count.unread++;
+      }
+    }
+    cursor = nextCursor;
+    if (!cursor) break;
+  }
+  return { labels: [...counts.values()].sort((a, b) => a.name.localeCompare(b.name)), scanned, complete: cursor === null };
 }
 
 /** The caption on the batch that marks a conversation read when it is opened. Such batches are left out of "recent changes". */

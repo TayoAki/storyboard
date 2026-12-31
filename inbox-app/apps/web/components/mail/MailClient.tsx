@@ -16,7 +16,7 @@ import { COMPOSE, filtersFromParams, filtersKey, listTitle, mailHref, type MailA
 import { useMailActions } from "./useMailActions";
 import { useMailKeys } from "./useMailKeys";
 import { usePaneHeight } from "./usePaneHeight";
-import { useThread } from "./useThread";
+import { useAutoRead, useThread } from "./useThread";
 import { useThreadList, type InitialList } from "./useThreadList";
 import "./mail.css";
 
@@ -40,7 +40,11 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
   const readerBox = useRef<HTMLDivElement>(null);
   const isScrolled = useCallback(() => (listBox.current?.querySelector(".ui-vlist")?.scrollTop ?? 0) > 4, []);
   const list = useThreadList(filters, initial, { isScrolled, openThread: threadId });
-  const thread = useThread(threadId);
+  const { rows } = list;
+  const openRow = threadId ? (rows.find((row) => row.threadId === threadId) ?? null) : null;
+  // The list brings news of the conversations it holds; one opened from a link has to look for itself.
+  const thread = useThread(threadId, { poll: openRow === null });
+  const returnTo = mailHref(filters, threadId);
   const [labels, setLabels] = useState(initialLabels);
   const [recentTick, setRecentTick] = useState(0);
   const loadLabels = useCallback(async () => {
@@ -68,10 +72,9 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
   const anchor = useRef<string | null>(null);
   const { ref: paneRef, height, pull } = usePaneHeight();
 
-  const { rows } = list;
   const activeIndex = Math.max(0, activeId ? rows.findIndex((row) => row.threadId === activeId) : 0);
   const activeRow = rows[activeIndex] ?? null;
-  const openRow = threadId ? (rows.find((row) => row.threadId === threadId) ?? null) : null;
+  const selectedRows = useMemo(() => rows.filter((row) => selection.has(row.threadId)), [rows, selection]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("mail-density");
@@ -98,18 +101,8 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
     if (openNow.current) go(filters, null);
   }, [filters, go]);
 
-  // Opening a conversation marks it read: once per conversation, and again only when a new message has arrived in it.
-  const autoRead = useRef<string | null>(null);
   const run = actions.run;
-  useEffect(() => {
-    if (!thread.data || !threadId) return;
-    const messages = thread.data.thread.messages;
-    const mark = `${threadId}:${messages[messages.length - 1]?.id ?? ""}`;
-    if (autoRead.current === mark) return;
-    autoRead.current = mark;
-    if (threadState(thread.data).unread) void run({ op: "mark_read" }, [openRow ?? { threadId }], { quiet: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [thread.data, threadId, run]);
+  useAutoRead(threadId, thread.data, () => threadId && void run({ op: "mark_read" }, [openRow ?? { threadId }], { quiet: true }));
 
   // The open conversation got new mail (its row changed): bring the reader up to date without moving it.
   const rowMark = openRow ? `${openRow.latestAt}|${openRow.messageCount}|${openRow.hasDraft}` : null;
@@ -141,10 +134,10 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
 
   /** What a shortcut acts on: the selection, else the open conversation, else the highlighted row. */
   const targets = useCallback((): Target[] => {
-    if (selection.size > 0) return rows.filter((row) => selection.has(row.threadId));
+    if (selectedRows.length > 0) return selectedRows;
     if (threadId) return [openRow ?? { threadId }];
     return activeRow ? [activeRow] : [];
-  }, [selection, rows, threadId, openRow, activeRow]);
+  }, [selectedRows, threadId, openRow, activeRow]);
 
   const onSelect = useCallback((row: ThreadRow, range: boolean) => {
     setSelection((current) => {
@@ -173,7 +166,7 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
     }
     const target = replyTarget(messages);
     if (!target) return void toast.error("Nothing to reply to", "This conversation only has an unsent draft.");
-    router.push(COMPOSE[kind](target.id));
+    router.push(COMPOSE[kind](target.id, returnTo));
   };
 
   useMailKeys({
@@ -192,7 +185,7 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
     reply: () => void composeFor("reply"),
     replyAll: () => void composeFor("replyAll"),
     forward: () => void composeFor("forward"),
-    compose: () => router.push(COMPOSE.fresh()),
+    compose: () => router.push(COMPOSE.fresh(returnTo)),
     help: help.onOpen,
     back: () => {
       if (document.querySelector('[role="menu"]')) return;
@@ -231,7 +224,7 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
 
   return (
     <>
-      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide">{sample}</span><LinkButton variant="primary" icon="edit" href={COMPOSE.fresh()}>Write</LinkButton></>} />
+      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide">{sample}</span><LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton></>} />
       {!sandbox && (
         <Alert tone="warn" title="Reading a real mailbox is new" style={{ marginBottom: "var(--s-3)" }}>
           This screen has only been tried on the sandbox mailbox so far. The unread count in the sidebar works for the sandbox mailbox only.
@@ -274,12 +267,12 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
               id: "list", title: listTitle(filters), size: 400, minSize: 280, maxSize: 760,
               content: (
                 <ThreadListPane
-                  list={list} filters={filters} density={density} selection={selection} onSelect={onSelect}
+                  list={list} filters={filters} density={density} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
                   onSelectAll={(all) => setSelection(all ? new Set(rows.map((row) => row.threadId)) : new Set())}
                   activeIndex={activeIndex} onActiveChange={(index) => rows[index] && setActiveId(rows[index]!.threadId)}
                   onOpen={openThread} onStar={(row) => act({ op: row.starred ? "unstar" : "star" }, [row])}
-                  onBulk={(action) => act(action, rows.filter((row) => selection.has(row.threadId)))}
-                  onLabel={() => setLabelTargets(rows.filter((row) => selection.has(row.threadId)))}
+                  onBulk={(action) => act(action, selectedRows)}
+                  onLabel={() => setLabelTargets(selectedRows)}
                   onClearFilters={() => go({ view: filters.view, label: filters.label })}
                   progress={actions.progress} boxRef={listBox} emptyAction={filters.view === "inbox" && !filters.label ? sample : undefined}
                 />
@@ -291,7 +284,7 @@ export function MailClient({ initial, labels: initialLabels, sandbox }: Props) {
                 <div ref={readerBox} style={{ minHeight: "100%" }}>
                   <Reader
                     threadId={threadId} data={thread.data} loading={thread.loading} error={thread.error} onRetry={() => thread.reload(false)} onClose={closeThread}
-                    onAction={(action) => threadId && act(action, [openRow ?? { threadId }])} onLabel={() => threadId && setLabelTargets([openRow ?? { threadId }])} onNavigate={(href) => router.push(href)}
+                    onAction={(action) => threadId && act(action, [openRow ?? { threadId }])} onLabel={() => threadId && setLabelTargets([openRow ?? { threadId }])} onNavigate={(href) => router.push(href)} returnTo={returnTo}
                   />
                 </div>
               ),

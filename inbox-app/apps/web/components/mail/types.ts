@@ -18,8 +18,8 @@ export type ThreadRow = {
   starred: boolean;
   labels: string[];
   hasDraft: boolean;
-  /** "done": a rule acted on it. "waiting": a rule's action waits for approval. */
-  acted: "done" | "waiting" | null;
+  /** What the app's rules left on it, the most pressing first: see RuleMarker in @app/db. */
+  acted: "waiting" | "failed" | "done" | "scheduled" | null;
 };
 export type ThreadPage = { threads: ThreadRow[]; nextCursor: string | null };
 
@@ -41,8 +41,9 @@ export type MailMessage = {
   snippet?: string;
 };
 export type MailDraft = { draftId: string; threadId: string; to: string[]; cc: string[]; subject: string; body: string; updatedAt: string };
-export type DecisionAction = { id: string; type: string; params: Record<string, string>; status: string; tier: number; error: string | null };
-export type Decision = { id: string; messageId: string; ruleName: string | null; source: string | null; reason: string; confidence: number | null; status: string; createdAt: string; actions: DecisionAction[] };
+export type DecisionAction = { id: string; type: string; params: Record<string, string>; status: string; tier: number; error: string | null; ruleName: string | null; note: string | null; runAt: string | null };
+export type DecisionMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null };
+export type Decision = { id: string; messageId: string; matches: DecisionMatch[]; reason: string; status: string; createdAt: string; actions: DecisionAction[] };
 export type ThreadData = { thread: { threadId: string; subject: string; messages: MailMessage[]; drafts: MailDraft[] }; decisions: Decision[] };
 
 export type BatchItem = { position: number; op: MailOpName; label: string | null; target: { kind: "thread" | "message"; id: string }; status: string; changed: number; error: string | null };
@@ -92,6 +93,9 @@ export function mailHref(filters: MailFilters, thread?: string | null): string {
   return text ? `/mail?${text}` : "/mail";
 }
 
+/** The address of one conversation on a page of its own. */
+export const threadHref = (threadId: string) => `/mail/thread/${encodeURIComponent(threadId)}`;
+
 /** The API address for one page of the list. */
 export function listUrl(filters: MailFilters, cursor?: string | null, limit = 50): string {
   const params = query(filters);
@@ -106,13 +110,15 @@ export const filtersKey = (filters: MailFilters) => `${filters.view}|${filters.l
 /** What the list is called: the label, or the view. */
 export const listTitle = (filters: MailFilters) => (filters.label ? `${filters.label}` : VIEWS.find((view) => view.id === filters.view)!.label);
 
-/** Where the other engineer's writing screen lives. We only link to it. */
+const compose = (name: string | null, id: string, returnTo: string) => `/mail/compose?${new URLSearchParams([...(name ? [[name, id]] : []), ["returnTo", returnTo]] as [string, string][])}`;
+
+/** Links to the writing screen. `returnTo` is the screen it goes back to when the email is sent or dropped. */
 export const COMPOSE = {
-  fresh: (to?: string) => (to ? `/mail/compose?to=${encodeURIComponent(to)}` : "/mail/compose"),
-  reply: (messageId: string) => `/mail/compose?reply=${encodeURIComponent(messageId)}`,
-  replyAll: (messageId: string) => `/mail/compose?replyAll=${encodeURIComponent(messageId)}`,
-  forward: (messageId: string) => `/mail/compose?forward=${encodeURIComponent(messageId)}`,
-  draft: (draftId: string) => `/mail/compose?draft=${encodeURIComponent(draftId)}`,
+  fresh: (returnTo: string) => compose(null, "", returnTo),
+  reply: (messageId: string, returnTo: string) => compose("reply", messageId, returnTo),
+  replyAll: (messageId: string, returnTo: string) => compose("replyAll", messageId, returnTo),
+  forward: (messageId: string, returnTo: string) => compose("forward", messageId, returnTo),
+  draft: (draftId: string, returnTo: string) => compose("draft", draftId, returnTo),
 };
 
 /** "Dana Whitfield", "Dana, Marcus", "Dana, Marcus +2". */

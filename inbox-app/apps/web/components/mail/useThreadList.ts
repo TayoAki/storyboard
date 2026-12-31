@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest, type ApiResult } from "@/components/ui";
-import { addRows, applyToRow, mergeFirstPage, withPending, type Pending } from "./list-state";
+import { addRows, applyToRow, leavesGap, mergeFirstPage, withPending, type Pending } from "./list-state";
 import { filtersKey, listUrl, type MailAction, type MailFilters, type ThreadPage, type ThreadRow } from "./types";
 
 const POLL_MS = 15_000;
 const PAGE = 100;
+/** How many pages in a row may come back without a row to show before scrolling has to ask again. */
+const MAX_EMPTY_PAGES = 50;
 
 export type InitialList = { key: string; page: ThreadPage | null; error: string | null };
 
@@ -43,6 +45,8 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
   const latest = useRef({ filters, key, options });
   latest.current = { filters, key, options };
   const busyMore = useRef(false);
+  /** So much mail arrived that the first page no longer meets the rows on screen: the list has to start again. */
+  const gap = useRef(false);
 
   const shown = useCallback((list: ThreadRow[]) => list.flatMap((row) => withPending(row, pending.current, latest.current.filters) ?? []), []);
 
@@ -61,12 +65,26 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
     setLoading(false);
     const page = { threads: shown(result.data.threads), nextCursor: result.data.nextCursor };
     if (mode === "replace") {
+      gap.current = false;
       cursor.current = page.nextCursor;
       setHasMore(!!page.nextCursor);
       setIncoming([]);
       setRows(page.threads);
       return;
     }
+    if (leavesGap(rowsNow.current, page)) {
+      if (now.isScrolled()) {
+        gap.current = true;
+        setIncoming(page.threads);
+      } else {
+        cursor.current = page.nextCursor;
+        setHasMore(true);
+        setIncoming([]);
+        setRows(page.threads);
+      }
+      return;
+    }
+    gap.current = false;
     const merged = mergeFirstPage(rowsNow.current, page, { hold: now.isScrolled(), keep: now.openThread ? new Set([now.openThread]) : undefined });
     setIncoming(merged.incoming);
     setRows(merged.rows);
@@ -81,7 +99,10 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
     }
     generation.current++;
     cursor.current = null;
-    pending.current = new Map();
+    busyMore.current = false;
+    gap.current = false;
+    // Changes still on their way are kept: they hold in whatever list is shown next.
+    setLoadingMore(false);
     setRows([]);
     setIncoming([]);
     setHasMore(false);
@@ -111,11 +132,12 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
     if (busyMore.current || !cursor.current) return;
     busyMore.current = true;
     setLoadingMore(true);
+    setError(null);
     const mine = generation.current;
-    for (let round = 0; round < 6 && cursor.current; round++) {
+    for (let round = 0; round < MAX_EMPTY_PAGES && cursor.current; round++) {
       const from: string = cursor.current;
       const result: ApiResult<ThreadPage> = await apiRequest<ThreadPage>(listUrl(latest.current.filters, from, PAGE), { method: "GET" });
-      if (mine !== generation.current) break;
+      if (mine !== generation.current) return;
       if (!result.ok) {
         setError(result.error);
         break;
@@ -132,11 +154,18 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
     setLoadingMore(false);
   }, [shown, setRows]);
 
+  // Nothing to show but the mailbox has more (a filter that skipped a whole page, or every row was just archived): read on.
+  const nothingYet = !loading && !loadingMore && !error && hasMore && rows.length === 0;
+  useEffect(() => {
+    if (nothingYet) void loadMore();
+  }, [nothingYet, loadMore]);
+
   /** Bring the held-back new mail into the list. */
   const showIncoming = useCallback(() => {
+    if (gap.current) return void refresh("replace");
     if (incomingNow.current.length > 0) setRows(addRows(rowsNow.current, incomingNow.current));
     setIncoming([]);
-  }, [setRows, setIncoming]);
+  }, [refresh, setRows, setIncoming]);
 
   /** Apply a change to rows at once and remember it until `settle` says the mailbox has caught up. */
   const applyNow = useCallback((ids: string[], action: MailAction) => {
@@ -156,10 +185,14 @@ export function useThreadList(filters: MailFilters, initial: InitialList, option
     }
   }, []);
 
-  /** Put rows back as they were (a change failed, or was undone). */
-  const restore = useCallback((snapshot: ThreadRow[]) => setRows(addRows(rowsNow.current, snapshot)), [setRows]);
+  /** Names the list on screen, to pass back to `restore`. */
+  const listKey = useCallback(() => latest.current.key, []);
+  /** Put rows back as they were (a change failed, or was undone), if the list they came from is still the one shown. */
+  const restore = useCallback((snapshot: ThreadRow[], from?: string) => {
+    if (from === undefined || from === latest.current.key) setRows(addRows(rowsNow.current, snapshot));
+  }, [setRows]);
 
-  return { rows, incoming, loading, loadingMore, error, hasMore, refresh, loadMore, showIncoming, applyNow, settle, restore };
+  return { listKey, rows, incoming, loading, loadingMore, error, hasMore, refresh, loadMore, showIncoming, applyNow, settle, restore };
 }
 
 export type ThreadList = ReturnType<typeof useThreadList>;

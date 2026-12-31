@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  buildSampleMail, createSandboxStore, fillSandboxWithSamples, getAccount, getMailboxBatch, getMailThread, listMailThreads, mailReaderFor, requestBatchUndo, requestMailboxOps, ruleMarkers, runUntilEmpty,
+  buildSampleMail, countLabels, createSandboxStore, fillSandboxWithSamples, getAccount, getMailboxBatch, getMailThread, listMailThreads, mailReaderFor, requestBatchUndo, requestMailboxOps, ruleMarkers, runUntilEmpty,
   threadDecisions, type Db, type MailboxOp,
 } from "@app/db";
 import type { MailProvider, SandboxMessage } from "@app/mail";
@@ -161,10 +161,36 @@ describe("what the list and reader show", () => {
 
     const thread = (await getMailThread(db, await account(), `t_${acted}`))!;
     expect(thread.decisions).toHaveLength(1);
-    expect(thread.decisions[0]).toMatchObject({ messageId: acted, ruleName: "Receipts", source: "static", status: "applied" });
+    expect(thread.decisions[0]).toMatchObject({ messageId: acted, matches: [{ ruleName: "Receipts", source: "static" }], status: "applied" });
     expect(thread.decisions[0]!.actions.map((action) => [action.type, action.status])).toEqual([["label", "applied"], ["archive", "applied"]]);
-    expect((await getMailThread(db, await account(), `t_${ignored}`))!.decisions[0]).toMatchObject({ ruleName: null, status: "no_match", actions: [] });
+    expect((await getMailThread(db, await account(), `t_${ignored}`))!.decisions[0]).toMatchObject({ matches: [], status: "no_match", actions: [] });
     expect(await threadDecisions(db, OTHER, `t_${acted}`, [acted])).toEqual([]);
+  });
+
+  it("lists every rule that matched, and an action that is due later", async () => {
+    await addRule(db, { name: "Receipts", conditions: { subject: "receipt" }, continueMatching: true, actions: [{ type: "label", params: { label: "Receipts" } }] });
+    await addRule(db, { name: "Tidy later", conditions: { from: "@shop.test" }, actions: [{ type: "archive", delayMinutes: 60 }] });
+    const both = await deliver(db, { from: "billing@shop.test", subject: "Your receipt", body: "Paid." });
+    const later = await deliver(db, { from: "news@shop.test", subject: "Sale", body: "Now on." });
+    await drain();
+    const [decision] = (await getMailThread(db, await account(), `t_${both}`))!.decisions;
+    expect(decision!.matches.map((match) => match.ruleName)).toEqual(["Receipts", "Tidy later"]);
+    expect(decision!.actions.map((action) => [action.ruleName, action.type, action.status])).toEqual([["Receipts", "label", "applied"], ["Tidy later", "archive", "scheduled"]]);
+    expect(Date.parse(decision!.actions[1]!.runAt!)).toBeGreaterThan(Date.now() + 50 * 60_000);
+    expect(await ruleMarkers(db, ACCOUNT, [`t_${both}`, `t_${later}`])).toEqual(new Map([[`t_${both}`, "done"], [`t_${later}`, "scheduled"]]));
+  });
+
+  it("counts conversations per label, and says when it stopped early", async () => {
+    await put("a", { labels: ["Work", "Later"] });
+    await put("a2", { threadId: "t_a", labels: ["Work"] });
+    await put("b", { labels: ["Work"], isRead: true });
+    await put("theirs", { labels: ["Private"] }, OTHER);
+    const reader = mailReaderFor(db, await account());
+    expect(await countLabels(reader, { maxPages: 5 })).toEqual({ labels: [{ name: "Later", conversations: 1, unread: 1 }, { name: "Work", conversations: 2, unread: 1 }], scanned: 2, complete: true });
+    for (let index = 0; index < 120; index++) await put(`n${index}`, { labels: ["Many"] });
+    const early = await countLabels(reader, { maxPages: 1 });
+    expect(early).toMatchObject({ scanned: 100, complete: false });
+    expect(early.labels.find((label) => label.name === "Many")!.conversations).toBe(100);
   });
 
   it("shows a rule waiting for approval", async () => {

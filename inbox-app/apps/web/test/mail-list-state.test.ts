@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addRows, applyToRow, applyToThread, byNewest, describeChange, mergeFirstPage, threadState, withPending } from "@/components/mail/list-state";
-import { filtersFromParams, filtersKey, listUrl, mailHref, senderNames, type MailFilters, type ThreadData, type ThreadRow } from "@/components/mail/types";
+import { addRows, applyToRow, applyToThread, byNewest, describeChange, leavesGap, mergeFirstPage, threadState, withPending } from "@/components/mail/list-state";
+import { safeReturnTo } from "@/components/compose/prefill";
+import { COMPOSE, filtersFromParams, filtersKey, listUrl, mailHref, senderNames, threadHref, type MailFilters, type ThreadData, type ThreadRow } from "@/components/mail/types";
 
 const row = (id: string, minute: number, extra: Partial<ThreadRow> = {}): ThreadRow => ({
   threadId: id, participants: [{ email: `${id}@x.test` }], subject: `Subject ${id}`, snippet: "", latestAt: new Date(Date.UTC(2026, 0, 1, 10, minute)).toISOString(),
@@ -21,6 +22,18 @@ describe("address and filters", () => {
     const filters: MailFilters = { view: "archived", label: "A&B", q: "x=y", unread: true };
     expect(filtersKey(filtersFromParams(new URL(mailHref(filters), "http://x").searchParams))).toBe(filtersKey(filters));
     expect(listUrl({ view: "inbox", q: "hi" }, "cur sor", 100)).toBe("/api/mail/threads?q=hi&view=inbox&limit=100&cursor=cur+sor");
+  });
+
+  it("sends the writing screen the message, and an address it will come back to", () => {
+    const here = mailHref({ view: "sent", q: "a&b=c d", label: "R&D" }, "t/1?x#y");
+    for (const back of [here, "/mail", threadHref("t/1?x#y %")]) {
+      const url = new URL(COMPOSE.replyAll("m&1", back), "http://x");
+      expect([url.pathname, [...url.searchParams.keys()], url.searchParams.get("replyAll")]).toEqual(["/mail/compose", ["replyAll", "returnTo"], "m&1"]);
+      expect(url.searchParams.get("returnTo")).toBe(back);
+      expect(safeReturnTo(url.searchParams.get("returnTo"))).toBe(back);
+    }
+    expect(COMPOSE.fresh("/mail")).toBe("/mail/compose?returnTo=%2Fmail");
+    expect(COMPOSE.draft("d 1", "/mail")).toBe("/mail/compose?draft=d+1&returnTo=%2Fmail");
   });
 
   it("names senders briefly", () => {
@@ -87,6 +100,14 @@ describe("mergeFirstPage", () => {
     expect(merged.rows[3]!.messageCount).toBe(1);
     expect(ids(merged.incoming)).toBe("b,g");
     expect(ids(addRows(merged.rows, merged.incoming))).toBe("g,b,e,d,c,a");
+  });
+
+  it("notices when so much mail arrived that the first page no longer meets the list", () => {
+    expect(leavesGap(current, { threads: [row("z", 59), row("y", 58)], nextCursor: "next" })).toBe(true);
+    expect(leavesGap(current, { threads: [row("z", 59), row("e", 50)], nextCursor: "next" })).toBe(false);
+    expect(leavesGap(current, { threads: [row("z", 59), row("y", 45)], nextCursor: "next" })).toBe(false);
+    expect(leavesGap(current, { threads: [row("z", 59)], nextCursor: null })).toBe(false);
+    expect(leavesGap([], { threads: [row("z", 59)], nextCursor: "next" })).toBe(false);
   });
 
   it("fills an empty list", () => {

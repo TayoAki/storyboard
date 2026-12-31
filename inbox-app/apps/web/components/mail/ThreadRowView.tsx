@@ -7,6 +7,13 @@ import { senderNames, type MailView, type ThreadRow } from "./types";
 export type Density = "comfortable" | "compact";
 export const ROW_HEIGHT: Record<Density, number> = { comfortable: 68, compact: 40 };
 
+const MARKER: Record<NonNullable<ThreadRow["acted"]>, { text: string; color: string }> = {
+  waiting: { text: "A rule wants to act on this and is waiting for your approval", color: "var(--warn)" },
+  failed: { text: "Something a rule tried on this conversation failed", color: "var(--bad)" },
+  done: { text: "A rule acted on this conversation", color: "var(--accent)" },
+  scheduled: { text: "A rule will act on this conversation later", color: "var(--muted)" },
+};
+
 const noop = () => () => {};
 /** False on the server and during the first browser render, so dates start in UTC and then switch to the reader's time zone. */
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
@@ -44,9 +51,9 @@ export function ThreadRowView({ row, density, view, selected, onSelect, onStar }
       {row.messageCount > 1 && <span className="ui-muted" style={{ flex: "none" }} title={`${row.messageCount} messages`}>{row.messageCount}</span>}
       {row.hasDraft && <Badge tone="warn" style={{ flex: "none" }}>Draft</Badge>}
       {row.acted && (
-        <Tooltip content={row.acted === "waiting" ? "A rule wants to act on this and is waiting for your approval" : "A rule acted on this conversation"}>
-          <span style={{ flex: "none", display: "inline-flex", color: row.acted === "waiting" ? "var(--warn)" : "var(--accent)" }}>
-            <Icon name="zap" size={14} label={row.acted === "waiting" ? "A rule is waiting for approval" : "A rule acted on this"} />
+        <Tooltip content={MARKER[row.acted].text}>
+          <span style={{ flex: "none", display: "inline-flex", color: MARKER[row.acted].color }}>
+            <Icon name={row.acted === "scheduled" ? "clock" : "zap"} size={14} label={MARKER[row.acted].text} />
           </span>
         </Tooltip>
       )}
