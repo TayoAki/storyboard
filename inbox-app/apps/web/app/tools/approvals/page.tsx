@@ -1,3 +1,4 @@
+import { may } from "@app/core";
 import { getDb, listUnpreparedCalls, listWaitingCalls } from "@app/db";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/Buttons";
@@ -5,21 +6,24 @@ import { CallRequest } from "@/components/tools/CallRequest";
 import { DecideCall, PrepareButton } from "@/components/tools/DecideCall";
 import { CallBadge, SampleBadge, senderText, subjectText } from "@/components/tools/status";
 import { ToolsNav } from "@/components/tools/ToolsNav";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Alert, Card, DateTime, EmptyState, Grow, LinkButton, PageHeader, Row, Stack } from "@/components/ui";
-import { currentAccount } from "@/lib/account";
+import { currentMember } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Waiting tool calls · Inbox app" };
 
 export default async function ToolApprovalsPage() {
-  const account = await currentAccount();
-  if (!account) return null;
+  const member = await currentMember();
+  if (!member) return null;
+  const { account, actor } = member;
   const [calls, missed] = await Promise.all([listWaitingCalls(getDb(), account.id), listUnpreparedCalls(getDb(), account.id)]);
   return (
     <>
       <AutoRefresh seconds={10} />
       <PageHeader title="Waiting for you" description="Each of these would send something to another service. What you read here is exactly what goes out, and nothing goes out until you say so." />
       <ToolsNav waiting={calls.length + missed.length} />
+      <RoleNote need="send" />
       {calls.length + missed.length === 0 ? (
         <EmptyState icon="check-circle" title="Nothing is waiting" description="When a rule wants to use a connected tool, or you try one by hand, it stops here first." action={<LinkButton href="/tools/calls">Past calls</LinkButton>} />
       ) : (
@@ -46,7 +50,7 @@ export default async function ToolApprovalsPage() {
                 </Row>
                 {call.problem && <Alert tone="bad" title="This cannot be sent">{call.problem}</Alert>}
                 <CallRequest call={call} />
-                <DecideCall call={call} />
+                <DecideCall call={call} mayApprove={may(actor, "send")} />
               </Stack>
             </Card>
           ))}

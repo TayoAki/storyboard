@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { buildArguments } from "@app/core";
 import { bulkDecide } from "../activity/commands";
+import { actorProblem, currentActor } from "../actor";
 import type { Db, Queryable } from "../db";
 import { enqueue } from "../queue";
 import { getDefinition, TOOL_JOBS, type ToolResult } from "./connections";
@@ -18,6 +19,8 @@ export type ToolCall = {
   id: string; status: CallStatus; problem: string | null; connectionId: string | null; toolId: string | null; stepId: string | null; actionId: string | null; decisionId: string | null;
   connectionName: string; url: string; toolName: string; argumentsText: string; digest: string; aiFields: string[];
   approvedBy: string | null; approvedAt: Date | null; attempts: number; result: string | null; error: string | null; httpStatus: number | null; durationMs: number | null; sample: boolean; createdAt: Date; finishedAt: Date | null;
+  /** Who has approved a call that still waits for a second person. */
+  approvedFirst: string[];
   /** The email and the rule behind it. Null for one tried by hand. */
   email: { from: string; subject: string; ruleName: string | null; runAt: Date | null } | null;
 };
@@ -26,12 +29,13 @@ export const CALLS_PER_DAY = 200;
 export const MAX_WAITING_TRIES = 20;
 
 // A call whose worker died while sending is settled by its action, or by its own job.
-const SELECT = `select c.*, case when c.status = 'sending' and a.status = 'unknown' then 'unknown' else c.status end as shown_status, a.decision_id, a.run_at, d.from_email, d.subject, coalesce(a.rule_name, d.rule_name) as rule_name
+const SELECT = `select c.*, case when c.status = 'sending' and a.status = 'unknown' then 'unknown' else c.status end as shown_status, a.decision_id, a.run_at, d.from_email, d.subject, coalesce(a.rule_name, d.rule_name) as rule_name,
+  array(select t.user_name from team_approvals t where t.action_id = c.action_id and t.decision = 'approve' and not t.final order by t.at) as approved_first
   from tool_calls c left join actions_log a on a.id = c.action_id left join decisions d on d.id = a.decision_id`;
 const toCall = (row: any): ToolCall => ({
   id: row.id, status: row.shown_status, problem: row.problem, connectionId: row.connection_id, toolId: row.tool_id, stepId: row.step_id, actionId: row.action_id, decisionId: row.decision_id,
   connectionName: row.connection_name, url: row.url, toolName: row.tool_name, argumentsText: row.arguments_text, digest: row.digest, aiFields: row.ai_fields,
-  approvedBy: row.approved_by, approvedAt: row.approved_at, attempts: row.attempts, result: row.result_text, error: row.error, httpStatus: row.http_status, durationMs: row.duration_ms, sample: row.sample, createdAt: row.created_at, finishedAt: row.finished_at,
+  approvedBy: row.approved_by, approvedAt: row.approved_at, attempts: row.attempts, result: row.result_text, error: row.error, httpStatus: row.http_status, durationMs: row.duration_ms, sample: row.sample, createdAt: row.created_at, finishedAt: row.finished_at, approvedFirst: row.status === "waiting" ? row.approved_first : [],
   email: row.action_id && row.decision_id ? { from: row.from_email, subject: row.subject, ruleName: row.rule_name, runAt: row.run_at } : null,
 });
 
@@ -107,7 +111,10 @@ class Undo extends Error {}
  * is decided together with its action, through the same command as the review
  * queue and in the same transaction.
  */
-export async function decideToolCall(db: Db, accountId: string, id: string, input: { decision: "approve" | "reject"; digest: string; by: string }): Promise<ToolResult<{ runAt?: string }>> {
+export async function decideToolCall(db: Db, accountId: string, id: string, input: { decision: "approve" | "reject"; digest: string; by: string }): Promise<ToolResult<{ runAt?: string; /** One more person has to approve; nothing is sent yet. */ needsSecond?: string }>> {
+  // A call reaches the outside world, so approving one takes the right to send. Checked here as well as at the door.
+  const refused = actorProblem(accountId, input.decision === "approve" ? "send" : "approve");
+  if (refused) return { ok: false, error: refused };
   try {
     return await db.tx(async (tx) => {
       const [call] = await tx.query("select * from tool_calls where id = $1 and mail_account_id = $2 for update", [id, accountId]);
@@ -122,12 +129,17 @@ export async function decideToolCall(db: Db, accountId: string, id: string, inpu
         await tx.query("update tool_calls set status = 'approved', approved_digest = $2, approved_by = $3, approved_at = now() where id = $1", [id, input.digest, input.by]);
       }
       if (!call.action_id) {
-        if (approve) await enqueue(tx, { type: TOOL_JOBS.call, key: `${TOOL_JOBS.call}:${id}`, payload: { accountId, callId: id }, maxAttempts: 2 });
+        if (approve) await enqueue(tx, { type: TOOL_JOBS.call, key: `${TOOL_JOBS.call}:${id}`, payload: { accountId, callId: id, userId: currentActor()?.userId ?? null }, maxAttempts: 2 });
         else await tx.query("update tool_calls set status = 'rejected', finished_at = now() where id = $1", [id]);
         return { ok: true as const };
       }
       const nested: Db = { query: tx.query, tx: (fn) => fn(tx), close: async () => {} };
       const [result] = await bulkDecide(nested, accountId, [{ id: call.action_id, decision: input.decision }]);
+      if (approve && result?.outcome === "needs_second") {
+        // Their approval is recorded; the call itself goes back to waiting, for the next person to read the same text.
+        await tx.query("update tool_calls set status = 'waiting', approved_digest = null, approved_by = null, approved_at = null where id = $1", [id]);
+        return { ok: true as const, needsSecond: result.message ?? "One more person has to approve before it runs." };
+      }
       if (result?.outcome !== (approve ? "approved" : "rejected")) throw new Undo(result?.message ?? "This is no longer waiting for approval.");
       return { ok: true as const, ...(result.runAt ? { runAt: result.runAt } : {}) };
     });

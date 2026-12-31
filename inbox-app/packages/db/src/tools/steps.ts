@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { stepProblems, type StepValues } from "@app/core";
 import type { Db, Queryable } from "../db";
+import { assertMayChangeRules } from "../team/locks";
 import { getDefinition, rulesUsingSteps, stillUsed, type Definition, type ToolResult } from "./connections";
 
 /** Saved tool steps: what a rule names when it uses a connected tool. */
@@ -38,6 +39,8 @@ export async function saveStep(db: Db, accountId: string, input: StepInput, id?:
   if (!name || name.length > 80) return { ok: false, field: "name", error: "Give the step a name of up to 80 characters." };
   const current = id ? await getStep(db, accountId, id) : null;
   if (id && !current) return { ok: false, error: "That step was not found." };
+  // Changing what a step sends changes every rule that uses it.
+  if (current) await assertMayChangeRules(db, accountId, current.rules.map((rule) => rule.id));
   const found = await getDefinition(db, accountId, current?.toolId ?? input.toolId);
   if (!found || (!current && found.tool.state !== "allowed")) return { ok: false, field: "toolId", error: "Choose a tool you have allowed." };
   const problems = stepProblems(found.tool.inputSchema, input.values);

@@ -5,6 +5,7 @@ import { CallsTable } from "@/components/tools/CallsTable";
 import { RemoveButton } from "@/components/tools/StepControls";
 import { StepForm } from "@/components/tools/StepForm";
 import { ToolBadge } from "@/components/tools/status";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Alert, Card, LinkButton, PageHeader, Section, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -23,6 +24,7 @@ export default async function StepPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader eyebrow={<Link href="/tools/steps">Steps</Link>} title={step.name} description={`Uses ${tool.name} on ${connection.name}.`} actions={<><ToolBadge state={tool.state} /><RemoveButton url={`/api/tools/steps/${step.id}`} name={step.name} message="Past calls stay in the log." back="/tools/steps" /></>} />
+      <RoleNote need="rules" />
       <Stack gap={5}>
         {tool.state !== "allowed" && <Alert tone="bad" title="This step cannot send anything now" actions={<LinkButton size="sm" href={`/tools/connections/${connection.id}/tools/${tool.id}`}>Look at the tool</LinkButton>}>{tool.state === "changed" ? "The server has changed what it says about the tool." : tool.state === "gone" ? "The server no longer has the tool." : "You no longer allow the tool."}</Alert>}
         <Card title="Rules that use it">

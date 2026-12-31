@@ -2,6 +2,7 @@ import { getDb, usableTools } from "@app/db";
 import { recipeBySlug } from "@/components/tools/recipes";
 import { StepForm } from "@/components/tools/StepForm";
 import { text } from "@/components/tools/FilterLinks";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Card, EmptyState, LinkButton, PageHeader, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -18,6 +19,7 @@ export default async function NewStepPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="Steps" title="Make a step" description="Choose a tool and say where each of its values comes from." />
+      <RoleNote need="rules" />
       <Stack gap={5}>
         {recipe?.values && <Card title={`From the recipe “${recipe.title}”`}><ul style={{ margin: 0, paddingLeft: "var(--s-5)" }}>{recipe.values.map((value) => <li key={value.field}><strong>{value.field}</strong>: {value.from}</li>)}</ul></Card>}
         {tools.length === 0 ? <EmptyState icon="external" title="No tool is allowed yet" description="Connect a service and allow one of its tools. Then you can make a step from it." action={<LinkButton variant="primary" href="/tools/connections">Go to connections</LinkButton>} />

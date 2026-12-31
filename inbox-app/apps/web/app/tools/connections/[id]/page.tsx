@@ -6,6 +6,7 @@ import { AllowTool } from "@/components/tools/AllowTool";
 import { CallsTable } from "@/components/tools/CallsTable";
 import { CheckButton, ConnectionName, ConnectionSettings } from "@/components/tools/ConnectionControls";
 import { ConnectionBadge, protocolWords, SampleBadge, ToolBadge, Wrap } from "@/components/tools/status";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Alert, Card, DescriptionList, EmptyState, Grid, LinkButton, PageHeader, RelativeTime, Section, SimpleTable, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -23,6 +24,7 @@ export default async function ConnectionPage({ params }: { params: Promise<{ id:
     <>
       {connection.status === "checking" && <AutoRefresh seconds={2} />}
       <PageHeader eyebrow={<Link href="/tools/connections">Connections</Link>} title={<ConnectionName connection={{ id: connection.id, name: connection.name }} />} description={connection.url} actions={<><SampleBadge sample={connection.sample} /><ConnectionBadge status={connection.status} /><CheckButton connection={connection} /></>} />
+      <RoleNote need="mailbox" />
       <Stack gap={5}>
         {connection.status === "checking" && <Alert tone="info" title="Looking at the server">This takes a few seconds. The page shows its tools as soon as it has answered.</Alert>}
         {connection.error && <Alert tone="bad" title="The last check did not work">{connection.error}{connection.tools > 0 && " Its tools are listed as they were."}</Alert>}

@@ -1,6 +1,6 @@
 import { buildArguments, checkAiValue, toolFields, valueFromEmail, type FieldRequest, type Message, type ModelUsage, type StepValues } from "@app/core";
 import {
-  callDigest, callTool, connectionRow, discover, getDefinition, getStep, insertCall, saveDiscovery, targetOf, TOOL_JOBS, whyNot, type CallOutcome, type CallRow, type Db, type MailAccount,
+  callDigest, callTool, connectionRow, discover, getDefinition, getStep, insertCall, memberMay, saveDiscovery, targetOf, TOOL_JOBS, whyNot, type CallOutcome, type CallRow, type Db, type MailAccount,
 } from "@app/db";
 import { onMessage, registerAction, registerHandler } from "../hooks";
 import { accountEngine, type Engine } from "../pipeline";
@@ -128,11 +128,13 @@ registerAction("call_tool", {
 });
 
 registerHandler(TOOL_JOBS.call, async (engine, job) => {
-  const { accountId, callId } = job.payload as { accountId: string; callId: string };
+  const { accountId, callId, userId } = job.payload as { accountId: string; callId: string; userId?: string | null };
   const [call] = await engine.db.query<CallRow>("select * from tool_calls where id = $1 and mail_account_id = $2 and action_id is null", [callId, accountId]);
   if (!call) return;
   if (call.status === "sending") return void (await finish(engine.db, call.id, { outcome: "unknown", text: null, error: "The app stopped while it was sending. It was not sent again, because the tool may already have run.", httpStatus: null, ms: 0 }));
-  if (call.status === "approved") await sendCall(engine.db, call);
+  if (call.status !== "approved") return;
+  if (userId && !(await memberMay(engine.db, userId, accountId, "send"))) return void (await finish(engine.db, call.id, { outcome: "failed", text: null, error: "It was not sent: the person who approved it can no longer send from this mailbox.", httpStatus: null, ms: 0 }));
+  await sendCall(engine.db, call);
 });
 
 /**

@@ -5,6 +5,7 @@ import { joinTx } from "./compose";
 import type { Db, Queryable } from "./db";
 import { acceptSuggestion, EXCLUDE_THRESHOLD, INCLUDE_THRESHOLD, suggestPatterns } from "./patterns";
 import { rowToRule } from "./repo";
+import { assertMayChangeRules } from "./team/locks";
 
 /**
  * What the app could learn, and has learned, from what the user did in their
@@ -203,6 +204,7 @@ export async function undoLearning(db: Db, accountId: string, id: string): Promi
     const item = (await getLearningItem(tx, accountId, id))!;
     if (item.state !== "learned") return refused("There is nothing to undo here.");
     if (item.kind === "rule") {
+      if (item.ruleId) await assertMayChangeRules(tx, accountId, [item.ruleId]);
       await tx.query("delete from sender_patterns where mail_account_id = $1 and rule_id = $2 and field = 'from' and value = $3 and exclude = $4", [accountId, item.ruleId, item.sender, item.exclude]);
     } else if (item.kind === "cold") {
       if (item.exclude) {

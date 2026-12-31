@@ -2,6 +2,7 @@ import { deleteRule, getDb, getRule, setRuleEnabled, updateRule } from "@app/db"
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+import { ruleChange } from "@/lib/rule-refusal";
 import { parseRule } from "@/lib/rule-schema";
 import { managedRefusal, nameTaken, rulesDb } from "../shared";
 
@@ -16,7 +17,7 @@ export async function GET(_request: Request, { params }: Ctx) {
 }
 
 /** Replace the whole rule. Checked with the same schema as creating one. Its place in the list is kept. */
-export async function PUT(request: Request, { params }: Ctx) {
+export const PUT = ruleChange(async (request: Request, { params }: Ctx) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const body = await request.json().catch(() => null);
@@ -33,10 +34,10 @@ export async function PUT(request: Request, { params }: Ctx) {
     if (error?.code === "23505") return nameTaken();
     throw error;
   }
-}
+});
 
 /** Turn a rule on or off. */
-export async function PATCH(request: Request, { params }: Ctx) {
+export const PATCH = ruleChange(async (request: Request, { params }: Ctx) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const sent = await request.json().catch(() => null);
@@ -44,12 +45,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!body.success) return NextResponse.json({ error: "Send { enabled: true } or { enabled: false }." }, { status: 400 });
   const done = await setRuleEnabled(await rulesDb(sent), (await requireAccount()).id, (await params).id, body.data.enabled);
   return done ? NextResponse.json({ ok: true }) : notFound();
-}
+});
 
 /** Delete a rule. It can be brought back from the deleted rules (see ../deleted). */
-export async function DELETE(_request: Request, { params }: Ctx) {
+export const DELETE = ruleChange(async (_request: Request, { params }: Ctx) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const done = await deleteRule(await rulesDb(), (await requireAccount()).id, (await params).id);
   return done ? NextResponse.json({ ok: true }) : notFound();
-}
+});

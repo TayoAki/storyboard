@@ -3,6 +3,7 @@ import { getDb, listWebhooks, MAX_WEBHOOKS } from "@app/db";
 import Link from "next/link";
 import { SampleBadge, WebhookBadge } from "@/components/tools/status";
 import { ToolsNav } from "@/components/tools/ToolsNav";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Card, EmptyState, Grow, LinkButton, PageHeader, RelativeTime, Row, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -18,6 +19,7 @@ export default async function WebhooksPage() {
     <>
       <PageHeader title="Webhooks" description="A short, signed message to your own program when something happens here. It never holds anything written in an email." actions={webhooks.length > 0 && webhooks.length < MAX_WEBHOOKS && add} />
       <ToolsNav />
+      <RoleNote need="mailbox" />
       {webhooks.length === 0 ? <EmptyState icon="send" title="No webhooks yet" description="Use one to count matches, switch on a lamp when something waits for you, or raise an alarm when an action fails." action={add} /> : (
         <Stack gap={3}>
           {webhooks.map((webhook) => (

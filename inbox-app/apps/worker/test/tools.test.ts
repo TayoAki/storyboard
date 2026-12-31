@@ -1,6 +1,6 @@
 import {
-  approveAction, bulkDecide, createConnection, decideToolCall, deleteAccountData, exportAccountData, getToolCall, listDefinitions, listToolCalls, listUnpreparedCalls, listWaitingCalls, prepareTry, removeConnection, removeStep, requestCheck, requestPrepare,
-  resolveOutbound, retryFailedAction, setOutboundTestNetwork, setToolAllowed, tokensUsedToday, updateConnection, type Db, type ToolCall,
+  approveAction, bulkDecide, createConnection, decideToolCall, deleteAccountData, exportAccountData, getToolCall, listDefinitions, listToolCalls, listUnpreparedCalls, listWaitingCalls, memberAccess, prepareTry, removeConnection, removeStep, requestCheck, requestPrepare,
+  resolveOutbound, retryFailedAction, setOutboundTestNetwork, setToolAllowed, tokensUsedToday, updateConnection, withActor, type Db, type ToolCall,
 } from "@app/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { NOTE_TOOL, reachServers, startToolServer, type ToolServer, type ToolServerOptions } from "../../../packages/db/test/tool-server";
@@ -285,6 +285,21 @@ describe("the rest of a connection's life", () => {
     await createConnection(db, ACCOUNT, { name: "Sneaky", url: "https://innocent.example.com/mcp" });
     await drain(db);
     expect(await onlyConnection(db)).toMatchObject({ status: "failed", error: expect.stringContaining("private"), tools: 0 });
+  });
+
+  it("does not send a try whose approver can no longer send", async () => {
+    const server = await start();
+    const { tools } = await connect(db, server);
+    const tried = await prepareTry(db, ACCOUNT, tools.add_note!, { title: "By hand" });
+    if (!tried.ok) throw new Error(tried.error);
+    const { digest } = (await getToolCall(db, ACCOUNT, tried.id))!;
+    await db.query("insert into users (id, email, name) values ('user_gone', 'gone@mycompany.test', 'Gone')");
+    await db.query("insert into mailbox_members (user_id, mailbox_id, role) values ('user_gone', $1, 'member')", [ACCOUNT]);
+    const actor = (await memberAccess(db, "user_gone", ACCOUNT))!;
+    expect(await withActor(actor, () => decideToolCall(db, ACCOUNT, tried.id, { decision: "approve", digest, by: actor.email }))).toEqual({ ok: true });
+    await db.query("delete from mailbox_members where user_id = 'user_gone'");
+    await drain(db);
+    expect(await getToolCall(db, ACCOUNT, tried.id)).toMatchObject({ status: "failed", error: expect.stringContaining("can no longer send") });
   });
 
   it("keeps the key encrypted, out of the export, and unreadable elsewhere", async () => {

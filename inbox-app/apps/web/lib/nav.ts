@@ -55,6 +55,7 @@ export const NAV: NavItem[] = [
   { href: "/files", label: "Files", group: "Automation", icon: "upload" },
   { href: "/tools", label: "Connected tools", group: "Automation", icon: "external", badge: "tools" },
   { href: "/developers", label: "API", group: "Developer", icon: "key" },
+  { href: "/team", label: "Team", group: "Team", icon: "users", badge: "mentions" },
   { href: "/evals", label: "Evaluations", group: "Developer", icon: "chart", only: "dev" },
   { href: "/reports", label: "Email reports", group: "Reports", icon: "chart" },
 ];

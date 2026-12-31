@@ -62,6 +62,8 @@ export * from "./file-library";
 export * from "./outbound";
 export * from "./tools";
 export * from "./webhooks";
+export * from "./actor";
+export * from "./team";
 export * from "./report-facts";
 export * from "./report-scan";
 export * from "./report-range";

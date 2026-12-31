@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { getAccount, logApiRequest, takeApiRateLimit, type ApiKey, type Db } from "@app/db";
-import { describeTool, toolsFor } from "./tools";
+import { may, refusal as roleRefusal, scopeNeed } from "@app/core";
+import { getAccount, logApiRequest, takeApiRateLimit, withActor, type Actor, type ApiKey, type Db } from "@app/db";
+import { describeTool, SERVER_TOOLS, toolsFor } from "./tools";
 
 /**
  * The server side of the Model Context Protocol, for tools only. Written from
@@ -45,7 +46,7 @@ function versionOf(request: Request, message: Record<string, unknown>): { versio
 }
 
 /** Answer one message for a key that has already been checked. */
-export async function answer(db: Db, key: ApiKey, request: Request, text: string): Promise<Answer> {
+export async function answer(db: Db, { key, actor }: { key: ApiKey; actor: Actor }, request: Request, text: string): Promise<Answer> {
   let message: unknown;
   try {
     message = JSON.parse(text);
@@ -75,6 +76,8 @@ export async function answer(db: Db, key: ApiKey, request: Request, text: string
   const tools = await toolsFor(context);
   if (method === "tools/list") return ok({ tools: tools.map(describeTool), ...cache }, "mcp:tools/list");
   const chosen = tools.find((entry) => entry.name === params.name);
+  const need = SERVER_TOOLS.find((entry) => entry.name === params.name)?.readOnly === false ? scopeNeed("propose") : scopeNeed("read");
+  if (!chosen && !may(actor, need)) return fail(id, 200, "params", `${roleRefusal(actor, need)} A key can do no more than the person who made it.`);
   if (!chosen) return fail(id, 200, "params", `Unknown tool, or this key may not use it: ${String(params.name).slice(0, 80)}`);
   const what = `tool:${chosen.name}`;
   const parsed = chosen.input.safeParse(params.arguments ?? {});
@@ -92,7 +95,8 @@ export const json = (status: number, body: unknown, headers: Record<string, stri
 export const refusal = (status: number, message: string, headers?: Record<string, string>) => json(status, fail(null, status, "refused", message).body, headers);
 
 /** Everything after the key has been checked: its limit, its mailbox, the answer and the log line. */
-export async function serveKey(db: Db, key: ApiKey, request: Request): Promise<Response> {
+export async function serveKey(db: Db, caller: { key: ApiKey; actor: Actor }, request: Request): Promise<Response> {
+  const { key } = caller;
   const started = performance.now();
   const requestId = `req_${randomUUID()}`;
   const finish = async (response: Response, what?: string, error?: string) => {
@@ -107,7 +111,7 @@ export async function serveKey(db: Db, key: ApiKey, request: Request): Promise<R
   const text = await request.text();
   if (Buffer.byteLength(text) > MAX_REQUEST) return finish(refusal(413, "That request is too large."), undefined, "payload_too_large");
   try {
-    const result = await answer(db, key, request, text);
+    const result = await withActor(caller.actor, () => answer(db, caller, request, text));
     return finish(json(result.status, result.body, { "x-request-id": requestId }), result.what, result.error);
   } catch (error) {
     console.error(`[tool server] ${requestId}`, error);

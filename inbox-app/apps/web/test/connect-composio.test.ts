@@ -244,7 +244,7 @@ describe("the routes", () => {
     expect(back.headers.get("location")).toBe("/accounts?connect=done");
     const [mailbox] = await db.query("select id, email from mail_accounts where provider = 'composio'");
     expect(mailbox.email).toBe("real.person@gmail.com");
-    expect((await findSession(db, tokenFor("web")))?.mailbox).toEqual({ id: mailbox.id, provider: "composio" });
+    expect((await findSession(db, tokenFor("web")))?.mailbox).toMatchObject({ id: mailbox.id, provider: "composio" });
 
     expect((await call(check, { method: "POST", params: { id: mailbox.id } })).json).toMatchObject({ ok: true, status: "active", checked: true });
     expect((await call(check, { method: "POST", params: { id: ACCOUNT } })).json).toMatchObject({ checked: false });

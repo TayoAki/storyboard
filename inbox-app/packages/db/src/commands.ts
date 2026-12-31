@@ -1,5 +1,6 @@
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
+import { ApprovalHeld, approvalGate, type Decider, type Gate } from "./team/approvals";
 
 /** The job that runs a delayed action. One per action and due time, so rescheduling queues a new one and the old one finds nothing to do. */
 export async function enqueueScheduled(tx: Queryable, actionId: string, runAt: Date): Promise<void> {
@@ -38,9 +39,16 @@ export const REJECTED_REASON = "Rejected by user";
  * schedules it when the rule gave it a delay (counted from the approval).
  * `policy_reason` becomes "Approved by user" (why it may run now); the reason
  * policy asked is kept in `ask_reason`, and `asked` stays true for good.
+ *
+ * `by` is who approves; without it, the person the request is for. Throws
+ * ApprovalHeld when that person may not approve this, or when a second person
+ * has to approve it too: nothing runs then.
  */
-export async function approveAction(db: Db, actionId: string, editedParams?: Record<string, string>): Promise<boolean> {
-  return db.tx(async (tx) => {
+export async function approveAction(db: Db, actionId: string, editedParams?: Record<string, string>, by?: Decider): Promise<boolean> {
+  const result = await db.tx(async (tx): Promise<boolean | Gate> => {
+    // A first approval is stored here, so being held must not roll the transaction back.
+    const gate = await approvalGate(tx, actionId, "approve", editedParams ?? {}, by);
+    if (!gate.go) return gate;
     const rows = await tx.query(
       `update actions_log set status = case when delay_minutes > 0 then 'scheduled' else 'pending' end, params = params || $2::jsonb,
          run_at = case when delay_minutes > 0 then date_trunc('milliseconds', now()) + make_interval(mins => delay_minutes) end,
@@ -57,11 +65,15 @@ export async function approveAction(db: Db, actionId: string, editedParams?: Rec
     await enqueue(tx, { type: "execute-action", key: `exec:${actionId}`, payload: { actionId } });
     return true;
   });
+  if (typeof result === "object") throw result.go ? new Error("unreachable") : new ApprovalHeld(result.outcome, result.message);
+  return result;
 }
 
-/** Reject an action waiting in the review queue. It never runs. The reason policy asked is kept in `ask_reason`. */
-export async function rejectAction(db: Db, actionId: string): Promise<boolean> {
+/** Reject an action waiting in the review queue. It never runs. The reason policy asked is kept in `ask_reason`. Throws ApprovalHeld when `by` may not decide. */
+export async function rejectAction(db: Db, actionId: string, by?: Decider): Promise<boolean> {
   return db.tx(async (tx) => {
+    const gate = await approvalGate(tx, actionId, "reject", {}, by);
+    if (!gate.go) throw new ApprovalHeld(gate.outcome, gate.message);
     const rows = await tx.query(
       `update actions_log set status = 'rejected', asked = true, ask_reason = coalesce(ask_reason, policy_reason), policy_reason = '${REJECTED_REASON}'
        where id = $1 and status = 'awaiting_approval' returning decision_id`,

@@ -46,7 +46,14 @@ A key works for one mailbox. You can have 20, and each may make 120 requests a m
 
 - Write or send an email of its own, or change who one goes to.
 - Read the text of your email.
+- Approve a call to a [connected tool](/tools/approvals).
 - Change settings or make other keys.
+
+It also never does more than the person who made it may do now. If their role changes, so does the key.
+
+## With an AI tool
+
+An AI tool that speaks the Model Context Protocol can use the same key. It can read what your rules did. It can propose a change if you allow that on [Use from other AI tools](/tools/server), and you decide in the review queue.
 
 An approval made with a key is marked with the key’s name in the activity list.
 
@@ -69,6 +76,7 @@ The [documentation](/developers/docs) has every address, with commands to copy.
 - For each email it handles: the sender, the subject, an identifier, the time, which rule matched, why, and what was done.
 - What is needed to undo each action.
 - Text the app sent or drafted for you.
+- What was sent to a [connected tool](/tools/calls) and what it answered.
 - Your rules, facts, saved replies, files and settings, and your chats with the assistant.
 - For each tracked conversation: who it is with, the subject, and one line on why an answer is due.
 - For a cleanup preview: the sender, subject and a short extract of each conversation it found.
@@ -98,6 +106,7 @@ Emails decided by a rule’s fixed conditions are not sent to the AI to choose a
 
 - **Choosing a rule.** The sender, the subject, the first 4,000 characters, and the names and descriptions of your rules.
 - **Filling in a part of a rule,** such as a client’s name on a label. The same part of the email. Only for rules that ask for it.
+- **Filling in a value for a [connected tool](/tools).** The same part of the email. Only for values you left to the AI, and you read them before they are sent.
 - **Writing a draft.** The same part of the email, plus your writing profile and the facts and saved replies that fit.
 - **Does it need a reply?** The sender, the subject and the first 3,000 characters. This is asked for new email from people. Newsletters and automatic mail are left out.
 - **Is it cold email?** The first 2,500 characters, only for strangers and only if the filter is on.

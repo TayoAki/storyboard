@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AutoRefresh } from "@/components/Buttons";
 import { ConnectionBadge, SampleBadge } from "@/components/tools/status";
 import { ToolsNav } from "@/components/tools/ToolsNav";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Card, EmptyState, Grow, LinkButton, PageHeader, RelativeTime, Row, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -19,6 +20,7 @@ export default async function ConnectionsPage() {
       {connections.some((entry) => entry.status === "checking") && <AutoRefresh seconds={3} />}
       <PageHeader title="Connections" description="Services that offer their tools through the Model Context Protocol (MCP)." actions={connections.length > 0 && connections.length < MAX_CONNECTIONS && add} />
       <ToolsNav />
+      <RoleNote need="mailbox" />
       {connections.length === 0 ? (
         <EmptyState icon="link" title="No connections yet" description="Many services publish an address for a tool server. Paste it here, choose which of its tools may be used, and make steps for your rules." action={add} />
       ) : (

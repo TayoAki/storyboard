@@ -7,6 +7,7 @@ import { FilterLinks, oneOf, pageHref, pageOf } from "@/components/tools/FilterL
 import { DELIVERY_WORDS, DeliveryBadge, SampleBadge, WebhookBadge, When, Wrap } from "@/components/tools/status";
 import { PauseWebhook, TestWebhook, WebhookKey } from "@/components/tools/WebhookControls";
 import { WebhookForm } from "@/components/tools/WebhookForm";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Alert, Card, DateTime, EmptyState, Grid, PageHeader, Pagination, Section, SimpleTable, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -29,6 +30,7 @@ export default async function WebhookPage({ params, searchParams }: { params: Pr
     <>
       <AutoRefresh seconds={5} />
       <PageHeader eyebrow={<Link href="/tools/webhooks">Webhooks</Link>} title={webhook.name} description={webhook.url} actions={<><SampleBadge sample={webhook.sample} /><WebhookBadge webhook={webhook} /><PauseWebhook webhook={webhook} /><TestWebhook webhook={webhook} /></>} />
+      <RoleNote need="mailbox" />
       <Stack gap={5}>
         {webhook.status === "paused" && <Alert tone={webhook.pausedBy === "failures" ? "bad" : "info"} title="Nothing is being sent">{webhook.pausedReason} What happens in the meantime is kept. When you resume, the last day of it is sent.</Alert>}
         <Section title="Delivery log" description="Newest first, kept for 30 days. A message is tried up to six times over about ten hours.">

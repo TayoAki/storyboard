@@ -4,7 +4,8 @@ import { refusal, serveKey } from "./_server/server";
 /**
  * This app as a tool server for other AI tools. An API key is the only way
  * in: no session cookie is read, so a page in a browser cannot act as the
- * person using it. A request that names a web page as its origin is refused.
+ * person using it. A key can do no more than its maker may do today: that is
+ * looked up again for every request. A request that names a web page as its origin is refused.
  */
 export async function POST(request: Request): Promise<Response> {
   if (request.headers.get("origin") !== null) return refusal(403, "Web pages cannot use this address.");
@@ -14,7 +15,7 @@ export async function POST(request: Request): Promise<Response> {
     const why = checked?.reason === "revoked" ? "That key was revoked." : checked?.reason === "expired" ? "That key has expired." : "Send an API key: Authorization: Bearer <key>.";
     return refusal(401, why, { "www-authenticate": 'Bearer realm="tools"' });
   }
-  return serveKey(getDb(), checked.key, request);
+  return serveKey(getDb(), checked, request);
 }
 
 /** There is no stream to open and no session to end. */

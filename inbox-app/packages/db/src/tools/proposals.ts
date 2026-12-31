@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { checkValue, plainText, TIER, type ActionType } from "@app/core";
+import { checkValue, may, plainText, scopeNeed, TIER, type ActionType } from "@app/core";
+import { currentActor } from "../actor";
 import { listApiKeys, type ApiKey } from "../api-keys";
 import { refreshDecisionStatus } from "../commands";
 import { SENT_BY_OWNER } from "../conversation";
 import type { Db, Queryable } from "../db";
+import { memberAccess } from "../mailboxes";
 import { announceReviews } from "../notify/settings";
 
 /**
@@ -22,21 +24,33 @@ export type ServerKey = { key: ApiKey; mayPropose: boolean; /** Why it cannot be
 const whyNoProposals = (key: Pick<ApiKey, "scopes" | "state">): string | null =>
   key.state !== "active" ? "This key no longer works." : !key.scopes.includes("read") ? "It cannot read." : key.scopes.includes("review:write") ? "It can approve things, and nobody should approve their own proposals. Make a key that only reads." : null;
 
+/** Proposing changes what is in the mailbox's queue, so the person who made the key must be able to act there today. Not a scope a key is given, but treated as one. */
+const MAKER = "The person who made it may only look at this mailbox.";
+const makerMay = async (db: Queryable, key: Pick<ApiKey, "createdBy">, accountId: string) => may(await memberAccess(db, key.createdBy, accountId), scopeNeed("propose"));
+
 export async function listServerKeys(db: Queryable, accountId: string): Promise<ServerKey[]> {
   const on = new Set((await db.query<{ key_id: string }>("select key_id from tool_server_keys where mail_account_id = $1 and may_propose", [accountId])).map((row) => row.key_id));
-  return (await listApiKeys(db, accountId)).filter((key) => key.state === "active").map((key) => ({ key, mayPropose: on.has(key.id) && !whyNoProposals(key), whyNot: whyNoProposals(key) }));
+  const keys = (await listApiKeys(db, accountId)).filter((key) => key.state === "active");
+  return Promise.all(keys.map(async (key) => {
+    const whyNot = whyNoProposals(key) ?? ((await makerMay(db, key, accountId)) ? null : MAKER);
+    return { key, mayPropose: on.has(key.id) && !whyNot, whyNot };
+  }));
 }
 export async function setMayPropose(db: Queryable, accountId: string, keyId: string, on: boolean): Promise<{ ok: true } | { ok: false; error: string; missing?: boolean }> {
   const found = (await listServerKeys(db, accountId)).find(({ key }) => key.id === keyId);
   if (!found) return { ok: false, error: "That key was not found.", missing: true };
+  // Like renaming or revoking: one's own key, or any key as an admin.
+  const actor = currentActor();
+  if (actor && !may(actor, "team") && found.key.createdBy !== actor.userId) return { ok: false, error: "Somebody else made that key. Ask them or an admin." };
   if (on && found.whyNot) return { ok: false, error: found.whyNot };
   await db.query("insert into tool_server_keys (key_id, mail_account_id, may_propose) values ($1,$2,$3) on conflict (key_id) do update set may_propose = excluded.may_propose, updated_at = now()", [keyId, accountId, on]);
   return { ok: true };
 }
 /** Looked up for every request, so switching it off works at once. */
 export async function mayPropose(db: Queryable, key: ApiKey): Promise<boolean> {
-  if (whyNoProposals(key)) return false;
-  return (await db.query("select 1 from tool_server_keys where key_id = $1 and mail_account_id = $2 and may_propose", [key.id, key.accountId])).length > 0;
+  if (whyNoProposals(key) || !(await makerMay(db, key, key.accountId))) return false;
+  // The key's own scopes, not the ones its maker's role leaves today: a key that could approve tomorrow does not propose today.
+  return (await db.query("select 1 from tool_server_keys t join api_keys k on k.id = t.key_id where t.key_id = $1 and t.mail_account_id = $2 and t.may_propose and not 'review:write' = any(k.scopes)", [key.id, key.accountId])).length > 0;
 }
 
 export type ProposalInput = { decisionId: string; action: Proposable; label?: string; body?: string; why: string };

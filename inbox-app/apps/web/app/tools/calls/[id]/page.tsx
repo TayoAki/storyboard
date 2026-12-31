@@ -1,3 +1,4 @@
+import { may } from "@app/core";
 import { getDb, getToolCall } from "@app/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,13 +7,14 @@ import { CallRequest } from "@/components/tools/CallRequest";
 import { DecideCall } from "@/components/tools/DecideCall";
 import { CallBadge, SampleBadge, senderText, subjectText, TheirWords, took } from "@/components/tools/status";
 import { Alert, Card, DateTime, DescriptionList, LinkButton, PageHeader, Stack } from "@/components/ui";
-import { currentAccount } from "@/lib/account";
+import { currentMember } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tool call · Inbox app" };
 
 export default async function CallPage({ params }: { params: Promise<{ id: string }> }) {
-  const account = await currentAccount();
+  const member = await currentMember();
+  const account = member?.account;
   if (!account) return null;
   const call = await getToolCall(getDb(), account.id, (await params).id);
   if (!call) notFound();
@@ -32,7 +34,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         )}
         {moving && <Alert tone="info" title={call.email?.runAt && call.email.runAt > new Date() ? "Approved, and waiting for its time" : "On its way"}>{call.email?.runAt && call.email.runAt > new Date() ? <>It goes out on <DateTime value={call.email.runAt} />. You can still cancel it under <Link href="/scheduled">Scheduled</Link>.</> : "The answer appears here."}</Alert>}
         <Card title={open ? "What would be sent" : call.attempts > 0 ? "What was sent" : "What it was about"} tone={open ? "warn" : undefined} description={open ? "Exactly this, and nothing else. The key for the server goes along as well, if you gave one." : undefined}>
-          <Stack gap={4}><CallRequest call={call} />{open && <DecideCall call={call} />}</Stack>
+          <Stack gap={4}><CallRequest call={call} />{open && <DecideCall call={call} mayApprove={may(member!.actor, "send")} />}</Stack>
         </Card>
         {(call.status === "done" || call.status === "tool_error") && (
           <Card title={call.status === "done" ? "What the tool answered" : "The tool reported a problem"} description="The other service’s words. They are shown as they came, and nothing here acts on them.">

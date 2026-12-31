@@ -31,6 +31,7 @@ export * from "./outbound-url";
 export * from "./tool-schema";
 export * from "./tool-steps";
 export * from "./webhook-events";
+export * from "./access";
 export * from "./report-waits";
 export * from "./report-stats";
 export * from "./report-time";

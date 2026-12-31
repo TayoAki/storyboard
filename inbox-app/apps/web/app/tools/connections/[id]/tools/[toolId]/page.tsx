@@ -6,6 +6,7 @@ import { AllowTool } from "@/components/tools/AllowTool";
 import { CallsTable } from "@/components/tools/CallsTable";
 import { SampleBadge, TheirWords, ToolBadge } from "@/components/tools/status";
 import { TryForm } from "@/components/tools/TryForm";
+import { RoleNote } from "@/components/tools/RoleNote";
 import { Alert, Badge, Card, CodeView, Collapsible, DateTime, DiffView, Grid, LinkButton, PageHeader, Row, Section, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -30,6 +31,7 @@ export default async function ToolPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader eyebrow={<Link href={`/tools/connections/${connection.id}`}>{connection.name}</Link>} title={tool.name} actions={<><SampleBadge sample={connection.sample} /><ToolBadge state={tool.state} /><AllowTool tool={tool} connectionName={connection.name} /></>} />
+      <RoleNote need="send" />
       <Stack gap={5}>
         {tool.state === "changed" && tool.allowedDefinition && (
           <Card tone="bad" title="What the server changed" description="It is stopped until you allow it as it is now. Read closely: a tool can be made to look harmless first.">
