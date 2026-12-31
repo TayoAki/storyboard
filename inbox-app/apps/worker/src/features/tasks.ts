@@ -85,7 +85,7 @@ registerHandler(TASK_SUGGEST_JOB, async (engine, job) => {
   if (!account || account.status !== "active") return skip("The mailbox is not connected");
   if (!(await getTaskSettings(db, accountId)).suggestions) return skip("Suggestions were switched off");
   const settings = await loadEngineSettings(db, accountId, engine.deploymentModels ?? { classifyModel: "", draftModel: "" });
-  if (settings.overBudget) return skip("The AI budget for the day was used up");
+  if (settings.overBudget) return skip("The daily AI budget or the plan’s limit was used up");
   try {
     const message = await engine.providerFor(account).getMessage(messageId);
     const { today } = await taskClock(db, accountId, message.receivedAt);

@@ -95,6 +95,8 @@ export async function requestClosure(db: Db, userId: string, now = new Date()): 
     stopped.sends += (await tx.query("update mailbox_batches set status = 'cancelled', error = $3, finished_at = now() where mail_account_id = any($1) and requested_by = $2 and kind = 'send_draft' and status = 'queued' returning 1", [shared, userId, STOPPED])).length;
     stopped.sequences += (await tx.query("update sequences set status = 'paused', paused_reason = $3, updated_at = now() where mail_account_id = any($1) and responsible_user_id = $2 and status = 'active' returning 1", [shared, userId, SEQUENCES_PAUSED])).length;
     stopped.keys += (await tx.query("update api_keys set revoked_at = now() where created_by = $1 and revoked_at is null returning 1", [userId])).length;
+    // Whatever they pay for ends with the period already paid (packages/db/src/billing). Nothing here waits for Stripe.
+    await tx.query("select billing_end_for(null, $1, 'closing')", [userId]);
     await tx.query("delete from sessions where user_id = $1", [userId]);
     await tx.query("delete from two_step_challenges where user_id = $1", [userId]);
     await ensureSecurityTick(tx, now);

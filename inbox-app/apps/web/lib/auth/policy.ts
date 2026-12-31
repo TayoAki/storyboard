@@ -43,6 +43,9 @@ export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
  */
 export const API_KEY_ROUTES = ["/api/mcp"];
 
+/** Stripe's events, which prove themselves by a signature. This one address and nothing below or beside it: the rest of /api/billing needs a session. */
+export const PAYMENT_WEBHOOK = "/api/billing/webhook";
+
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 /**
@@ -60,7 +63,7 @@ export function isSitePath(pathname: string): boolean {
 export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
-  if (path === "/api/health" || under(path, "/api/v1") || API_KEY_ROUTES.includes(path) || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
+  if (path === "/api/health" || under(path, "/api/v1") || API_KEY_ROUTES.includes(path) || path === PAYMENT_WEBHOOK || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
   if (BOOKING_PAGE.test(path)) return "public";
   if (isSitePath(path)) return "public";
   return PUBLIC_PATHS.has(path) ? "public" : "protected";
@@ -150,10 +153,12 @@ export function sandboxMailboxesEnabled(env: Env = process.env): boolean {
 }
 
 /** Pages that answer "not found" unless a condition holds. The proxy turns these into a real 404. */
-export function gatedPage(pathname: string): "kit" | "sandbox" | null {
+export function gatedPage(pathname: string): "kit" | "sandbox" | "billing" | null {
   // Developer pages share one switch.
   if (under(pathname, "/kit") || under(pathname, "/evals")) return "kit";
   if (under(pathname, "/sandbox")) return "sandbox";
+  // The plan and its use are shown everywhere; everything about paying only where plans are sold.
+  if (under(pathname, "/billing") && !["/billing", "/billing/usage"].includes(pathname.replace(/\/+$/, ""))) return "billing";
   return null;
 }
 

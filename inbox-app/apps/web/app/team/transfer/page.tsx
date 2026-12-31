@@ -1,3 +1,4 @@
+import { PaidNote } from "@/components/billing/PaidNote";
 import { TransferForm } from "@/components/team/Forms";
 import { TeamHeader } from "@/components/team/TeamHeader";
 import { Alert, Card, EmptyState, LinkButton, Stack } from "@/components/ui";
@@ -18,6 +19,7 @@ export default async function TransferPage() {
       ) : (
         <Stack gap={5}>
           <Alert tone="warn" title="You cannot take this back yourself">The new owner can remove you, delete the mailbox’s data and remove the mailbox from the app. You stay in the team as an admin.</Alert>
+          <PaidNote userId={page.user.id} mailboxId={page.account.id} when="hand_over" />
           <Card><TransferForm mailbox={page.account.email} people={people} /></Card>
         </Stack>
       )}

@@ -31,4 +31,5 @@ import "./tasks";
 import "./admin";
 import "./meetings";
 import "./security";
+import "./billing";
 export {};

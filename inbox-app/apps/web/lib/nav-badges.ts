@@ -2,6 +2,7 @@ import { getDb, type Queryable } from "@app/db";
 import { countSuggestedItems } from "@app/db";
 import { countToolProblems } from "@app/db";
 import { countSequencesWaiting } from "@app/db";
+import { countPlanProblems } from "@app/db";
 import { countMyMentions } from "./team";
 
 /**
@@ -38,6 +39,7 @@ export const COUNTERS = {
   bookings: { label: "new bookings", tone: "info", count: sql("select count(*)::int as n from bookings where mail_account_id = $1 and status = 'confirmed' and seen_at is null and ends_at > now()") },
   mentions: { label: "comments that mention you", tone: "info", count: countMyMentions },
   tasks: { label: "tasks due today or overdue", tone: "info", count: sql("select count(*)::int as n from tasks t where t.mail_account_id = $1 and t.status <> 'done' and t.due_day <= to_char(now() at time zone coalesce((select s.timezone from account_settings s where s.mail_account_id = $1), 'UTC'), 'YYYY-MM-DD')") },
+  billing: { label: "plan limits or payments that need a look", tone: "warn", count: countPlanProblems },
   meetingActions: { label: "of your action items due", tone: "warn", count: sql("select count(*)::int as n from meeting_actions a join meetings m on m.id = a.meeting_id left join account_settings s on s.mail_account_id = m.mail_account_id where m.mail_account_id = $1 and a.done_at is null and a.owner_email is null and a.owner_name = '' and a.due_on <= (now() at time zone coalesce(s.timezone, 'UTC'))::date") },
 } satisfies Record<string, Counter>;
 

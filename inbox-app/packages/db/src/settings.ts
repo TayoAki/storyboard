@@ -1,4 +1,5 @@
 import type { Queryable } from "./db";
+import { aiLimitReached } from "./billing/limits";
 
 export type AccountSettings = {
   displayName: string | null;
@@ -180,7 +181,7 @@ export type EngineSettings = {
   draftModel: string;
   dailyTokenBudget: number | null;
   tokensUsedToday: number;
-  /** True when a budget is set and today's use has reached it: the worker should not call a model. */
+  /** True when a budget is set and today's use has reached it, or the plan's emails for the month are used up (billing/limits.ts): the worker should not call a model. */
   overBudget: boolean;
 };
 
@@ -201,6 +202,6 @@ export async function loadEngineSettings(
     draftModel: settings.draftModel ?? deployment.draftModel,
     dailyTokenBudget: settings.dailyTokenBudget,
     tokensUsedToday: used,
-    overBudget: settings.dailyTokenBudget !== null && used >= settings.dailyTokenBudget,
+    overBudget: (settings.dailyTokenBudget !== null && used >= settings.dailyTokenBudget) || (await aiLimitReached(db, accountId)),
   };
 }

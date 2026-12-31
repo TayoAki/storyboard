@@ -1,4 +1,4 @@
-import { getDb, latestConnections, listMailboxes } from "@app/db";
+import { getDb, latestConnections, liveSubscription, listMailboxes } from "@app/db";
 import { redirect } from "next/navigation";
 import { HelpLink } from "@/components/help/HelpLink";
 import { AddMailbox } from "@/components/accounts/AddMailbox";
@@ -30,11 +30,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   if (!session) redirect("/login?next=%2Faccounts");
   const db = getDb();
   const [mailboxes, connections, query] = await Promise.all([listMailboxes(db, session.user.id), latestConnections(db, session.user.id), searchParams]);
+  const paid = new Map(await Promise.all(mailboxes.map(async (mailbox) => { const live = await liveSubscription(db, mailbox.id); return [mailbox.id, live ? (live.planName ?? "The paid plan") : null] as const; })));
   const rows: MailboxRow[] = mailboxes.map((mailbox) => {
     const connection = connections[mailbox.id];
     return {
       id: mailbox.id, email: mailbox.email, provider: mailbox.provider, status: mailbox.status, label: mailbox.label, isDefault: mailbox.isDefault,
-      delivery: connection ? { type: connection.triggerType, note: connection.error } : null,
+      delivery: connection ? { type: connection.triggerType, note: connection.error } : null, paidPlan: paid.get(mailbox.id),
     };
   });
   const note = typeof query.connect === "string" ? CONNECT_NOTES[query.connect] : undefined;

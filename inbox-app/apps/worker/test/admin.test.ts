@@ -129,7 +129,10 @@ describe("whose job is it", () => {
     const found: string[] = [];
     for (const file of files) for (const match of readFileSync(file, "utf8").matchAll(/\bkey: [^\n]*?payload: \{([^{}]*)\}|insert into jobs[\s\S]{0,400}?JSON\.stringify\(\{([^{}]*)\}/g)) found.push((match[1] ?? match[2])!.trim());
     expect(found.length).toBeGreaterThan(30);
-    const missing = found.filter((text) => ![...text.matchAll(/(?:^|,)\s*(\w+)/g)].some((entry) => known.includes(entry[1]!)));
+    // Not the mailbox's own work: reading at Stripe what somebody pays. A paused mailbox must not keep a cancellation from being noticed.
+    const billing = ["eventId", "customerId"];
+    for (const key of billing) expect(sql).not.toContain(`p ? '${key}'`);
+    const missing = found.filter((text) => ![...text.matchAll(/(?:^|,)\s*(\w+)/g)].some((entry) => [...known, ...billing].includes(entry[1]!)));
     expect(missing).toEqual([]);
   });
 });

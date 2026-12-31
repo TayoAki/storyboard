@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Db } from "@app/db";
 
 /**
@@ -11,11 +12,12 @@ type Key = { table: string; column: string; parent: string; parentColumn: string
 type Schema = { columns: Map<string, Column[]>; keys: Key[]; checks: Map<string, string[]> };
 
 /**
- * No row in these belongs to a person: the migration list, anonymous counts, and
+ * No row in these belongs to a person: the migration list, anonymous counts, ids at
+ * Stripe (billing_events, billing_endings), and
  * the operator's records about the service. Those can name somebody; migration 351
  * takes the name out, which admin-forget.test.ts proves.
  */
-export const NOT_PERSONAL = ["schema_migrations", "help_votes", "admin_log", "admin_workers", "admin_flags", "admin_announcements", "admin_incidents", "admin_incident_notes", "admin_model_prices", "admin_mailbox_pauses"];
+export const NOT_PERSONAL = ["schema_migrations", "help_votes", "billing_events", "billing_endings", "admin_log", "admin_workers", "admin_flags", "admin_announcements", "admin_incidents", "admin_incident_notes", "admin_model_prices", "admin_mailbox_pauses"];
 const quote = (name: string) => `"${name}"`;
 
 export async function readSchema(db: Db): Promise<Schema> {
@@ -39,6 +41,9 @@ export async function readSchema(db: Db): Promise<Schema> {
 function candidates(column: Column, checks: string[], mark: string): unknown[] {
   const about = checks.filter((text) => new RegExp(`\\b${column.column}\\b`).test(text));
   const listed = about.flatMap((text) => [...text.matchAll(/'([^']*)'::text/g)].map((match) => match[1]!));
+  // "left"(id, 4) = 'sub_': an id another service gave, known by its beginning. Its own for every row, and without the mark: it is not a word about the person.
+  const beginnings = about.flatMap((text) => [...text.matchAll(/"left"\((\w+), \d+\) = '([^']*)'::text/g)].filter((match) => match[1] === column.column).map((match) => match[2]!));
+  if (beginnings.length) return [`${beginnings[0]}${randomUUID().replace(/-/g, "")}`];
   if (/^(text|character varying.*)\[\]$/.test(column.type)) return listed.length ? [[listed[0]]] : [[mark]];
   if (/^text|^character/.test(column.type)) return listed.length ? [...new Set(listed)] : [mark];
   if (/^json/.test(column.type)) return [JSON.stringify({ about: mark })];

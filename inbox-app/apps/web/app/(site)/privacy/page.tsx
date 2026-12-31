@@ -1,3 +1,4 @@
+import { billingSetup } from "@app/db";
 import Link from "next/link";
 import { Blank, LegalDraft } from "@/components/site/LegalDraft";
 import { contactEmail, pageMeta } from "@/lib/site/config";
@@ -54,6 +55,7 @@ export default function PrivacyPage() {
       <h2>Who else receives data</h2>
       <ul>
         <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. When you prepare a meeting: the beginning of up to 24 emails with the people in it. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
+        {billingSetup().on && <li><strong>Stripe.</strong> If you buy a plan, you give Stripe your payment details on its own page. This app tells Stripe your email address, and keeps only which plan you pay for and until when. <Blank>Contract, country and safeguards</Blank></li>}
         <li><strong>Composio.</strong> If you connect Gmail, your email passes through it and it holds the access. <Blank>Contract, country and safeguards</Blank></li>
         <li><strong>Google.</strong> For signing in and as your mail provider.</li>
         <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>

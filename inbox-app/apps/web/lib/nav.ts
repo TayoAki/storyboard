@@ -68,6 +68,7 @@ export const NAV: NavItem[] = [
   { href: "/tasks", label: "Tasks", group: "Mail", icon: "check", badge: "tasks" },
   { href: "/security/account", label: "Security", group: "Account", icon: "shield" },
   { href: "/privacy-choices", label: "Privacy choices", group: "Account", icon: "eye" },
+  { href: "/billing", label: "Plan and billing", group: "Account", icon: "star", badge: "billing" },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */
