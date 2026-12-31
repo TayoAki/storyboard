@@ -69,7 +69,7 @@ describe("double booking", () => {
     // Straight into the table, all at once, with no lock and no check.
     const raced = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => insert(`race${i}`, `2030-01-01T10:${String(i).padStart(2, "0")}:00Z`, "2030-01-01T11:00:00Z")));
     expect(raced.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    expect(raced.filter((result) => result.status === "rejected").every((result) => (result as PromiseRejectedResult).reason.code === "23P01")).toBe(true);
+    expect(raced.filter((result) => result.status === "rejected").every((result) => ["23P01", "40P01"].includes((result as PromiseRejectedResult).reason.code))).toBe(true); // a loser may be told "overlap" or "deadlock"
     await insert("next", "2030-01-01T11:00:00Z", "2030-01-01T12:00:00Z"); // back to back is fine
     await insert("cancelled", "2030-01-01T10:00:00Z", "2030-01-01T11:00:00Z", "cancelled");
     await db.query("insert into users (id, email) values ('user_two', 'two@x.test')");
