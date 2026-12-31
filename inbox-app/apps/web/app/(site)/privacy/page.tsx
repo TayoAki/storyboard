@@ -25,6 +25,7 @@ export default function PrivacyPage() {
         <li>Text the app wrote, sent or drafted for you, and text you typed into it: rules, facts, saved replies, chats with the assistant.</li>
         <li>For reply tracking: who a conversation is with, its subject, and one line on why an answer is due.</li>
         <li>Addresses of people who were sent a first reply to an enquiry, so nobody gets it twice.</li>
+        <li>Your address book: names, addresses and companies of people you write with, when you wrote and the subject, and the notes, tags, leads and lists you add. Also which follow-up emails they were sent.</li>
         <li>Files you add to the app.</li>
         <li>What was sent to a tool you connected, and its answer.</li>
         <li>Your calendar: events you add or import, and copies of events from outside calendars you connect.</li>

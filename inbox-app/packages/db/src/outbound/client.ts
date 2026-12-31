@@ -3,7 +3,7 @@ import { Agent, request as httpsRequest } from "node:https";
 import type { IncomingMessage } from "node:http";
 import { StringDecoder } from "node:string_decoder";
 import { checkOutboundUrl, extraPorts, parsePublicUrl } from "@app/core";
-import { isPublicAddress } from "./address";
+import { isPublicAddress } from "@app/mail";
 
 /**
  * The only code in the app that calls an address a user typed: connected tool

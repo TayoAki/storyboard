@@ -1,4 +1,4 @@
-import { argumentHeaders, buildArguments, checkAiValue, checkOutboundUrl, extraPorts, headerValue, mirroredHeaders, cleanText, stepProblems, toolFields, valueFromEmail, visibleJson } from "../src";
+import { argumentHeaders, buildArguments, checkAiValue, checkOutboundUrl, extraPorts, headerValue, mirroredHeaders, cleanText, toolStepProblems, toolFields, valueFromEmail, visibleJson } from "../src";
 import { describe, expect, it } from "vitest";
 
 describe("addresses a user may type", () => {
@@ -73,8 +73,8 @@ describe("arguments", () => {
 
 describe("saved steps", () => {
   it("lets text come from the email, and nothing else", () => {
-    expect(stepProblems(SCHEMA, { title: { source: "subject" }, n: { source: "fixed", text: "3" } })).toEqual({});
-    expect(Object.keys(stepProblems(SCHEMA, { title: { source: "ai", text: " " }, n: { source: "sender" }, on: { source: "ai", text: "x" }, kind: { source: "subject" }, zzz: { source: "fixed", text: "1" } })).sort()).toEqual(["kind", "n", "on", "title", "zzz"]);
+    expect(toolStepProblems(SCHEMA, { title: { source: "subject" }, n: { source: "fixed", text: "3" } })).toEqual({});
+    expect(Object.keys(toolStepProblems(SCHEMA, { title: { source: "ai", text: " " }, n: { source: "sender" }, on: { source: "ai", text: "x" }, kind: { source: "subject" }, zzz: { source: "fixed", text: "1" } })).sort()).toEqual(["kind", "n", "on", "title", "zzz"]);
   });
   it("cleans and cuts what an email brings", () => {
     const message = { from: { email: "eve@evil.test", name: "Eve\u202e\nBcc: x" }, subject: "S".repeat(500), receivedAt: new Date(0) };

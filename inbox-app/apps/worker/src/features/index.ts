@@ -19,6 +19,8 @@ import "./learning";
 import "./attachments";
 import "./tools";
 import "./webhooks";
+import "./people";
+import "./sequences";
 import "./mail-snooze";
 import "./mail-vacation";
 import "./mail-translate";

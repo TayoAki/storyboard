@@ -31,7 +31,7 @@ export const sourcesFor = (field: Pick<ToolField, "type" | "choices">): ValueSou
   field.type === "text" && !field.choices ? [...VALUE_SOURCES] : field.type === "json" || field.type === "yesno" ? ["fixed"] : ["fixed", "ai"];
 
 /** What is wrong with a step's values, by field name. Empty when it can be saved. */
-export function stepProblems(schema: unknown, values: StepValues): Record<string, string> {
+export function toolStepProblems(schema: unknown, values: StepValues): Record<string, string> {
   const problems: Record<string, string> = {};
   const { fields } = toolFields(schema);
   for (const name of Object.keys(values)) if (!fields.some((field) => field.name === name)) problems[name] = `The tool has no “${name}”.`;

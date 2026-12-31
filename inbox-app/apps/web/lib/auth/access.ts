@@ -111,6 +111,18 @@ export const ROUTES: Entry[] = [
   on("PATCH", "/api/tools/server/keys/*", "act"), // one's own key, or any as an admin
   on("WRITE", "/api/tools/steps/**", "rules"), // a step is what a rule does
   on("WRITE", "/api/tools/**", "mailbox"),
+  // People, leads and sequences.
+  on("GET", "/api/people/export", "mailbox"),
+  on("GET", "/api/leads/export", "mailbox"),
+  on("WRITE", "/api/people/import/**", "mailbox"),
+  on("WRITE", "/api/people/settings", "mailbox"),
+  on("POST", "/api/people/sample", "mailbox"),
+  on("DELETE", "/api/people/do-not-contact/*", "send"), // sequences may write to them again
+  on("WRITE", "/api/people/**", "act"),
+  on("WRITE", "/api/leads/**", "act"),
+  on("POST", "/api/sequences/*/pause", "act"),
+  on("POST", "/api/sequences/people/*/stop", "act"),
+  on("WRITE", "/api/sequences/**", "send"), // a sequence may send by itself
   // Calendar and booking. The guests' own routes (/api/book) are public and not listed here.
   on("GET", "/api/calendar/connect/*", "mailbox"), // the way to Google or Microsoft and back: it ends in a connection
   on("WRITE", "/api/calendar/connections/**", "mailbox"),
