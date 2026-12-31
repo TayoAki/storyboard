@@ -1,4 +1,5 @@
 import { CLOSURE_DAYS, countStopped, getDb, listAccountEvents, planClosure } from "@app/db";
+import Link from "next/link";
 import { HelpLink } from "@/components/help/HelpLink";
 import { SecurityHeader } from "@/components/security/Headers";
 import { CloseAccountForm } from "@/components/security/Personal";
@@ -55,8 +56,9 @@ export default async function ClosePage() {
           <Card title="Close it" tone="bad">
             <Stack gap={4}>
               <ul style={{ margin: 0, paddingLeft: "1.2em", display: "grid", gap: "var(--s-2)" }}>
-                <li><strong>Now:</strong> you are signed out everywhere, and no rule runs in your own mailboxes.{stopping.length > 0 && <> These stop for good: {stopping.join(", ")}.</>}</li>
+                <li><strong>Now:</strong> you are signed out everywhere, and no rule runs in your own mailboxes.{stops.booking_pages > 0 && " Your booking page is taken offline."}{stopping.length > 0 && <> These stop for good: {stopping.join(", ")}.</>}</li>
                 <li><strong>For {CLOSURE_DAYS} days:</strong> nothing is deleted. Sign in and the closing is cancelled. What was stopped stays stopped.</li>
+                {stops.bookings > 0 && <li><strong>Guests:</strong> {plural(stops.bookings, "booked meeting")} still ahead. The app tells nobody that you are leaving. <Link href="/calendar/booking/bookings">Cancel them yourself</Link> first if they will not take place.</li>}
                 <li><strong>After that:</strong> your sign-in, your own mailboxes here and every record about you are deleted. Nobody can undo it.</li>
               </ul>
               <CloseAccountForm email={session.user.email} days={CLOSURE_DAYS} />

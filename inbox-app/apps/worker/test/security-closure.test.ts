@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  addComment, cancelClosure, createApiKey, createSession, enqueue, findSession, getClosure, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
+  addComment, cancelClosure, connectSandboxCalendar, countStopped, createApiKey, createSession, enqueue, findPublicPage, findSession, getClosure, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
 } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { composioDisconnect, setDisconnect } from "../src/features/security";
@@ -82,6 +82,19 @@ describe("asking for closure", () => {
     await expect(db.query("update actions_log set status = 'executing' where id = $1", [planned])).rejects.toThrow(/being closed/);
     await sweepClosing(db);
     expect(await stateOf(planned)).toBe("cancelled");
+  });
+
+  it("takes the booking page offline and stops reading outside calendars, and undoes both", async () => {
+    await db.query("insert into booking_pages (mail_account_id, handle, host_name, enabled) values ($1, 'closing-host', 'Host', true)", [ACCOUNT]);
+    const connected = await connectSandboxCalendar(db, ACCOUNT);
+    expect(connected.ok).toBe(true);
+    const reads = async () => (await db.query("select 1 from jobs where type = 'calendar-sync' and status = 'queued'")).length;
+    expect([await reads(), (await findPublicPage(db, "closing-host")) !== null]).toEqual([1, true]);
+    expect((await countStopped(db, [ACCOUNT])).booking_pages).toBe(1);
+    expect((await requestClosure(db, USER)).ok).toBe(true);
+    expect([await reads(), await findPublicPage(db, "closing-host")]).toEqual([0, null]);
+    expect(await cancelClosure(db, USER)).toBe("cancelled");
+    expect([await reads(), (await findPublicPage(db, "closing-host")) !== null]).toEqual([1, true]);
   });
 
   it("puts back the status and only the channels it had paused", async () => {

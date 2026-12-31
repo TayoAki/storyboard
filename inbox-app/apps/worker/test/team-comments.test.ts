@@ -101,6 +101,7 @@ describe("a comment stays inside the team", () => {
       "apps/web/app/team/conversations/[threadId]/page.tsx",
       "apps/web/app/team/mentions/page.tsx",
       "apps/web/app/team/mine/page.tsx",
+      "packages/db/src/account-closure.ts", // takes the name of a deleted person off theirs; reads no text
       "packages/db/src/team/comments.ts",
       "packages/db/src/team/conversations.ts", // counts them
       "packages/db/src/team/sample.ts",

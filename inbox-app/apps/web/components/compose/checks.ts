@@ -38,12 +38,13 @@ const ATTRIBUTION = /^On .{1,300} wrote:\s*$/;
 /**
  * The part of the body the person wrote: everything above the quoted
  * original (the "On … wrote:" line of a reply, or the forwarded-message
- * marker), without any line that is itself a quote.
+ * marker) or their signature, without any line that is itself a quote.
  */
 export function ownText(body: string): string {
   const own: string[] = [];
   for (const line of body.replace(/\r\n?/g, "\n").split("\n")) {
-    if (line.trim() === FORWARD_MARKER || ATTRIBUTION.test(line)) break;
+    // "-- " starts a signature: that is not something the person wrote in this email.
+    if (line === "-- " || line.trim() === FORWARD_MARKER || ATTRIBUTION.test(line)) break;
     if (!line.startsWith(">")) own.push(line);
   }
   return own.join("\n").trim();

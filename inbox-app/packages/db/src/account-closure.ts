@@ -1,5 +1,6 @@
 import { deleteAccountData } from "./account-data";
 import type { Db, Queryable } from "./db";
+import { CALENDAR_SYNC_JOB, queueCalendarSync } from "./calendar-connections";
 import { refreshDecisionStatus } from "./commands";
 import { ensureSecurityTick } from "./security-log";
 
@@ -53,7 +54,7 @@ export async function planClosure(db: Queryable, userId: string): Promise<Closur
   return rows.map((row) => ({ id: row.id, email: row.email, provider: row.provider, others: row.others, outcome: !row.owner ? "leave" : row.others > 0 ? "blocked" : "delete" }));
 }
 
-export type StopCounts = { sends: number; actions: number; keys: number; channels: number };
+export type StopCounts = { sends: number; actions: number; keys: number; channels: number; booking_pages: number; bookings: number };
 
 /** What would stop at once, for the confirmation screen. */
 export async function countStopped(db: Queryable, mailboxIds: string[]): Promise<StopCounts> {
@@ -61,7 +62,9 @@ export async function countStopped(db: Queryable, mailboxIds: string[]): Promise
     `select (select count(*)::int from mailbox_batches where mail_account_id = any($1) and kind = 'send_draft' and status = 'queued') as sends,
             (select count(*)::int from actions_log a join decisions d on d.id = a.decision_id where d.mail_account_id = any($1) and a.status in ('pending', 'scheduled', 'awaiting_approval')) as actions,
             (select count(*)::int from api_keys where mail_account_id = any($1) and revoked_at is null) as keys,
-            (select count(*)::int from notify_channels where mail_account_id = any($1) and status = 'active') as channels`,
+            (select count(*)::int from notify_channels where mail_account_id = any($1) and status = 'active') as channels,
+            (select count(*)::int from booking_pages where mail_account_id = any($1) and enabled) as booking_pages,
+            (select count(*)::int from bookings where mail_account_id = any($1) and status = 'confirmed' and starts_at > now()) as bookings`,
     [mailboxIds],
   );
   return row!;
@@ -107,6 +110,9 @@ async function stopMailbox(tx: Queryable, userId: string, mailboxId: string): Pr
   await cancelWaiting(tx, mailboxId);
 }
 
+/** Copies of outside calendars are not refreshed while the mailbox is stopped. */
+const stopCalendarReads = (tx: Queryable, mailboxId: string) => tx.query("delete from jobs where type = $1 and status = 'queued' and payload->>'accountId' = $2", [CALENDAR_SYNC_JOB, mailboxId]);
+
 /** Cancels whatever has not started. Run once more every hour, for work a job had planned just before the mailbox stopped. */
 async function cancelWaiting(tx: Queryable, mailboxId: string): Promise<void> {
   await tx.query("update mailbox_batches set status = 'cancelled', error = $2, finished_at = now() where mail_account_id = $1 and status = 'queued'", [mailboxId, STOPPED]);
@@ -116,6 +122,7 @@ async function cancelWaiting(tx: Queryable, mailboxId: string): Promise<void> {
     [mailboxId, STOPPED],
   );
   for (const id of new Set(rows.map((row) => row.decision_id))) await refreshDecisionStatus(tx, id);
+  await stopCalendarReads(tx, mailboxId);
 }
 
 /** Called when a sign-in is complete. True when a waiting closure was cancelled; "deleting" when it is too late. */
@@ -129,6 +136,7 @@ export async function cancelClosure(db: Db, userId: string): Promise<"none" | "c
       await cancelWaiting(tx, mailbox.mail_account_id);
       await tx.query("update mail_accounts set status = $2 where id = $1 and status = $3", [mailbox.mail_account_id, mailbox.previous_status, CLOSING]);
       await tx.query("update notify_channels set status = 'active', paused_by = null, paused_reason = null where id = any($1) and mail_account_id = $2 and status = 'paused'", [mailbox.paused_channels, mailbox.mail_account_id]);
+      for (const calendar of await tx.query<{ id: string }>("select id from calendar_connections where mail_account_id = $1", [mailbox.mail_account_id])) await queueCalendarSync(tx, mailbox.mail_account_id, calendar.id);
     }
     await tx.query("delete from account_closures where user_id = $1", [userId]);
     return "cancelled";

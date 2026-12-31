@@ -49,7 +49,7 @@ export function ThenSection({ draft, set, error }: SectionProps) {
         {param && <AiFill type={type} param={param} value={value} onChange={change} allowed={draft.allowed[timingKey(type, value)] ?? []} onAllowed={(values) => set({ allowed: { ...draft.allowed, [timingKey(type, value)]: values } }, `action.${type}`)} />}
         {type === "forward" && (
           <>
-            <Field label="Note above the email" optional hint="With a note, the email is sent on as text and its attachments stay behind.">
+            <Field label="Note above the email" optional hint="Goes above the email, which is passed on with its attachments.">
               <Textarea rows={2} value={draft.note} maxLength={1000} placeholder="For the books, please." onChange={(event) => set({ note: event.target.value }, "action.forward")} />
             </Field>
             <AiFill type="forward" param="note" value={draft.note} onChange={(note) => set({ note }, "action.forward")} allowed={[]} onAllowed={() => {}} />

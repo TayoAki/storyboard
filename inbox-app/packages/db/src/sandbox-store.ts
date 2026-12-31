@@ -1,7 +1,8 @@
 import { cleanFileName, cleanMediaType } from "@app/core";
 import { ComposioGmailProvider, detailsOnly, SandboxMailProvider, type MailChangeOp, type MailDetailsReader, type OutgoingFile, type SandboxStore } from "@app/mail";
 import type { Queryable } from "./db";
-import { createSandboxStore as createMessageStore, type MailAccount } from "./repo";
+import { createSandboxStore as createMessageStore, toSandbox, type MailAccount } from "./repo";
+import { sandboxThreadPaging } from "./sandbox-threads";
 
 /**
  * The development mailbox in Postgres, with attachments and a history of
@@ -11,6 +12,7 @@ import { createSandboxStore as createMessageStore, type MailAccount } from "./re
 export function createSandboxStore(db: Queryable, accountId: string): SandboxStore {
   return {
     ...createMessageStore(db, accountId),
+    ...sandboxThreadPaging(db, accountId, toSandbox),
     files: {
       async read(messageId, attachmentId) {
         const [row] = await db.query("select id, name, type, size, content from sandbox_attachments where mail_account_id = $1 and message_id = $2 and id = $3", [accountId, messageId, attachmentId]);
@@ -28,6 +30,14 @@ export function createSandboxStore(db: Queryable, accountId: string): SandboxSto
           [draftId, accountId, keep, ...columns(add)],
         );
         return rows.length > 0;
+      },
+      async copyToDraft(messageId, draftId) {
+        await db.query(
+          `insert into sandbox_attachments (message_id, id, mail_account_id, name, type, size, content)
+           select d.id, a.id, $3, a.name, a.type, a.size, a.content from sandbox_attachments a join sandbox_messages d on d.id = $2 and d.mail_account_id = $3 and d.kind = 'draft'
+           where a.message_id = $1 and a.mail_account_id = $3 order by a.place on conflict do nothing`,
+          [messageId, draftId, accountId],
+        );
       },
     },
     history: {

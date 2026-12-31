@@ -1,4 +1,4 @@
-import { getChannel, getMailboxForUser, memberAccess, removeChannel, setMailboxStatus } from "@app/db";
+import { getChannel, getMailboxForUser, listCalendarConnections, memberAccess, removeCalendarConnection, removeChannel, setMailboxStatus } from "@app/db";
 import { NextResponse } from "next/server";
 import { connectorFromEnv } from "@/lib/connect/composio";
 import { audit, bad, requirePersonWithMailbox, roleRefused } from "@/lib/security/person";
@@ -7,8 +7,9 @@ const NOT_FOUND = "That connection was not found.";
 
 /**
  * Withdraw one connection. `id` is "mailbox:<id>" (the app loses access to the
- * mail; its own records stay) or "channel:<id>" (nothing is sent there any
- * more and the saved address is deleted).
+ * mail; its own records stay), "channel:<id>" (nothing is sent there any
+ * more and the saved address is deleted) or "calendar:<id>" (the app forgets
+ * its key and the copies of those calendars).
  */
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const person = await requirePersonWithMailbox();
@@ -25,6 +26,17 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     if (!result.ok) return bad(result.error, 409);
     await audit(person, "channel_revoked", { channel: channel.name, mailbox: account.email });
     return NextResponse.json({ ok: true, note: null });
+  }
+
+  if (kind === "calendar") {
+    const calendar = (await listCalendarConnections(db, account.id)).find((entry) => entry.id === id);
+    if (!calendar) return bad(NOT_FOUND, 404);
+    const refused = roleRefused(person.actor, "mailbox");
+    if (refused) return refused;
+    if (!(await removeCalendarConnection(db, account.id, id))) return bad(NOT_FOUND, 404);
+    await audit(person, "calendar_revoked", { calendar: calendar.label, mailbox: account.email });
+    const service = calendar.provider === "google" ? "Google" : calendar.provider === "microsoft" ? "Microsoft" : null;
+    return NextResponse.json({ ok: true, note: service && `The app has deleted its key and its copies. ${service} still lists the permission: remove it in your ${service} account too.` });
   }
 
   const mailbox = kind === "mailbox" ? await getMailboxForUser(db, userId, id) : null;

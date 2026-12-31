@@ -1,4 +1,4 @@
-import { getDb, listChannels, listMailboxes } from "@app/db";
+import { getDb, listCalendarConnections, listChannels, listMailboxes } from "@app/db";
 import { may } from "@app/core";
 import { HelpLink } from "@/components/help/HelpLink";
 import { RevokeButton } from "@/components/security/Actions";
@@ -16,7 +16,7 @@ export default async function AppsPage() {
   if (!session) return null;
   const db = getDb();
   const member = await currentMember();
-  const [mailboxes, channels] = await Promise.all([listMailboxes(db, session.user.id), member ? listChannels(db, member.account.id) : []]);
+  const [mailboxes, channels, calendars] = await Promise.all([listMailboxes(db, session.user.id), member ? listChannels(db, member.account.id) : [], member ? listCalendarConnections(db, member.account.id) : []]);
   const connected = mailboxes.filter((mailbox) => mailbox.provider === "composio" && mailbox.externalId && mailbox.status !== "disconnected");
   const mayChannels = member ? may(member.actor, "mailbox") : false;
   return (
@@ -51,6 +51,17 @@ export default async function AppsPage() {
                 </Card>
               ))}
               {channels.length > 0 && !mayChannels && <Alert tone="info">Only the owner and admins can remove a channel.</Alert>}
+            </Stack>
+          </Section>
+        )}
+        {member && calendars.length > 0 && (
+          <Section title="Calendars it reads" description="Copies of outside calendars. The app never changes the originals.">
+            <Stack gap={3}>
+              {calendars.map((calendar) => (
+                <Card key={calendar.id} title={calendar.label} actions={mayChannels ? <RevokeButton url={`/api/security/apps/${encodeURIComponent(`calendar:${calendar.id}`)}`} label="Disconnect" title={`Disconnect ${calendar.label}?`} message="The app deletes its key and its copies of these calendars. Times that were busy there become free on your booking page." done="Calendar disconnected" /> : undefined}>
+                  <DescriptionList items={[{ term: "May do", detail: "Read events. Nothing else." }, { term: "Last read", detail: calendar.lastSyncedAt ? <DateTime value={calendar.lastSyncedAt} /> : "Not yet" }]} />
+                </Card>
+              ))}
             </Stack>
           </Section>
         )}

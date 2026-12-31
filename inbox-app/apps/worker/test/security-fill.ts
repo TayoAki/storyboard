@@ -41,7 +41,7 @@ function candidates(column: Column, checks: string[], mark: string): unknown[] {
   if (/\[\]$/.test(column.type)) return ["{}"];
   if (/int|numeric|real|double/.test(column.type)) return about.length ? [30, 1, 0, 60] : [1];
   if (column.type === "boolean") return [false, true];
-  if (/^timestamp|^date/.test(column.type)) return [new Date()];
+  if (/^timestamp|^date/.test(column.type)) return [new Date(Date.now() + (column.column === "ends_at" ? 3_600_000 : 0))] /* a time span ends after it starts */;
   if (column.type === "bytea") return [Buffer.from(mark)];
   return [null];
 }

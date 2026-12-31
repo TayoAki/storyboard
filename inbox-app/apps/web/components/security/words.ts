@@ -30,6 +30,7 @@ function accountWords(kind: string, detail: Record<string, unknown>): Words {
     case "mailbox_removed": return { title: "You removed a mailbox and its records", tone: "warn", icon: "trash" };
     case "mailbox_access_revoked": return { title: `You withdrew the app’s access to ${box}`, detail: detail.confirmed ? undefined : "The mail provider had not confirmed it.", tone: "warn", icon: "link" };
     case "channel_revoked": return { title: `You removed the channel “${text(detail.channel)}”`, detail: box, tone: "warn", icon: "link" };
+    case "calendar_revoked": return { title: `You removed the calendar connection “${text(detail.calendar)}”`, detail: box, tone: "warn", icon: "link" };
     case "api_key_revoked": return { title: `You revoked the API key “${text(detail.key)}”`, detail: box, tone: "warn", icon: "key" };
     case "domain_blocked": return { title: `You blocked ${text(detail.domain)}`, detail: box, tone: "info", icon: "shield" };
     case "domain_unblocked": return { title: `You unblocked ${text(detail.domain)}`, detail: box, tone: "neutral", icon: "shield" };

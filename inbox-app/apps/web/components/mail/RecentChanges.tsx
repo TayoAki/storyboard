@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, Badge, Button, Drawer, EmptyState, ErrorState, ProgressBar, RelativeTime, Row, Skeleton, Stack, type Tone } from "@/components/ui";
 import type { Batch } from "./types";
+import { useMailRights } from "./Rights";
 
 const STATUS: Record<Batch["status"], { text: string; tone: Tone }> = {
   queued: { text: "Waiting", tone: "neutral" },
@@ -16,6 +17,7 @@ type Props = { /** Changes when something was just done, so the list reloads. */
 
 /** The latest changes made by hand, each with its outcome, what failed and why, and Undo. */
 export function RecentChanges({ refreshKey, open, onClose, onUndo, subjectOf }: Props) {
+  const { act } = useMailRights();
   const [batches, setBatches] = useState<Batch[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, Batch>>({});
@@ -93,7 +95,7 @@ export function RecentChanges({ refreshKey, open, onClose, onUndo, subjectOf }: 
                   </ul>
                 )}
                 <Row gap={2}>
-                  {batch.undoable && <Button size="sm" icon="undo" loading={busy === batch.id} onClick={() => void undo(batch)}>Undo</Button>}
+                  {act && batch.undoable && <Button size="sm" icon="undo" loading={busy === batch.id} onClick={() => void undo(batch)}>Undo</Button>}
                   {batch.failed > 0 && failed.length === 0 && <Button size="sm" variant="ghost" onClick={() => void detail(batch.id)}>Show what failed</Button>}
                 </Row>
               </div>

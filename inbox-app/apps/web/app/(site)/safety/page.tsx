@@ -24,6 +24,12 @@ export default function SafetyPage() {
           ]}
         />
       </Band>
+      <Band title="The booking page" intro="Off until you open it. It is the other thing that sends email without asking each time.">
+        <div className="site-prose">
+          <p>When a guest books, moves or cancels, the app emails them the time and the links to change it. The words are fixed. Nothing the guest typed is repeated in that email, because anybody can type somebody else’s address. A daily limit you set caps how many go out.</p>
+          <p>Guests see free times and nothing else from your calendar. If the person who published a booking type loses the right to send from the mailbox, it stops working for guests.</p>
+        </div>
+      </Band>
       <section className="site-band">
         <div className="site-wrap">
           <h2 className="site-h2" style={{ marginBottom: "var(--s-5)" }}>What stopping looks like</h2>

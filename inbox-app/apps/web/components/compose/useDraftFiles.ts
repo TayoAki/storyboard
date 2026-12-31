@@ -1,3 +1,5 @@
+"use client";
+
 import { ATTACHMENT_LIMITS, cleanFileName, fileProblem, formatBytes } from "@app/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadFile } from "@/lib/upload";
@@ -10,14 +12,14 @@ import { requestJson, sleep } from "./http";
  */
 export type DraftFile = { key: string; name: string; size: number; state: "uploading" | "held" | "attached" | "removing" | "failed"; share?: number; uploadId?: string; attachmentId?: string; error?: string };
 type ServerFile = { id: string; name: string; type: string; size: number };
-type Options = { composerId: string; draftId: string | null; hasRecipient: boolean; save: (options?: { force?: boolean }) => Promise<boolean> };
+type Options = { composerId: string; draftId: string | null; hasRecipient: boolean; save: (options?: { force?: boolean }) => Promise<boolean>; /** Files of the email being forwarded, to be taken along. */ bring?: { messageId: string; files: { id: string; name: string; size: number }[] } };
 
 /**
  * The files of the email being written. A file is uploaded as soon as it is
  * chosen, and put on the draft as soon as there is one. What counts as
  * attached is only ever what the mailbox says the draft carries.
  */
-export function useDraftFiles({ composerId, draftId, hasRecipient, save }: Options) {
+export function useDraftFiles({ composerId, draftId, hasRecipient, save, bring }: Options) {
   const [items, setItems] = useState<DraftFile[]>([]);
   const list = useRef<DraftFile[]>([]);
   const uploads = useRef(new Map<string, { cancel: () => void; done: Promise<unknown> }>());
@@ -50,6 +52,25 @@ export function useDraftFiles({ composerId, draftId, hasRecipient, save }: Optio
   useEffect(() => {
     if (opened.current) void read(opened.current).then((ok) => !ok && setProblem("The files on this draft could not be read. Reload the page before sending."));
   }, [read]);
+
+  // A forward takes the original's files along: copied on the server, then like any other file here.
+  const brought = useRef(false);
+  useEffect(() => {
+    if (!bring || brought.current) return;
+    brought.current = true;
+    for (const file of bring.files) {
+      const key = `along-${file.id}`;
+      change((all) => [...all, { key, name: file.name, size: file.size, state: "uploading", share: 0.5 }]);
+      const stop = { cancelled: false };
+      const done = requestJson<{ upload: { id: string; name: string; size: number } }>("/api/mail/uploads/from-message", { body: { composerId, messageId: bring.messageId, attachmentId: file.id } }).then((reply) => {
+        uploads.current.delete(key);
+        if (reply.ok && reply.data && stop.cancelled) return void requestJson(`/api/mail/uploads/${encodeURIComponent(reply.data.upload.id)}`, { method: "DELETE" });
+        if (reply.ok && reply.data) patch(key, { state: "held", uploadId: reply.data.upload.id, name: reply.data.upload.name, size: reply.data.upload.size });
+        else patch(key, { state: "failed", error: reply.error ?? "The file could not be taken along." });
+      });
+      uploads.current.set(key, { cancel: () => (stop.cancelled = true), done });
+    }
+  }, [bring, change, composerId, patch]);
 
   /** One change to the draft's files: everything held goes on, everything being removed comes off. */
   const sync = useCallback(async (): Promise<boolean> => {

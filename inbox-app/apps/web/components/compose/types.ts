@@ -21,9 +21,16 @@ export type ComposerInitial = {
   returnTo: string;
   undoSeconds: number;
   provider: string;
+  /** Who the user can write as. Empty when they have not set up anything: then the choice is not shown. */
+  identities: { id: string; label: string; signatureId: string | null }[];
+  /** The one chosen to start with. Null: the mailbox's own address without a name. */
+  identityId: string | null;
+  signatures: { id: string; name: string; body: string }[];
+  /** For a forward: the original's files, which go along unless they are taken off. */
+  bring?: { messageId: string; files: { id: string; name: string; size: number }[] };
 };
 
-export type Content = { to: string[]; cc: string[]; subject: string; body: string };
+export type Content = { to: string[]; cc: string[]; subject: string; body: string; /** Left out while the draft keeps who it was from. */ identityId?: string | null };
 
 export type SendJson = { id: string; draftId: string; status: "queued" | "sending" | "sent" | "failed" | "unknown" | "cancelled"; sendAfter: string | null; error: string | null; finishedAt: string | null };
 

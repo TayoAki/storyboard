@@ -47,12 +47,14 @@ describe("another person's ids", () => {
     const key = await createApiKey(db, ACCOUNT, { name: "Private key", scopes: ["read"] });
     await db.query("insert into notify_channels (id, mail_account_id, kind, name, status, secret_enc, secret_hint) values ('ch_1', $1, 'slack', 'Private channel', 'active', 'x', 'y')", [ACCOUNT]);
     await db.query("insert into cold_email_allowed (id, mail_account_id, email, source) values ('allow_1', $1, 'private@mate.test', 'added')", [ACCOUNT]);
+    await db.query("insert into calendar_connections (id, mail_account_id, provider, label) values ('cc_1', $1, 'google', 'Private calendar')", [ACCOUNT]);
     const [seen] = await db.query("insert into sign_ins (user_id, kind, method, new_device) values ($1, 'signed_in', 'dev', true) returning id", [USER]);
     await blockDomain(db, { id: ACCOUNT, email: OWNER }, "private-noise.test");
     const attempts: { name: string; run: (as: "web" | "other" | "nobody", invented?: boolean) => ReturnType<typeof call> }[] = [
       { name: "sign-in", run: (as, invented) => call(signIn.POST, { as, params: { id: invented ? "999999999" : String(seen!.id) }, body: { mine: true } }) },
       { name: "key", run: (as, invented) => call(keys.DELETE, { as, method: "DELETE", params: { id: invented ? "invented" : key.key.id } }) },
       { name: "channel", run: (as, invented) => call(apps.DELETE, { as, method: "DELETE", params: { id: `channel:${invented ? "invented" : "ch_1"}` } }) },
+      { name: "calendar", run: (as, invented) => call(apps.DELETE, { as, method: "DELETE", params: { id: `calendar:${invented ? "invented" : "cc_1"}` } }) },
       { name: "mailbox", run: (as, invented) => call(apps.DELETE, { as, method: "DELETE", params: { id: `mailbox:${invented ? "invented" : ACCOUNT}` } }) },
       { name: "trusted", run: (as, invented) => call(trusted.DELETE, { as, method: "DELETE", body: { id: invented ? "invented" : "allow_1" } }) },
       { name: "domain", run: (as, invented) => call(domains.DELETE, { as, method: "DELETE", body: { domain: invented ? "invented.test" : "private-noise.test" } }) },
