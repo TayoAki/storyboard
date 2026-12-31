@@ -104,6 +104,12 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/channels/**", "mailbox"),
   on("POST", "/api/notifications/*/cancel", "act"),
   on("WRITE", "/api/notifications/**", "mailbox"),
+  // Security and privacy. The two that name a connection or a key check the role themselves.
+  on("WRITE", "/api/security/domains", "mailbox"),
+  on("WRITE", "/api/security/trusted", "mailbox"),
+  on("WRITE", "/api/security/retention/**", "mailbox"),
+  on("POST", "/api/security/sample", "mailbox"),
+  on("ANY", "/api/security/**", "self"),
   // Connected tools: what leaves for another service is sending; which services there are is the mailbox's own business.
   on("POST", "/api/tools/definitions/*/try", "send"),
   on("POST", "/api/tools/calls/*/decide", "send"),

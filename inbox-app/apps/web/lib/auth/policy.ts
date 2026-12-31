@@ -25,6 +25,8 @@ for (const path of ["/api/book/slots", "/api/book/create", "/api/book/cancel", "
 const BOOKING_PAGE = /^\/book\/[a-z0-9-]{1,40}(?:\/[A-Za-z0-9_-]{1,64})?$/;
 // The public site (see isSitePath below): what search engines ask for, and the anonymous "Was this helpful?" count.
 for (const path of ["/robots.txt", "/sitemap.xml", "/api/help/feedback"]) PUBLIC_PATHS.add(path);
+// The second step of signing in, and what a person sees after closing their account: both have no session by design.
+for (const path of ["/security/verify", "/security/closing", "/api/security/verify"]) PUBLIC_PATHS.add(path);
 /** The API routes that work signed out. The route-scan test checks this list against the routes that exist. */
 export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsWith("/api/"));
 

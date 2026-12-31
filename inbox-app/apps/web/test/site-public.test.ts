@@ -51,7 +51,7 @@ describe("what a visitor who is not signed in can open", () => {
       else if (page.address !== "/") expect(answer.headers.get("location"), page.address).toContain("/login");
     }
     // Public booking pages (app/book) belong to the calendar and are checked by its own tests.
-    expect(open.filter((address) => !address.startsWith("/book/")).sort()).toEqual([...pages.filter((page) => page.site).map((page) => page.address), "/login"].sort());
+    expect(open.filter((address) => !address.startsWith("/book/")).sort()).toEqual([...pages.filter((page) => page.site).map((page) => page.address), "/login", "/security/verify", "/security/closing"].sort());
   });
 
   it("does not reach further through odd spellings of a public address", () => {
