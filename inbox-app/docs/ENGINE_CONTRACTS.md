@@ -47,3 +47,11 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 ## Adding what the app knows about a message
 
 `registerMessageEnricher(name, fn)` in `../hooks` runs before matching, in the pipeline and in dry runs. It may set `senderCategory` and `ruleChecks`; a check also runs in dry runs, so it must only read. A throwing enricher makes the job retry.
+
+## Code that changes a mailbox
+
+The app learns from what the user does in their own mail program (`/learning`), so it must recognise its own changes. Any new worker code that changes mail has to write its record **before** the change and be known to `packages/db/src/learning-match.ts`. `apps/worker/test/learning-sources.test.ts` fails for a source it does not know. Prefer `requestMailboxOps` or a rule action: both are already covered.
+
+## Attachments
+
+`Message.attachments` holds id, name, type and size, never content. `hasAttachment(message, wanted)` in core returns `null` when the provider did not report attachments; never read that as "none".

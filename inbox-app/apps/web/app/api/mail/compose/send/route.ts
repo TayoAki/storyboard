@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const unchanged = same(to, uniqueAddresses(input.to)) && same(cc, uniqueAddresses(input.cc)) && text(draft.body) === text(input.body) && (!subjectKept || draft.subject === input.subject);
   if (!unchanged) return refuse(409, "The saved draft is not the same as what is on your screen, so it was not sent. Wait for “Saved” and try again.", { code: "changed" });
 
-  const checks = preSendChecks({ mode: checkMode(threaded, draft.body), to, cc, subject: draft.subject, body: draft.body, threadDomains: domains });
+  const checks = preSendChecks({ mode: checkMode(threaded, draft.body), to, cc, subject: draft.subject, body: draft.body, threadDomains: domains, attachments: draft.attachments?.length });
   const unmet = unmetChecks(checks, input.acknowledged);
   if (unmet.length > 0) return refuse(409, unmet.some((check) => check.severity === "block") ? unmet[0]!.title : "Look at these before sending.", { code: "checks", checks: unmet });
 
