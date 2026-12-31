@@ -64,6 +64,7 @@ async function seedAccount(account: string, tag: string) {
   await db.query("insert into feature_connections (mail_account_id, access_token_enc, scope) values ($1, 'super-secret', 'mail.read')", [account]);
 }
 
+// Other features add their own account tables, so assert these are covered rather than that they are the only ones.
 const ALL_TABLES = [
   "account_settings", "actions_log", "decisions", "feature_connections", "feature_note_tags", "feature_notes", "inbound_events",
   "jobs", "leads_contacted", "onboarding_progress", "rules", "sandbox_messages", "sender_patterns",
@@ -139,7 +140,7 @@ describe("account settings", () => {
 describe("export my data", () => {
   it("finds every table that holds account rows, including ones added by other features", async () => {
     const tables = (await discoverAccountTables(db)).map((entry) => entry.table);
-    expect([...tables, "jobs"].sort()).toEqual(ALL_TABLES);
+    expect([...tables, "jobs"].sort()).toEqual(expect.arrayContaining(ALL_TABLES));
     // Children come before the tables they point at, so rows can be deleted in this order.
     expect(tables.indexOf("feature_note_tags")).toBeLessThan(tables.indexOf("feature_notes"));
     expect(tables.indexOf("actions_log")).toBeLessThan(tables.indexOf("decisions"));
@@ -153,7 +154,7 @@ describe("export my data", () => {
 
     expect(data.account).toMatchObject({ id: ACCOUNT, provider: "sandbox" });
     expect(data.user).toMatchObject({ id: "user_test" });
-    expect(Object.keys(data.tables).sort()).toEqual(ALL_TABLES);
+    expect(Object.keys(data.tables).sort()).toEqual(expect.arrayContaining(ALL_TABLES));
     for (const table of ALL_TABLES) expect(data.tables[table], table).toHaveLength(1);
 
     expect(data.tables.rules![0]).toMatchObject({ id: "rule_a", name: "Receipts" });
@@ -174,7 +175,7 @@ describe("export my data", () => {
 
   it("lists empty tables too, and returns null for an unknown account", async () => {
     const data = (await exportAccountData(db, ACCOUNT))!;
-    expect(Object.keys(data.tables).sort()).toEqual(ALL_TABLES);
+    expect(Object.keys(data.tables).sort()).toEqual(expect.arrayContaining(ALL_TABLES));
     expect(Object.values(data.tables).every((rows) => rows.length === 0)).toBe(true);
     expect(await exportAccountData(db, "acct_missing")).toBeNull();
   });
@@ -187,7 +188,7 @@ describe("delete my data", () => {
     const before = (await exportAccountData(db, OTHER))!;
 
     const result = await deleteAccountData(db, ACCOUNT);
-    expect(Object.keys(result.deleted).sort()).toEqual(ALL_TABLES);
+    expect(Object.keys(result.deleted).sort()).toEqual(expect.arrayContaining(ALL_TABLES));
     expect(result.total).toBe(ALL_TABLES.length);
 
     const after = (await exportAccountData(db, ACCOUNT))!;
