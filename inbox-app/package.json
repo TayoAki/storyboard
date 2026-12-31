@@ -1,0 +1,27 @@
+{
+  "name": "inbox-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "migrate": "tsx packages/db/src/migrate.ts",
+    "seed": "tsx scripts/seed.ts",
+    "dev:web": "pnpm --filter @app/web dev",
+    "dev:worker": "tsx apps/worker/src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check": "pnpm check:boundaries && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.23.18",
+    "typescript": "6.0.3",
+    "vitest": "^4.1.12",
+    "@app/db": "workspace:*"
+  }
+}

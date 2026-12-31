@@ -1,0 +1,13 @@
+{
+  "name": "@app/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/pipeline.ts",
+  "dependencies": {
+    "@app/ai": "workspace:*",
+    "@app/core": "workspace:*",
+    "@app/db": "workspace:*",
+    "@app/mail": "workspace:*"
+  }
+}
