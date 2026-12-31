@@ -3,6 +3,7 @@
 import { ATTACHMENT_LIMITS, formatBytes } from "@app/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMailRights } from "@/components/mail/Rights";
 import {
   Alert, Button, Card, Collapsible, ComposeField, Field, Input, LinkButton, RecipientInput, Row, ShortcutHint, SplitButton, Stack,
   useConfirm, useHotkeys, useToast, type Recipient,
@@ -20,6 +21,8 @@ import { UndoSetting } from "./UndoSetting";
 import { useAutosave } from "./useAutosave";
 import { useDraftFiles } from "./useDraftFiles";
 import { useLeaveGuard } from "./useLeaveGuard";
+import { withSignature } from "./signature";
+import { WriteAs } from "./WriteAs";
 
 const asRecipients = (list: string[]): Recipient[] => list.map((email) => ({ email }));
 const formatTime = (date: Date) => date.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -40,6 +43,10 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   const [showCc, setShowCc] = useState(initial.cc.length > 0);
   const [subject, setSubject] = useState(initial.subject);
   const [body, setBody] = useState(initial.body);
+  // Until the person chooses, a draft that was opened again keeps who it was from.
+  const [identityId, setIdentityId] = useState<string | null | undefined>(initial.draftId ? undefined : initial.identityId);
+  const [signatureId, setSignatureId] = useState(() => initial.signatures.find((entry) => initial.body === withSignature(initial.body, entry.body))?.id ?? "");
+  const { send: maySend } = useMailRights();
   const [undoSeconds, setUndoSeconds] = useState(initial.undoSeconds);
   const [pending, setPending] = useState<PendingSend | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -50,11 +57,11 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   const bodyField = useRef<HTMLTextAreaElement>(null);
   const toField = useRef<HTMLDivElement>(null);
 
-  const content: Content = useMemo(() => ({ to: to.map((entry) => entry.email), cc: cc.map((entry) => entry.email), subject, body }), [to, cc, subject, body]);
+  const content: Content = useMemo(() => ({ to: to.map((entry) => entry.email), cc: cc.map((entry) => entry.email), subject, body, ...(identityId === undefined ? {} : { identityId }) }), [to, cc, subject, body, identityId]);
   const latest = useRef(content);
   latest.current = content;
   const autosave = useAutosave({ composerId: initial.composerId, initialDraftId: initial.draftId, content, inReplyToMessageId: initial.inReplyToMessageId });
-  const files = useDraftFiles({ composerId: initial.composerId, draftId: autosave.draftId, hasRecipient: to.length > 0, save: autosave.save });
+  const files = useDraftFiles({ composerId: initial.composerId, draftId: autosave.draftId, hasRecipient: to.length > 0, save: autosave.save, bring: initial.bring });
   const locked = pending !== null || preparing || gone;
   const sandbox = initial.provider === "sandbox";
 
@@ -172,6 +179,16 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
     else if (files.unsaved) toast.error("Not every file is saved", "See the list of files.");
   }
 
+  function chooseSignature(id: string) {
+    setSignatureId(id);
+    setBody((current) => withSignature(current, initial.signatures.find((entry) => entry.id === id)?.body ?? null));
+  }
+  function chooseIdentity(id: string | null) {
+    setIdentityId(id);
+    const own = initial.identities.find((entry) => entry.id === id)?.signatureId;
+    if (own) chooseSignature(own);
+  }
+
   function insertSnippet(text: string) {
     const field = bodyField.current;
     const start = field?.selectionStart ?? 0;
@@ -189,7 +206,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
     if (!autosave.changed && !files.unsaved) return leave();
     void discard();
   }
-  useHotkeys({ "mod+enter": () => void send({ sendAt: null }), escape }, { allowInInputs: true, enabled: !locked });
+  useHotkeys({ "mod+enter": () => maySend && void send({ sendAt: null }), escape }, { allowInInputs: true, enabled: !locked });
 
   if (pending) {
     return (
@@ -208,6 +225,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
       <Card>
         <form onSubmit={(event) => event.preventDefault()} aria-label="Email">
           <Stack gap={4}>
+            <WriteAs initial={initial} identityId={identityId === undefined ? initial.identityId : identityId} signatureId={signatureId} disabled={locked} onIdentity={chooseIdentity} onSignature={chooseSignature} />
             <div ref={toField}>
               <Field label="To" required>
                 <RecipientInput value={to} onChange={setTo} placeholder="name@example.com" max={50} disabled={locked} />
@@ -229,16 +247,16 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
             <Attachments files={files} disabled={locked} hasRecipient={to.length > 0} />
             <Row justify="between" gap={3} align="center">
               <Row gap={2}>
-                <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[{ label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
+                {maySend && <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[{ label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
                   {sendLabel}
-                </SplitButton>
+                </SplitButton>}
                 <Button onClick={() => void saveAndClose()} disabled={locked}>Save and close</Button>
                 <Button variant="ghost" icon="trash" onClick={() => void discard()} disabled={locked}>Discard</Button>
               </Row>
               <SaveStatus state={autosave.state} hasDraft={!!autosave.draftId} onRetry={(retryCreate) => void autosave.save({ retryCreate })} />
             </Row>
             <Row gap={4}>
-              <ShortcutHint keys="mod+enter">Send</ShortcutHint>
+              {maySend ? <ShortcutHint keys="mod+enter">Send</ShortcutHint> : <span className="ui-muted">In this mailbox only the owner and admins send. Save the draft, and one of them can send it.</span>}
               <ShortcutHint keys="escape">Discard</ShortcutHint>
             </Row>
           </Stack>
@@ -252,7 +270,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
             <li>After you press Send, the email waits for the undo time, then leaves. It cannot be called back after that.</li>
             <li>“Send later” holds an email for up to 24 hours.</li>
             <li>There is no Bcc: the mailbox connection this app uses has no field for it yet.</li>
-            <li>{`Up to ${ATTACHMENT_LIMITS.filesPerEmail} files, ${formatBytes(ATTACHMENT_LIMITS.email)} together. Programs and scripts are refused. A forward does not take the original’s files along.`}</li>
+            <li>{`Up to ${ATTACHMENT_LIMITS.filesPerEmail} files, ${formatBytes(ATTACHMENT_LIMITS.email)} together. Programs and scripts are refused. A forward takes the original’s files along; remove the ones you do not want to pass on.`}</li>
             <li>The text is plain (no bold, links or images).</li>
             <li>Replies go to the sender’s address; a separate “reply to” address set by the sender is not read yet.</li>
             <li>{sandbox ? "This account is the sandbox mailbox: drafts and sent mail are stored in this app only, and nothing is delivered to anyone." : "Sending through a connected Gmail account is written from the provider’s documentation and has not been tried against a live mailbox yet. Check your Sent folder after your first email."}</li>

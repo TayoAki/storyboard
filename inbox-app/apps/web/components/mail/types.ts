@@ -20,6 +20,9 @@ export type ThreadRow = {
   hasDraft: boolean;
   /** What the app's rules left on it, the most pressing first: see RuleMarker in @app/db. */
   acted: "waiting" | "failed" | "done" | "scheduled" | null;
+  /** Bytes, and number of files, when the mailbox said. */
+  size?: number;
+  files?: number;
 };
 export type ThreadPage = { threads: ThreadRow[]; nextCursor: string | null; /** Which mailbox answered (API only). */ mailbox?: string };
 
@@ -56,7 +59,7 @@ export type Batch = {
   createdAt: string; finishedAt: string | null; undoneAt: string | null; items?: BatchItem[];
 };
 
-export type MailFilters = { view: MailView; label?: string; q?: string; unread?: boolean };
+export type MailFilters = { view: MailView; label?: string; q?: string; unread?: boolean; /** An inbox tab of the user's, or "other". */ tab?: string };
 
 export const VIEWS: { id: MailView; label: string; icon: IconName; empty: string }[] = [
   { id: "inbox", label: "Inbox", icon: "inbox", empty: "Nothing in your inbox. New mail shows up here on its own." },
@@ -76,6 +79,7 @@ export function filtersFromParams(params: { get(name: string): string | null }):
     label: params.get("label")?.trim().slice(0, 100) || undefined,
     q: params.get("q")?.trim().slice(0, 500) || undefined,
     unread: params.get("unread") === "1" || undefined,
+    ...((!view || view === "inbox") && !params.get("label") && /^[A-Za-z0-9_-]{1,100}$/.test(params.get("tab") ?? "") ? { tab: params.get("tab")! } : {}),
   };
 }
 
@@ -85,6 +89,7 @@ function query(filters: MailFilters): URLSearchParams {
   if (filters.label) params.set("label", filters.label);
   if (filters.q) params.set("q", filters.q);
   if (filters.unread) params.set("unread", "1");
+  if (filters.tab) params.set("tab", filters.tab);
   return params;
 }
 
@@ -99,6 +104,9 @@ export function mailHref(filters: MailFilters, thread?: string | null): string {
 /** The address of one conversation on a page of its own. */
 export const threadHref = (threadId: string) => `/mail/thread/${encodeURIComponent(threadId)}`;
 
+/** The address of one message on a page of its own. */
+export const messageHref = (messageId: string) => `/mail/message/${encodeURIComponent(messageId)}`;
+
 /** The API address for one page of the list. */
 export function listUrl(filters: MailFilters, cursor?: string | null, limit = 50): string {
   const params = query(filters);
@@ -108,7 +116,7 @@ export function listUrl(filters: MailFilters, cursor?: string | null, limit = 50
   return `/api/mail/threads?${params}`;
 }
 
-export const filtersKey = (filters: MailFilters) => `${filters.view}|${filters.label ?? ""}|${filters.q ?? ""}|${filters.unread ? 1 : 0}`;
+export const filtersKey = (filters: MailFilters) => `${filters.view}|${filters.label ?? ""}|${filters.q ?? ""}|${filters.unread ? 1 : 0}${filters.tab ? `|${filters.tab}` : ""}`;
 
 /** What the list is called: the label, or the view. */
 export const listTitle = (filters: MailFilters) => (filters.label ? `${filters.label}` : VIEWS.find((view) => view.id === filters.view)!.label);

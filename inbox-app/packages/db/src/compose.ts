@@ -50,7 +50,7 @@ export type ComposerSaveInput = {
   draftId?: string;
   /** The person asked to try again after the one attempt to create the draft failed. */
   retryCreate?: boolean;
-  draft: { threadId?: string; inReplyToMessageId?: string; to: string[]; cc?: string[]; subject: string; body: string };
+  draft: { threadId?: string; inReplyToMessageId?: string; to: string[]; cc?: string[]; subject: string; body: string; /** Who it goes out as (see `identityFrom`). */ from?: { email: string; name?: string } };
 };
 
 export type ComposerSaveResult =
@@ -120,10 +120,10 @@ export async function saveComposerDraft(db: Db, input: ComposerSaveInput): Promi
       if (await draftHasLiveSend(tx, accountId, draftId)) return { ok: false, code: "sending", error: "This email is being sent, so it can no longer be changed. Cancel the send first." };
       if (await draftSaveInFlight(tx, accountId, draftId)) return { ok: false, code: "busy", error: "The last save has not finished yet." };
     }
-    const { to, cc, subject, body, threadId, inReplyToMessageId } = input.draft;
+    const { to, cc, subject, body, from, threadId, inReplyToMessageId } = input.draft;
     const request: MailboxRequest = await requestSaveDraft(joinTx(tx), {
       accountId,
-      draft: draftId ? { draftId, to, cc, subject, body } : { threadId, inReplyToMessageId, to, cc, subject, body },
+      draft: draftId ? { draftId, to, cc, subject, body, from } : { threadId, inReplyToMessageId, to, cc, subject, body, from },
     });
     if (!request.ok) return { ok: false, code: "invalid", error: request.error };
     await tx.query(

@@ -52,6 +52,27 @@ export type ThreadView =
   | "all";
 export const THREAD_VIEWS: readonly ThreadView[] = ["inbox", "archived", "sent", "drafts", "starred", "all"];
 
+/** Conditions on one message. All that are given must hold; for `from` and `to` one entry of the list is enough. */
+export type ThreadFilter = {
+  /** Parts of the sender's address or name. */
+  from?: string[];
+  /** Parts of an address on To or Cc. */
+  to?: string[];
+  subject?: string;
+  /** From this moment on. */
+  after?: Date;
+  /** Before this moment. */
+  before?: Date;
+  /** A label name. */
+  label?: string;
+  hasAttachment?: true;
+  /** At least this many bytes, attachments included. */
+  minSize?: number;
+  /** Received and not read yet. */
+  unread?: true;
+  starred?: true;
+};
+
 export type ListThreadsInput = {
   view: ThreadView;
   /** Only threads where a message carries this label (a label name, as in `listLabels`). */
@@ -62,6 +83,10 @@ export type ListThreadsInput = {
    * Gmail search query, so its operators (from:, has:attachment, ...) work there only.
    */
   query?: string;
+  /** Only conversations with one message that meets every condition here. */
+  filter?: ThreadFilter;
+  /** Leave out conversations with a message that meets any of these. An empty filter leaves out nothing. */
+  exclude?: ThreadFilter[];
   /** `nextCursor` from the previous page. Omit for the first page. */
   cursor?: string;
   /** Page size, 1 to 100. Default 25. */
@@ -86,6 +111,10 @@ export type ThreadSummary = {
   /** Label names found on any message of the thread, sorted. */
   labels: string[];
   hasDraft: boolean;
+  /** Bytes of all its messages, attachments included. Absent when the provider did not say. */
+  size?: number;
+  /** How many files came with it. Absent when the provider did not say. */
+  files?: number;
 };
 
 export type ThreadPage = {
@@ -105,6 +134,8 @@ export type Draft = {
   subject: string;
   body: string;
   updatedAt: Date;
+  /** Who it goes out as. Absent when the provider did not say. */
+  from?: Address;
   /** Files on the draft, without their content. Absent when the provider did not say. */
   attachments?: MessageAttachment[];
 };
@@ -138,7 +169,16 @@ export type SaveDraftInput = {
   cc?: string[];
   subject: string;
   body: string;
+  /**
+   * Send as this address and name. The address must be one of `listSendAs`; a
+   * provider refuses any other. Omit for the mailbox's own address, or, on an
+   * update, to leave it as it is.
+   */
+  from?: Address;
 };
+
+/** An address this mailbox may send as, as the mail service itself says. */
+export type SendAsAddress = { email: string; name?: string; primary: boolean };
 
 export type SaveDraftResult = {
   draftId: string;
@@ -174,6 +214,14 @@ export interface MailReader {
 export interface MailDetailsReader {
   /** One attachment of a message, with its content. Throws AttachmentNotFound, or AttachmentTooLarge past `maxBytes`. */
   readAttachment(messageId: string, attachmentId: string, maxBytes: number): Promise<AttachmentContent>;
+  /**
+   * The HTML version of a message exactly as it was sent, or null when it has
+   * none. It is hostile until proven otherwise: it may only ever be handed to
+   * `cleanEmailHtml` in @app/core. Throws when the message does not exist.
+   */
+  readHtml(messageId: string): Promise<string | null>;
+  /** The addresses this mailbox may send as: its own, and aliases the mail service has verified. */
+  listSendAs(): Promise<SendAsAddress[]>;
   /** Where the mailbox's history stands now. Changes made from here on are returned by `listChanges({ since })`. */
   changePosition(): Promise<string>;
   /** Changes after `since`, whoever made them, oldest first. Throws ChangesTooOld when the history no longer reaches back that far. */
@@ -213,8 +261,10 @@ export interface MailProvider extends MailReader, MailDetailsReader {
 
   /** Outbound: cannot be undone. */
   send(input: { to: string; subject: string; body: string }): Promise<{ messageId: string }>;
-  reply(messageId: string, body: string): Promise<{ messageId: string }>;
-  forward(messageId: string, to: string): Promise<{ messageId: string }>;
+  /** `automatic` marks the reply as sent by a machine where the provider allows it, so that no other machine answers it. */
+  reply(messageId: string, body: string, options?: { automatic?: boolean }): Promise<{ messageId: string }>;
+  /** Pass a message on with its attachments. A `note` is put above it. */
+  forward(messageId: string, to: string, options?: { note?: string }): Promise<{ messageId: string }>;
   /** Outbound: sends a draft exactly as saved, to the recipients saved on it. Throws DraftNotFound when it is gone. */
   sendDraft(draftId: string): Promise<{ messageId: string }>;
 
@@ -295,6 +345,8 @@ export function readOnly(provider: MailReader): MailReader {
 export function detailsOnly(provider: MailDetailsReader): MailDetailsReader {
   return {
     readAttachment: (messageId, attachmentId, maxBytes) => provider.readAttachment(messageId, attachmentId, maxBytes),
+    readHtml: (messageId) => provider.readHtml(messageId),
+    listSendAs: () => provider.listSendAs(),
     changePosition: () => provider.changePosition(),
     listChanges: (input) => provider.listChanges(input),
   };

@@ -1,13 +1,15 @@
-import { makeSnippet, type Address, type Message, type MessageAttachment } from "@app/core";
+import type { Message, MessageAttachment } from "@app/core";
 import type { MailChangePage } from "./changes";
 import { historyId, readHistory } from "./composio-changes";
 import { readMessageFile, replaceDraftFiles, uploadFile } from "./composio-files";
-import { isMissing, labelIdsOf, STATE_LABELS, toDraft, toMessage } from "./composio-parse";
+import { summarizeThread } from "./composio-threads";
+import { htmlBody, isMissing, labelIdsOf, sendAsList, sizeOf, STATE_LABELS, toDraft, toMessage } from "./composio-parse";
 import type { AttachmentContent, DraftFilesInput } from "./files";
+import { gmailExclusions, gmailTerms } from "./filter";
 import {
   applyStateInverse, DraftNotFound, pageLimit,
   type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
-  type ThreadDetail, type ThreadPage, type ThreadSummary, type ThreadView,
+  type SendAsAddress, type ThreadDetail, type ThreadPage, type ThreadSummary, type ThreadView,
 } from "./provider";
 
 export { verifyComposioWebhook } from "./composio-parse";
@@ -114,9 +116,7 @@ export class ComposioGmailProvider implements MailProvider {
   }
 
   /**
-   * Read-only listing through GMAIL_FETCH_EMAILS with `ids_only`, following
-   * `nextPageToken`. Like the rest of this adapter it is written from the docs
-   * and has not been run against a live Composio project.
+   * Read-only listing through GMAIL_FETCH_EMAILS with `ids_only`, following `nextPageToken`.
    */
   async listRecentMessageIds(limit: number): Promise<string[]> {
     const ids: string[] = [];
@@ -155,33 +155,6 @@ export class ComposioGmailProvider implements MailProvider {
     return items;
   }
 
-  private summarize(threadId: string, all: Message[], draftIds: Set<string>, fallbackSnippet: string): ThreadSummary {
-    const owner = this.opts.ownerEmail.toLowerCase();
-    const sorted = [...all].sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
-    const messages = sorted.filter((m) => !draftIds.has(m.id));
-    const newest = messages[messages.length - 1] ?? sorted[sorted.length - 1];
-    const participants: Address[] = [];
-    const add = (address: Address) => {
-      if (address.email && address.email !== owner && !participants.some((p) => p.email === address.email)) participants.push(address);
-    };
-    for (const m of messages.length > 0 ? messages : sorted) {
-      add(m.from);
-      for (const email of [...m.to, ...(m.cc ?? [])]) add({ email });
-    }
-    return {
-      threadId,
-      participants,
-      subject: newest?.subject ?? "",
-      snippet: newest?.snippet || makeSnippet(newest?.bodyText) || fallbackSnippet,
-      latestAt: sorted[sorted.length - 1]?.receivedAt ?? new Date(0),
-      messageCount: messages.length,
-      unread: messages.some((m) => !m.isOutbound && m.isRead === false),
-      starred: sorted.some((m) => m.isStarred),
-      labels: [...new Set(sorted.flatMap((m) => m.labels ?? []))].sort(),
-      hasDraft: draftIds.size > 0,
-    };
-  }
-
   /**
    * GMAIL_LIST_THREADS with `verbose` so each thread comes with its messages;
    * a thread that arrives without them is fetched on its own. The cursor is
@@ -192,6 +165,8 @@ export class ComposioGmailProvider implements MailProvider {
     const terms = [VIEW_QUERY[input.view]];
     if (input.label) terms.push(`label:"${input.label.replace(/"/g, "")}"`);
     if (input.query?.trim()) terms.push(input.query.trim());
+    if (input.filter) terms.push(...gmailTerms(input.filter));
+    if (input.exclude) terms.push(...gmailExclusions(input.exclude));
     const data = await this.exec("GMAIL_LIST_THREADS", {
       query: terms.filter(Boolean).join(" "),
       max_results: pageLimit(input.limit),
@@ -207,7 +182,12 @@ export class ComposioGmailProvider implements MailProvider {
       const messages = await this.toMessages(items);
       const draftIds = new Set(items.filter((item) => labelIdsOf(item)?.includes("DRAFT")).map((item) => String(item.messageId ?? item.id)));
       if (input.view === "archived" && items.some((item) => labelIdsOf(item)?.includes("INBOX"))) continue;
-      threads.push(this.summarize(threadId, messages, draftIds, String(thread.snippet ?? "")));
+      const sizes = items.map(sizeOf);
+      threads.push({
+        ...summarizeThread(this.opts.ownerEmail, threadId, messages, draftIds, String(thread.snippet ?? "")),
+        ...(sizes.every((size) => size !== null) ? { size: sizes.reduce<number>((sum, size) => sum + size!, 0) } : {}),
+        ...(messages.every((message) => message.attachments) ? { files: messages.reduce((sum, message) => sum + message.attachments!.length, 0) } : {}),
+      });
     }
     return { threads, nextCursor: data.nextPageToken || data.response_data?.nextPageToken || null };
   }
@@ -316,7 +296,14 @@ export class ComposioGmailProvider implements MailProvider {
     return { draftId, inverse: { op: "delete_draft", draftId } as Inverse };
   }
 
+  /**
+   * `include_signature: false` throughout: per the reference these tools add
+   * the signature kept in Gmail unless told not to, and what goes out has to
+   * be exactly what the person saw. Sending a draft as another address is not
+   * in the reference for the draft tools, so it is refused, never ignored.
+   */
   async saveDraft(input: SaveDraftInput): Promise<SaveDraftResult> {
+    if (input.from && input.from.email.trim().toLowerCase() !== this.opts.ownerEmail.toLowerCase()) throw new Error(`This mailbox may not send as ${input.from.email}`);
     const to = [...new Set(input.to.map((address) => address.trim()).filter(Boolean))];
     if (to.length === 0) throw new Error("A draft needs at least one recipient");
     const recipients = {
@@ -326,7 +313,7 @@ export class ComposioGmailProvider implements MailProvider {
     };
     if (input.draftId) {
       try {
-        await this.exec("GMAIL_UPDATE_DRAFT", { draft_id: input.draftId, ...recipients, subject: input.subject, body: input.body, is_html: false });
+        await this.exec("GMAIL_UPDATE_DRAFT", { draft_id: input.draftId, ...recipients, subject: input.subject, body: input.body, is_html: false, include_signature: false });
       } catch (error) {
         throw isMissing(error) ? new DraftNotFound(input.draftId) : error;
       }
@@ -337,6 +324,7 @@ export class ComposioGmailProvider implements MailProvider {
       ...recipients,
       body: input.body,
       is_html: false,
+      include_signature: false,
       // Per the docs, a subject on a threaded draft starts a NEW thread, so on a reply the thread's own subject is kept.
       ...(threadId ? { thread_id: threadId } : { subject: input.subject }),
     });
@@ -360,6 +348,15 @@ export class ComposioGmailProvider implements MailProvider {
   readAttachment(messageId: string, attachmentId: string, maxBytes: number): Promise<AttachmentContent> {
     return readMessageFile(this.call, messageId, attachmentId, maxBytes);
   }
+  async readHtml(messageId: string): Promise<string | null> {
+    return htmlBody((await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: messageId, format: "full" })).payload);
+  }
+  /** Only the mailbox's own address, whatever aliases Gmail lists: see `saveDraft`. Its name comes from Gmail. */
+  async listSendAs(): Promise<SendAsAddress[]> {
+    const own = this.opts.ownerEmail.toLowerCase();
+    const found = sendAsList(await this.exec("GMAIL_LIST_SEND_AS", { user_id: "me" })).find((entry) => entry.email === own);
+    return [{ email: own, ...(found?.name ? { name: found.name } : {}), primary: true }];
+  }
   setDraftFiles(draftId: string, files: DraftFilesInput): Promise<MessageAttachment[]> {
     return replaceDraftFiles(this.call, (file) => uploadFile(BASE, this.opts.apiKey, "GMAIL_UPDATE_DRAFT", file), draftId, files);
   }
@@ -375,14 +372,17 @@ export class ComposioGmailProvider implements MailProvider {
   // ---- outbound -----------------------------------------------------------
 
   async send(input: { to: string; subject: string; body: string }) {
-    return { messageId: sentId(await this.exec("GMAIL_SEND_EMAIL", { recipient_email: input.to, subject: input.subject, body: input.body })) };
+    return { messageId: sentId(await this.exec("GMAIL_SEND_EMAIL", { recipient_email: input.to, subject: input.subject, body: input.body, include_signature: false })) };
   }
-  async reply(messageId: string, body: string) {
+  /** Gmail's tools take no headers of our own, so `automatic` cannot be marked there. */
+  async reply(messageId: string, body: string, _options: { automatic?: boolean } = {}) {
     const original = await this.getMessage(messageId);
-    return { messageId: sentId(await this.exec("GMAIL_REPLY_TO_THREAD", { thread_id: original.threadId, message_body: body, recipient_email: original.from.email })) };
+    return { messageId: sentId(await this.exec("GMAIL_REPLY_TO_THREAD", { thread_id: original.threadId, message_body: body, recipient_email: original.from.email, include_signature: false })) };
   }
-  async forward(messageId: string, to: string) {
-    return { messageId: sentId(await this.exec("GMAIL_FORWARD_MESSAGE", { message_id: messageId, recipients: [to] })) };
+  /** Per the reference the original's parts are copied, attachments included, and `additional_text` goes above them. */
+  async forward(messageId: string, to: string, options: { note?: string } = {}) {
+    const note = options.note?.trim();
+    return { messageId: sentId(await this.exec("GMAIL_FORWARD_MESSAGE", { message_id: messageId, recipients: [to], include_signature: false, ...(note ? { additional_text: note } : {}) })) };
   }
   async sendDraft(draftId: string) {
     try {

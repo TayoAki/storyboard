@@ -60,7 +60,7 @@ export async function upsertRule(db: Queryable, accountId: string, rule: Omit<Ru
   );
 }
 
-const toSandbox = (row: any): SandboxMessage => ({
+export const toSandbox = (row: any): SandboxMessage => ({
   id: row.id, threadId: row.thread_id, kind: row.kind, fromName: row.from_name, fromEmail: row.from_email,
   toEmail: row.to_email, subject: row.subject, body: row.body, labels: row.labels, archived: row.archived,
   isRead: row.is_read, starred: row.starred, authPass: row.auth_pass, createdAt: row.created_at,
@@ -70,7 +70,7 @@ const toSandbox = (row: any): SandboxMessage => ({
 /** Sandbox columns a patch may change, by SandboxMessage field. */
 const PATCH_COLUMN: Record<keyof SandboxPatch, string> = {
   labels: "labels", archived: "archived", isRead: "is_read", starred: "starred", kind: "kind", toEmail: "to_email",
-  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at", spam: "spam",
+  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at", spam: "spam", fromName: "from_name", fromEmail: "from_email",
 };
 
 /** Postgres-backed storage for the development mailbox. Every query is limited to the one account. */

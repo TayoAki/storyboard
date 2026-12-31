@@ -31,9 +31,23 @@ export function FolderPane({ filters, labels, onGo }: Props) {
     </li>
   );
   const list = { listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 2 } as const;
+  const more = [
+    { href: "/mail/snoozed", label: "Snoozed", icon: "clock" },
+    { href: "/mail/all", label: "All mailboxes", icon: "grid" },
+    { href: "/mail/focus", label: "Focus", icon: "zap" },
+    { href: "/mail/search", label: "Search", icon: "search" },
+    { href: "/mail/settings", label: "Mail settings", icon: "settings" },
+  ] as const;
   return (
     <nav aria-label="Mailbox views" style={{ padding: "var(--s-2)", display: "grid", gap: "var(--s-3)", alignContent: "start" }}>
       <ul style={list}>{VIEWS.map((view) => entry({ view: view.id }, view.label, view.icon, filters.view === view.id && !filters.label, view.id === "inbox" ? unread : undefined))}</ul>
+      <ul style={list}>
+        {more.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} style={{ display: "flex", alignItems: "center", gap: "var(--s-2)", padding: "6px var(--s-3)", borderRadius: "var(--radius-sm)", textDecoration: "none", color: "var(--ink)" }}><Icon name={link.icon} size={16} />{link.label}</Link>
+          </li>
+        ))}
+      </ul>
       <div>
         <Row gap={2} nowrap style={{ padding: "0 var(--s-3) var(--s-1)", justifyContent: "space-between" }}>
           <span className="ui-muted" style={{ fontWeight: 600 }}>Labels</span>

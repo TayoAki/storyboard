@@ -4,6 +4,7 @@ import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { OutboxList } from "@/components/compose/OutboxList";
 import type { OutboxRow } from "@/components/compose/types";
+import { IfMay } from "@/components/mail/Rights";
 import { LinkButton, PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -48,7 +49,7 @@ export default async function OutboxPage() {
       <PageHeader
         title="Outbox"
         description="Emails you sent by hand, and the ones still waiting to go."
-        actions={<><HelpLink article="write-and-send" /><LinkButton href="/mail/compose" variant="primary" icon="edit">Write an email</LinkButton></>}
+        actions={<><HelpLink article="write-and-send" /><IfMay need="act"><LinkButton href="/mail/compose" variant="primary" icon="edit">Write an email</LinkButton></IfMay></>}
       />
       <OutboxList rows={rows} undoSeconds={settings.undoSeconds} sandbox={account.provider === "sandbox"} />
     </>

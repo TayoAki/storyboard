@@ -7,7 +7,9 @@ import { LabelDialog } from "./LabelDialog";
 import { threadState } from "./list-state";
 import { Reader, replyTarget } from "./Reader";
 import { RecentChanges } from "./RecentChanges";
+import { useMailPrefs } from "./MailPrefs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { SnoozeDialog } from "./SnoozeDialog";
 import { COMPOSE, threadHref, type MailAction, type ThreadData } from "./types";
 import { useMailActions, type ActionList } from "./useMailActions";
 import { useMailKeys } from "./useMailKeys";
@@ -23,6 +25,8 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
   const toast = useToast();
   const thread = useThread(threadId, { initial, poll: true });
   const [recentTick, setRecentTick] = useState(0);
+  const prefs = useMailPrefs();
+  const [snoozing, setSnoozing] = useState(false);
   const [labelling, setLabelling] = useState(false);
   const help = useDisclosure();
   const recent = useDisclosure();
@@ -33,7 +37,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     },
   });
   const targets = [{ threadId }];
-  useAutoRead(threadId, thread.data, () => void actions.run({ op: "mark_read" }, targets, { quiet: true }));
+  useAutoRead(threadId, prefs.markRead === "opened" ? thread.data : null, () => void actions.run({ op: "mark_read" }, targets, { quiet: true }));
 
   const state = thread.data ? threadState(thread.data) : null;
   const labels = useMemo(() => [...new Set([...known, ...(state?.labels ?? [])])].sort(), [known, state?.labels]);
@@ -60,6 +64,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     read: () => act({ op: "mark_read" }),
     unread: () => state?.hasReceived && act({ op: "mark_unread" }),
     label: () => state && setLabelling(true),
+    snooze: () => state?.hasReceived && state.inInbox && setSnoozing(true),
     search: back,
     reply: () => compose("reply"),
     replyAll: () => compose("replyAll"),
@@ -85,10 +90,11 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
       <Card flush>
         <Reader
           alone threadId={threadId} data={thread.data} loading={thread.loading} error={thread.error} onRetry={() => thread.reload(false)} onClose={back}
-          onAction={act} onLabel={() => setLabelling(true)} onNavigate={(href) => router.push(href)} returnTo={returnTo}
+          onAction={act} onLabel={() => setLabelling(true)} onSnooze={() => setSnoozing(true)} onNavigate={(href) => router.push(href)} returnTo={returnTo}
         />
       </Card>
       <LabelDialog open={labelling} onClose={() => setLabelling(false)} count={1} labels={labels} current={state?.labels ?? []} onApply={act} />
+      <SnoozeDialog open={snoozing} onClose={() => setSnoozing(false)} targets={[{ threadId, subject: thread.data?.thread.subject }]} onDone={(batchId) => { if (batchId) void actions.snoozed(batchId, targets); back(); }} />
       <ShortcutsDialog open={help.open} onClose={help.onClose} />
       <RecentChanges refreshKey={recentTick} open={recent.open} onClose={recent.onClose} onUndo={actions.undoBatch} subjectOf={(id) => (id === threadId ? (thread.data?.thread.subject ?? null) : null)} />
     </>
