@@ -68,8 +68,13 @@ export const actionImplementation = (type: string) => actionTypes.get(type);
 
 // ---- message details --------------------------------------------------------
 
-/** Adds what the app itself knows about a message (such as the sender's category) before rules are matched. */
-export type MessageEnricher = (input: { engine: Engine; account: MailAccount; message: Message }) => Promise<Partial<Pick<Message, "senderCategory">>>;
+/**
+ * Adds what the app itself knows about a message before rules are matched:
+ * the sender's category, or `ruleChecks`, a dedicated check for a rule the app
+ * manages (see `Message.ruleChecks` in @app/core). Checks from several
+ * enrichers are combined. A check runs in dry runs too, so it must only read.
+ */
+export type MessageEnricher = (input: { engine: Engine; account: MailAccount; message: Message }) => Promise<Partial<Pick<Message, "senderCategory" | "ruleChecks">>>;
 const enrichers = new Map<string, MessageEnricher>();
 export function registerMessageEnricher(name: string, fn: MessageEnricher): void {
   enrichers.set(name, fn);
@@ -77,7 +82,10 @@ export function registerMessageEnricher(name: string, fn: MessageEnricher): void
 /** A failing enricher throws, so the job retries: matching without its data could pick the wrong rule. */
 export async function enrichMessage(input: { engine: Engine; account: MailAccount; message: Message }): Promise<Message> {
   let message = input.message;
-  for (const fn of enrichers.values()) message = { ...message, ...(await fn({ ...input, message })) };
+  for (const fn of enrichers.values()) {
+    const added = await fn({ ...input, message });
+    message = { ...message, ...added, ...(added.ruleChecks ? { ruleChecks: { ...message.ruleChecks, ...added.ruleChecks } } : {}) };
+  }
   return message;
 }
 

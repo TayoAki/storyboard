@@ -15,6 +15,7 @@ export const RULE_ACTIONS = {
   draft_reply: { param: "guidance" },
   reply: { param: "body" },
   forward: { param: "to" },
+  set_category: { param: "category" },
 } as const satisfies Record<string, { param: string | null }>;
 
 export type RuleActionType = keyof typeof RULE_ACTIONS;

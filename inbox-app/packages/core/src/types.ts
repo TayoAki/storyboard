@@ -51,6 +51,22 @@ export type Message = {
   headers?: MessageHeaders;
   /** The user's category for this sender ("Customers"). Filled in by the app from its own records, never by the provider. */
   senderCategory?: string;
+  /**
+   * Dedicated checks for rules the app manages, by rule id. Called at most
+   * once each, and only when the search reaches the rule and its fixed
+   * conditions leave it open; the shared model question then skips that rule.
+   */
+  ruleChecks?: Record<string, () => Promise<RuleCheck>>;
+};
+
+/** The answer of a rule's own check. */
+export type RuleCheck = {
+  /** "undecided": the check may not call a model now (budget used), so the rule is treated like any other that needs one. */
+  outcome: "match" | "no" | "undecided";
+  source: DecisionSource;
+  reason: string;
+  confidence: number;
+  usage?: ModelUsage;
 };
 
 /** Tier 1: reversible. Tier 2: outbound, cannot be undone. */
