@@ -1,0 +1,88 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Badge, Button, Card, Grow, Row, Stack, Tabs } from "@/components/ui";
+import { SenderDrawer } from "./SenderDrawer";
+import { SendersTable } from "./SendersTable";
+import { Suggestions } from "./Suggestions";
+import type { SenderRow } from "./types";
+import { UnsubscribeDialog } from "./UnsubscribeLink";
+import { useSenderActions } from "./useSenderActions";
+
+/** The senders screen: a "worth a look" list, the full table, bulk actions and the detail drawer. */
+export function SendersView({ senders }: { senders: SenderRow[] }) {
+  const actions = useSenderActions();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [unsubscribing, setUnsubscribing] = useState<string[]>([]);
+  const [tab, setTab] = useState("all");
+
+  const byId = useMemo(() => new Map(senders.map((sender) => [sender.id, sender])), [senders]);
+  const pick = (ids: Iterable<string>) => [...ids].map((id) => byId.get(id)).filter((sender): sender is SenderRow => Boolean(sender));
+  const chosen = pick(selected);
+  const suggested = useMemo(() => senders.filter((sender) => sender.suggestion).sort((a, b) => b.suggestion!.score - a.suggestion!.score), [senders]);
+
+  const select = (ids: string[], on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) on ? next.add(id) : next.delete(id);
+      return next;
+    });
+  const clear = () => setSelected(new Set());
+  const bulk = async (run: () => Promise<boolean>) => {
+    if (await run()) clear();
+  };
+  const anyBlocked = chosen.some((sender) => sender.blocked);
+
+  return (
+    <Stack gap={4}>
+      <Tabs
+        label="Senders"
+        value={tab}
+        onChange={setTab}
+        items={[
+          {
+            id: "all",
+            label: "All senders",
+            content: <SendersTable senders={senders} selected={selected} onSelect={select} onOpen={(sender) => setOpenId(sender.id)} onUnsubscribe={(list) => setUnsubscribing(list.map((s) => s.id))} actions={actions} />,
+          },
+          {
+            id: "suggested",
+            label: <>Worth a look {suggested.length > 0 && <Badge tone="accent">{suggested.length}</Badge>}</>,
+            content: <Suggestions senders={suggested} actions={actions} onUnsubscribe={(sender) => setUnsubscribing([sender.id])} onOpen={(sender) => setOpenId(sender.id)} />,
+          },
+        ]}
+      />
+
+      {chosen.length > 0 && (
+        <Card tone="good" role="region" aria-label="Actions for the selected senders" style={{ position: "sticky", bottom: "var(--s-3)", zIndex: 2, boxShadow: "var(--shadow-lg)" }}>
+          <Row gap={3}>
+            <Grow style={{ flexBasis: 140 }}>
+              <strong>
+                {chosen.length} sender{chosen.length === 1 ? "" : "s"} selected
+              </strong>
+            </Grow>
+            <Row gap={2}>
+              <Button size="sm" icon="check" loading={actions.busy} onClick={() => bulk(() => actions.act(chosen, "keep"))}>Keep</Button>
+              <Button size="sm" onClick={() => setUnsubscribing(chosen.map((sender) => sender.id))}>Unsubscribe</Button>
+              <Button size="sm" icon="archive" loading={actions.busy} onClick={() => bulk(() => actions.act(chosen, "block"))}>Stop seeing them</Button>
+              {anyBlocked && <Button size="sm" loading={actions.busy} onClick={() => bulk(() => actions.act(chosen, "unblock"))}>See them again</Button>}
+              <Button size="sm" loading={actions.busy} onClick={() => bulk(() => actions.archive(chosen))}>Archive their emails</Button>
+              <Button size="sm" variant="ghost" onClick={clear}>Clear</Button>
+            </Row>
+          </Row>
+        </Card>
+      )}
+
+      <SenderDrawer sender={openId ? (byId.get(openId) ?? null) : null} onClose={() => setOpenId(null)} actions={actions} onUnsubscribe={(sender) => setUnsubscribing([sender.id])} />
+      <UnsubscribeDialog
+        senders={pick(unsubscribing)}
+        actions={actions}
+        onClose={() => {
+          setUnsubscribing([]);
+          clear();
+        }}
+      />
+    </Stack>
+  );
+}

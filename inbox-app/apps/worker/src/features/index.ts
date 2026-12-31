@@ -2,4 +2,5 @@
 // Keep one line per feature: this file is merged with a union driver.
 import "./dry-run";
 import "./reply-tracking";
+import "./senders";
 export {};
