@@ -100,7 +100,7 @@ describe("signed in", () => {
 
 describe("paths the proxy does not guard", () => {
   it("leaves health, the API-key API and provider webhooks alone, signed in or not", async () => {
-    const exempt = ["/api/health", "/api/v1", "/api/v1/rules", "/api/v1/anything/at/all", "/api/ingest/composio", "/api/telegram/webhook", "/_next/static/chunk.js"];
+    const exempt = ["/api/health", "/api/v1", "/api/v1/rules", "/api/v1/anything/at/all", "/api/ingest/composio", "/api/telegram/webhook", "/api/mcp", "/_next/static/chunk.js"];
     for (const path of exempt) {
       expect(classifyPath(path), path).toBe("exempt");
       for (const as of ["nobody", "web"] as const) expect((await callProxy({ path, as })).passed, path).toBe(true);
@@ -280,7 +280,7 @@ describe("every API route is guarded", () => {
 
   it("exempts only what the contracts name", () => {
     const exempt = routes.filter((route) => classifyPath(route.url) === "exempt").map((route) => route.url);
-    for (const url of exempt) expect(url === "/api/health" || url.startsWith("/api/v1/") || url === "/api/v1" || url === "/api/ingest/composio" || url.startsWith("/api/telegram/"), url).toBe(true);
+    for (const url of exempt) expect(url === "/api/health" || url.startsWith("/api/v1/") || url === "/api/v1" || url === "/api/ingest/composio" || url === "/api/mcp" || url.startsWith("/api/telegram/"), url).toBe(true);
     expect(exempt).toEqual(expect.arrayContaining(["/api/health", "/api/ingest/composio"]));
     expect(exempt).not.toContain("/api/ingest/sandbox");
   });

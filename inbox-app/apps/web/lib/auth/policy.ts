@@ -29,12 +29,18 @@ export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsW
  */
 export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
 
+/**
+ * This app as a tool server for other AI tools. No browser session counts
+ * there: the route checks an API key itself, for every request.
+ */
+export const API_KEY_ROUTES = ["/api/mcp"];
+
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
-  if (path === "/api/health" || under(path, "/api/v1") || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
+  if (path === "/api/health" || under(path, "/api/v1") || API_KEY_ROUTES.includes(path) || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
   return PUBLIC_PATHS.has(path) ? "public" : "protected";
 }
 

@@ -59,3 +59,6 @@ export * from "./learning";
 export * from "./learning-items";
 export * from "./draft-files";
 export * from "./file-library";
+export * from "./outbound";
+export * from "./tools";
+export * from "./webhooks";
