@@ -33,6 +33,7 @@ export const COUNTERS = {
   categorySuggestions: { label: "category suggestions", tone: "info", count: sql("select count(*)::int as n from sender_category_suggestions where mail_account_id = $1 and status = 'open'") },
   learning: { label: "learning suggestions", tone: "info", count: countSuggestedItems },
   sequences: { label: "sequence drafts or questions for you", tone: "warn", count: countSequencesWaiting },
+  bookings: { label: "new bookings", tone: "info", count: sql("select count(*)::int as n from bookings where mail_account_id = $1 and status = 'confirmed' and seen_at is null and ends_at > now()") },
   mentions: { label: "comments that mention you", tone: "info", count: countMyMentions },
 } satisfies Record<string, Counter>;
 

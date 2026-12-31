@@ -14,7 +14,7 @@ import type { Message, Rule } from "./types";
 export const SEQUENCE_LIMITS = { name: 80, steps: 10, subject: 200, body: 5000, closing: 300, waitHours: 2160, perAccount: 50, enrollAtOnce: 200 } as const;
 export const DEFAULT_CLOSING_LINE = "If you would rather not hear from me, just reply “stop” and I will not write again.";
 const HOUR = 3_600_000;
-export const DAY_MS = 24 * HOUR;
+const DAY_MS = 24 * HOUR;
 
 export type StepInput = { id?: string; waitHours: number; mode: "draft" | "send"; subject: string; body: string };
 

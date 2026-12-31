@@ -19,6 +19,7 @@ import "./learning";
 import "./attachments";
 import "./people";
 import "./sequences";
+import "./calendar";
 import "./team";
 import "./reports";
 export {};

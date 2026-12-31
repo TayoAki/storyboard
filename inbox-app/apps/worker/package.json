@@ -6,6 +6,7 @@
   "main": "src/pipeline.ts",
   "dependencies": {
     "@app/ai": "workspace:*",
+    "@app/calendar": "workspace:*",
     "@app/core": "workspace:*",
     "@app/db": "workspace:*",
     "@app/evals": "workspace:*",

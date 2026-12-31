@@ -96,7 +96,7 @@ export const USE_CASES: UseCase[] = [
       { title: "Say how long is too long", text: "Set the days to wait. Due conversations move to the top, and you can be told in Slack or Telegram.", screen: { href: "/replies/reminders", label: "Reminders" } },
       { title: "Press “Draft a follow-up”", text: "The draft waits in your mailbox. Change it if you like, then send it." },
     ],
-    watch: "Follow-ups are never sent by themselves. If nobody opens the draft, nobody is chased.",
+    watch: "These follow-ups are never sent by themselves. If nobody opens the draft, nobody is chased.",
     help: ["reply-tracking", "reminders"],
   },
 ];

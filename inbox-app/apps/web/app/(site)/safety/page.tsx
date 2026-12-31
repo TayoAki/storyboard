@@ -24,6 +24,18 @@ export default function SafetyPage() {
           ]}
         />
       </Band>
+      <Band title="Follow-up sequences" intro="Off until you write one, let it send, and switch it on.">
+        <div className="site-prose">
+          <p>A sequence is a few emails you wrote, with waits between them. It sends by itself only to people whose enquiry came from the form you named and passed every check a first reply has to pass. For anybody else, each step is a draft for you.</p>
+          <p>It ends for a person at any answer, a returned email or a “stop”, and when you write to them yourself. It keeps to a daily limit and the hours you set, and never writes to anybody on your do-not-contact list. All of this is checked again in the moment an email would leave, and so is whether the person who set it up may still send from the mailbox.</p>
+        </div>
+      </Band>
+      <Band title="The booking page" intro="Off until you open it. It is one more thing that sends email without asking each time.">
+        <div className="site-prose">
+          <p>When a guest books, moves or cancels, the app emails them the time and the links to change it. The words are fixed. Nothing the guest typed is repeated in that email, because anybody can type somebody else’s address. A daily limit you set caps how many go out.</p>
+          <p>Guests see free times and nothing else from your calendar. If the person who published a booking type loses the right to send from the mailbox, it stops working for guests.</p>
+        </div>
+      </Band>
       <section className="site-band">
         <div className="site-wrap">
           <h2 className="site-h2" style={{ marginBottom: "var(--s-5)" }}>What stopping looks like</h2>
