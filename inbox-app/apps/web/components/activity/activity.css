@@ -1,0 +1,53 @@
+/* Activity, review queue, failures and the command palette. Classes are prefixed "act-". Tokens only. */
+.act-day { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 0 var(--s-2); font-size: var(--text-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.act-list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+.act-row + .act-row { border-top: 1px solid var(--line); }
+.act-row-head { display: flex; align-items: flex-start; gap: var(--s-3); width: 100%; padding: var(--s-3) var(--s-4); background: none; border: 0; text-align: left; cursor: pointer; }
+.act-row-head:hover { background: var(--panel-2); }
+.act-row-head:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.act-row-main { flex: 1; min-width: 0; }
+.act-row-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.act-row-meta { display: block; font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.act-row-side { display: flex; align-items: center; gap: var(--s-2); flex: none; }
+.act-row-body { padding: 0 var(--s-4) var(--s-4) calc(var(--s-4) + 16px + var(--s-3)); }
+.act-chevron { flex: none; margin-top: 3px; color: var(--muted); transition: transform 0.12s; }
+.act-row[data-open="true"] .act-chevron { transform: rotate(90deg); }
+.act-compact .act-row-head { padding: var(--s-2) var(--s-3); gap: var(--s-2); }
+.act-compact .act-row-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); }
+.act-compact .act-row-title { font-size: var(--text-sm); }
+.act-compact .act-row-detail { display: none; }
+.act-compact .act-row-body { padding: 0 var(--s-3) var(--s-3) calc(var(--s-3) + 16px + var(--s-2)); }
+.act-actions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.act-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding-top: var(--s-2); border-top: 1px dashed var(--line); }
+.act-action > .ui-grow { flex-basis: 220px; }
+/* Fixed, so showing it never moves the list the reader is looking at. */
+.act-new { position: fixed; top: var(--s-4); left: var(--sidebar-w); right: 0; z-index: var(--z-sticky); display: flex; justify-content: center; pointer-events: none; }
+.act-new > * { pointer-events: auto; box-shadow: var(--shadow); }
+@media (max-width: 899px) { .act-new { left: 0; top: 68px; } }
+
+/* Review queue */
+.act-review-card { border-radius: var(--radius); scroll-margin: 96px; }
+.act-review-card[data-active="true"] > .ui-card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.act-preview { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.act-preview-row { display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
+.act-preview-row > span:first-child { flex: none; width: 64px; color: var(--muted); }
+.act-preview-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.act-preview-body { margin: 0; padding: var(--s-3); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-sm); max-height: 280px; overflow: auto; }
+.act-bulkbar { position: sticky; bottom: calc(var(--s-4) + 52px); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); background: var(--panel); border: 1px solid var(--field-line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+/* Command palette */
+.act-palette-list { list-style: none; margin: var(--s-3) 0 0; padding: 0; max-height: min(50vh, 380px); overflow: auto; }
+.act-palette-heading { padding: var(--s-2) var(--s-2) var(--s-1); font-size: var(--text-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.act-palette-option { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: var(--s-2) var(--s-3); border-radius: var(--radius-sm); cursor: pointer; }
+.act-palette-option[aria-selected="true"] { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--field-line); }
+.act-palette-option > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.act-fab { position: fixed; right: var(--s-4); bottom: var(--s-4); z-index: var(--z-nav); display: inline-flex; align-items: center; gap: var(--s-2); min-height: 40px; padding: 0 var(--s-3); border: 1px solid var(--field-line); border-radius: var(--radius-full); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; font-size: var(--text-sm); }
+.act-fab:hover { background: var(--panel-2); }
+.act-keys { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2) var(--s-4); align-items: center; margin: 0; }
+.act-keys dt { white-space: nowrap; }
+.act-keys dd { margin: 0; }
+@media (max-width: 640px) {
+  .act-fab-text, .act-key-hints { display: none; }
+  .act-fab { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .act-row-body { padding-left: var(--s-4); }
+}
