@@ -22,11 +22,13 @@ Read with `WAVE2_CONTRACTS.md`. The engine is `packages/core/src/{match,planner,
 - `action.delayMinutes` (up to 90 days) and `action.cancelIf` (`replied`, `starred`, `read`).
 - Status `scheduled` with `run_at`; `cancelled` when a condition came true or the user cancelled (`policy_reason` says which). An action that needs approval starts its delay when approved.
 - Conditions are read from the mailbox just before running. If they cannot be read, the action fails; it never runs unchecked.
-- Commands in `@app/db`: `cancelScheduledAction(db, actionId)`, `rescheduleAction(db, actionId, runAt)` (a past time runs it now). Neither checks ownership: the caller must.
+- Screens and routes use `changeScheduled` in `@app/db`: it checks ownership, reports per item and records the event. `cancelScheduledAction` and `rescheduleAction` are the raw steps underneath and check neither.
+- An action that comes due while the mailbox is disconnected is looked at again every hour.
+- An outbound action is claimed with one guarded update, so two jobs can never both send it.
 
 ## Adding an action type
 
-`ActionType`, its tier (`TIER`) and its policy are in core. Declared but not implemented yet: `add_to_digest`, `set_category`, `notify` (tier 1), `call_tool` (tier 2, always waits for approval).
+`ActionType`, its tier (`TIER`) and its policy are in core. Implemented as a feature: `add_to_digest`. Declared but not implemented yet: `set_category`, `notify` (tier 1), `call_tool` (tier 2, always waits for approval).
 
 1. In `apps/worker/src/features/<name>.ts` call `registerAction(type, { run, undo? })` from `../hooks`. `run` must be safe to repeat for one `actionId`. Return `inverse` for a mailbox change, or `undoData` when your `undo` reverses it; without either there is no Undo button.
 2. Add one line to `apps/web/lib/rule-actions.ts` so rules may use it, and any parameter checks to `lib/rule-schema.ts`.

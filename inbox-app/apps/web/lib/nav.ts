@@ -26,7 +26,7 @@ export const NAV: NavItem[] = [
   { href: "/failures", label: "Failures", icon: "alert", badge: "failures" },
   { href: "/mail", label: "Mail", group: "Mail", icon: "inbox", badge: "mail" },
   { href: "/senders", label: "Senders", group: "Mail", icon: "users" },
-  { href: "/digest", label: "Daily digest", group: "Mail", icon: "mail" },
+  { href: "/digest", label: "Digests", group: "Mail", icon: "mail" },
   { href: "/mail/compose", label: "Write an email", group: "Mail", icon: "edit" },
   { href: "/mail/compose/outbox", label: "Outbox", group: "Mail", icon: "send", badge: "outbox" },
   { href: "/rules", label: "Rules", group: "Automation", icon: "filter" },
