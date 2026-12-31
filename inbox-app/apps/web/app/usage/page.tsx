@@ -1,4 +1,5 @@
 import { getDb, listModelPrices, usage } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Alert, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, dollars, percent, shortDay } from "@/components/insights/format";
 import { ModelPrices } from "@/components/insights/ModelPrices";
@@ -28,7 +29,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
       <PageHeader
         title="Usage"
         description={`AI tokens used over the last ${period} days, counted from the record of each decision. Days are in ${range.timezone} time.`}
-        actions={<PeriodPicker value={period} />}
+        actions={<><HelpLink article="insights-and-usage" /><PeriodPicker value={period} /></>}
       />
       <Stack gap={6}>
         <Grid min={180}>

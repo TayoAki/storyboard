@@ -1,4 +1,5 @@
 import { activityCounts, countActivity, getDb, listActivity } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { ActivityView } from "@/components/activity/ActivityView";
 import { parseFilters } from "@/components/activity/filters";
 import { PageHeader } from "@/components/ui";
@@ -20,7 +21,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Activity" description="Everything the app did, why, and an undo for anything reversible." />
+      <PageHeader title="Activity" description="Everything the app did, why, and an undo for anything reversible." actions={<HelpLink article="activity-and-undo" />} />
       <ActivityView initial={initial} total={total} filters={filters} rules={rules} counts={counts} />
     </>
   );

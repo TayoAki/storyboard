@@ -1,4 +1,5 @@
 import { ensureCategories, getBlockRuleState, getDb, listArchiveBatches, listCategories, listSenders, MAX_BLOCKED_SENDERS, MAX_SENDERS_LISTED } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { ApiButton } from "@/components/Buttons";
 import { ArchiveBatches } from "@/components/senders/ArchiveBatches";
 import { SendersView } from "@/components/senders/SendersView";
@@ -24,7 +25,7 @@ export default async function SendersPage() {
       <PageHeader
         title="Senders"
         description="Who fills your inbox, and a way to stop the ones you do not want."
-        actions={<><LinkButton href="/categories">Categories</LinkButton><LinkButton href="/rules">Rules</LinkButton></>}
+        actions={<><HelpLink article="unsubscribe-and-stop-senders" /><LinkButton href="/categories">Categories</LinkButton><LinkButton href="/rules">Rules</LinkButton></>}
       />
       <Stack gap={5}>
         {ruleBroken && (

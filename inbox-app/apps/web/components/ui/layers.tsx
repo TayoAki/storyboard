@@ -171,16 +171,24 @@ export function useAnchored(anchor: RefObject<HTMLElement | null>, floating: Ref
   const [style, setStyle] = useState<CSSProperties>({ position: "fixed", top: 0, left: 0, opacity: 0, pointerEvents: "none" });
   useIsoLayoutEffect(() => {
     if (!open) return;
+    // The first overlay on a page: its Portal mounts just after this runs, so look again for a few frames.
+    let frame = 0;
+    let tries = 0;
     const update = () => {
       const a = anchor.current?.getBoundingClientRect();
       const f = floating.current?.getBoundingClientRect();
-      if (!a || !f) return;
+      if (!a || !f) {
+        cancelAnimationFrame(frame);
+        if (tries++ < 10) frame = requestAnimationFrame(update);
+        return;
+      }
       setStyle({ position: "fixed", ...placeFloating(a, f, { width: window.innerWidth, height: window.innerHeight }, placement, gap) });
     };
     update();
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };

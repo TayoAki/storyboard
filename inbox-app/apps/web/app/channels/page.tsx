@@ -1,4 +1,5 @@
 import { getDb, listChannels, MAX_CHANNELS } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { ChannelStatus, KIND_NAME } from "@/components/channels/status";
 import { Card, EmptyState, Grow, LinkButton, PageHeader, RelativeTime, Row, Stack } from "@/components/ui";
@@ -16,7 +17,7 @@ export default async function ChannelsPage() {
       <PageHeader
         title="Channels"
         description="Your own Slack and Telegram, where this app can tell you things."
-        actions={<><LinkButton href="/notifications" icon="bell">What to send</LinkButton>{channels.length > 0 && channels.length < MAX_CHANNELS && <LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>}</>}
+        actions={<><HelpLink article="notifications" /><LinkButton href="/notifications" icon="bell">What to send</LinkButton>{channels.length > 0 && channels.length < MAX_CHANNELS && <LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>}</>}
       />
       {channels.length === 0 ? (
         <EmptyState icon="bell" title="No channels yet" description="Connect Slack or Telegram to hear about emails a rule picks out, things waiting for your approval, and conversations that have waited too long." action={<LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>} />

@@ -2,6 +2,7 @@ import type { OverlapFinding, Rule } from "@app/core";
 import { getDb, managedRule, QUIET_DAYS, QUIET_MIN_EMAILS, ruleOrderReport } from "@app/db";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HelpLink } from "@/components/help/HelpLink";
 import { ManagedBadge } from "@/components/rules/ManagedNotice";
 import { MoveAboveButton } from "@/components/rules/MoveRule";
 import { RulesNav } from "@/components/rules/RulesNav";
@@ -31,7 +32,7 @@ export default async function RuleOrderPage() {
 
   return (
     <>
-      <PageHeader title="Order and overlap" description="Rules that get in each other’s way, repeat each other, or do nothing. Worked out from your rules and the emails already handled; nothing is changed until you press a button." />
+      <PageHeader title="Order and overlap" description="Rules that get in each other’s way, repeat each other, or do nothing. Worked out from your rules and the emails already handled; nothing is changed until you press a button." actions={<HelpLink article="rule-order" />} />
       <RulesNav current="/rules/order" />
       {rules.length === 0 ? (
         <EmptyState icon="filter" title="No rules yet" description="There is nothing to compare." action={<LinkButton href="/rules/new" variant="primary" icon="plus">Create your first rule</LinkButton>} />

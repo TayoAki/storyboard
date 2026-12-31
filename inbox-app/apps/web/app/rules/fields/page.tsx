@@ -1,6 +1,7 @@
 import { NEW_NAMES_PER_DAY } from "@app/core";
 import { fieldReport, getDb, listNewNames, newNamesLeft } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { FieldCard } from "@/components/rules/FieldCard";
 import { RulesNav } from "@/components/rules/RulesNav";
 import { Card, DateTime, EmptyState, LinkButton, PageHeader, Section, SimpleTable, Stack } from "@/components/ui";
@@ -15,7 +16,7 @@ export default async function FieldsPage() {
   const [reports, names, left] = await Promise.all([fieldReport(db, account.id), listNewNames(db, account.id), newNamesLeft(db, account.id)]);
   return (
     <>
-      <PageHeader title="Written by the AI" description="What the AI filled in for the {{ }} parts of your rules, how often you corrected it, and the names it added to your mailbox." />
+      <PageHeader title="Written by the AI" description="What the AI filled in for the {{ }} parts of your rules, how often you corrected it, and the names it added to your mailbox." actions={<HelpLink article="ai-written-parts" />} />
       <RulesNav current="/rules/fields" />
       <Stack gap={6}>
         {reports.length === 0 ? (

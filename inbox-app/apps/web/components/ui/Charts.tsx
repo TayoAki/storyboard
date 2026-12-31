@@ -14,12 +14,12 @@ const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 const plain = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const defaultFormat = (value: number) => (Math.abs(value) >= 10_000 ? compact.format(value) : plain.format(value));
 
-/** Round axis ticks from 0 (or the lowest negative value) up past the largest value. */
-function ticks(min: number, max: number, count = 4): number[] {
+/** Round axis ticks from 0 (or the lowest negative value) up past the largest value. `whole`: the values are counts, so never a fraction. */
+export function ticks(min: number, max: number, whole = false, count = 4): number[] {
   const span = max - min || 1;
   const rough = span / count;
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((multiple) => multiple * power).find((candidate) => candidate >= rough) ?? rough;
+  const step = [1, 2, 2.5, 5, 10].map((multiple) => multiple * power).find((candidate) => candidate >= rough && (!whole || Number.isInteger(candidate))) ?? (whole ? Math.ceil(rough) : rough);
   const start = Math.floor(min / step) * step;
   const out: number[] = [];
   for (let value = start; value < max + step - 1e-9; value += step) out.push(Number(value.toFixed(10)));
@@ -91,7 +91,7 @@ export function BarChart({ data, label, title, height = 200, format = defaultFor
   const [ref, width] = useWidth(560);
   const [hover, setHover] = useState<number | null>(null);
   const values = data.map((item) => item.value);
-  const axis = ticks(Math.min(0, ...values), Math.max(0, ...values));
+  const axis = ticks(Math.min(0, ...values), Math.max(0, ...values), values.every(Number.isInteger));
   const low = axis[0] ?? 0;
   const high = axis[axis.length - 1] ?? 1;
   const plotW = width - PAD.left - PAD.right;
@@ -160,7 +160,7 @@ export function LineChart({ labels, series, label, title, height = 200, format =
   const [hover, setHover] = useState<number | null>(null);
   const shown = series.slice(0, 4);
   const all = shown.flatMap((line) => line.values.filter((value): value is number => value !== null));
-  const axis = ticks(Math.min(0, ...all), Math.max(0, ...all));
+  const axis = ticks(Math.min(0, ...all), Math.max(0, ...all), all.every(Number.isInteger));
   const low = axis[0] ?? 0;
   const high = axis[axis.length - 1] ?? 1;
   const plotW = width - PAD.left - PAD.right;

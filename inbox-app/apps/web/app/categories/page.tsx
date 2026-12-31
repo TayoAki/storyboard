@@ -1,4 +1,5 @@
 import { categoryOverview, ensureCategories, getCategorySettings, getDb, listCategoryRuns } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { CategoryList } from "@/components/categories/CategoryList";
 import { SortPanel } from "@/components/categories/SortPanel";
@@ -23,7 +24,7 @@ export default async function CategoriesPage() {
       <PageHeader
         title="Categories"
         description="Sort the people and companies who write to you. Rules can then act on a whole category."
-        actions={<><LinkButton href="/categories/history">History</LinkButton><LinkButton href="/senders">Senders</LinkButton></>}
+        actions={<><HelpLink article="sender-categories" /><LinkButton href="/categories/history">History</LinkButton><LinkButton href="/senders">Senders</LinkButton></>}
       />
       <Stack gap={5}>
         {openSuggestions > 0 && (

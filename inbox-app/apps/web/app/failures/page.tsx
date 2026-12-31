@@ -1,4 +1,5 @@
 import { getDb, listFailures } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { FailedActionCard, FailedJobCard } from "@/components/activity/FailureCards";
 import { plural } from "@/components/activity/shared";
 import { AutoRefresh } from "@/components/Buttons";
@@ -21,7 +22,7 @@ export default async function FailuresPage() {
       <PageHeader
         title="Failures"
         description={total > 0 ? `${plural(total, "thing")} did not finish. Each one says what was being attempted, what went wrong, and what is safe to do next.` : "Anything that did not finish, with what went wrong and what is safe to do next."}
-        actions={<LinkButton href="/?status=failed" size="sm">Failed emails in Activity</LinkButton>}
+        actions={<><HelpLink article="when-something-fails" /><LinkButton href="/?status=failed" size="sm">Failed emails in Activity</LinkButton></>}
       />
       {total === 0 ? (
         <EmptyState
