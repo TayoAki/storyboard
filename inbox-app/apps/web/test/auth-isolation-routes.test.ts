@@ -33,6 +33,9 @@ import * as evalExport from "@/app/api/evals/[id]/export/route";
 import * as evalRun from "@/app/api/evals/[id]/route";
 import * as resolveFailure from "@/app/api/failures/actions/[id]/resolve/route";
 import * as retryFailure from "@/app/api/failures/actions/[id]/retry/route";
+import * as reportGoal from "@/app/api/reports/goals/[id]/route";
+import * as savedReport from "@/app/api/reports/saved/[id]/route";
+import * as sendSavedReport from "@/app/api/reports/saved/[id]/send-now/route";
 import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
 import * as backfill from "@/app/api/lab/runs/[id]/backfill/route";
 import * as labRun from "@/app/api/lab/runs/[id]/route";
@@ -167,6 +170,8 @@ async function fixtures() {
     keptDraft: await put("ai_drafts", { ...mine, source: "rule", status: "deleted", subject: "Private subject", kept_body: "Private words", kept_to: ["dana@acme.test"], kept_until: soon() }),
     digest: await put("digest_definitions", { ...mine, name: "Private digest" }),
     category: await put("sender_categories", { ...mine, name: "Private category" }),
+    goal: await put("report_goals", { ...mine, kind: "inbox_below", name: "Private goal", target_count: 5 }),
+    savedReport: await reportsOn(put("saved_reports", { ...mine, name: "Private report", period: "last_30", sections: ["volume"] })),
     categoryRun: await put("category_runs", { ...mine, scope: "selected", status: "running" }),
     coldResult: await put("cold_email_checks", { ...mine, sender_email: "secret@supplier.test", subject: "Private pitch", verdict: "cold" }),
     coldAllowed: await put("cold_email_allowed", { ...mine, email: "allowed@supplier.test", source: "added" }),
@@ -179,8 +184,7 @@ async function fixtures() {
     mailThread: "t_draft",
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
-    ...(await fileAndLearningFixtures(ruleId)),
-    ...(await calendarFixtures(put, ACCOUNT)),
+    ...(await fileAndLearningFixtures(ruleId)), ...(await calendarFixtures(put, ACCOUNT)),
   };
 }
 
@@ -201,14 +205,19 @@ async function fileAndLearningFixtures(ruleId: string) {
   return { file: file.id, upload: held.upload.id, attached: messageId, draftWithFiles, learning };
 }
 
+/** Reports have to be on before a report can be sent. */
+async function reportsOn<T>(made: Promise<T>): Promise<T> {
+  await db.query("insert into report_state (mail_account_id, caught_up_at) values ($1, now()) on conflict do nothing", [ACCOUNT]);
+  return made;
+}
+
 type Ids = Awaited<ReturnType<typeof fixtures>>;
 type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; /** Further route parameters. */ params?: Record<string, string>; body?: unknown };
 const EDIT = { ...VALID_RULE, name: "Taken over" };
 const DIGEST = { name: "Taken over", enabled: true, sendTime: "09:00", weekdays: [1], timezone: "UTC", sections: ["items"], sendWhenEmpty: false, ruleScope: "all", ruleIds: [] };
 // Reads and refusable changes first, deletions last, so the owner's turn still finds each thing.
 const ATTEMPTS: Attempt[] = [
-  ...CALENDAR_ATTEMPTS,
-  { name: "rule", module: rule, method: "GET", id: "ruleId" },
+  ...CALENDAR_ATTEMPTS, { name: "rule", module: rule, method: "GET", id: "ruleId" },
   { name: "rule replace", module: rule, method: "PUT", id: "ruleId", body: EDIT },
   { name: "rule switch", module: rule, method: "PATCH", id: "ruleId", body: { enabled: false } },
   { name: "restore a version of a rule", module: restoreVersion, method: "POST", id: "ruleId", params: { version: "1" } },
@@ -306,6 +315,11 @@ const ATTEMPTS: Attempt[] = [
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
   { name: "delete the rule set", module: ruleSet, method: "DELETE", id: "ruleSet" },
+  { name: "report goal replace", module: reportGoal, method: "PUT", id: "goal", body: { kind: "inbox_below", name: "Taken over", targetCount: 1 } },
+  { name: "delete a report goal", module: reportGoal, method: "DELETE", id: "goal" },
+  { name: "email a saved report", module: sendSavedReport, method: "POST", id: "savedReport" },
+  { name: "saved report replace", module: savedReport, method: "PUT", id: "savedReport", body: { name: "Taken over", period: "last_7", sections: ["volume"], schedule: { every: "off", weekday: 1, monthDay: 1, time: "08:00" } } },
+  { name: "delete a saved report", module: savedReport, method: "DELETE", id: "savedReport" },
   { name: "delete the rule", module: rule, method: "DELETE", id: "ruleId" },
 ];
 

@@ -1,5 +1,5 @@
 import { addDays, freeSlots, isRealDay, spreadSlots, startOfDay, wallParts } from "@app/core";
-import { busyTimes, dayHoursByDay, getAccountSettings, getBookingPage, getCalendarSettings, getDb, listDayHours, mailReaderFor } from "@app/db";
+import { calendarBusyTimes, dayHoursByDay, getAccountSettings, getBookingPage, getCalendarSettings, getDb, listDayHours, mailReaderFor } from "@app/db";
 import { FindTime, FindTimeFilters } from "@/components/calendar/FindTime";
 import { CALENDAR_LINKS } from "@/components/calendar/links";
 import { oneParam, zoneList } from "@/components/calendar/load";
@@ -26,7 +26,7 @@ export default async function FindTimePage({ searchParams }: Props) {
   const asked = oneParam(params.from);
   const from = isRealDay(asked) && asked > today ? asked : today;
   const window = { from: startOfDay(from, zone), to: startOfDay(addDays(from, days), zone) };
-  const [busy, special] = await Promise.all([busyTimes(db, account.id, { ...window, zone, withBookings: true }), listDayHours(db, account.id, from)]);
+  const [busy, special] = await Promise.all([calendarBusyTimes(db, account.id, { ...window, zone, withBookings: true }), listDayHours(db, account.id, from)]);
   // At least an hour from now: an offer has to be read first.
   const slots = freeSlots({ hours: settings.hours, exceptions: dayHoursByDay(special), zone, busy, now, ...window, minutes, step: 30, notice: 60 });
 

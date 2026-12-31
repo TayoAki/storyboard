@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { addDays, BOOKING_LIMITS, DAY_MS, freeSlots, MINUTE_MS, wallParts, type BusyTime } from "@app/core";
 import { toBookingPage, toBookingType, type BookingPage, type BookingType } from "./booking-setup";
-import { busyTimes } from "./calendar-events";
+import { calendarBusyTimes } from "./calendar-events";
 import { dayHoursByDay, getCalendarSettings, listDayHours } from "./calendar-store";
 import type { Queryable } from "./db";
 
@@ -47,7 +47,7 @@ export async function typeSlots(db: Queryable, accountId: string, type: BookingT
   const settings = await getCalendarSettings(db, accountId);
   const zone = settings.timezone;
   // One after the other: this also runs inside a transaction, which has one connection.
-  const events = await busyTimes(db, accountId, { ...reach, zone });
+  const events = await calendarBusyTimes(db, accountId, { ...reach, zone });
   const booked = await bookingTimes(db, accountId, reach.from, reach.to, input.except);
   const special = await listDayHours(db, accountId, addDays(wallParts(from, zone).day, -1));
   const perDay = type.dailyLimit === null ? [] : await db.query<{ day: string; n: number }>(

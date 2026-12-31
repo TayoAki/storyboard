@@ -1,6 +1,6 @@
 import { wallParts } from "@app/core";
 import {
-  addCalendarSamples, busyTimes, connectSandboxCalendar, createCalendar, createCalendarEvent, deleteAccountData, deleteCalendar, deleteCalendarEvent, exportAccountData, exportIcs, getCalendarEvent, importIcs, listCalendarConnections, listCalendarImports,
+  addCalendarSamples, calendarBusyTimes, connectSandboxCalendar, createCalendar, createCalendarEvent, deleteAccountData, deleteCalendar, deleteCalendarEvent, exportAccountData, exportIcs, getCalendarEvent, importIcs, listCalendarConnections, listCalendarImports,
   listCalendars, listOccurrences, removeCalendarConnection, requestCalendarSync, runUntilEmpty, saveCalendarCode, searchCalendarEvents, setDayHours, undoCalendarImport, updateAccountSettings, updateCalendar, updateCalendarEvent, updateCalendarSettings,
   type Db, type EventInput,
 } from "@app/db";
@@ -96,7 +96,7 @@ describe("calendars and hours", () => {
     const id = (made as { id: string }).id;
     await add({ title: "Side job", calendarId: id });
     await add({ title: "Work" });
-    const busy = () => busyTimes(db, ACCOUNT, { from: new Date("2026-03-01"), to: new Date("2026-05-01"), zone: ZONE });
+    const busy = () => calendarBusyTimes(db, ACCOUNT, { from: new Date("2026-03-01"), to: new Date("2026-05-01"), zone: ZONE });
     expect(await busy()).toHaveLength(1);
     await updateCalendar(db, ACCOUNT, id, { visible: false, countsBusy: true });
     expect(await busy()).toHaveLength(2); // hidden is only about looking

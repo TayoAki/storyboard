@@ -70,7 +70,7 @@ export async function listOccurrences(db: Queryable, accountId: string, input: {
 }
 
 /** When the person is busy, from calendars that count. Bookings are left out: `bookingTimes` in booking-slots.ts brings them with their own room. */
-export async function busyTimes(db: Queryable, accountId: string, input: { from: Date; to: Date; zone: string; withBookings?: boolean }): Promise<BusyTime[]> {
+export async function calendarBusyTimes(db: Queryable, accountId: string, input: { from: Date; to: Date; zone: string; withBookings?: boolean }): Promise<BusyTime[]> {
   const rows = await db.query(withReplacements(IN_WINDOW), [accountId, input.from, input.to]);
   const counted = new Set(rows.filter((row) => row.counts_busy && row.busy && (input.withBookings || row.booking_id === null)).map((row) => row.id));
   return spread(rows, input.from, input.to, input.zone, 2000).filter((one) => counted.has(one.event.id)).map(({ start, end }) => ({ start, end }));
