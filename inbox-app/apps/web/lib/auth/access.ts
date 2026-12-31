@@ -140,6 +140,9 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
   on("POST", "/api/booking/emails/*", "send"),
   on("POST", "/api/booking/bookings/*", "act"), // moving and cancelling email the guest: the route asks for "send" too
+  // Meetings. A follow-up is saved as a draft; sending it is the mail screens' business.
+  on("WRITE", "/api/meetings/settings", "mailbox"), // whose mail a preparation may read
+  on("WRITE", "/api/meetings/**", "act"),
   // The team.
   on("POST", "/api/team/invitations/accept", "self"),
   on("POST", "/api/team/leave", "read"),
@@ -152,6 +155,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/billing/cancel", "self"),
   on("POST", "/api/billing/portal", "self"),
   on("WRITE", "/api/billing/**", "mailbox"),
+  on("ANY", "/api/admin/**", "owner"), // Running the service. No role opens it: proxy.ts lets only the operators named in ADMIN_EMAILS through and answers 404 to everyone else.
 ];
 
 const covers = (entry: Entry, method: string) => entry.methods === "ANY" || entry.methods === method || (entry.methods === "WRITE" && isStateChanging(method));

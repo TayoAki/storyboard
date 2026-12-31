@@ -127,6 +127,17 @@ describe("retention", () => {
     for (const kind of RETENTION_KINDS) expect(await count(kind.id, 30), kind.id).toBeGreaterThanOrEqual(0);
   });
 
+  it("removes old meeting preparations, and never the meeting", async () => {
+    await db.query("insert into meetings (id, mail_account_id, origin, title, starts_at, ends_at) values ('mt_1', $1, 'own', 'Kick-off', now(), now() + interval '1 hour')", [ACCOUNT]);
+    await db.query(`insert into meeting_briefs (id, mail_account_id, meeting_id, status, created_at) values
+      ('old', $1, 'mt_1', 'done', now() - interval '90 days'), ('new', $1, 'mt_1', 'done', now()), ('busy', $1, 'mt_1', 'working', now() - interval '90 days')`, [ACCOUNT]);
+    expect(await previewRetention(db, ACCOUNT, "meeting_briefs", 60)).toMatchObject({ count: 1, kept: 1 });
+    await startRetentionRun(db, ACCOUNT, { kind: "meeting_briefs", days: 60, trigger: "now" });
+    await drain();
+    expect((await db.query("select id from meeting_briefs order by id")).map((row) => row.id)).toEqual(["busy", "new"]);
+    expect(await db.query("select id from meetings")).toHaveLength(1);
+  });
+
   it("runs once a day when it is on, and stops when it is turned off half-way", async () => {
     await saveRetention(db, ACCOUNT, { kind: "decisions", enabled: true, days: 90 });
     const first = await handled(200);

@@ -1,4 +1,4 @@
-export type TopicId = "start" | "rules" | "control" | "answers" | "mail" | "tidy" | "numbers" | "data" | "trouble";
+export type TopicId = "start" | "rules" | "control" | "answers" | "mail" | "calendar" | "tidy" | "numbers" | "data" | "trouble";
 
 export type Topic = { id: TopicId; title: string; line: string };
 export const TOPICS: Topic[] = [
@@ -7,6 +7,7 @@ export const TOPICS: Topic[] = [
   { id: "control", title: "Approvals and undo", line: "What waits for you, and how to go back." },
   { id: "answers", title: "Replies and drafts", line: "Who is waiting, and help with the answer." },
   { id: "mail", title: "Reading and writing mail", line: "The mail screen, sending and labels." },
+  { id: "calendar", title: "Calendar and meetings", line: "Events, booking, notes and preparing." },
   { id: "tidy", title: "Less in your inbox", line: "Senders, cold email, clean-up and digests." },
   { id: "numbers", title: "Numbers and limits", line: "What was done, and how much AI it took." },
   { id: "data", title: "Your data", line: "What is kept, what the AI sees, and how to leave." },

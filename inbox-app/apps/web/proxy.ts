@@ -1,4 +1,5 @@
-import { billingSetup, findSession, getDb, memberAccess, renewSession, ruleLockProblem } from "@app/db";
+import { isAdminPath } from "@app/core";
+import { billingSetup, findSession, getDb, memberAccess, operatorFor, renewSession, ruleLockProblem, type SessionView } from "@app/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { accessProblem, classifyRequest, NEED_HEADER, ruleTouched } from "@/lib/auth/access";
 import { classifyPath, crossSiteProblem, gatedPage, isApiPath, isSitePath, loginPath, safeNextPath, sessionCookieName, sessionCookieOptions } from "@/lib/auth/policy";
@@ -18,6 +19,9 @@ import { SITE_FRAME_HEADER, wantsSiteHome } from "@/lib/site/frame";
  *    refused with 403. What an address does is listed in lib/auth/access.ts;
  *    a new one that nobody listed needs at least a member to change anything.
  * 4. Pages that only exist under a condition answer a real 404 otherwise.
+ *    The operator's screens (/admin) exist for the people named in ADMIN_EMAILS
+ *    only. Anyone else gets, at every step, the answer an address that does not
+ *    exist would get, and at the end the same 404.
  * 5. A session in use has its expiry pushed out (sliding renewal).
  *
  * The paths this does not guard are listed in lib/auth/policy.ts (classifyPath).
@@ -28,10 +32,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const kind = classifyPath(pathname);
   if (kind === "exempt") return NextResponse.next();
-  const { need, mailboxInPath } = classifyRequest(request.method, pathname);
+  const api = isApiPath(pathname);
+  const admin = isAdminPath(pathname);
+  // Asked about as an address nobody listed, so not even a refusal by role tells that it exists.
+  const { need, mailboxInPath } = classifyRequest(request.method, admin ? (api ? "/api/-" : "/-") : pathname);
   const forward = (site = false, rewriteTo?: URL, status = 200) => passOn(request, need, site, rewriteTo, status);
   const notFound = () => forward(false, new URL("/_not-found/gated", request.url), 404); // the app's own screen: a rewrite to an address no route can have
-  const api = isApiPath(pathname);
 
   const crossSite = crossSiteProblem(request);
   if (crossSite) return NextResponse.json({ error: `${crossSite} Refused.` }, { status: 403 });
@@ -64,6 +70,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  const signedIn = (response: NextResponse) => renewed(response, session, token);
+  if (admin && (await operatorFor(getDb(), session))) return signedIn(forward());
   if (gate === "billing" && !billingSetup().on) return notFound();
   if (gate === "sandbox" && session.mailbox?.provider !== "sandbox") return notFound();
   // Everything but the mailbox and sign-in screens and routes works on a mailbox: without one, pages go to
@@ -82,9 +90,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (locked) return NextResponse.json({ error: locked }, { status: 403 });
   }
 
-  const response = forward();
-  const renewed = await renewSession(getDb(), session);
-  if (renewed && token) response.cookies.set(sessionCookieName(), token, sessionCookieOptions(renewed));
+  return signedIn(admin ? notFound() : forward());
+}
+
+/** A session in use has its expiry pushed out. */
+async function renewed(response: NextResponse, session: SessionView, token: string | undefined): Promise<NextResponse> {
+  const until = await renewSession(getDb(), session);
+  if (until && token) response.cookies.set(sessionCookieName(), token, sessionCookieOptions(until));
   return response;
 }
 
