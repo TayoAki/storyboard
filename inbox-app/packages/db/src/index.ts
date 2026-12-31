@@ -61,3 +61,4 @@ export * from "./draft-files";
 export * from "./file-library";
 export * from "./actor";
 export * from "./team";
+export * from "./help-votes";

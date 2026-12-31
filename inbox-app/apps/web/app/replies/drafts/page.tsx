@@ -1,4 +1,5 @@
 import { getDb, getDraftCleanup, KEEP_DAYS, listAiDrafts } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { DraftCleanup } from "@/components/replies/DraftCleanup";
 import { PageHeader } from "@/components/ui";
@@ -14,7 +15,7 @@ export default async function OldDraftsPage() {
   return (
     <>
       <AutoRefresh seconds={4} />
-      <PageHeader eyebrow="Replies" title="Old AI drafts" description="Clear out replies this app drafted that you never sent. Drafts you wrote or changed are never touched." />
+      <PageHeader eyebrow="Replies" title="Old AI drafts" description="Clear out replies this app drafted that you never sent. Drafts you wrote or changed are never touched." actions={<HelpLink article="reply-drafts" />} />
       <DraftCleanup settings={settings} drafts={drafts} keepDays={KEEP_DAYS} />
     </>
   );

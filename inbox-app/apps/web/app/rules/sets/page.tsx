@@ -1,6 +1,7 @@
 import { describeSchedule } from "@app/core";
 import { getDb, listRuleSets } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { RulesNav } from "@/components/rules/RulesNav";
 import { SetState } from "@/components/rules/SetState";
 import { SetSwitch } from "@/components/rules/SetSwitch";
@@ -17,7 +18,7 @@ export default async function RuleSetsPage() {
   const create = <LinkButton href="/rules/sets/new" variant="primary" icon="plus">New set</LinkButton>;
   return (
     <>
-      <PageHeader title="Rule sets" description="Group rules and turn them on or off together, such as a set for your holiday. A set can also follow a schedule." actions={sets.length ? create : undefined} />
+      <PageHeader title="Rule sets" description="Group rules and turn them on or off together, such as a set for your holiday. A set can also follow a schedule." actions={<><HelpLink article="rule-sets" />{sets.length ? create : undefined}</>} />
       <RulesNav current="/rules/sets" />
       <Stack gap={3}>
         {sets.length === 0 && <EmptyState icon="calendar" title="No rule sets yet" description="Rules outside a set work whenever they are on." action={create} />}

@@ -3,6 +3,7 @@ import { getComposeSettings, getDb, listOutbox, mailReaderFor } from "@app/db";
 import type { MailReader } from "@app/mail";
 import type { ReactNode } from "react";
 import { ReplyingWarning } from "@/components/team/Presence";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Composer } from "@/components/compose/Composer";
 import { forwardPrefill, parseToParam, replyPrefill, safeReturnTo, type ComposeMode } from "@/components/compose/prefill";
 import { conversationDomains } from "@/components/compose/server";
@@ -34,7 +35,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   const actions = <LinkButton href={OUTBOX_URL} icon="send">Outbox</LinkButton>;
   const problem = (title: string, message: string, extra?: ReactNode) => (
     <>
-      <PageHeader title={TITLES[mode]} actions={actions} />
+      <PageHeader title={TITLES[mode]} actions={<><HelpLink article="write-and-send" />{actions}</>} />
       <Stack gap={4}>
         <ErrorState title={title} message={message} action={<LinkButton href={returnTo} icon="arrow-left">Back</LinkButton>} />
         {extra}

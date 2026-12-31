@@ -1,4 +1,5 @@
 import { getDb, getMailboxWatch, listLearningItems, listSeenChanges, listWatchGaps } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { ChangeTable } from "@/components/learning/ChangeTable";
 import { ItemList } from "@/components/learning/ItemList";
@@ -24,7 +25,7 @@ export default async function LearningPage() {
       <PageHeader
         title="Learning"
         description="When you fix something in your own mail program, the app can take the hint."
-        actions={<>{watch.enabled && <CheckNow />}<LinkButton href="/learning/settings" icon="settings">Settings</LinkButton></>}
+        actions={<><HelpLink article="learn-from-corrections" />{watch.enabled && <CheckNow />}<LinkButton href="/learning/settings" icon="settings">Settings</LinkButton></>}
       />
       <Stack gap={6}>
         {!watch.enabled && (

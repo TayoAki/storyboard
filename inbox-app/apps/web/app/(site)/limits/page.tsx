@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { Band, Hero, Ledger } from "@/components/site/parts";
+import { pageMeta } from "@/lib/site/config";
+
+export const generateMetadata = () => pageMeta({ title: "What it cannot do", description: "What is untested, what is missing, and what the app will not do on purpose.", path: "/limits" });
+
+export default function LimitsPage() {
+  return (
+    <>
+      <Hero title="What it cannot do" lead="Read this before you decide. It lists what is untested, what is missing, and what is left out on purpose." />
+      <Band title="Written, but not proven" intro="Tested against stand-ins, never against the real service.">
+        <Ledger
+          rows={[
+            { term: "A real Gmail account", detail: "The connection goes through Composio. Until it has run on a live mailbox, expect surprises, and start with rules that ask first." },
+            { term: "Signing in with Google", detail: "Not yet tried against Google itself. Google also has to approve the app before it can be offered widely." },
+            { term: "Slack and Telegram", detail: "Messages are built and tested, but not yet sent to the real services." },
+            { term: "Other browsers", detail: "The screens have been checked in Chromium only." },
+          ]}
+        />
+      </Band>
+      <Band title="Not there yet">
+        <Ledger
+          rows={[
+            { term: "Outlook", detail: "No Outlook or Microsoft 365. No other mail services either." },
+            { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
+            { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
+            { term: "Formatted email", detail: "Emails are shown and written as plain text." },
+            { term: "All mailboxes at once", detail: "You can have several, but you work in one at a time." },
+            { term: "Old email", detail: "Rules act on new email. The test lab can apply them to your latest 200, and a cleanup sees your latest 10,000 conversations." },
+          ]}
+        />
+      </Band>
+      <Band title="Left out on purpose">
+        <Ledger
+          rows={[
+            { term: "Deleting", detail: "No rule or cleanup can delete an email you received. The only thing it deletes in your mailbox is a draft: one you discard, or one the app wrote itself." },
+            { term: "Sending what the AI wrote", detail: "There is no setting for this. A person approves it, always." },
+            { term: "Clicking unsubscribe for you", detail: "An email could use that to make the app open any page. You open the link yourself." },
+            { term: "Telling you who opened your email", detail: "The app adds no hidden pictures to what you send." },
+          ]}
+        />
+      </Band>
+      <Band title="Things that depend on others">
+        <div className="site-prose">
+          <p>The AI service, Composio and your mail provider can each be slow, down or changed. When the AI cannot be reached, the app tries again a few times, and then lists the email under Failures. Rules with fixed conditions do not need the AI.</p>
+          <p>Something here out of date? The <Link href="/changelog">list of changes</Link> says what was added last.</p>
+        </div>
+      </Band>
+    </>
+  );
+}

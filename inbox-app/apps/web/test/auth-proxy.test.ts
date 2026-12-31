@@ -43,7 +43,8 @@ describe("signed out", () => {
     const result = await callProxy({ path: "/rules/abc?tab=2", as: "nobody" });
     expect(result.status).toBe(307);
     expect(result.headers.get("location")).toBe("http://test.local/login?next=%2Frules%2Fabc%3Ftab%3D2");
-    expect((await callProxy({ path: "/", as: "nobody" })).headers.get("location")).toBe("http://test.local/login");
+    // "/" itself is the public home page for a visitor (site-public.test.ts).
+    expect((await callProxy({ path: "/?status=failed", as: "nobody" })).headers.get("location")).toBe("http://test.local/login?next=%2F%3Fstatus%3Dfailed");
   });
 
   it("lets the sign-in screen and its endpoints through, and nothing else", async () => {

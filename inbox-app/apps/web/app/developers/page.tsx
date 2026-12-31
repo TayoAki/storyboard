@@ -1,5 +1,6 @@
 import { API_RATE_LIMIT_PER_MINUTE, getDb, listApiKeys, MAX_API_KEYS } from "@app/db";
 import { headers } from "next/headers";
+import { HelpLink } from "@/components/help/HelpLink";
 import { baseUrlFrom, curlCommand } from "@/components/developers/curl";
 import { KeysPanel } from "@/components/developers/KeysPanel";
 import { toKeyView } from "@/components/developers/shared";
@@ -21,7 +22,7 @@ export default async function DevelopersPage() {
       <PageHeader
         title="API"
         description={`Let your own scripts use ${account.email}: read what the app did, manage rules, and work through the review queue. A key can never do more than you can in the app.`}
-        actions={<LinkButton href="/developers/docs" icon="list">Documentation</LinkButton>}
+        actions={<><HelpLink article="api-keys" /><LinkButton href="/developers/docs" icon="list">Documentation</LinkButton></>}
       />
       <Stack gap={6}>
         <KeysPanel keys={keys} scopes={scopes} limit={MAX_API_KEYS} baseUrl={baseUrl} />

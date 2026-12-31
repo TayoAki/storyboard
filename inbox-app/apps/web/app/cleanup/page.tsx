@@ -1,5 +1,6 @@
 import { CLEANUP_STARTING_POINTS, describeCleanupAction } from "@app/core";
 import { activeCleanupRun, getDb, latestCleanupScan, listCleanupPresets, listCleanupRuns, OLD_MAIL_FILL_DEFAULT } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { CleanupNav } from "@/components/cleanup/CleanupNav";
 import { RunHistory } from "@/components/cleanup/RunHistory";
@@ -30,7 +31,7 @@ export default async function CleanupPage() {
       <PageHeader
         title="Clean up"
         description="Get old mail out of the way in bulk. You always see a preview first, nothing is ever deleted, and one click puts everything back."
-        actions={<LinkButton href="/cleanup/new" variant="primary" icon="plus">New cleanup</LinkButton>}
+        actions={<><HelpLink article="clean-up-old-mail" /><LinkButton href="/cleanup/new" variant="primary" icon="plus">New cleanup</LinkButton></>}
       />
       <CleanupNav current="/cleanup" />
       <Stack gap={6}>
