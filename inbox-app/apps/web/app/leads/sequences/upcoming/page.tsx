@@ -16,7 +16,8 @@ export default async function UpcomingPage() {
   const db = getDb();
   const [{ steps, total }, waiting, tz] = await Promise.all([upcomingSteps(db, account.id, DAYS), countSequencesWaiting(db, account.id), timezoneOf(account)]);
   const heading = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
-  const groups = Map.groupBy(steps, (step) => heading.format(step.at));
+  const groups = new Map<string, typeof steps>();
+  for (const step of steps) groups.set(heading.format(step.at), [...(groups.get(heading.format(step.at)) ?? []), step]);
   return (
     <>
       <PageHeader title="Coming up" description={`What your sequences do in the next ${DAYS} days, if nobody answers. Each time is the earliest: sending hours and daily limits can move it.`} />
