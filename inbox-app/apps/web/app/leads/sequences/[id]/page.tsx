@@ -35,7 +35,7 @@ export default async function SequencePage({ params, searchParams }: { params: P
   const href = (show?: string, next = 1) => `/leads/sequences/${id}?${new URLSearchParams({ ...(show ? { show } : {}), ...(next > 1 ? { page: String(next) } : {}) })}`;
   return (
     <>
-      {sequence.status === "active" && counts.active > 0 && <AutoRefresh seconds={10} />}
+      {sequence.status === "active" && <AutoRefresh seconds={10} />}
       <PageHeader eyebrow={<Link href="/leads/sequences">Sequences</Link>} title={sequence.name} description={<><SequenceBadge status={sequence.status} />{" "}{sends ? <Badge tone="accent" icon="zap">May send by itself</Badge> : <Badge>Drafts only</Badge>}</>} actions={<SequenceActions sequence={sequence} />} />
       <Stack gap={5}>
         <RightsNotice need="send">You can pause this sequence and take people out of it, but not change it, switch it on or add anybody.</RightsNotice>
