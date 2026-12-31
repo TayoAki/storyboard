@@ -1,0 +1,24 @@
+import { createArchiveBatch, getDb, listArchiveBatches } from "@app/db";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { devAccessDenied, requireAccount } from "@/lib/account";
+
+/** Recent "archive existing mail" batches with their progress. */
+export async function GET() {
+  const denied = devAccessDenied();
+  if (denied) return denied;
+  return NextResponse.json({ batches: await listArchiveBatches(getDb(), (await requireAccount()).id) });
+}
+
+const schema = z.object({ ids: z.array(z.string().min(1).max(100)).min(1).max(500) });
+
+/** Queue a batch for the worker. The web app never touches the mailbox itself. */
+export async function POST(request: Request) {
+  const denied = devAccessDenied();
+  if (denied) return denied;
+  const body = schema.safeParse(await request.json().catch(() => null));
+  if (!body.success) return NextResponse.json({ error: "Choose at least one sender" }, { status: 400 });
+  const batch = await createArchiveBatch(getDb(), (await requireAccount()).id, body.data.ids);
+  if (!batch) return NextResponse.json({ error: "There are no emails from these senders to archive" }, { status: 409 });
+  return NextResponse.json({ ok: true, ...batch });
+}
