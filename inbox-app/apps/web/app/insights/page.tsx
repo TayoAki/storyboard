@@ -1,4 +1,4 @@
-import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, ruleStats, type EmailDay } from "@app/db";
+import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats, type EmailDay } from "@app/db";
 import { Alert, BarChart, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, percent, shortDay } from "@/components/insights/format";
 import { ChartBox } from "@/components/insights/ChartBox";
@@ -22,7 +22,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
   const range = await rangeFor(account.id, period);
   const db = getDb();
   const [days, rules, actions, leads, health] = await Promise.all([
-    emailsPerDay(db, range), ruleStats(db, range), actionsByType(db, range), leadEmails(db, range), reliability(db, range),
+    emailsPerDay(db, range), insightRuleStats(db, range), actionsByType(db, range), leadEmails(db, range), reliability(db, range),
   ]);
 
   const labels = days.map((day) => shortDay(day.day));

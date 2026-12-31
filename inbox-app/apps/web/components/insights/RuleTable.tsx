@@ -1,6 +1,6 @@
 "use client";
 
-import type { RuleStats } from "@app/db";
+import type { InsightRuleStats } from "@app/db";
 import { Badge, EmptyState, Table, type Column } from "@/components/ui";
 import { count, ratePercent } from "./format";
 
@@ -21,7 +21,7 @@ function Rate({ rate, part, whole, what }: { rate: number | null; part: number; 
   );
 }
 
-const columns: Column<RuleStats>[] = [
+const columns: Column<InsightRuleStats>[] = [
   {
     key: "ruleName", header: "Rule", sortable: true, nowrap: true,
     cell: (row) => (
@@ -49,7 +49,7 @@ const columns: Column<RuleStats>[] = [
   },
 ];
 
-export function RuleTable({ rules }: { rules: RuleStats[] }) {
+export function RuleTable({ rules }: { rules: InsightRuleStats[] }) {
   return (
     <Table
       caption="Results per rule"

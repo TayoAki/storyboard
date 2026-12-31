@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  actionsByType, createDb, deleteModelPrice, emailsPerDay, insightRange, leadEmails, listModelPrices, migrate, reliability, ruleStats, setModelPrice, usage, usageCsv,
+  actionsByType, createDb, deleteModelPrice, emailsPerDay, insightRange, leadEmails, listModelPrices, migrate, reliability, insightRuleStats, setModelPrice, usage, usageCsv,
   type Db,
 } from "../src/index";
 
@@ -114,7 +114,7 @@ describe("insight queries", () => {
   });
 
   it("reports each rule with its undo and reject rates", async () => {
-    const [receipts, leads, ...rest] = await ruleStats(db, week());
+    const [receipts, leads, ...rest] = await insightRuleStats(db, week());
     expect(rest).toEqual([]);
     expect(receipts).toEqual({
       key: "r_receipts", ruleName: "Receipts", exists: true, matches: 5, actionsRun: 6, neededApproval: 0, waiting: 0, rejected: 0, undone: 1, failed: 1,
@@ -129,7 +129,7 @@ describe("insight queries", () => {
   it("keeps a deleted rule's history under its name", async () => {
     await db.tx(async (tx) => {
       await tx.query("delete from rules where id = 'r_receipts'");
-      const stats = await ruleStats(tx, week());
+      const stats = await insightRuleStats(tx, week());
       expect(stats.find((rule) => rule.ruleName === "Receipts")).toMatchObject({ key: "deleted:Receipts", exists: false, matches: 5 });
       throw new Error("roll back");
     }).catch((error) => expect(error.message).toBe("roll back"));
@@ -164,7 +164,7 @@ describe("insight queries", () => {
   it("returns zeros, not errors, for an account with no data", async () => {
     const range = insightRange("acct_nobody", 7, "UTC", NOW);
     expect((await emailsPerDay(db, range)).every((day) => day.total === 0)).toBe(true);
-    expect(await ruleStats(db, range)).toEqual([]);
+    expect(await insightRuleStats(db, range)).toEqual([]);
     expect(await actionsByType(db, range)).toEqual([]);
     expect(await leadEmails(db, range)).toMatchObject({ total: 0, caps: [] });
     expect(await reliability(db, range)).toEqual({ eventsReceived: 0, messages: { total: 0, done: 0, waiting: 0, dead: 0, retried: 0, extraAttempts: 0 }, backlog: 0, oldestWaitingSince: null, deadNow: 0 });

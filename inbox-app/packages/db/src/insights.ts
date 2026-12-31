@@ -80,7 +80,7 @@ export async function emailsPerDay(db: Queryable, range: InsightRange): Promise<
   return fillDays(range, rows, { total: 0, auto: 0, approval: 0, noMatch: 0, failed: 0, other: 0, byCondition: 0, byPattern: 0, byModel: 0, noDecision: 0 });
 }
 
-export type RuleStats = {
+export type InsightRuleStats = {
   key: string;
   ruleName: string;
   /** False when the rule has since been deleted. */
@@ -101,7 +101,7 @@ export type RuleStats = {
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);
 
 /** Per rule, for emails received in the period. */
-export async function ruleStats(db: Queryable, range: InsightRange): Promise<RuleStats[]> {
+export async function insightRuleStats(db: Queryable, range: InsightRange): Promise<InsightRuleStats[]> {
   const rows = await db.query(
     `select coalesce(d.rule_id, 'deleted:' || d.rule_name) as key,
        (array_agg(d.rule_name order by d.created_at desc))[1] as "ruleName",

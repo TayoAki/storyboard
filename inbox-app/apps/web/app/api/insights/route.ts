@@ -1,4 +1,4 @@
-import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, ruleStats } from "@app/db";
+import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parsePeriod, rangeFor } from "@/components/insights/range";
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const range = await rangeFor(account.id, period);
   const db = getDb();
   const [days, rules, actions, leads, health] = await Promise.all([
-    emailsPerDay(db, range), ruleStats(db, range), actionsByType(db, range), leadEmails(db, range), reliability(db, range),
+    emailsPerDay(db, range), insightRuleStats(db, range), actionsByType(db, range), leadEmails(db, range), reliability(db, range),
   ]);
   return NextResponse.json({ period, timezone: range.timezone, from: range.start, to: range.end, days, rules, actions, leads, reliability: health });
 }
