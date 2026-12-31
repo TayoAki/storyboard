@@ -17,9 +17,9 @@ export default async function TemplatesPage() {
       <SectionNav label="Tasks" links={TASK_LINKS} />
       {templates.length === 0 ? <EmptyState icon="copy" title="No templates yet" description="Make one for work that comes back in the same shape, such as an invoice to pay." /> : (
         <Card flush>
-          <SimpleTable caption="Task templates" columns={[{ header: "Template" }, { header: "Due" }, { header: "Steps", align: "right" }, { header: "Used by rules" }, { header: "" }]} rows={templates.map((template) => ({ key: template.id, cells: [
-            <span key="n"><Link href={`/tasks/templates/${template.id}`}>{template.name}</Link><div className="ui-muted">{[template.title || "Named after the subject", template.projectName, template.assigneeName].filter(Boolean).join(" · ")}</div></span>,
-            due(template.dueInDays), template.steps.length, template.rules.length ? template.rules.join(", ") : <span key="r" className="ui-muted">None</span>,
+          <SimpleTable caption="Task templates" columns={[{ header: "Template" }, { header: "Due" }, { header: "" }]} rows={templates.map((template) => ({ key: template.id, cells: [
+            <span key="n"><Link href={`/tasks/templates/${template.id}`}>{template.name}</Link><div className="ui-muted">{[template.title || "Named after the subject", template.projectName, template.assigneeName, template.steps.length ? `${template.steps.length} ${template.steps.length === 1 ? "step" : "steps"}` : null].filter(Boolean).join(" · ")}</div>{template.rules.length > 0 && <div className="ui-muted">Used by rules: {template.rules.join(", ")}</div>}</span>,
+            due(template.dueInDays),
             page.act ? <LinkButton key="u" size="sm" nowrap href={`/tasks/new?template=${template.id}`}>Use it</LinkButton> : null,
           ] }))} />
         </Card>
