@@ -15,7 +15,7 @@ You own only the paths named in your brief. Do not edit other files, with these 
 
 | File | What to append |
 |---|---|
-| `apps/web/lib/nav.ts` | one `{ href, label }` line for a top-level screen |
+| `apps/web/lib/nav.ts` | one `{ href, label, group?, icon? }` line for a top-level screen (icon names: see `ICON_NAMES` in the UI kit) |
 | `packages/*/src/index.ts` | one `export * from "./your-file";` line |
 | `apps/worker/src/features/index.ts` | one `import "./your-feature";` line (above `export {};`) |
 
@@ -47,7 +47,7 @@ You own only the paths named in your brief. Do not edit other files, with these 
 ## Before you finish
 
 1. `pnpm check:boundaries` passes.
-2. `pnpm typecheck` passes, and `cd apps/web && NEXT_DIST_DIR=.next-<yourname> pnpm next build` succeeds.
+2. `pnpm typecheck` passes (it covers the web app too), and `cd apps/web && NEXT_DIST_DIR=.next-<yourname> pnpm next build` succeeds.
 3. Your tests pass with your `TEST_DATABASE_URL`, and the existing tests still pass.
 4. You opened your screens in a browser at desktop and phone width, clicked through the main flow, and saw no console errors.
 5. Commit your work on your branch with a clear message. Do not push.
