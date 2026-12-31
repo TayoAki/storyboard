@@ -1,4 +1,4 @@
-import { bookingByToken, findPublicType, getBookingType, getDb, slotRules, sourceFingerprint, typeSlots, withinRate } from "@app/db";
+import { bookingByToken, findPublicType, getDb, slotRules, sourceFingerprint, typeSlots, withinRate } from "@app/db";
 import { z } from "zod";
 import { callerAddress, guestAnswer, slotWindow } from "../shared";
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const linked = "token" in input ? await bookingByToken(db, input.token, "reschedule") : null;
   const found = "token" in input ? null : await findPublicType(db, input.handle, input.slug);
   const accountId = linked?.accountId ?? found?.accountId;
-  const type = found?.type ?? (linked?.typeId ? await getBookingType(db, linked.accountId, linked.typeId) : null);
+  const type = found?.type ?? linked?.type;
   if (!accountId || !type) return guestAnswer({ error: "This page was not found." }, 404);
   const now = new Date();
   if (!(await withinRate(db, accountId, slotRules(sourceFingerprint(accountId, callerAddress(request.headers))), now))) return guestAnswer({ error: "Too many requests for now. Please wait a few minutes." }, 429);

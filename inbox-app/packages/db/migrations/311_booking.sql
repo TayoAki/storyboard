@@ -35,6 +35,8 @@ create table booking_types (
   -- Its own weekly hours, or null for the working hours.
   hours jsonb,
   enabled boolean not null default true,
+  -- Who last published or changed it. It is public only while this person may send email from the mailbox; nobody: not public.
+  published_by text references users(id) on delete set null,
   position int not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -98,6 +100,8 @@ create table booking_emails (
   revision int not null,
   to_email text not null,
   subject text not null,
+  -- Whose right to send this rests on: the host who acted, or whoever published the type a guest used. Checked again before sending.
+  authorised_by text references users(id) on delete set null,
   body text,                                        -- wiped once sent: it holds the guest's links
   -- queued | sending | sent | failed | unknown (interrupted: never sent again on its own) | skipped
   status text not null default 'queued' check (status in ('queued', 'sending', 'sent', 'failed', 'unknown', 'skipped')),

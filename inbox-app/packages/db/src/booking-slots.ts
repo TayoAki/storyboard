@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { addDays, BOOKING_LIMITS, DAY_MS, freeSlots, MINUTE_MS, wallParts, type BusyTime } from "@app/core";
-import { toBookingPage, toBookingType, type BookingPage, type BookingType } from "./booking-setup";
+import { bookingTypesFrom, toBookingPage, type BookingPage, type BookingType } from "./booking-setup";
 import { calendarBusyTimes } from "./calendar-events";
 import { dayHoursByDay, getCalendarSettings, listDayHours } from "./calendar-store";
 import type { Queryable } from "./db";
@@ -16,15 +16,19 @@ export async function findPublicType(db: Queryable, handle: string, slug: string
      where p.handle = $1 and t.slug = $2 and p.enabled and t.enabled and a.status = 'active'`,
     [handle, slug],
   );
-  return row ? { accountId: row.mail_account_id, page: toBookingPage(row), type: toBookingType(row.type), hostZone: (await getCalendarSettings(db, row.mail_account_id)).timezone } : null;
+  const [type] = row ? await bookingTypesFrom(db, row.mail_account_id, [row.type]) : [];
+  return row && type && !type.stopped ? { accountId: row.mail_account_id, page: toBookingPage(row), type, hostZone: (await getCalendarSettings(db, row.mail_account_id)).timezone } : null;
 }
 
 /** A public page with the types people can book. */
 export async function findPublicPage(db: Queryable, handle: string): Promise<{ page: Pick<BookingPage, "handle" | "hostName" | "intro">; types: Pick<BookingType, "slug" | "name" | "description" | "minutes" | "location">[] } | null> {
   const [row] = await db.query("select p.* from booking_pages p join mail_accounts a on a.id = p.mail_account_id where p.handle = $1 and p.enabled and a.status = 'active'", [handle]);
   if (!row) return null;
-  const types = await db.query("select slug, name, description, minutes, location from booking_types where mail_account_id = $1 and enabled order by position, created_at, id", [row.mail_account_id]);
-  return { page: { handle: row.handle, hostName: row.host_name, intro: row.intro }, types: types as any[] };
+  const rows = await db.query("select * from booking_types where mail_account_id = $1 and enabled order by position, created_at, id", [row.mail_account_id]);
+  const types = (await bookingTypesFrom(db, row.mail_account_id, rows)).filter((type) => !type.stopped);
+  // Nobody stands behind anything on it: the page is not there.
+  if (rows.length > 0 && types.length === 0) return null;
+  return { page: { handle: row.handle, hostName: row.host_name, intro: row.intro }, types: types.map(({ slug, name, description, minutes, location }) => ({ slug, name, description, minutes, location })) };
 }
 
 /** Live bookings as busy time, each with the room it keeps for itself. */

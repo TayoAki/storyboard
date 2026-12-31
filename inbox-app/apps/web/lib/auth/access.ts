@@ -102,9 +102,10 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/calendar/connections/**", "mailbox"),
   on("WRITE", "/api/calendar/settings", "mailbox"),
   on("WRITE", "/api/calendar/days/**", "mailbox"), // when strangers can book
+  on("POST", "/api/calendar/sample", "send"), // it opens a booking page
   on("WRITE", "/api/calendar/**", "act"),
   on("PUT", "/api/booking/page", "mailbox"),
-  on("WRITE", "/api/booking/types/**", "mailbox"),
+  on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
   on("POST", "/api/booking/emails/*", "send"),
   on("POST", "/api/booking/bookings/*", "act"), // moving and cancelling email the guest: the route asks for "send" too
   // The team.

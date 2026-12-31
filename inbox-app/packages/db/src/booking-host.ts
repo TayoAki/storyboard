@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db, Queryable } from "./db";
 import { calRefuse, type CalResult } from "./calendar-store";
+import { maySendFor, responsibleUser } from "./booking-setup";
 import { BOOKING_EMAIL_JOB } from "./booking-public";
 import { enqueue } from "./queue";
 
@@ -59,10 +60,10 @@ export async function markBookingSeen(db: Queryable, accountId: string, id: stri
 export async function resendBookingEmail(db: Db, accountId: string, emailId: string): Promise<CalResult> {
   return db.tx(async (tx) => {
     const rows = await tx.query(
-      `update booking_emails e set status = 'queued', note = null, finished_at = null from bookings b
+      `update booking_emails e set status = 'queued', note = null, finished_at = null, authorised_by = $3 from bookings b
        where e.id = $1 and e.mail_account_id = $2 and b.id = e.booking_id and e.status in ('failed', 'unknown') and e.body is not null and e.revision = b.revision and b.starts_at > now()
          and (e.kind = 'cancelled') = (b.status = 'cancelled') returning e.id`,
-      [emailId, accountId],
+      [emailId, accountId, await responsibleUser(tx, accountId)],
     );
     if (rows.length === 0) return calRefuse("This email cannot be sent again. The booking may have changed since.");
     await enqueue(tx, { type: BOOKING_EMAIL_JOB, key: `${BOOKING_EMAIL_JOB}:${emailId}:${randomUUID()}`, payload: { accountId, emailId } });
@@ -76,7 +77,8 @@ export type ClaimedBookingEmail = { id: string; to: string; subject: string; bod
 /**
  * Take one email to send it, at most once. A run that finds it already being
  * sent was interrupted: it is marked "unknown" and left for the person. An
- * email overtaken by a later change is dropped instead of sent.
+ * email overtaken by a later change is dropped instead of sent, and so is one
+ * resting on somebody who has lost the right to send.
  */
 export async function claimBookingEmail(db: Db, accountId: string, emailId: string): Promise<ClaimedBookingEmail | null> {
   return db.tx(async (tx) => {
@@ -89,6 +91,10 @@ export async function claimBookingEmail(db: Db, accountId: string, emailId: stri
     if (row.status !== "queued") return null;
     if (row.revision !== row.booking_revision || (row.kind !== "cancelled" && row.booking_status === "cancelled")) {
       await tx.query("update booking_emails set status = 'skipped', note = 'The booking changed before this was sent, so only the newer email went out.', body = null, finished_at = now() where id = $1", [emailId]);
+      return null;
+    }
+    if (!(await maySendFor(tx, accountId, row.authorised_by))) {
+      await tx.query("update booking_emails set status = 'skipped', note = 'Not sent: the person it relied on may no longer send email from this mailbox.', body = null, finished_at = now() where id = $1", [emailId]);
       return null;
     }
     await tx.query("update booking_emails set status = 'sending' where id = $1", [emailId]);

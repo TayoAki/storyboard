@@ -1,5 +1,5 @@
 import { may } from "@app/core";
-import type { Actor } from "../actor";
+import { currentActor, type Actor } from "../actor";
 import type { Db, Queryable } from "../db";
 import { managedRule } from "../managed-rules";
 import { recordTeamEvent } from "./events";
@@ -14,6 +14,10 @@ import type { TeamResult } from "./members";
 /** The code Postgres reports when a locked rule was about to change. */
 export const RULE_LOCKED = "IBL01";
 export const isRuleLocked = (error: unknown): boolean => (error as { code?: string } | null)?.code === RULE_LOCKED;
+/** The code for a rule that sends by itself, in a team where only admins may send (migration 332). */
+export const RULE_SENDS = "IBL02";
+/** A change to rules this person may not make. The message is written for them. */
+export const isRuleRefused = (error: unknown): error is Error => isRuleLocked(error) || (error as { code?: string } | null)?.code === RULE_SENDS;
 export const LOCKED_TEXT = "An admin has locked this rule. Ask an admin to change it.";
 export const LOCKED_ORDER_TEXT = "Some rules are locked, so only an admin can change the order: the order decides which rules get to run.";
 
@@ -63,4 +67,21 @@ export async function ruleLockProblem(db: Queryable, actor: Pick<Actor, "account
   if (may(actor, "team")) return null;
   const rows = await db.query("select 1 from team_rule_locks where mail_account_id = $1 and ($2::text is null or rule_id = $2) limit 1", [actor.accountId, ruleId ?? null]);
   return rows.length ? (ruleId ? LOCKED_TEXT : LOCKED_ORDER_TEXT) : null;
+}
+
+/**
+ * For what changes when a rule runs without touching the rule itself: a learned
+ * sender, a rule set. Throws (see `isRuleRefused`) when the person this request
+ * is for may not change one of these rules. The app acting for itself may.
+ */
+export async function assertMayChangeRules(db: Queryable, accountId: string, ruleIds: string[]): Promise<void> {
+  const actor = currentActor();
+  if (!actor || may(actor, "team") || ruleIds.length === 0) return;
+  const [found] = await db.query(
+    `select bool_or(l.rule_id is not null) as locked, bool_or(rule_sends_alone(r)) as sends
+     from rules r left join team_rule_locks l on l.rule_id = r.id where r.mail_account_id = $1 and r.id = any($2)`,
+    [accountId, ruleIds],
+  );
+  if (found?.locked) throw Object.assign(new Error(LOCKED_TEXT), { code: RULE_LOCKED });
+  if (found?.sends && !may(actor, "send")) throw Object.assign(new Error("In this team only the owner and admins can send email, so only they can change when a rule that sends by itself runs."), { code: RULE_SENDS });
 }

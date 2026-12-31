@@ -14,6 +14,7 @@ export default function LimitsPage() {
             { term: "A real Gmail account", detail: "The connection goes through Composio. Until it has run on a live mailbox, expect surprises, and start with rules that ask first." },
             { term: "Signing in with Google", detail: "Not yet tried against Google itself. Google also has to approve the app before it can be offered widely." },
             { term: "Slack and Telegram", detail: "Messages are built and tested, but not yet sent to the real services." },
+            { term: "Google and Outlook calendars", detail: "The app can read your busy times from them, once the operator has set that up. Tested against stand-ins, never against the real services." },
             { term: "Other browsers", detail: "The screens have been checked in Chromium only." },
           ]}
         />
@@ -21,7 +22,8 @@ export default function LimitsPage() {
       <Band title="Not there yet">
         <Ledger
           rows={[
-            { term: "Outlook", detail: "No Outlook or Microsoft 365. No other mail services either." },
+            { term: "Outlook", detail: "No Outlook or Microsoft 365 mail. No other mail services either." },
+            { term: "Calendar invitations", detail: "There is a calendar and a booking page, but the app does not send invitations, answer them or remind you. It reads outside calendars about every 15 minutes and never changes them." },
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
             { term: "Formatted email", detail: "Emails are shown and written as plain text." },

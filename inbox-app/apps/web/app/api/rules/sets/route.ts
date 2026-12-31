@@ -1,6 +1,7 @@
 import { createRuleSet, getDb, listRuleSets } from "@app/db";
 import { NextResponse } from "next/server";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+import { ruleChange } from "@/lib/rule-refusal";
 import { managedRefusal } from "../shared";
 import { readSet, setNameTaken, unknownRule } from "./shared";
 
@@ -11,7 +12,7 @@ export async function GET() {
   return NextResponse.json(await listRuleSets(getDb(), (await requireAccount()).id));
 }
 
-export async function POST(request: Request) {
+export const POST = ruleChange(async (request: Request) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const read = await readSet(request);
@@ -27,4 +28,4 @@ export async function POST(request: Request) {
     if (error?.code === "23505") return setNameTaken();
     throw error;
   }
-}
+});

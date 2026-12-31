@@ -26,6 +26,8 @@ export default function PrivacyPage() {
         <li>For reply tracking: who a conversation is with, its subject, and one line on why an answer is due.</li>
         <li>Addresses of people who were sent a first reply to an enquiry, so nobody gets it twice.</li>
         <li>Files you add to the app.</li>
+        <li>Your calendar: events you add or import, and copies of events from outside calendars you connect.</li>
+        <li>For each booking: the guest’s name, address, time zone, note and time, and which emails about it were sent.</li>
         <li>A log of account events, such as a mailbox being added or removed. It stays after the mailbox is gone. <Blank>For how long</Blank></li>
         <li>For a cleanup preview: the sender, subject and a short extract of each conversation found.</li>
       </ul>
@@ -37,6 +39,7 @@ export default function PrivacyPage() {
         <li>Changes noticed in your own mail program, if you turned learning on: 90 days.</li>
         <li>The text of old drafts the app deleted at your request: 30 days.</li>
         <li>The log of requests made with an API key: 30 days.</li>
+        <li>Counts that limit how often someone can use a booking page: about 2 days, until the page is next used. The network address is kept only as a fingerprint.</li>
         <li>A sign-in: 30 days after you last used it, 90 days at most.</li>
         <li>Everything else: until you delete it. <Blank>Decide whether this needs a limit</Blank></li>
       </ul>
@@ -46,6 +49,8 @@ export default function PrivacyPage() {
         <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
         <li><strong>Composio.</strong> If you connect Gmail, your email passes through it and it holds the access. <Blank>Contract, country and safeguards</Blank></li>
         <li><strong>Google.</strong> For signing in and as your mail provider.</li>
+        <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>
+        <li><strong>Your guests.</strong> Your booking page shows the name you chose and your free times.</li>
         <li><strong>Slack or Telegram.</strong> Only if you connect them: the sender, the subject and the reason for a notification.</li>
         <li><strong>Hosting.</strong> <Blank>Provider and country</Blank></li>
       </ul>
@@ -54,6 +59,7 @@ export default function PrivacyPage() {
       <ul>
         <li>A sign-in cookie, set when you sign in.</li>
         <li>A short-lived cookie while you sign in with Google. It protects that step.</li>
+        <li>The same while you connect an outside calendar.</li>
         <li>A cookie that remembers how you folded the app’s menu, set when you change it.</li>
       </ul>
       <p>There are no cookies for advertising or for measuring visits.</p>

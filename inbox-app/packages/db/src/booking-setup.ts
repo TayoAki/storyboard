@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BOOKING_LIMITS, handleProblem, plainLine, plainText, slugProblem, sortedRanges, toSlug, weekHoursProblem, type WeekHours } from "@app/core";
+import { currentActor } from "./actor";
+import { memberMay } from "./mailboxes";
 import { calRefuse, getCalendar, type CalResult } from "./calendar-store";
 import type { Db, Queryable } from "./db";
 
@@ -61,20 +63,35 @@ export type BookingTypeInput = {
   hours: WeekHours | null;
   calendarId: string | null;
 };
-export type BookingType = BookingTypeInput & { id: string; enabled: boolean; position: number; upcoming: number; total: number; createdAt: Date };
-export const toBookingType = (row: any): BookingType => ({
+export type BookingType = BookingTypeInput & { id: string; enabled: boolean; position: number; upcoming: number; total: number; createdAt: Date; publishedBy: string | null; /** Whoever published it may no longer send from this mailbox, so guests cannot use it until someone who may saves it or switches it on. */ stopped: boolean };
+const toBookingType = (row: any): BookingType => ({
   id: row.id, name: row.name, slug: row.slug, description: row.description, location: row.location, minutes: row.minutes, stepMinutes: row.step_minutes, bufferBefore: row.buffer_before, bufferAfter: row.buffer_after,
-  noticeMinutes: row.notice_minutes, horizonDays: row.horizon_days, dailyLimit: row.daily_limit, hours: row.hours, calendarId: row.calendar_id, enabled: row.enabled, position: row.position, upcoming: row.upcoming ?? 0, total: row.total ?? 0, createdAt: row.created_at,
+  noticeMinutes: row.notice_minutes, horizonDays: row.horizon_days, dailyLimit: row.daily_limit, hours: row.hours, calendarId: row.calendar_id, enabled: row.enabled, position: row.position, upcoming: row.upcoming ?? 0, total: row.total ?? 0, createdAt: row.created_at, publishedBy: row.published_by, stopped: true,
 });
+
+/** The person a change made now rests on: whoever is signed in, or the mailbox's owner when the app acts for itself. */
+export async function responsibleUser(db: Queryable, accountId: string): Promise<string | null> {
+  const actor = currentActor();
+  if (actor) return actor.accountId === accountId ? actor.userId : null;
+  return (await db.query<{ user_id: string }>("select user_id from mail_accounts where id = $1", [accountId]))[0]?.user_id ?? null;
+}
+/** Whether someone may still send email from this mailbox. Nobody may not. */
+export const maySendFor = async (db: Queryable, accountId: string, userId: string | null): Promise<boolean> => userId !== null && memberMay(db, userId, accountId, "send");
+
+/** Booking types from their rows, each with whether its publisher still stands behind it. */
+export async function bookingTypesFrom(db: Queryable, accountId: string, rows: any[]): Promise<BookingType[]> {
+  const may = new Map<string | null, boolean>();
+  for (const { published_by } of rows) if (!may.has(published_by)) may.set(published_by, await maySendFor(db, accountId, published_by));
+  return rows.map((row) => ({ ...toBookingType(row), stopped: !may.get(row.published_by) }));
+}
 const TYPE_SELECT = `select t.*, (select count(*)::int from bookings b where b.booking_type_id = t.id and b.status = 'confirmed' and b.ends_at > now()) as upcoming,
   (select count(*)::int from bookings b where b.booking_type_id = t.id) as total from booking_types t`;
 
 export async function listBookingTypes(db: Queryable, accountId: string): Promise<BookingType[]> {
-  return (await db.query(`${TYPE_SELECT} where t.mail_account_id = $1 order by t.position, t.created_at, t.id`, [accountId])).map(toBookingType);
+  return bookingTypesFrom(db, accountId, await db.query(`${TYPE_SELECT} where t.mail_account_id = $1 order by t.position, t.created_at, t.id`, [accountId]));
 }
 export async function getBookingType(db: Queryable, accountId: string, id: string): Promise<BookingType | null> {
-  const [row] = await db.query(`${TYPE_SELECT} where t.mail_account_id = $1 and t.id = $2`, [accountId, id]);
-  return row ? toBookingType(row) : null;
+  return (await bookingTypesFrom(db, accountId, await db.query(`${TYPE_SELECT} where t.mail_account_id = $1 and t.id = $2`, [accountId, id])))[0] ?? null;
 }
 
 const within = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
@@ -108,17 +125,18 @@ export async function saveBookingType(db: Db, accountId: string, input: BookingT
     const hours = input.hours && JSON.stringify(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, sortedRanges(input.hours![String(day)] ?? [])])));
     const typeId = id ?? `bt_${randomUUID()}`;
     await tx.query(
-      `insert into booking_types (id, mail_account_id, calendar_id, slug, name, description, location, minutes, step_minutes, buffer_before, buffer_after, notice_minutes, horizon_days, daily_limit, hours, position)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-       on conflict (id) do update set calendar_id = $3, slug = $4, name = $5, description = $6, location = $7, minutes = $8, step_minutes = $9, buffer_before = $10, buffer_after = $11, notice_minutes = $12, horizon_days = $13, daily_limit = $14, hours = $15, updated_at = now()`,
-      [typeId, accountId, input.calendarId, input.slug, plainLine(input.name, 80), plainText(input.description, 1000), plainLine(input.location, 200), input.minutes, input.stepMinutes, input.bufferBefore, input.bufferAfter, input.noticeMinutes, input.horizonDays, input.dailyLimit, hours, count],
+      `insert into booking_types (id, mail_account_id, calendar_id, slug, name, description, location, minutes, step_minutes, buffer_before, buffer_after, notice_minutes, horizon_days, daily_limit, hours, position, published_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+       on conflict (id) do update set calendar_id = $3, slug = $4, name = $5, description = $6, location = $7, minutes = $8, step_minutes = $9, buffer_before = $10, buffer_after = $11, notice_minutes = $12, horizon_days = $13, daily_limit = $14, hours = $15, published_by = $17, updated_at = now()`,
+      [typeId, accountId, input.calendarId, input.slug, plainLine(input.name, 80), plainText(input.description, 1000), plainLine(input.location, 200), input.minutes, input.stepMinutes, input.bufferBefore, input.bufferAfter, input.noticeMinutes, input.horizonDays, input.dailyLimit, hours, count, await responsibleUser(tx, accountId)],
     );
     return { ok: true as const, id: typeId };
   });
 }
 
 export async function switchBookingType(db: Queryable, accountId: string, id: string, enabled: boolean): Promise<boolean> {
-  return (await db.query("update booking_types set enabled = $3, updated_at = now() where mail_account_id = $1 and id = $2 returning id", [accountId, id, enabled])).length > 0;
+  const by = enabled ? await responsibleUser(db, accountId) : null;
+  return (await db.query("update booking_types set enabled = $3, published_by = case when $3 then $4 else published_by end, updated_at = now() where mail_account_id = $1 and id = $2 returning id", [accountId, id, enabled, by])).length > 0;
 }
 /** Bookings already made stay; they keep the type's name. */
 export async function deleteBookingType(db: Queryable, accountId: string, id: string): Promise<boolean> {

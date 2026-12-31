@@ -1,10 +1,11 @@
 import { restoreRuleVersion } from "@app/db";
 import { NextResponse } from "next/server";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+import { ruleChange } from "@/lib/rule-refusal";
 import { managedRefusal, rulesDb } from "../../../../shared";
 
 /** Make a rule what it was at an earlier version. Its place in the list is kept. */
-export async function POST(_request: Request, { params }: { params: Promise<{ id: string; version: string }> }) {
+export const POST = ruleChange(async (_request: Request, { params }: { params: Promise<{ id: string; version: string }> }) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const { id, version } = await params;
@@ -21,4 +22,4 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     if (error?.code === "23505") return NextResponse.json({ error: "Another rule now has the name this version had. Rename that rule first." }, { status: 409 });
     throw error;
   }
-}
+});

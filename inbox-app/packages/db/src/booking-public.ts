@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BOOKING_LIMITS, guestEmail, hostEmail, knownZone, plainAddress, plainLine, plainText, type BookingMailKind } from "@app/core";
-import { toBookingPage, type BookingPage, type BookingType, getBookingType } from "./booking-setup";
+import { getBookingType, responsibleUser, toBookingPage, type BookingPage, type BookingType } from "./booking-setup";
 import { bookRules, findPublicType, sourceFingerprint, typeSlots, withinRate } from "./booking-slots";
 import { insertEvent } from "./calendar-events";
 import { defaultCalendarId, getCalendarSettings } from "./calendar-store";
@@ -60,17 +60,20 @@ async function queueEmails(tx: Queryable, input: {
   const { booking, page, kind, origin } = input;
   const account = await getAccount(tx, booking.mail_account_id);
   if (!account) return false;
+  // A guest acts on the word of whoever published the type; for a type since deleted, on the owner's.
+  const [published] = input.by === "guest" ? await tx.query<{ published_by: string | null }>("select published_by from booking_types where id = $1", [booking.booking_type_id]) : [];
+  const authorisedBy = published ? published.published_by : await responsibleUser(tx, account.id);
   const shared = { kind, typeName: booking.type_name, hostName: page.hostName, start: booking.starts_at, end: booking.ends_at, previousStart: input.previousStart, guestZone: booking.guest_timezone, hostZone: input.hostZone, location: booking.location, reason: input.reason };
   const [sent] = await tx.query<{ n: number }>("select count(*)::int as n from booking_emails where mail_account_id = $1 and reader = 'guest' and status <> 'skipped' and created_at > now() - interval '24 hours'", [account.id]);
   const allowed = sent!.n < page.guestEmailCap;
   const paths = input.tokens && pathsFor(input.tokens);
-  const guest = guestEmail({ ...shared, links: origin && paths ? { cancel: origin + paths.cancel, reschedule: origin + paths.reschedule } : null, bookAgain: origin && input.typeSlug && page.enabled ? `${origin}/book/${page.handle}/${input.typeSlug}` : null });
+  const guest = guestEmail({ ...shared, links: origin && paths ? { cancel: origin + paths.cancel, reschedule: origin + paths.reschedule } : null, bookAgain: origin && input.typeSlug ? `${origin}/book/${page.handle}/${input.typeSlug}` : null });
   const add = async (reader: "guest" | "host", to: string, mail: { subject: string; body: string }, skipped: string | null) => {
     const id = `be_${randomUUID()}`;
     const made = await tx.query(
-      `insert into booking_emails (id, mail_account_id, booking_id, kind, reader, revision, to_email, subject, body, status, note, finished_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $10 = 'skipped' then now() end) on conflict (booking_id, kind, reader, revision) do nothing returning id`,
-      [id, account.id, booking.id, kind, reader, booking.revision, to, mail.subject, skipped ? null : mail.body, skipped ? "skipped" : "queued", skipped],
+      `insert into booking_emails (id, mail_account_id, booking_id, kind, reader, revision, to_email, subject, body, status, note, authorised_by, finished_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $10 = 'skipped' then now() end) on conflict (booking_id, kind, reader, revision) do nothing returning id`,
+      [id, account.id, booking.id, kind, reader, booking.revision, to, mail.subject, skipped ? null : mail.body, skipped ? "skipped" : "queued", skipped, authorisedBy],
     );
     if (made.length && !skipped) await enqueue(tx, { type: BOOKING_EMAIL_JOB, key: `${BOOKING_EMAIL_JOB}:${id}`, payload: { accountId: account.id, emailId: id } });
   };
@@ -110,7 +113,7 @@ export async function insertBooking(db: Db, input: {
       const page = await lockPage(tx, accountId);
       // Read again under the lock: the type may have been changed or switched off while waiting.
       const type = await getBookingType(tx, accountId, input.type.id);
-      if (!page || !type || (input.source === "guest" && (!page.enabled || !type.enabled))) return NOT_FOUND;
+      if (!page || !type || (input.source === "guest" && !offered(page, type))) return NOT_FOUND;
       if (input.source === "guest") {
         const [same] = await tx.query<{ n: number }>("select count(*)::int as n from bookings where mail_account_id = $1 and guest_email = $2 and created_at > now() - interval '24 hours'", [accountId, guest.email]);
         if (same!.n >= 5) return LIMITED;
@@ -141,17 +144,24 @@ export async function insertBooking(db: Db, input: {
 
 // ---- links in the guest's email ----
 
-export type LinkedBooking = { id: string; accountId: string; typeId: string | null; typeName: string; hostName: string; start: Date; end: Date; location: string; guestZone: string };
+/** Whether guests can use a type right now: the page and the type are on, and its publisher may still send from the mailbox. */
+const offered = (page: BookingPage, type: BookingType) => page.enabled && type.enabled && !type.stopped;
 
-/** The booking a link is for. Each link works for one purpose, for a live booking that has not started. */
+export type LinkedBooking = { id: string; accountId: string; typeId: string | null; /** The type to pick a new time from; null when it is no longer offered. */ type: BookingType | null; typeName: string; hostName: string; start: Date; end: Date; location: string; guestZone: string };
+
+/** The booking a link is for. Each link works for one purpose, for a live booking that has not started, while whoever published its type may still send from the mailbox. */
 export async function bookingByToken(db: Queryable, token: unknown, purpose: "cancel" | "reschedule", now = new Date()): Promise<LinkedBooking | null> {
   if (!looksLikeToken(token)) return null;
   const [row] = await db.query(
-    `select b.*, p.host_name from bookings b join booking_pages p on p.mail_account_id = b.mail_account_id
+    `select b.*, to_jsonb(p) as page from bookings b join booking_pages p on p.mail_account_id = b.mail_account_id
      where b.${purpose === "cancel" ? "cancel_token_hash" : "reschedule_token_hash"} = $1 and b.status = 'confirmed' and b.starts_at > $2`,
     [bookingTokenHash(token, purpose), now],
   );
-  return row ? { id: row.id, accountId: row.mail_account_id, typeId: row.booking_type_id, typeName: row.type_name, hostName: row.host_name, start: row.starts_at, end: row.ends_at, location: row.location, guestZone: row.guest_timezone } : null;
+  if (!row) return null;
+  const page = toBookingPage(row.page);
+  const type = row.booking_type_id ? await getBookingType(db, row.mail_account_id, row.booking_type_id) : null;
+  if (type?.stopped) return null;
+  return { id: row.id, accountId: row.mail_account_id, typeId: row.booking_type_id, type: type && offered(page, type) ? type : null, typeName: row.type_name, hostName: page.hostName, start: row.starts_at, end: row.ends_at, location: row.location, guestZone: row.guest_timezone };
 }
 
 /** End a live booking: free the time, remove its event, stop both links, tell the other side. Call with the page locked. */
@@ -166,7 +176,7 @@ async function endBooking(tx: Queryable, accountId: string, bookingId: string, p
   await history(tx, bookingId, "cancelled", by, booking.starts_at, null);
   const { timezone } = await getCalendarSettings(tx, accountId);
   const type = booking.booking_type_id ? await getBookingType(tx, accountId, booking.booking_type_id) : null;
-  await queueEmails(tx, { booking, page, kind: "cancelled", by, hostZone: timezone, origin, reason, typeSlug: type?.enabled ? type.slug : null });
+  await queueEmails(tx, { booking, page, kind: "cancelled", by, hostZone: timezone, origin, reason, typeSlug: type && offered(page, type) ? type.slug : null });
   return true;
 }
 
@@ -186,7 +196,7 @@ async function moveBooking(tx: Queryable, input: { accountId: string; bookingId:
   const { accountId, bookingId, page, start, by } = input;
   const [old] = await tx.query<BookingRow>("select * from bookings where id = $1 and mail_account_id = $2 and status = 'confirmed'", [bookingId, accountId]);
   const type = old?.booking_type_id ? await getBookingType(tx, accountId, old.booking_type_id) : null;
-  if (!old || !type) return refuse("not_found", "This kind of booking is no longer offered, so it cannot be moved. Cancel it instead.");
+  if (!old || !type || (by === "guest" && !offered(page, type))) return refuse("not_found", "This kind of booking is no longer offered, so it cannot be moved. Cancel it instead.");
   if (start.getTime() === old.starts_at.getTime()) return refuse("invalid", "That is the time it already has.");
   const slots = await typeSlots(tx, accountId, type, { from: start, to: new Date(start.getTime() + 1), now: input.now, except: bookingId });
   if (!slots.some((slot) => slot.getTime() === start.getTime())) return TAKEN;

@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "calendar", date: "2026-12-31", title: "A calendar and a booking page",
+    summary: "See your week, and let people pick a free time.",
+    added: [
+      { text: "Day, week, month and list views, repeating events, and import and export of calendar files" },
+      { text: "A public page where people book, move and cancel, without seeing your calendar", href: "/safety" },
+      { text: "Free times put into an email draft" },
+      { text: "Reading outside calendars, not yet tried against the real services", href: "/limits" },
+    ],
+  },
+  {
     id: "site", date: "2026-12-31", title: "This site and the help centre",
     summary: "The app can now explain itself before you sign in.",
     added: [

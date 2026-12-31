@@ -1,7 +1,7 @@
-import { DAY_MS, MINUTE_MS, wallParts } from "@app/core";
+import { DAY_MS, DEFAULT_POLICY, MINUTE_MS, wallParts } from "@app/core";
 import {
   bookingByToken, cancelByToken, createBooking, createCalendarEvent, createDb, deleteBookingType, deleteCalendarEvent, findPublicPage, findPublicType, getBooking, getBookingType, hostCancelBooking, hostMoveBooking, listBookings, listCalendars, markBookingSeen,
-  rescheduleByToken, resendBookingEmail, runUntilEmpty, saveBookingPage, saveBookingType, setDayHours, sourceFingerprint, switchBookingType, typeSlots, updateAccountSettings, updateCalendar, updateCalendarEvent, updateCalendarSettings, withinRate,
+  listBookingTypes, rescheduleByToken, resendBookingEmail, runUntilEmpty, saveBookingPage, saveBookingType, setDayHours, sourceFingerprint, switchBookingType, typeSlots, updateAccountSettings, updateCalendar, updateCalendarEvent, updateCalendarSettings, withActor, withinRate,
   type BookingTypeInput, type Db, type EventInput,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
@@ -339,5 +339,59 @@ describe("the host", () => {
     await db.query("insert into mail_accounts (id, user_id, provider, email) values ('acct_two', 'user_two', 'sandbox', 'two@x.test')");
     expect(await saveBookingPage(db, "acct_two", page)).toMatchObject({ ok: false });
     expect(await saveBookingPage(db, "acct_two", { ...page, handle: "cancel" })).toMatchObject({ ok: false });
+  });
+});
+
+describe("whoever published a type", () => {
+  const MIA = { userId: "user_mia", name: "Mia", email: "mia@team.test", accountId: ACCOUNT, role: "member", policy: DEFAULT_POLICY };
+  const setRole = (role: string) => db.query("insert into mailbox_members (user_id, mailbox_id, role) values ('user_mia', $1, $2) on conflict (user_id, mailbox_id) do update set role = excluded.role", [ACCOUNT, role]);
+  const token = (path: string) => path.split("/").at(-1);
+  beforeEach(async () => {
+    await db.query("insert into users (id, email) values ('user_mia', 'mia@team.test') on conflict do nothing");
+    await setRole("member");
+    await withActor(MIA, () => saveType({}, typeId));
+  });
+
+  it.each([
+    ["leaves the mailbox", () => db.query("delete from mailbox_members where user_id = 'user_mia'")],
+    ["may only look", () => setRole("viewer")],
+    ["is deleted", () => db.query("delete from users where id = 'user_mia'")],
+    ["may not send any more", () => db.query("insert into team_settings (mail_account_id, send_by) values ($1, 'admin')", [ACCOUNT])],
+  ])("%s: the page, the links and the waiting emails stop, until someone who may takes it over", async (_name, lose) => {
+    const [first, second, third] = await free();
+    const made = await good(first!, { email: "g@shop.test" });
+    const queued = (await db.query("select count(*)::int as n from booking_emails where status = 'queued'"))[0]!.n;
+    expect(queued).toBe(2);
+    await lose();
+    expect([await findPublicPage(db, "joan"), await findPublicType(db, "joan", "call")]).toEqual([null, null]);
+    expect(await book(second!)).toMatchObject({ ok: false, why: "not_found" });
+    expect(await rescheduleByToken(db, { token: token(made.links.reschedule), start: second!, source: "1.1.1.1", origin: ORIGIN })).toMatchObject({ ok: false, why: "not_found" });
+    expect(await cancelByToken(db, { token: token(made.links.cancel), origin: ORIGIN })).toMatchObject({ ok: false, why: "not_found" });
+    expect((await listBookingTypes(db, ACCOUNT))[0]).toMatchObject({ enabled: true, stopped: true });
+    await drain();
+    expect(await mails()).toEqual([]);
+    expect(await db.query("select distinct status, body from booking_emails")).toEqual([{ status: "skipped", body: null }]);
+    // The owner switches it on again: now it rests on them.
+    expect(await switchBookingType(db, ACCOUNT, typeId, true)).toBe(true);
+    expect((await findPublicPage(db, "joan"))?.types).toEqual([{ slug: "call", name: "Call", description: "", minutes: 30, location: "By phone" }]);
+    expect((await cancelByToken(db, { token: token(made.links.cancel), origin: ORIGIN })).ok).toBe(true);
+    expect((await book(third!)).ok).toBe(true);
+    await drain();
+    expect((await mails()).filter((mail) => mail.to === "g@shop.test").map((mail) => mail.subject)).toEqual(["Cancelled: Call with Jo"]);
+  });
+
+  it("shows only the types someone still stands behind", async () => {
+    await saveType({ name: "Owner's", slug: "owners" });
+    await setRole("viewer");
+    expect((await findPublicPage(db, "joan"))?.types.map((type) => type.slug)).toEqual(["owners"]);
+  });
+
+  it("a guest cannot move a booking into a type that is switched off, but can still cancel", async () => {
+    const [first, second] = await free();
+    const made = await good(first!);
+    await switchBookingType(db, ACCOUNT, typeId, false);
+    expect((await bookingByToken(db, token(made.links.reschedule), "reschedule"))?.type).toBeNull();
+    expect(await rescheduleByToken(db, { token: token(made.links.reschedule), start: second!, source: "1.1.1.1", origin: ORIGIN })).toMatchObject({ ok: false, why: "not_found" });
+    expect((await cancelByToken(db, { token: token(made.links.cancel), origin: ORIGIN })).ok).toBe(true);
   });
 });

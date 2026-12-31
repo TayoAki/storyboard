@@ -7,7 +7,7 @@ import { TypeSwitch } from "@/components/booking/HostForms";
 import { publicOrigin } from "@/components/booking/origin";
 import { SampleButton } from "@/components/calendar/controls";
 import { BOOKING_LINKS } from "@/components/calendar/links";
-import { Alert, Card, CopyButton, EmptyState, Grid, Grow, LinkButton, PageHeader, Row, Section, SectionNav, Stack } from "@/components/ui";
+import { Alert, Badge, Card, CopyButton, EmptyState, Grid, Grow, LinkButton, PageHeader, Row, Section, SectionNav, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +31,9 @@ export default async function BookingTypesPage() {
         ) : (
           <Grid min={280}>
             {types.map((type) => (
-              <Card key={type.id} fill footer={<><LinkButton size="sm" href={`/calendar/booking/${type.id}`} icon="edit">Open</LinkButton>{page?.enabled && type.enabled && <CopyButton text={`${address}/${type.slug}`} label="Copy link" />}</>}>
+              <Card key={type.id} fill footer={<><LinkButton size="sm" href={`/calendar/booking/${type.id}`} icon="edit">Open</LinkButton>{page?.enabled && type.enabled && !type.stopped && <CopyButton text={`${address}/${type.slug}`} label="Copy link" />}</>}>
                 <Row align="start">
-                  <Grow style={{ overflowWrap: "anywhere" }}><Link href={`/calendar/booking/${type.id}`}><strong>{type.name}</strong></Link><div className="ui-muted">{durationLabel(type.minutes)}{type.location && ` · ${type.location}`}<br />{type.upcoming} to come, {type.total} in all</div></Grow>
+                  <Grow style={{ overflowWrap: "anywhere" }}><Link href={`/calendar/booking/${type.id}`}><strong>{type.name}</strong></Link><div className="ui-muted">{durationLabel(type.minutes)}{type.location && ` · ${type.location}`}<br />{type.upcoming} to come, {type.total} in all</div>{type.enabled && type.stopped && <Badge tone="warn">Stopped</Badge>}</Grow>
                   <TypeSwitch id={type.id} name={type.name} enabled={type.enabled} />
                 </Row>
               </Card>

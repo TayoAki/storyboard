@@ -2,6 +2,7 @@ import { getDb, getRule, limitField, ruleLockProblem, updateRule } from "@app/db
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireMember } from "@/lib/account";
+import { ruleChange } from "@/lib/rule-refusal";
 import { parseRule } from "@/lib/rule-schema";
 import { managedRefusal, rulesDb } from "../shared";
 
@@ -11,7 +12,7 @@ const schema = z.object({
 });
 
 /** Limit one "{{…}}" field of a rule to a list of values, or lift the limit with an empty list. The rest of the rule stays as it is. */
-export async function PUT(request: Request) {
+export const PUT = ruleChange(async (request: Request) => {
   const denied = devAccessDenied();
   if (denied) return denied;
   const body = schema.safeParse(await request.json().catch(() => null));
@@ -32,4 +33,4 @@ export async function PUT(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error, issues: parsed.issues }, { status: 400 });
   await updateRule(await rulesDb(), account.id, ruleId, parsed.rule);
   return NextResponse.json({ ok: true });
-}
+});
