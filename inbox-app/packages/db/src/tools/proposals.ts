@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { checkValue, may, plainText, scopeNeed, TIER, type ActionType } from "@app/core";
+import { checkValue, may, cleanText, scopeNeed, TIER, type ActionType } from "@app/core";
 import { currentActor } from "../actor";
 import { listApiKeys, type ApiKey } from "../api-keys";
 import { refreshDecisionStatus } from "../commands";
@@ -63,7 +63,7 @@ function paramsFor(input: ProposalInput): { ok: true; params: Record<string, str
     return checked.ok ? { ok: true, params: { label: checked.value } } : { ok: false, error: `The label cannot be used. ${checked.problem}.` };
   }
   if (input.action === "draft_reply") {
-    const body = plainText(input.body, MAX_DRAFT + 1).trim();
+    const body = cleanText(input.body, MAX_DRAFT + 1).trim();
     if (!body) return { ok: false, error: "A draft needs a body." };
     return body.length > MAX_DRAFT ? { ok: false, error: `A draft can be at most ${MAX_DRAFT} characters.` } : { ok: true, params: { body } };
   }
@@ -75,7 +75,7 @@ export async function proposeAction(db: Db, key: ApiKey, input: ProposalInput): 
   if (!(PROPOSABLE as readonly string[]).includes(input.action)) return { ok: false, error: "That kind of action cannot be proposed." };
   const read = paramsFor(input);
   if (!read.ok) return read;
-  const why = plainText(input.why, 300).replace(/\s+/g, " ").trim();
+  const why = cleanText(input.why, 300).replace(/\s+/g, " ").trim();
   if (!why) return { ok: false, error: "Say why, in a few words. The person deciding sees it." };
   const made = await db.tx(async (tx): Promise<ProposalResult> => {
     // Counted one at a time, so requests side by side cannot pass the limits together.

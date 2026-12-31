@@ -1,4 +1,4 @@
-import { plainText, WEBHOOK_KEEP_DAYS, WEBHOOK_PAUSE_AFTER, WEBHOOK_TEST, WEBHOOK_TRIES, WEBHOOK_WAITS } from "@app/core";
+import { cleanText, WEBHOOK_KEEP_DAYS, WEBHOOK_PAUSE_AFTER, WEBHOOK_TEST, WEBHOOK_TRIES, WEBHOOK_WAITS } from "@app/core";
 import { DELIVER_JOB, outboundRequest, queueDelivery, retryAfter, signingKeys, webhookHeaders, type Db, type OutboundResult, type WebhookRow } from "@app/db";
 import { registerHandler } from "../hooks";
 
@@ -43,7 +43,7 @@ type Verdict = { ok: boolean; error: string | null; /** Do not try this one agai
 function judge(result: OutboundResult): Verdict {
   if (result.outcome !== "answered") return { ok: false, error: result.error, final: result.outcome === "not_sent" && result.permanent, pause: false, status: null, answer: null, ms: result.ms };
   const { status, ms } = result;
-  const base = { status, answer: plainText(result.body, 500) || null, ms };
+  const base = { status, answer: cleanText(result.body, 500) || null, ms };
   if (status >= 200 && status < 300) return { ...base, ok: true, error: null, final: true, pause: false };
   if (status >= 300 && status < 400) return { ...base, ok: false, error: "It answered with a redirect, which is never followed.", final: false, pause: false };
   if (status === 410) return { ...base, ok: false, error: "It answered that it is gone for good.", final: true, pause: true };

@@ -1,7 +1,7 @@
 // Small server-safe pieces shared by the connected-tools screens.
 import type { ReactNode } from "react";
 import type { CallStatus, ConnectionStatus, Definition, DeliveryStatus, Webhook } from "@app/db";
-import { plainText } from "@app/core";
+import { cleanText } from "@app/core";
 import { Badge, DateTime, type Tone } from "@/components/ui";
 
 /** A state on one line, so a narrow column cannot break it in two. */
@@ -26,8 +26,8 @@ export const WebhookBadge = ({ webhook }: { webhook: Pick<Webhook, "status" | "p
 export const SampleBadge = ({ sample }: { sample: boolean }) => (sample ? <Badge tone="accent" icon="flask">Sample</Badge> : null);
 
 /** An email's subject or sender beside the app's own words: without the characters that hide text or turn what follows around. */
-export const subjectText = (subject: string) => `“${plainText(subject, 300).trim() || "(no subject)"}”`;
-export const senderText = (from: string) => plainText(from, 254);
+export const subjectText = (subject: string) => `“${cleanText(subject, 300).trim() || "(no subject)"}”`;
+export const senderText = (from: string) => cleanText(from, 254);
 
 /** Words written by somebody else, set apart from the app's own. Always plain text. */
 export const TheirWords = ({ children }: { children: ReactNode }) => (

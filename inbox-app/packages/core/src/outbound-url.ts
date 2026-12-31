@@ -52,7 +52,7 @@ export function checkOutboundUrl(input: string, options: { ports?: readonly numb
 }
 
 /** Text from elsewhere, safe to keep and show as text: no control characters, and nothing that is invisible or reorders what is around it. */
-export function plainText(text: unknown, max: number): string {
+export function cleanText(text: unknown, max: number): string {
   if (typeof text !== "string") return "";
   const clean = text.slice(0, max * 2).replace(/\r\n?/g, "\n").replace(INVISIBLE, "");
   const letters = [...clean];

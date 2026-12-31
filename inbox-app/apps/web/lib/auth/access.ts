@@ -104,6 +104,17 @@ export const ROUTES: Entry[] = [
   on("PATCH", "/api/tools/server/keys/*", "act"), // one's own key, or any as an admin
   on("WRITE", "/api/tools/steps/**", "rules"), // a step is what a rule does
   on("WRITE", "/api/tools/**", "mailbox"),
+  // Calendar and booking. The guests' own routes (/api/book) are public and not listed here.
+  on("GET", "/api/calendar/connect/*", "mailbox"), // the way to Google or Microsoft and back: it ends in a connection
+  on("WRITE", "/api/calendar/connections/**", "mailbox"),
+  on("WRITE", "/api/calendar/settings", "mailbox"),
+  on("WRITE", "/api/calendar/days/**", "mailbox"), // when strangers can book
+  on("POST", "/api/calendar/sample", "send"), // it opens a booking page
+  on("WRITE", "/api/calendar/**", "act"),
+  on("PUT", "/api/booking/page", "mailbox"),
+  on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
+  on("POST", "/api/booking/emails/*", "send"),
+  on("POST", "/api/booking/bookings/*", "act"), // moving and cancelling email the guest: the route asks for "send" too
   // The team.
   on("POST", "/api/team/invitations/accept", "self"),
   on("POST", "/api/team/leave", "read"),

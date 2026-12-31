@@ -1,4 +1,4 @@
-import { argumentHeaders, headerValue, mirroredHeaders, plainText, TOOL_NAME } from "@app/core";
+import { argumentHeaders, headerValue, mirroredHeaders, cleanText, TOOL_NAME } from "@app/core";
 import { outboundRequest, type OutboundResult } from "../outbound";
 import { sha256 } from "./digest";
 
@@ -40,7 +40,7 @@ type Reply =
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 /** The server's words in a sentence of ours, on one line. */
-const quoted = (text: unknown) => `“${plainText(text, 300).replace(/\s+/g, " ").trim()}”`;
+const quoted = (text: unknown) => `“${cleanText(text, 300).replace(/\s+/g, " ").trim()}”`;
 
 /** Reads the one answer out of an event stream, piece by piece. Everything else on the stream is ignored. */
 class StreamReader {
@@ -113,7 +113,7 @@ async function send(target: Target, id: number | null, rpc: Rpc): Promise<Reply>
   const answer = isStream(headers) ? stream.finish() : answerTo(id, result.body);
   if (isObject(answer?.error)) {
     const { code, message, data } = answer.error;
-    return { kind: "error", code: typeof code === "number" ? code : 0, message: plainText(message, 300), data, status, ms };
+    return { kind: "error", code: typeof code === "number" ? code : 0, message: cleanText(message, 300), data, status, ms };
   }
   if (status >= 400) return none(`The server answered with status ${status}.`, status >= 500);
   if (isObject(answer?.result)) return { kind: "result", result: answer.result, status, headers, ms };
@@ -179,13 +179,13 @@ async function listTools(target: Target, { protocol, session, info }: { protocol
     for (const entry of reply.result.tools) {
       const tool = readTool(entry);
       if (tool && !tools.has(tool.name) && tools.size < MAX_TOOLS) tools.set(tool.name, tool);
-      else leftOut.add(plainText(isObject(entry) ? entry.name : "", 60) || "A tool without a usable name");
+      else leftOut.add(cleanText(isObject(entry) ? entry.name : "", 60) || "A tool without a usable name");
     }
     const next = reply.result.nextCursor;
     if (typeof next !== "string" || next.length > 2000 || next === cursor) break;
     cursor = next;
   }
-  const text = (key: string, max: number) => (isObject(info) && typeof info[key] === "string" ? plainText(info[key], max).trim() || null : null);
+  const text = (key: string, max: number) => (isObject(info) && typeof info[key] === "string" ? cleanText(info[key], max).trim() || null : null);
   return { ok: true, protocol, serverName: text("name", 80), serverVersion: text("version", 40), tools: [...tools.values()].sort((a, b) => (a.name < b.name ? -1 : 1)), leftOut: [...leftOut].slice(0, 50) };
 }
 
@@ -200,7 +200,7 @@ function readTool(entry: unknown): ListedTool | null {
   if (!isObject(entry) || typeof entry.name !== "string" || !TOOL_NAME.test(entry.name) || !isObject(entry.inputSchema)) return null;
   if (JSON.stringify(entry).length > MAX_SCHEMA || mirroredHeaders(entry.inputSchema) === null) return null;
   return {
-    name: entry.name, title: plainText(entry.title, 120).trim() || null, description: plainText(entry.description, 4000), inputSchema: entry.inputSchema, annotations: isObject(entry.annotations) ? entry.annotations : null,
+    name: entry.name, title: cleanText(entry.title, 120).trim() || null, description: cleanText(entry.description, 4000), inputSchema: entry.inputSchema, annotations: isObject(entry.annotations) ? entry.annotations : null,
     fingerprint: sha256(JSON.stringify([entry.name, entry.title ?? null, entry.description ?? null, ordered(entry.inputSchema), ordered(entry.annotations ?? null), ordered(entry.outputSchema ?? null)])),
   };
 }
@@ -244,9 +244,9 @@ export function resultText(result: Record<string, unknown>): string {
     const resource = isObject(item.resource) ? item.resource : item;
     if (typeof item.text === "string") parts.push(item.text);
     else if (item.type === "resource" && typeof resource.text === "string") parts.push(resource.text);
-    else if (item.type === "resource_link" || item.type === "resource") parts.push(`[A link to ${plainText(resource.name ?? resource.uri, 200)}, not opened]`);
+    else if (item.type === "resource_link" || item.type === "resource") parts.push(`[A link to ${cleanText(resource.name ?? resource.uri, 200)}, not opened]`);
     else parts.push(`[${item.type === "image" ? "A picture" : item.type === "audio" ? "A sound" : "Something this app cannot show"}, not kept]`);
   }
   if (parts.length === 0 && result.structuredContent !== undefined) parts.push(JSON.stringify(result.structuredContent, null, 2));
-  return plainText(parts.join("\n"), MAX_RESULT);
+  return cleanText(parts.join("\n"), MAX_RESULT);
 }

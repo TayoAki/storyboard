@@ -1,4 +1,4 @@
-import { argumentHeaders, buildArguments, checkAiValue, checkOutboundUrl, extraPorts, headerValue, mirroredHeaders, plainText, stepProblems, toolFields, valueFromEmail, visibleJson } from "../src";
+import { argumentHeaders, buildArguments, checkAiValue, checkOutboundUrl, extraPorts, headerValue, mirroredHeaders, cleanText, stepProblems, toolFields, valueFromEmail, visibleJson } from "../src";
 import { describe, expect, it } from "vitest";
 
 describe("addresses a user may type", () => {
@@ -26,9 +26,9 @@ describe("addresses a user may type", () => {
 
 describe("text from a tool server", () => {
   it("loses what cannot be seen, keeps the rest, and is cut", () => {
-    expect(plainText("a\u202eb\u200bc\u0007d\r\ne\tf", 50)).toBe("abcd\ne\tf");
-    expect(plainText("x".repeat(20), 5)).toBe("xxxx…");
-    expect(plainText({ evil: true }, 5)).toBe("");
+    expect(cleanText("a\u202eb\u200bc\u0007d\r\ne\tf", 50)).toBe("abcd\ne\tf");
+    expect(cleanText("x".repeat(20), 5)).toBe("xxxx…");
+    expect(cleanText({ evil: true }, 5)).toBe("");
   });
   it("shows hidden characters in what would be sent, without changing it", () => {
     const json = JSON.stringify({ to: "bob\u202e", tag: "\u{e0041}x" });
