@@ -3,3 +3,4 @@ export * from "./match";
 export * from "./lead";
 export * from "./planner";
 export * from "./policy";
+export * from "./digest";
