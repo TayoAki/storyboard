@@ -1,4 +1,4 @@
-import type { Db } from "@app/db";
+import { blockRuleId, type Db } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DELETE as remove, GET as getRule, PATCH as patch, PUT as put } from "@/app/api/v1/rules/[id]/route";
 import { POST as reorder } from "@/app/api/v1/rules/reorder/route";
@@ -109,6 +109,15 @@ describe("rules", () => {
     expect(errorCode(refused)).toBe("validation_failed");
     expect(refused.json.error.issues[0].path).toBe("trustLevel");
     expect((await db.query("select trust_level from rules where id = $1", [id]))[0].trust_level).toBe("auto_reversible");
+  });
+
+  it("does not rewrite a rule the app keeps itself, but may switch it off", async () => {
+    const id = blockRuleId(ACCOUNT);
+    await db.query("update rules set id = $1 where id = $2", [id, await addRule(db, ACCOUNT, "Unsubscribed senders")]);
+    const refused = await api(put, token, { method: "PUT", params: { id }, body: VALID_RULE });
+    expect([refused.status, errorCode(refused)]).toEqual([409, "managed_rule"]);
+    expect((await db.query("select name from rules where id = $1", [id]))[0].name).toBe("Unsubscribed senders");
+    expect((await api(patch, token, { method: "PATCH", params: { id }, body: { enabled: false } })).status).toBe(200);
   });
 
   it("reorders only with the complete list", async () => {

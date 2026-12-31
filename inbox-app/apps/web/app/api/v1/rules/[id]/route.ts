@@ -1,4 +1,4 @@
-import { deleteRule, setRuleEnabled, updateRule } from "@app/db";
+import { deleteRule, managedRule, setRuleEnabled, updateRule } from "@app/db";
 import { z } from "zod";
 import { ApiError } from "@/lib/api-v1/errors";
 import { endpoint, ok, parseWith } from "@/lib/api-v1/handler";
@@ -12,6 +12,11 @@ export const GET = endpoint("read", async ({ db, account, params }) => ok(await 
 /** Replace the whole rule. Its place in the list is kept. */
 export const PUT = endpoint("rules:write", async ({ db, account, params, body }) => {
   const id = params.id!;
+  const managed = managedRule(account.id, id);
+  if (managed) {
+    await ruleOr404(db, account.id, id);
+    throw new ApiError("managed_rule", `The app keeps this rule itself. Change it on the ${managed.screen} screen instead.`);
+  }
   const updated = await updateRule(db, account.id, id, readRule(body)).catch(nameTaken);
   if (!updated) throw missing();
   return ok(await ruleOr404(db, account.id, id), { resource: `rule:${id}` });

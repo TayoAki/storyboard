@@ -23,6 +23,7 @@ export const API_ERRORS = {
   idempotency_key_reused: { status: 422, about: "This Idempotency-Key was already used for a different request." },
   idempotency_in_progress: { status: 409, about: "The first request with this Idempotency-Key is still running. Try again shortly." },
   name_taken: { status: 409, about: "Another rule already has that name." },
+  managed_rule: { status: 409, about: "The app keeps this rule itself (blocked senders, the cold-email filter). It can be switched on or off, moved or deleted, but not rewritten." },
   stale_rule_list: { status: 409, about: "A reorder must name every rule exactly once; the list of rules has changed." },
   not_waiting: { status: 409, about: "The action is no longer waiting for approval." },
   not_scheduled: { status: 409, about: "The action is not waiting to run: it has already run, was cancelled, or still needs approval." },

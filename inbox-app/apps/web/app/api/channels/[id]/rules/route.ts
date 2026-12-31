@@ -1,7 +1,7 @@
 import { getChannel, getDb, setRuleChannel } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { rulesDb } from "@/app/api/rules/shared";
+import { managedRefusal, rulesDb } from "@/app/api/rules/shared";
 import { devAccessDenied, requireAccount } from "@/lib/account";
 
 const schema = z.object({ ruleId: z.string().min(1).max(100), on: z.boolean() });
@@ -15,6 +15,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const account = await requireAccount();
   if (!(await getChannel(getDb(), account.id, id))) return NextResponse.json({ error: "That channel was not found." }, { status: 404 });
+  // Its own screen would overwrite the switch. Turning it off is always fine.
+  const refused = parsed.data.on ? managedRefusal(account.id, parsed.data.ruleId) : null;
+  if (refused) return refused;
   const result = await setRuleChannel(await rulesDb(), account.id, id, parsed.data.ruleId, parsed.data.on);
   return NextResponse.json(result, { status: result.ok ? 200 : 409 });
 }
