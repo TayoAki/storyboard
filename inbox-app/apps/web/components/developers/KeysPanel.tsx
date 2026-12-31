@@ -5,6 +5,7 @@ import {
   Alert, Badge, Button, Card, Checkbox, CodeView, CopyButton, Dialog, EmptyState, Field, FormActions, Input, LinkButton, RelativeTime, Row, Select, Stack, Table, useApi,
   useConfirm, useDisclosure, useToast, DateTime, type Column,
 } from "@/components/ui";
+import { useSensitive } from "@/components/security/useSensitive";
 import { curlCommand } from "./curl";
 import { STATE_BADGE, type KeyView } from "./shared";
 
@@ -21,6 +22,8 @@ const EXPIRY = [
 
 export function KeysPanel({ keys, scopes, limit, baseUrl }: { keys: KeyView[]; scopes: ScopeOption[]; limit: number; baseUrl: string }) {
   const api = useApi();
+  const sensitive = useSensitive();
+  const [problem, setProblem] = useState<string | null>(null);
   const toast = useToast();
   const confirm = useConfirm();
   const create = useDisclosure();
@@ -33,8 +36,9 @@ export function KeysPanel({ keys, scopes, limit, baseUrl }: { keys: KeyView[]; s
 
   async function submit() {
     const expiresAt = expiry ? new Date(Date.now() + Number(expiry) * 86_400_000).toISOString() : null;
-    const result = await api.run<Made>("/api/developers/keys", { body: { name, scopes: chosen, expiresAt } });
-    if (!result.ok) return;
+    setProblem(null);
+    const result = await sensitive.run<Made>("/api/developers/keys", { body: { name, scopes: chosen, expiresAt } });
+    if (!result.ok) return void (result.cancelled || setProblem(result.error));
     create.onClose();
     setName("");
     setChosen(["read"]);
@@ -44,9 +48,9 @@ export function KeysPanel({ keys, scopes, limit, baseUrl }: { keys: KeyView[]; s
 
   async function rotate(key: KeyView) {
     if (!(await confirm({ title: `Replace the key “${key.name}”?`, message: "You get a new key with the same permissions. The old one stops working at once, so update your script right after.", confirmLabel: "Replace key" }))) return;
-    const result = await api.run<Made>(`/api/developers/keys/${key.id}/rotate`);
+    const result = await sensitive.run<Made>(`/api/developers/keys/${key.id}/rotate`);
     if (result.ok) setMade(result.data);
-    else toast.error("Could not replace the key", result.error);
+    else if (!result.cancelled) toast.error("Could not replace the key", result.error);
   }
 
   async function revoke(key: KeyView) {
@@ -94,7 +98,7 @@ export function KeysPanel({ keys, scopes, limit, baseUrl }: { keys: KeyView[]; s
         onClose={create.onClose}
         title="New key"
         description="Give it only what the script needs."
-        footer={<FormActions error={api.error}><Button onClick={create.onClose}>Cancel</Button><Button variant="primary" loading={api.busy} disabled={!name.trim() || chosen.length === 0} onClick={submit}>Make key</Button></FormActions>}
+        footer={<FormActions error={problem}><Button onClick={create.onClose}>Cancel</Button><Button variant="primary" loading={sensitive.busy} disabled={!name.trim() || chosen.length === 0} onClick={submit}>Make key</Button></FormActions>}
       >
         <Stack gap={4}>
           <Field label="Name" hint="Where it will be used, for example “Reporting script”." required>
@@ -137,6 +141,7 @@ export function KeysPanel({ keys, scopes, limit, baseUrl }: { keys: KeyView[]; s
           </Stack>
         )}
       </Dialog>
+      {sensitive.dialog}
     </>
   );
 }

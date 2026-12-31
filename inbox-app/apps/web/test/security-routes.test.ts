@@ -5,6 +5,11 @@ import {
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as devSignIn } from "@/app/api/auth/dev/route";
 import { POST as makeKey } from "@/app/api/developers/keys/route";
+import * as accountDelete from "@/app/api/account/delete/route";
+import * as accountExport from "@/app/api/account/export/route";
+import * as oneAccount from "@/app/api/accounts/[id]/route";
+import * as apiKeys from "@/app/api/developers/keys/route";
+import * as rotateKey from "@/app/api/developers/keys/[id]/rotate/route";
 import * as apps from "@/app/api/security/apps/[id]/route";
 import * as closure from "@/app/api/security/closure/route";
 import * as domains from "@/app/api/security/domains/route";
@@ -223,5 +228,25 @@ describe("sign-in history", () => {
     const { rows, total } = await listSignIns(db, USER);
     expect([total, rows[0]!.newDevice, rows[0]!.live]).toEqual([3, true, true]);
     expect((await listSignIns(db, OTHER_USER)).total).toBe(0);
+  });
+});
+
+describe("what could be misused by somebody who finds a computer unlocked", () => {
+  it("needs a recent sign-in: a new key, replacing one, the file with everything, deleting data and removing a mailbox", async () => {
+    const made = await call(apiKeys.POST, { body: { name: "Mine", scopes: ["read"] } });
+    expect(made.status).toBe(200);
+    // The file names the key, but holds no fingerprint of it.
+    const [row] = await db.query("select key_hash from api_keys");
+    const file = await call(accountExport.GET);
+    expect(file.json.tables.api_keys[0]).toMatchObject({ name: "Mine", key_hash: "[not exported]" });
+    expect(file.text).not.toContain(row!.key_hash);
+    await stale();
+    const asks = [
+      call(apiKeys.POST, { body: { name: "Another", scopes: ["read"] } }), call(rotateKey.POST, { method: "POST", params: { id: made.json.key.id } }), call(accountExport.GET),
+      call(accountDelete.POST, { body: { confirm: "delete my data" } }), call(oneAccount.DELETE, { method: "DELETE", params: { id: ACCOUNT }, body: { confirm: OWNER } }),
+    ];
+    for (const answer of await Promise.all(asks)) expect([answer.status, answer.json.confirm]).toEqual([403, "sign_in"]);
+    expect(await db.query("select key_hash from api_keys")).toEqual([row]);
+    expect(await db.query("select 1 from mail_accounts where id = $1", [ACCOUNT])).toHaveLength(1);
   });
 });

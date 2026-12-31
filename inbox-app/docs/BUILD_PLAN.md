@@ -478,33 +478,30 @@ Open the HTML files in a browser; they work offline.
 
 ---
 
-## 18. Build status (updated 2026-12-31, after the first agent-team wave)
+## 18. Build status (updated 2026-12-31, after the third wave)
 
-Code lives in `inbox-app/`. "Verified" means covered by an automated test or exercised in a live run. The combined suite is 335 tests; all 18 screens load at 1280px and 390px with no console errors.
+Code lives in `inbox-app/`. "Tested" means automated tests. "Tried" means used in a browser with the built app, a real worker and a real AI model, on the built-in test mailbox. **Nothing has run against a real mailbox, a real calendar, real Stripe or real Google sign-in yet.**
 
-| Area | State | Notes |
-|---|---|---|
-| Decision core, policy, lead rule | Built, verified | Unchanged by the team wave |
-| Durable ingestion, queue, retries, dead-letter, undo | Built, verified | |
-| Saved account settings applied by the worker (threshold, models, daily AI budget) | Built, verified | Over budget: AI-dependent mail is recorded as not checked; fixed rules keep running |
-| UI kit, app shell, dark mode, phone layout | Built, verified in Chromium only | `/kit` reference page ships in the nav and should be gated before launch |
-| Rule builder: create, edit, reorder, duplicate, per-rule counts | Built, verified | No drag-and-drop; no unsaved-changes warning |
-| Learned patterns and suggestions | Built, verified | An accepted "always match" pattern lets a fixed reply or forward run on its own under "auto, including sending" |
-| Test lab: dry run and backfill | Built, verified | Mail already recorded as "no rule matched" cannot be backfilled yet |
-| Rules from plain English, assistant chat | Built, verified live on a small sample | Proposals only, never direct changes. "Change rule" creates a copy instead of editing in place |
-| Reply tracking | Built, verified live on 8 emails | Follow-up drafts do not work on conversations the user started |
-| Senders, unsubscribe, stop seeing them, bulk archive with undo | Built, verified | Unsubscribe links found in the body only (no headers yet) |
-| Insights, usage and cost, daily digest | Built, verified | Cost shown only for models the user has priced |
-| Settings, data export and delete, rule templates, guided setup | Built, verified | Delete keeps the mailbox and sign-in; removing the mailbox itself is on the Mailboxes screen |
-| Activity filters and search, decision detail, bulk review, failures, command palette | Built, verified | Search is unindexed; failures count is not in the sidebar |
-| Composio Gmail adapter and webhook endpoint | Written from docs, **not run against a live Composio project** | |
-| Sessions, development sign-in, several mailboxes per person, cross-site protection | Built, verified | |
-| Google sign-in | Built, **not run against Google** | Tested with stubbed answers. Microsoft sign-in is not built |
-| Connect Gmail through Composio | Written from docs, **not run against a live Composio project** | Tested with stubbed answers |
-| Eval harness and golden set | Not built | Live checks so far are smoke tests of 6 to 12 examples |
-| First-20-matches suggest mode | Not built | New rules default to "ask me first" in the builder |
-| Direct Gmail and Outlook adapters, billing, privacy pages, Google verification | Not built | |
+Size: 369 pages (390 screen files with layouts and page states), 403 component files, 229 tables. Suite: about 2,750 tests. The production build was opened page by page at 1280px and 390px, 340 addresses, with no failed page and no console error; paid-plan and admin pages were checked separately while they were built.
 
-**Open integration items:** let a draft be addressed to an explicit recipient (unblocks follow-ups on conversations the user started); allow reprocessing of "no rule matched" mail for backfill; point the assistant's "change rule" at `PUT /api/rules/[id]`; carry list and auto-reply headers on `Message`; a badge slot in the sidebar; keep the original policy reason when an action is approved; HTTP-level tests for API routes.
+| Area | State |
+|---|---|
+| Rule engine: several rules per email, conditions and AI instructions, delayed actions, folders, spam, digest, notify, call a tool, attach files, make a task, AI-filled fields, history, sets, order, explanations | Tested, tried |
+| Safety: review queue, undo, at-most-once sends, lead rule, do-not-contact, caps | Tested, tried |
+| Mail client: read, write, HTML and pictures, attachments, tabs, snooze, all mailboxes, signatures, vacation, translation | Tested, tried |
+| Drafting, reply tracking, senders, categories, cold email, cleanup, digests, learning from the user's changes | Tested, tried |
+| People, companies, leads, sequences | Tested, tried |
+| Calendar, booking pages, meetings | Tested, tried. Google and Microsoft calendars: written, never run live |
+| Team: roles, shared conversations, approvals, locked rules | Tested; not tried with two real people |
+| Email reports, tasks | Tested, tried |
+| Connected tools (MCP both ways), webhooks, public API | Tested, tried against local servers |
+| Security: two-step sign-in, sign-in history, retention, export, closing an account | Tested, tried |
+| Plans and billing | Tested against a stand-in written from Stripe's documents. Never run against Stripe |
+| Admin console, public site, help | Tested, tried |
+| Evaluations | Built, with live runs on invented emails (`packages/evals/README.md`) |
+| Gmail through Composio, Google sign-in | Written from documents, never run live |
+| Outlook, Microsoft sign-in, other languages, phone apps, production container image | Not built |
 
-**Next, in order:** a live run of Google sign-in and of connecting Gmail through Composio (needs Google credentials, a Composio API key and a test Gmail account); the open integration items; an eval harness.
+**Known gaps:** removing a mailbox does not unregister its Telegram webhook; pictures embedded inside an email show as placeholders; sending from another address works in the test mailbox only; two mailboxes are not checked against each other for bookings; calendar invitations are not emailed; an approver's role is not checked again when a delayed tool call runs; there is no way back in when both the phone and the recovery codes are lost; blocking a domain does not block its subdomains; meeting action items have no reminders and do not become tasks; a plan change that needs the bank's extra confirmation is refused; the app makes no refunds; tasks have no retention setting; people without rights still see some review buttons, which the server refuses.
+
+**Next, in order:** one real Gmail account through Composio, end to end; Google sign-in; Stripe with a test key; a real calendar; then Outlook. Hosting and a container image come before anyone else uses it.

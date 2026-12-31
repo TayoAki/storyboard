@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Dialog, Field, FormActions, Grow, InlineEdit, Input, Row, Stack, useApi, useToast } from "@/components/ui";
+import { useSensitive } from "@/components/security/useSensitive";
 import { providerName } from "./AccountSwitcher";
 
 export type MailboxRow = {
@@ -102,18 +103,19 @@ export function MailboxList({ mailboxes, currentId, composioReady }: { mailboxes
 }
 
 function RemoveDialog({ mailbox, onClose, wasCurrent }: { mailbox: MailboxRow | null; onClose: () => void; wasCurrent: boolean }) {
-  const api = useApi();
+  const sensitive = useSensitive();
+  const [problem, setProblem] = useState<string | null>(null);
   const toast = useToast();
   const [typed, setTyped] = useState("");
   const close = () => {
     setTyped("");
-    api.clearError();
+    setProblem(null);
     onClose();
   };
   async function remove() {
     if (!mailbox) return;
-    const result = await api.run<{ providerNote: string | null }>(`/api/accounts/${mailbox.id}`, { method: "DELETE", body: { confirm: typed }, refresh: !wasCurrent });
-    if (!result.ok) return;
+    const result = await sensitive.run<{ providerNote: string | null }>(`/api/accounts/${mailbox.id}`, { method: "DELETE", body: { confirm: typed }, refresh: !wasCurrent });
+    if (!result.ok) return void (result.cancelled || setProblem(result.error));
     toast.success("Mailbox removed", result.data.providerNote ?? undefined);
     close();
     // The app is now looking at another mailbox (or none): load afresh.
@@ -121,6 +123,7 @@ function RemoveDialog({ mailbox, onClose, wasCurrent }: { mailbox: MailboxRow | 
   }
   const matches = !!mailbox && typed.trim().toLowerCase() === mailbox.email.toLowerCase();
   return (
+    <>
     <Dialog open={!!mailbox} onClose={close} title={`Remove ${mailbox?.email ?? "mailbox"}?`} size="sm">
       <form onSubmit={(event) => { event.preventDefault(); void remove(); }}>
         <Stack gap={4}>
@@ -132,12 +135,14 @@ function RemoveDialog({ mailbox, onClose, wasCurrent }: { mailbox: MailboxRow | 
           <Field label={`Type ${mailbox?.email ?? ""} to confirm`}>
             <Input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" data-autofocus />
           </Field>
-          <FormActions error={api.error}>
+          <FormActions error={problem}>
             <Button onClick={close}>Cancel</Button>
-            <Button type="submit" variant="danger" loading={api.busy} disabled={!matches}>Remove mailbox</Button>
+            <Button type="submit" variant="danger" loading={sensitive.busy} disabled={!matches}>Remove mailbox</Button>
           </FormActions>
         </Stack>
       </form>
     </Dialog>
+    {sensitive.dialog /* outside the form above, or its own form would submit that one too */}
+    </>
   );
 }

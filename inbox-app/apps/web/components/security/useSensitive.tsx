@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, apiRequest, Button, Dialog, Field, Input, Stack } from "@/components/ui";
 
 export type SensitiveResult<T> = { ok: true; data: T } | { ok: false; error: string; /** The person closed the question. Nothing to report as an error. */ cancelled?: boolean; body?: any };
-type Options = { method?: "POST" | "PUT" | "DELETE"; body?: unknown; /** Read the answer as text (a file). */ text?: boolean; refresh?: boolean };
+type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; /** Read the answer as text (a file). */ text?: boolean; refresh?: boolean };
 
 /** Ends this session and comes back to the same page after a new sign-in. */
 export async function signInAgain(): Promise<void> {
@@ -34,7 +34,7 @@ export function useSensitive(): { run: <T = any>(url: string, options?: Options)
 
   async function send<T>(url: string, options: Options): Promise<SensitiveResult<T>> {
     try {
-      const response = await fetch(url, { method: options.method ?? "POST", ...(options.body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(options.body) } : {}) });
+      const response = await fetch(url, { method: options.method ?? "POST", cache: "no-store", ...(options.body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(options.body) } : {}) });
       if (response.ok) return { ok: true, data: (options.text ? await response.text() : await response.json()) as T };
       const body = await response.json().catch(() => null);
       return { ok: false, error: body?.error ?? `Request failed (${response.status})`, body };

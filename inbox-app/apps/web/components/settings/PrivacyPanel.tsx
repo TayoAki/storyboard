@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Button, Card, Dialog, Field, Input, Row, SimpleTable, Stack, useToast } from "@/components/ui";
+import { useSensitive } from "@/components/security/useSensitive";
 import { number } from "./shared";
 
 const PHRASE = "delete my data";
@@ -24,49 +25,35 @@ const TABLE_TEXT: Record<string, string> = {
 export function PrivacyPanel({ counts, provider }: { counts: { table: string; rows: number }[]; provider: string }) {
   const router = useRouter();
   const toast = useToast();
-  const [exporting, setExporting] = useState(false);
+  const sensitive = useSensitive();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const total = counts.reduce((sum, entry) => sum + entry.rows, 0);
 
   async function exportData() {
-    setExporting(true);
-    try {
-      const response = await fetch("/api/account/export", { cache: "no-store" });
-      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? `Request failed (${response.status})`);
-      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "inbox-app-export.json";
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      toast.success("Export downloaded", name);
-    } catch (problem) {
-      toast.error("The export failed", problem instanceof Error ? problem.message : undefined);
-    }
-    setExporting(false);
+    const result = await sensitive.run<string>("/api/account/export", { method: "GET", text: true, refresh: false });
+    if (!result.ok) return void (result.cancelled || toast.error("The export failed", result.error));
+    const name = `inbox-app-export-${new Date().toISOString().slice(0, 10)}.json`;
+    const url = URL.createObjectURL(new Blob([result.data], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Export downloaded", name);
   }
 
   async function deleteData() {
-    setDeleting(true);
     setError(null);
-    try {
-      const response = await fetch("/api/account/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirm: typed }) });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error ?? `Request failed (${response.status})`);
-      toast.success("Your data was deleted", `${number(data.total)} stored items removed.`);
-      setOpen(false);
-      router.push("/onboarding");
-      router.refresh();
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Something went wrong.");
-    }
-    setDeleting(false);
+    const result = await sensitive.run<{ total: number }>("/api/account/delete", { body: { confirm: typed }, refresh: false });
+    if (!result.ok) return void (result.cancelled || setError(result.error));
+    toast.success("Your data was deleted", `${number(result.data.total)} stored items removed.`);
+    setOpen(false);
+    router.push("/onboarding");
+    router.refresh();
   }
 
   return (
@@ -85,8 +72,8 @@ export function PrivacyPanel({ counts, provider }: { counts: { table: string; ro
           <div>
             <strong>Not stored</strong>
             <ul style={{ margin: "var(--s-2) 0 0", paddingLeft: "var(--s-4)" }}>
-              <li>The body of emails in a connected mailbox. It is fetched when needed and not saved.</li>
-              <li>Attachments.</li>
+              <li>The body of emails in a connected mailbox. It is fetched when needed. Only what you make from it is kept: a translation, a brief, or the sentence a task came from.</li>
+              <li>Attachments of the emails you receive. Files you add to your own library are kept.</li>
               <li>Your mailbox password. This app never asks for it.</li>
             </ul>
           </div>
@@ -107,7 +94,7 @@ export function PrivacyPanel({ counts, provider }: { counts: { table: string; ro
 
       <Card title="Export my data" description="One JSON file with every item counted above, plus your account record. Saved access keys, if any, are left out.">
         <Row>
-          <Button icon="download" loading={exporting} onClick={exportData}>
+          <Button icon="download" loading={sensitive.busy} onClick={exportData}>
             Download my data
           </Button>
         </Row>
@@ -143,16 +130,16 @@ export function PrivacyPanel({ counts, provider }: { counts: { table: string; ro
 
       <Dialog
         open={open}
-        onClose={() => !deleting && setOpen(false)}
+        onClose={() => !sensitive.busy && setOpen(false)}
         size="sm"
         title="Delete all your data?"
         description={`${number(total)} stored items will be removed for good.`}
         footer={
           <>
-            <Button data-autofocus onClick={() => setOpen(false)} disabled={deleting}>
+            <Button data-autofocus onClick={() => setOpen(false)} disabled={sensitive.busy}>
               Cancel
             </Button>
-            <Button variant="danger" loading={deleting} disabled={typed.trim().toLowerCase() !== PHRASE} onClick={deleteData}>
+            <Button variant="danger" loading={sensitive.busy} disabled={typed.trim().toLowerCase() !== PHRASE} onClick={deleteData}>
               Delete everything
             </Button>
           </>
@@ -170,6 +157,7 @@ export function PrivacyPanel({ counts, provider }: { counts: { table: string; ro
           )}
         </Stack>
       </Dialog>
+      {sensitive.dialog}
     </Stack>
   );
 }

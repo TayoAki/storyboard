@@ -2,6 +2,7 @@ import { getDb, getMailboxForUser, MAILBOX_LABEL_MAX, recordAudit, removeMailbox
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { currentSession, devAccessDenied, notSignedIn } from "@/lib/account";
+import { confirmFirst } from "@/lib/security/person";
 import { connectorFromEnv } from "@/lib/connect/composio";
 
 type Context = { params: Promise<{ id: string }> };
@@ -51,6 +52,9 @@ export async function DELETE(request: Request, context: Context) {
   if (!parsed.success || parsed.data.confirm.trim().toLowerCase() !== mailbox.email.toLowerCase()) {
     return NextResponse.json({ error: `Type ${mailbox.email} to confirm.` }, { status: 400 });
   }
+
+  const unconfirmed = await confirmFirst();
+  if (unconfirmed) return unconfirmed;
 
   let providerNote: string | null = null;
   if (mailbox.provider === "composio" && mailbox.externalId) {

@@ -2,6 +2,7 @@ import { deleteAccountData, getDb } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+import { confirmFirst } from "@/lib/security/person";
 
 /** The words the user must type. Shown on the settings screen; checked here so the API cannot be called by accident either. */
 const PHRASE = "delete my data";
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
   if (!parsed.success || parsed.data.confirm.trim().toLowerCase() !== PHRASE) {
     return NextResponse.json({ error: `Type “${PHRASE}” to confirm.` }, { status: 400 });
   }
+  const unconfirmed = await confirmFirst();
+  if (unconfirmed) return unconfirmed;
   const account = await requireAccount();
   const result = await deleteAccountData(getDb(), account.id);
   return NextResponse.json({ ok: true, ...result });

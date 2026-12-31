@@ -33,6 +33,16 @@ export async function needsConfirmation({ db, session, userId }: Person): Promis
   return NextResponse.json({ error: "Confirm that it is you first.", confirm: fresh.needs }, { status: 403 });
 }
 
+/**
+ * The same for a route that has its caller already. It must not start over with
+ * requirePerson: that forgets who is asking, and with it the checks of their
+ * role further down.
+ */
+export async function confirmFirst(): Promise<NextResponse | null> {
+  const session = await currentSession();
+  return session ? needsConfirmation({ db: getDb(), session, userId: session.user.id }) : notSignedIn();
+}
+
 export const audit = (person: Person, kind: string, detail: Record<string, unknown> = {}) => recordAudit(person.db, { userId: person.userId, kind, detail });
 
 /** The answer for a code that was not accepted. */
