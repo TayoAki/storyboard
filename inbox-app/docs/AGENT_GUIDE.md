@@ -1,6 +1,6 @@
 # Guide for contributors working in parallel
 
-Read `docs/BUILD_PLAN.md` (sections 3, 5.2, 8 and 18) and `README.md` first.
+Read `docs/BUILD_PLAN.md` (sections 3, 5.2, 8 and 18), `README.md` and `docs/WAVE2_CONTRACTS.md` (mail provider methods, user-initiated mailbox jobs, draft context, reprocessing) first.
 
 ## Ground rules
 
