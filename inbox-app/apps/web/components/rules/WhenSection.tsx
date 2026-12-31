@@ -3,6 +3,7 @@
 import { Alert, Card, Field, Grid, RadioGroup, Stack, TagInput, Textarea } from "@/components/ui";
 import { isSenderPattern, SENDER_HELP } from "@/lib/rule-schema";
 import type { RuleDraft } from "./draft";
+import { MoreConditions } from "./MoreConditions";
 
 export type SectionProps = {
   draft: RuleDraft;
@@ -16,7 +17,7 @@ const sender = (entry: string) => (isSenderPattern(entry) ? null : SENDER_HELP);
 
 /** Which emails a standard rule is for: fixed conditions, an AI description, or both. */
 export function WhenSection({ draft, set, error }: SectionProps) {
-  const fixed = [draft.from, draft.to, draft.subject, draft.body].filter((list) => list.length > 0).length;
+  const fixed = [draft.from, draft.to, draft.subject, draft.body, draft.cc, draft.category].filter((list) => list.length > 0).length + (draft.mailType ? 1 : 0);
   const ai = draft.instructions.trim().length > 0;
   return (
     <Card title="1. When" description="Which emails is this rule for? Fixed conditions are checked first and cost nothing. The AI is only asked when they cannot decide.">
@@ -49,6 +50,7 @@ export function WhenSection({ draft, set, error }: SectionProps) {
             placeholder="Newsletters and marketing emails I did not ask for"
           />
         </Field>
+        <MoreConditions draft={draft} set={set} error={error} />
         {(fixed > 1 || (fixed > 0 && ai)) && (
           <RadioGroup
             label="How should these combine?"

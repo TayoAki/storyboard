@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { decideAction, planMessage, TIER, type CancelCondition, type Message, type Plan, type PlannerDeps, type PolicyContext, type RuleMatch } from "@app/core";
 import {
-  createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRules, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE,
+  createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE,
   type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type MailProvider } from "@app/mail";
@@ -189,7 +189,7 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
     const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(forAccount.planner, { engine, account });
     let plan: Plan;
     try {
-      plan = await planMessage(message, await listRules(db, account.id), await listPatterns(db, account.id), planner);
+      plan = await planMessage(message, await listRulesForMatching(db, account.id), await listPatterns(db, account.id), planner);
     } catch (error) {
       if (!(error instanceof BudgetReached)) throw error;
       // Fixed-condition rules never reach a model, so only AI-dependent mail lands here.

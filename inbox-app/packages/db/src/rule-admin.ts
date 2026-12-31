@@ -26,10 +26,17 @@ export async function updateRule(db: Queryable, accountId: string, id: string, r
   return rows.length > 0;
 }
 
-const writeOrder = (tx: Queryable, accountId: string, ids: string[]) =>
+/**
+ * Tell the history (migration 180) which rules the user moved, with the place
+ * each had. Everything else that is renumbered along the way is not a move.
+ */
+export const noteMoves = (tx: Queryable, previousPlace: Record<string, number>) => tx.query("select set_config('app.rule_moves', $1, true)", [JSON.stringify(previousPlace)]);
+
+/** Give the account's rules the positions 0, 1, 2… in this order. Call `noteMoves` first. */
+export const writeRuleOrder = (tx: Queryable, accountId: string, ids: string[]) =>
   tx.query(
     `update rules r set position = o.ord - 1 from unnest($2::text[]) with ordinality as o(id, ord)
-     where r.id = o.id and r.mail_account_id = $1`,
+     where r.id = o.id and r.mail_account_id = $1 and r.position <> o.ord - 1`,
     [accountId, ids],
   );
 
@@ -40,10 +47,11 @@ const writeOrder = (tx: Queryable, accountId: string, ids: string[]) =>
  */
 export async function reorderRules(db: Db, accountId: string, ids: string[]): Promise<boolean> {
   return db.tx(async (tx) => {
-    const current = (await tx.query<{ id: string }>("select id from rules where mail_account_id = $1 for update", [accountId])).map((row) => row.id);
+    const current = (await tx.query<{ id: string }>("select id from rules where mail_account_id = $1 order by position, created_at for update", [accountId])).map((row) => row.id);
     const wanted = new Set(ids);
     if (wanted.size !== ids.length || ids.length !== current.length || current.some((id) => !wanted.has(id))) return false;
-    await writeOrder(tx, accountId, ids);
+    await noteMoves(tx, Object.fromEntries(current.flatMap((id, index) => (ids[index] === id ? [] : [[id, index + 1]]))));
+    await writeRuleOrder(tx, accountId, ids);
     return true;
   });
 }
@@ -72,7 +80,8 @@ export async function duplicateRule(db: Db, accountId: string, id: string): Prom
     );
     const order = rows.map((rule) => rule.id);
     order.splice(order.indexOf(id) + 1, 0, copyId);
-    await writeOrder(tx, accountId, order);
+    await noteMoves(tx, {});
+    await writeRuleOrder(tx, accountId, order);
     return { ...original, id: copyId, name, enabled: false, position: order.indexOf(copyId) };
   });
 }
@@ -107,6 +116,7 @@ export async function ruleStats(db: Queryable, accountId: string, days = 7): Pro
 
 export type RuleDecision = {
   id: string;
+  messageId: string;
   fromEmail: string;
   subject: string;
   source: string | null;
@@ -120,7 +130,7 @@ export type RuleDecision = {
 /** The latest emails a rule handled, newest first, with what was done to each. No message text. */
 export async function recentRuleDecisions(db: Queryable, accountId: string, ruleId: string, limit = 25): Promise<RuleDecision[]> {
   const rows = await db.query(
-    `select d.id, d.from_email, d.subject, r.source, r.reason, r.confidence, d.status, d.created_at,
+    `select d.id, d.message_id, d.from_email, d.subject, r.source, r.reason, r.confidence, d.status, d.created_at,
        coalesce((
          select json_agg(json_build_object('type', a.type, 'status', a.status, 'label', a.params->>'label', 'to', a.params->>'to') order by a.position)
          from actions_log a where a.decision_id = d.id and coalesce(a.rule_id, $2) = $2), '[]'::json) as actions
@@ -130,7 +140,7 @@ export async function recentRuleDecisions(db: Queryable, accountId: string, rule
     [accountId, ruleId, limit],
   );
   return rows.map((row) => ({
-    id: row.id, fromEmail: row.from_email, subject: row.subject, source: row.source, reason: row.reason,
+    id: row.id, messageId: row.message_id, fromEmail: row.from_email, subject: row.subject, source: row.source, reason: row.reason,
     confidence: row.confidence, status: row.status, createdAt: row.created_at, actions: row.actions,
   }));
 }

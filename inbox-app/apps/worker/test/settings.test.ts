@@ -67,7 +67,7 @@ async function seedAccount(account: string, tag: string) {
 // Other features add their own account tables, so assert these are covered rather than that they are the only ones.
 const ALL_TABLES = [
   "account_settings", "actions_log", "decisions", "feature_connections", "feature_note_tags", "feature_notes", "inbound_events",
-  "jobs", "leads_contacted", "onboarding_progress", "rules", "sandbox_messages", "sender_patterns",
+  "jobs", "leads_contacted", "onboarding_progress", "rule_versions", "rules", "sandbox_messages", "sender_patterns",
 ];
 
 describe("account settings", () => {

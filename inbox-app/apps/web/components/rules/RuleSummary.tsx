@@ -12,6 +12,11 @@ export function RuleSentence({ rule }: { rule: RuleLike }) {
       <div>
         <strong>Then</strong> {text.then}
       </div>
+      {text.also && (
+        <div>
+          <strong>After that</strong> the rules below this one are checked too
+        </div>
+      )}
       <div>
         <strong>Trust</strong> {text.trust}
       </div>

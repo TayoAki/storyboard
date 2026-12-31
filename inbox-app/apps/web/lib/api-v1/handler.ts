@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
-  abandonIdempotent, beginIdempotent, finishIdempotent, getAccount, getDb, logApiRequest, pruneApiRecords, takeApiRateLimit, verifyApiKey,
+  abandonIdempotent, asRuleActor, beginIdempotent, finishIdempotent, getAccount, getDb, logApiRequest, pruneApiRecords, takeApiRateLimit, verifyApiKey,
   type ApiKey, type ApiScope, type Db, type MailAccount, type RateLimitState,
 } from "@app/db";
 import type { z } from "zod";
@@ -125,7 +125,7 @@ export function endpoint(scope: ApiScope, run: (context: ApiContext) => Promise<
 
       if (!replayed) {
         try {
-          const result = await run({ db, key, account, requestId, query: url.searchParams, params: await context.params, body: sent.value });
+          const result = await run({ db: scope === "rules:write" ? asRuleActor(db, { kind: "api", label: key.name }) : db, key, account, requestId, query: url.searchParams, params: await context.params, body: sent.value });
           status = result.status ?? 200;
           body = result.body;
           resource = result.resource;

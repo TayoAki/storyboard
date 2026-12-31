@@ -1,3 +1,4 @@
+import { actionSentence, cannotBeUndone } from "./actions";
 import type { RuleLike } from "./summary";
 
 export type TrustLevel = "suggest" | "auto_reversible" | "auto_all";
@@ -11,18 +12,19 @@ export type TrustExplanation = {
   waits: string[];
 };
 
-const REVERSIBLE: Record<string, (params: Record<string, string>) => string> = {
-  label: (params) => `Add the label “${params.label || "…"}”`,
-  mark_read: () => "Mark the email read",
-  star: () => "Star the email",
-  archive: () => "Archive the email",
-  draft_reply: () => "Save a draft reply in your drafts (the app never sends a draft)",
+/** Why a sending action may go out alone, and when it still waits. Any other tier 2 action always waits. */
+const SENDING: Record<string, { runs: string; waits: string }> = {
+  reply: {
+    runs: "but only when the email matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check",
+    waits: "when the AI picked this rule, or the sender failed the authenticity check",
+  },
+  forward: { runs: "but only when it matched a fixed condition or a learned pattern (not the AI)", waits: "when the AI picked this rule" },
 };
 
 /**
  * Says, for this rule's own actions, what each trust level lets run and what
  * waits. It describes packages/core/src/policy.ts and must be kept in step with
- * it; apps/worker/test/rules.test.ts checks the two agree.
+ * it; apps/web/test/rule-schema.test.ts checks the two agree.
  */
 export function explainTrust(rule: RuleLike): TrustExplanation[] {
   const actions = rule.actions ?? [];
@@ -30,24 +32,19 @@ export function explainTrust(rule: RuleLike): TrustExplanation[] {
   const usesAi = Boolean(rule.instructions?.trim());
   const cap = rule.leadSource?.dailyCap ?? 0;
 
-  const reversible = actions.filter((action) => action.type in REVERSIBLE).map((action) => REVERSIBLE[action.type]!(action.params ?? {}));
-  const reply = actions.some((action) => action.type === "reply");
-  const forward = actions.find((action) => action.type === "forward");
-  const forwardTo = forward?.params?.to || "the address you set";
-
-  const sending = [lead && "Email the lead your template", reply && "Send your fixed reply", forward && `Forward the email to ${forwardTo}`].filter(Boolean) as string[];
+  const reversible = actions.filter((action) => !cannotBeUndone(action.type)).map(actionSentence);
+  const outbound = actions.filter((action) => cannotBeUndone(action.type));
+  const sending = [...(lead ? ["Email the lead your template"] : []), ...outbound.map(actionSentence)];
   const unsure = usesAi && reversible.length ? ["Everything, when the AI picked this rule but was not confident"] : [];
 
   const autoSend = [
-    lead && `Email the lead your template, but only when the notification is from a trusted sender that passed the authenticity check, and fewer than ${cap} lead emails went out today`,
-    reply && "Send your fixed reply, but only when the email matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check",
-    forward && `Forward the email to ${forwardTo}, but only when it matched a fixed condition or a learned pattern (not the AI)`,
-  ].filter(Boolean) as string[];
+    ...(lead ? [`Email the lead your template, but only when the notification is from a trusted sender that passed the authenticity check, and fewer than ${cap} lead emails went out today`] : []),
+    ...outbound.flatMap((action) => (SENDING[action.type] ? [`${actionSentence(action)}, ${SENDING[action.type]!.runs}`] : [])),
+  ];
   const stillWaits = [
-    lead && "A lead email when the lead was found by the AI or a learned pattern, the sender failed the authenticity check, or the daily cap is reached",
-    reply && "Your fixed reply when the AI picked this rule, or the sender failed the authenticity check",
-    forward && "The forward when the AI picked this rule",
-  ].filter(Boolean) as string[];
+    ...(lead ? ["A lead email when the lead was found by the AI or a learned pattern, the sender failed the authenticity check, or the daily cap is reached"] : []),
+    ...outbound.map((action) => (SENDING[action.type] ? `${actionSentence(action)}, ${SENDING[action.type]!.waits}` : `${actionSentence(action)}, always`)),
+  ];
 
   return [
     {
@@ -74,4 +71,12 @@ export function explainTrust(rule: RuleLike): TrustExplanation[] {
       waits: [...stillWaits, ...unsure],
     },
   ];
+}
+
+/** What a delay changes about approval, or null when nothing in the rule waits. */
+export function delayNote(rule: RuleLike): string | null {
+  const delayed = (rule.actions ?? []).filter((action) => action.delayMinutes);
+  if (!delayed.length) return null;
+  const looks = delayed.some((action) => action.cancelIf?.length) ? " What you did with the email is checked in your mailbox just before it runs; if that cannot be checked, it does not run." : "";
+  return `Trust is decided when the email arrives, and the wait comes after. Anything that needs your approval starts its wait when you approve it.${looks}`;
 }

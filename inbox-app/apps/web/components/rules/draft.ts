@@ -1,4 +1,7 @@
+import { MAX_DELAY_MINUTES } from "@app/core";
+import { paramOf } from "../../lib/rule-actions";
 import { parseRule, splitList, type RulePayload } from "../../lib/rule-schema";
+import { fieldFor, OFFERED, valueOf } from "./actions";
 
 export type Timing = { delayMinutes: number; cancelIf: ("replied" | "starred" | "read")[] };
 type MailType = "bulk" | "personal";
@@ -16,31 +19,24 @@ export type RuleDraft = {
   matchMode: "all" | "any";
   trustLevel: "suggest" | "auto_reversible" | "auto_all";
   labels: string[];
-  markRead: boolean;
-  star: boolean;
-  archive: boolean;
-  draftReply: boolean;
-  draftGuidance: string;
-  reply: boolean;
-  replyBody: string;
-  forward: boolean;
-  forwardTo: string;
-  moveFolder: boolean;
-  folder: string;
-  markSpam: boolean;
+  /** The other actions that are chosen, by type, with the value of their one parameter ("" when they have none). */
+  chosen: Record<string, string>;
   cc: string[];
   category: string[];
   mailType: MailType | "";
   notFrom: string[];
   notSubject: string[];
   continueMatching: boolean;
-  /** Delays by action type. An action with no entry runs at once. Labels share one entry. */
+  /** Delays by `timingKey`. An action with no entry runs at once. */
   timing: Record<string, Timing>;
   trustedSenders: string[];
   templateSubject: string;
   templateBody: string;
   dailyCap: number;
 };
+
+/** Each label can have a delay of its own; every other action is in a rule once. */
+export const timingKey = (type: string, value = "") => (type === "label" ? `label:${value.trim().toLowerCase()}` : type);
 
 /** A saved rule, as the API and the database return it. */
 export type SavedRule = {
@@ -60,8 +56,7 @@ export type SavedRule = {
 export function emptyDraft(): RuleDraft {
   return {
     name: "", enabled: true, kind: "standard", instructions: "", from: [], to: [], subject: [], body: [], matchMode: "all",
-    trustLevel: "suggest", labels: [], markRead: false, star: false, archive: false, draftReply: false, draftGuidance: "",
-    reply: false, replyBody: "", forward: false, forwardTo: "", moveFolder: false, folder: "", markSpam: false, cc: [], category: [], mailType: "", notFrom: [], notSubject: [],
+    trustLevel: "suggest", labels: [], chosen: {}, cc: [], category: [], mailType: "", notFrom: [], notSubject: [],
     continueMatching: false, timing: {}, trustedSenders: [],
     templateSubject: "Thanks for getting in touch, {{first_name}}",
     templateBody: "Hi {{first_name}},\n\nThanks for reaching out. I will be in touch shortly.",
@@ -70,7 +65,6 @@ export function emptyDraft(): RuleDraft {
 }
 
 export function draftFromRule(rule: SavedRule): RuleDraft {
-  const find = (type: string) => rule.actions.find((action) => action.type === type);
   const base = emptyDraft();
   return {
     ...base,
@@ -84,26 +78,15 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
     body: splitList(rule.conditions.body),
     matchMode: rule.matchMode,
     trustLevel: rule.trustLevel,
-    labels: rule.actions.filter((action) => action.type === "label").map((action) => action.params?.label ?? "").filter(Boolean),
-    markRead: Boolean(find("mark_read")),
-    star: Boolean(find("star")),
-    archive: Boolean(find("archive")),
-    draftReply: Boolean(find("draft_reply")),
-    draftGuidance: find("draft_reply")?.params?.guidance ?? "",
-    reply: Boolean(find("reply")),
-    replyBody: find("reply")?.params?.body ?? "",
-    forward: Boolean(find("forward")),
-    forwardTo: find("forward")?.params?.to ?? "",
-    moveFolder: Boolean(find("move_folder")),
-    folder: find("move_folder")?.params?.folder ?? "",
-    markSpam: Boolean(find("mark_spam")),
+    labels: rule.actions.filter((action) => action.type === "label").map(valueOf).filter(Boolean),
+    chosen: Object.fromEntries(rule.actions.filter((action) => action.type !== "label").map((action) => [action.type, valueOf(action)])),
     cc: splitList(rule.conditions.cc),
     category: splitList(rule.conditions.category),
     mailType: (rule.conditions.mailType as MailType | undefined) ?? "",
     notFrom: splitList(rule.conditions.notFrom),
     notSubject: splitList(rule.conditions.notSubject),
     continueMatching: rule.continueMatching ?? false,
-    timing: Object.fromEntries(rule.actions.flatMap((action) => (action.delayMinutes ? [[action.type, { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] }]] : []))),
+    timing: Object.fromEntries(rule.actions.flatMap((action) => (action.delayMinutes ? [[timingKey(action.type, valueOf(action)), { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] }]] : []))),
     trustedSenders: rule.leadSource?.trustedSenders ?? [],
     templateSubject: rule.leadSource?.template.subject ?? base.templateSubject,
     templateBody: rule.leadSource?.template.body ?? base.templateBody,
@@ -111,23 +94,22 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
   };
 }
 
-/** Actions always run in this order: label, mark read, star, archive or folder or spam, then anything that writes or sends. */
+/** Actions run in the order of action-fields.ts: labels first, then tidying, then anything that writes or sends. */
 export function payloadFromDraft(draft: RuleDraft): RulePayload {
   const lead = draft.kind === "lead_source";
-  const actions: NonNullable<RulePayload["actions"]> = draft.labels.map((label) => ({ type: "label" as const, params: { label } }));
-  if (draft.markRead) actions.push({ type: "mark_read" });
-  if (draft.star) actions.push({ type: "star" });
-  if (draft.archive) actions.push({ type: "archive" });
-  if (draft.moveFolder) actions.push({ type: "move_folder", params: { folder: draft.folder.trim() } });
-  if (draft.markSpam) actions.push({ type: "mark_spam" });
-  if (draft.draftReply) actions.push(draft.draftGuidance.trim() ? { type: "draft_reply", params: { guidance: draft.draftGuidance } } : { type: "draft_reply" });
-  if (draft.reply) actions.push({ type: "reply", params: { body: draft.replyBody } });
-  if (draft.forward) actions.push({ type: "forward", params: { to: draft.forwardTo.trim() } });
-
-  const timed = actions.map((action) => {
-    const timing = draft.timing[action.type];
-    return timing?.delayMinutes ? { ...action, delayMinutes: timing.delayMinutes, ...(timing.cancelIf.length ? { cancelIf: timing.cancelIf } : {}) } : action;
-  });
+  const actions: NonNullable<RulePayload["actions"]> = [];
+  const add = (type: (typeof OFFERED)[number], value: string) => {
+    const param = paramOf(type);
+    // A parameter that must be filled in is sent even when empty, so the check names it.
+    const text = fieldFor(type).input?.kind === "longtext" ? value : value.trim();
+    const params = param && (value.trim() || fieldFor(type).input?.required) ? { params: { [param]: text } } : {};
+    const timing = draft.timing[timingKey(type, value)];
+    actions.push({ type, ...params, ...(timing ? { delayMinutes: timing.delayMinutes, ...(timing.cancelIf.length ? { cancelIf: timing.cancelIf } : {}) } : {}) });
+  };
+  for (const type of OFFERED) {
+    if (type === "label") for (const label of draft.labels) add(type, label);
+    else if (draft.chosen[type] !== undefined) add(type, draft.chosen[type]);
+  }
 
   const join = (list: string[]) => (list.length ? list.join(", ") : undefined);
   return {
@@ -142,7 +124,7 @@ export function payloadFromDraft(draft: RuleDraft): RulePayload {
     matchMode: draft.matchMode,
     trustLevel: draft.trustLevel,
     continueMatching: draft.continueMatching,
-    actions: timed,
+    actions,
     leadSource: lead
       ? { trustedSenders: draft.trustedSenders, template: { subject: draft.templateSubject, body: draft.templateBody }, dailyCap: draft.dailyCap }
       : null,
@@ -168,5 +150,12 @@ export function fieldErrors(payload: RulePayload, issues: { path: string; messag
 export function validateDraft(draft: RuleDraft): Record<string, string> {
   const payload = payloadFromDraft(draft);
   const result = parseRule(payload);
-  return result.ok ? {} : fieldErrors(payload, result.issues);
+  const errors = result.ok ? {} : fieldErrors(payload, result.issues);
+  for (const action of payload.actions ?? []) {
+    const wait = action.delayMinutes;
+    // An emptied box must not quietly turn into "at once".
+    if (wait !== undefined && !(wait >= 1)) errors[`action.${action.type}`] = "Enter how long to wait, or choose “Do it at once”.";
+    else if (wait !== undefined && wait > MAX_DELAY_MINUTES) errors[`action.${action.type}`] = "The longest wait is 90 days.";
+  }
+  return errors;
 }

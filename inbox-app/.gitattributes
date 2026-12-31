@@ -2,4 +2,5 @@
 packages/*/src/index.ts merge=union
 apps/web/lib/nav.ts merge=union
 apps/web/lib/rule-actions.ts merge=union
+apps/web/components/rules/action-fields.ts merge=union
 apps/worker/src/features/index.ts merge=union

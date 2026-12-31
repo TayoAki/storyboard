@@ -1,8 +1,10 @@
-import { decideAction, type Message, type Plan, type PlannedAction, type Rule } from "@app/core";
+import { decideAction, TIER, type Message, type Plan, type PlannedAction, type Rule } from "@app/core";
 import { describe, expect, it } from "vitest";
 import { draftFromRule, emptyDraft, payloadFromDraft, validateDraft, type SavedRule } from "@/components/rules/draft";
 import { describeRule } from "@/components/rules/summary";
-import { explainTrust } from "@/components/rules/trust";
+import { actionPhrase, fieldFor, OFFERED } from "@/components/rules/actions";
+import { delayNote, explainTrust } from "@/components/rules/trust";
+import { ACTION_TYPES } from "@/lib/rule-actions";
 import { parseRule, unknownPlaceholders } from "@/lib/rule-schema";
 
 // Moved here from apps/worker/test/rules.test.ts: these check web-app code and need no database.
@@ -73,6 +75,22 @@ describe("rule builder helpers", () => {
     expect(result.ok && result.rule).toEqual(saved);
   });
 
+  it("keeps a different delay on each label, and refuses a delay box left empty", () => {
+    const saved: SavedRule = {
+      name: "R", enabled: true, kind: "standard", instructions: null, matchMode: "all", trustLevel: "suggest", continueMatching: false, conditions: { subject: "x" },
+      actions: [{ type: "label", params: { label: "Now" } }, { type: "label", params: { label: "Later" }, delayMinutes: 90 }, { type: "archive", delayMinutes: 1440, cancelIf: ["read"] }], leadSource: null,
+    };
+    const draft = draftFromRule(saved);
+    const result = parseRule(payloadFromDraft(draft));
+    expect(result.ok && result.rule).toEqual(saved);
+    for (const delayMinutes of [Number.NaN, 0]) expect(validateDraft({ ...draft, timing: { archive: { delayMinutes, cancelIf: [] } } })).toEqual({ "action.archive": expect.stringContaining("how long to wait") });
+    expect(validateDraft({ ...draft, timing: { archive: { delayMinutes: 200_000, cancelIf: [] } } })["action.archive"]).toContain("90 days");
+  });
+
+  it("names a folder that was left empty", () => {
+    expect(validateDraft({ ...emptyDraft(), name: "A", subject: ["x"], chosen: { move_folder: " " } })).toEqual({ "action.move_folder": expect.stringContaining("folder") });
+  });
+
   it("refuses two places for one email, a cancel condition without a delay, and exceptions as the only condition", () => {
     const paths = (change: object) => {
       const result = parseRule({ name: "R", conditions: { subject: "x" }, actions: [{ type: "archive" }], ...change });
@@ -89,7 +107,7 @@ describe("rule builder helpers", () => {
     const draft = emptyDraft();
     expect(draft.trustLevel).toBe("suggest");
     expect(Object.keys(validateDraft(draft)).sort()).toEqual(["actions", "conditions", "name"]);
-    expect(validateDraft({ ...draft, name: "A", subject: ["x"], forward: true, forwardTo: "nope" })).toEqual({ "action.forward": expect.stringContaining("address") });
+    expect(validateDraft({ ...draft, name: "A", subject: ["x"], chosen: { forward: "nope" } })).toEqual({ "action.forward": expect.stringContaining("address") });
   });
 
   it("describes a rule in plain words", () => {
@@ -99,6 +117,31 @@ describe("rule builder helpers", () => {
     expect(describeRule({ conditions: { from: "@a.test" }, instructions: "bills", matchMode: "any", actions: [{ type: "forward", params: { to: "b@c.test" } }] }).when)
       .toBe("is from @a.test, or the AI judges that it fits: “bills”");
     expect(describeRule({ kind: "lead_source", leadSource: { trustedSenders: ["f@forms.test"], dailyCap: 5 }, actions: [] }).then).toContain("at most 5 a day");
+  });
+
+  it("describes exceptions, delays, places and what happens to the rules below", () => {
+    const text = describeRule({
+      conditions: { from: "@a.test", cc: "@co.test", category: "Customers", mailType: "bulk", notFrom: "boss@a.test", notSubject: "urgent" }, matchMode: "all", continueMatching: true,
+      actions: [{ type: "star" }, { type: "move_folder", params: { folder: "Bills" }, delayMinutes: 4320, cancelIf: ["replied"] }],
+    });
+    expect(text.when).toBe("is from @a.test, was copied to @co.test, is from a sender in your category “Customers” and is from a mailing list or sent automatically, but never when it is from boss@a.test or has “urgent” in the subject");
+    expect(text.then).toBe("star it; move it to the folder “Bills” after 3 days, unless you replied to it by then");
+    expect(text.also).toContain("Rules below this one are checked too");
+    expect(describeRule({ instructions: "bills", conditions: { notFrom: "@a.test" } }).when).toBe("fits this description, judged by the AI: “bills”, but never when it is from @a.test");
+  });
+
+  it("has words, a trust explanation and a tier for every action a rule may use", () => {
+    for (const type of OFFERED) {
+      const action = { type, params: {}, delayMinutes: 60 };
+      expect(actionPhrase(action)).toContain("after 1 hour");
+      const [, reversible] = explainTrust({ actions: [action] });
+      expect((TIER[type] === 1 ? reversible!.runs : reversible!.waits)[0], type).toContain("after 1 hour");
+    }
+    expect([...OFFERED].sort()).toEqual([...ACTION_TYPES].sort());
+    // An action nobody has described yet still gets a readable name.
+    expect(fieldFor("set_category")).toMatchObject({ label: expect.stringMatching(/category/i) });
+    expect(delayNote({ actions: [{ type: "archive" }] })).toBeNull();
+    expect(delayNote({ actions: [{ type: "archive", delayMinutes: 5, cancelIf: ["read"] }] })).toMatch(/starts its wait when you approve it.*does not run/);
   });
 
   // The trust explanation is prose about policy.ts. Check the claims it makes against the policy itself.

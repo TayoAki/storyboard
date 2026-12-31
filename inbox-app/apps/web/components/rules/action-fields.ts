@@ -1,0 +1,47 @@
+/**
+ * How each rule action looks in the rule builder, the assistant and the
+ * summaries. An action listed in lib/rule-actions.ts works everywhere without
+ * an entry here (it gets its plain name); one line here gives it proper words
+ * and a control. No builder change is needed.
+ *
+ * To add an action, append ONE line to ACTION_FIELDS. This file is merged with
+ * a union driver, so only ever add whole lines. The keys:
+ *
+ *   label    the checkbox: "Notify me".
+ *   help     one short sentence under it. Optional.
+ *   phrase   ends the sentence "Then …": "notify you". {value} is the parameter's value.
+ *   does     the same as an order, for the trust explanation: "Notify you". Optional: phrase with a capital.
+ *   place    true when it decides where the email ends up. These are offered as one choice. Optional.
+ *   input    the control for the action's one parameter (the `param` in lib/rule-actions.ts):
+ *     kind         "text", "longtext", "email", "tags" (several values, one action each) or "choice".
+ *     label, hint, placeholder, required, maxLength
+ *     choicesFrom  "choice" only: an API path of this app that answers GET with
+ *                  { "choices": [{ "value": "stored in the rule", "label": "shown to the user" }] }.
+ *                  A choice whose value means nothing to a reader (an id) should leave {value} out of `phrase`.
+ *
+ * Whether an action can be undone, and what needs approval, comes from TIER in
+ * @app/core, never from here. Checks on the value belong in lib/rule-schema.ts.
+ */
+export type ActionInput = {
+  kind: "text" | "longtext" | "email" | "tags" | "choice";
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  required?: boolean;
+  maxLength?: number;
+  choicesFrom?: `/api/${string}`;
+};
+export type ActionField = { label: string; help?: string; phrase: string; does?: string; place?: boolean; input?: ActionInput };
+
+export const ACTION_FIELDS: Record<string, ActionField> = {
+  label: { label: "Add labels", phrase: "label it “{value}”", does: "Add the label “{value}”", input: { kind: "tags", label: "Add labels", hint: "Press Enter after each label.", placeholder: "Receipts" } },
+  mark_read: { label: "Mark it read", phrase: "mark it read", does: "Mark the email read" },
+  star: { label: "Star it", phrase: "star it", does: "Star the email" },
+  archive: { label: "Archive it", help: "Moves it out of the inbox. It is not deleted.", phrase: "archive it", does: "Archive the email", place: true },
+  move_folder: { label: "Move it to a folder", help: "Files it in one folder, out of the inbox.", phrase: "move it to the folder “{value}”", does: "Move the email to the folder “{value}”", place: true, input: { kind: "text", label: "Folder", placeholder: "Invoices", required: true, maxLength: 60 } },
+  mark_spam: { label: "Mark it as spam", help: "Moves it to spam. Your mail service may also learn from this.", phrase: "mark it as spam", does: "Mark the email as spam", place: true },
+  draft_reply: { label: "Draft a reply", help: "The AI writes a reply and saves it in your drafts. You decide whether to send it.", phrase: "write a draft reply for you to review", does: "Save a draft reply in your drafts (the app never sends a draft)", input: { kind: "longtext", label: "Guidance for the draft", hint: "Tone, what to say, what to avoid.", placeholder: "Friendly and short. Offer a call next week.", maxLength: 1000 } },
+  reply: { label: "Send a fixed reply", help: "The same text every time, to whoever sent the email.", phrase: "send your fixed reply", input: { kind: "longtext", label: "Reply text", placeholder: "Thanks for your email. We reply within one working day.", required: true, maxLength: 5000 } },
+  forward: { label: "Forward it", help: "To one address that you type here.", phrase: "forward it to {value}", does: "Forward the email to {value}", input: { kind: "email", label: "Forward to", hint: "Only this address ever receives the forward. The AI cannot change it.", placeholder: "books@yourcompany.com", required: true } },
+  add_to_digest: { label: "Add it to your digest", help: "Lists it in the summary email the app sends you.", phrase: "add it to your digest", does: "Add the email to your digest" },
+};

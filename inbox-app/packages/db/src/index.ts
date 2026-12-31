@@ -31,5 +31,8 @@ export * from "./api-keys";
 export * from "./api-requests";
 export * from "./compose";
 export * from "./compose-send";
+export * from "./rule-history";
+export * from "./rule-sets";
+export * from "./rule-insight";
 export * from "./scheduled";
 export * from "./insight-matches";

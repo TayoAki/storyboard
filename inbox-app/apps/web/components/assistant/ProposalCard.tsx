@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Card, FormActions, LinkButton, Row, Stack, apiRequest, useApi, useToast } from "@/components/ui";
 import { ProposalEditor } from "./ProposalEditor";
 import { RuleChange, type CurrentRule } from "./RuleChange";
-import { problems, ruleLines, summarize, toPayload } from "./rule-draft";
+import { applySuggestion, notesFor, problems, ruleLines, summarize, toPayload } from "./rule-draft";
 
 type Status = AssistantProposalRow["status"];
 
@@ -35,7 +35,10 @@ export function ProposalCard({ proposal, onDecided }: { proposal: AssistantPropo
       if (!live) return;
       if (result.ok) {
         const { id: _id, position: _position, ...draft } = result.data.rule;
-        setCurrent({ status: "ready", rule: { ...draft, instructions: draft.instructions ?? null, leadSource: draft.leadSource ?? null } });
+        const now: RuleDraft = { ...draft, instructions: draft.instructions ?? null, leadSource: draft.leadSource ?? null };
+        setCurrent({ status: "ready", rule: now });
+        // What the suggestion did not mention stays as it is now.
+        if (suggested) setRule(applySuggestion(now, suggested));
       } else setCurrent(/no longer exists|not found/i.test(result.error) ? { status: "gone" } : { status: "failed", error: result.error });
     });
     return () => {
@@ -54,7 +57,7 @@ export function ProposalCard({ proposal, onDecided }: { proposal: AssistantPropo
   async function confirmToggle() {
     if (payload.kind !== "set_rule_enabled") return;
     setProblem(null);
-    const result = await api.run(`/api/rules/${payload.ruleId}`, { method: "PATCH", body: { enabled: payload.enabled }, refresh: false });
+    const result = await api.run(`/api/rules/${payload.ruleId}`, { method: "PATCH", body: { enabled: payload.enabled, via: "assistant" }, refresh: false });
     if (!result.ok) return setProblem(result.error === "Not found" ? "That rule no longer exists." : result.error);
     toast.success(payload.enabled ? "Rule turned on" : "Rule turned off", payload.ruleName);
     await record("accepted", payload.ruleId);
@@ -93,6 +96,7 @@ export function ProposalCard({ proposal, onDecided }: { proposal: AssistantPropo
 
   const title =
     payload.kind === "set_rule_enabled" ? `Turn ${payload.enabled ? "on" : "off"} “${payload.ruleName}”` : payload.kind === "adjust_rule" ? `Change “${payload.ruleName}”` : `New rule: ${rule?.name ?? ""}`;
+  const notes = !suggested ? [] : current.status === "ready" ? notesFor(current.rule, suggested.unsure) : suggested.unsure;
   const todo = rule ? problems(rule) : [];
   const done = !open;
   // A change can only be confirmed once the user has been shown what it changes, and only if it changes something.
@@ -119,9 +123,9 @@ export function ProposalCard({ proposal, onDecided }: { proposal: AssistantPropo
           <>
             {payload.kind === "adjust_rule" && !done ? <RuleChange current={current} after={rule} ruleName={payload.ruleName} /> : !editing && <p style={{ margin: 0 }}>{summarize(rule)}</p>}
             {suggested.explanation && !done && <span className="ui-muted">{suggested.explanation}</span>}
-            {suggested.unsure.length > 0 && !done && (
+            {notes.length > 0 && !done && (
               <Alert tone="warn" title="Check these first">
-                <ul style={{ margin: 0, paddingLeft: "var(--s-4)" }}>{suggested.unsure.map((note) => <li key={note}>{note}</li>)}</ul>
+                <ul style={{ margin: 0, paddingLeft: "var(--s-4)" }}>{notes.map((note) => <li key={note}>{note}</li>)}</ul>
               </Alert>
             )}
             {editing && !done && <ProposalEditor value={rule} onChange={setRule} nameError={nameError} existing={adjusting} />}
@@ -142,7 +146,7 @@ export function ProposalCard({ proposal, onDecided }: { proposal: AssistantPropo
                 <Button variant="primary" size="sm" icon="check" loading={api.busy} disabled={todo.length > 0 || blocked} onClick={confirmRule}>
                   {adjusting ? "Change rule" : "Create rule"}
                 </Button>
-                <Button size="sm" icon="edit" aria-expanded={editing} onClick={() => setEditing((open) => !open)}>{editing ? "Hide the details" : "Review and edit"}</Button>
+                <Button size="sm" icon="edit" aria-expanded={editing} disabled={adjusting && current.status !== "ready"} onClick={() => setEditing((open) => !open)}>{editing ? "Hide the details" : "Review and edit"}</Button>
               </>
             )}
             <Button variant="ghost" size="sm" disabled={api.busy} onClick={() => record("dismissed")}>Dismiss</Button>

@@ -3,7 +3,7 @@
 import { Badge, Card, Grid, Radio, Stack } from "@/components/ui";
 import type { RuleDraft } from "./draft";
 import type { RuleLike } from "./summary";
-import { explainTrust } from "./trust";
+import { delayNote, explainTrust } from "./trust";
 
 function List({ title, items, empty, tone }: { title: string; items: string[]; empty: string; tone: "good" | "warn" }) {
   return (
@@ -22,6 +22,7 @@ function List({ title, items, empty, tone }: { title: string; items: string[]; e
 
 /** The three trust levels, each spelled out for this rule's own actions. */
 export function TrustSection({ step, rule, value, onChange }: { step: number; rule: RuleLike; value: RuleDraft["trustLevel"]; onChange: (level: RuleDraft["trustLevel"]) => void }) {
+  const waiting = delayNote(rule);
   return (
     <Card title={`${step}. How much to trust it`} description="Decide what this rule may do without you. You can change this at any time.">
       <Stack gap={3} role="radiogroup" aria-label="Trust level">
@@ -40,8 +41,9 @@ export function TrustSection({ step, rule, value, onChange }: { step: number; ru
           );
         })}
         <p className="ui-muted" style={{ margin: 0 }}>
-          Labels, read and star marks, archiving and drafts can be undone from the activity list. An email that was sent cannot, which is why sending is held back.
+          Labels, read and star marks, filing and drafts can be undone from the activity list. An email that was sent cannot, which is why sending is held back.
         </p>
+        {waiting && <p className="ui-muted" style={{ margin: 0 }}>{waiting}</p>}
       </Stack>
     </Card>
   );

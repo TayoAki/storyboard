@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, Card, Checkbox, Field, FormActions, Grow, Input, LinkButton, RadioGroup, Row, Stack, useApi, useToast } from "@/components/ui";
 import { draftFromRule, emptyDraft, fieldErrors, payloadFromDraft, validateDraft, type RuleDraft, type SavedRule } from "./draft";
+import { AlsoCheckSection, type NeighbourRule } from "./AlsoCheck";
 import { LeadEmailSection, LeadWhenSection } from "./LeadSection";
 import { RuleSummaryCard } from "./RuleSummary";
 import { ThenSection } from "./ThenSection";
@@ -15,9 +16,10 @@ type Issue = { path: string; message: string };
 /**
  * Create a rule, or edit one when `rule` is given. Checks run in the browser
  * as the user types (the same schema the API uses) and each problem shows
- * under its field once that field was touched or Save was pressed.
+ * under its field once that field was touched or Save was pressed. `rules` is
+ * the whole list in order, to say what this rule's place in it means.
  */
-export function RuleBuilder({ rule }: { rule?: SavedRule & { id: string } }) {
+export function RuleBuilder({ rule, rules = [] }: { rule?: SavedRule & { id: string }; rules?: NeighbourRule[] }) {
   const router = useRouter();
   const api = useApi();
   const toast = useToast();
@@ -89,6 +91,7 @@ export function RuleBuilder({ rule }: { rule?: SavedRule & { id: string } }) {
             {lead ? <LeadWhenSection {...section} /> : <WhenSection {...section} />}
             {lead && <LeadEmailSection {...section} />}
             <ThenSection {...section} />
+            <AlsoCheckSection {...section} rules={rules} ruleId={rule?.id} />
             <TrustSection step={lead ? 4 : 3} rule={payload} value={draft.trustLevel} onChange={(trustLevel) => set({ trustLevel })} />
 
             <FormActions error={serverErrors.form ?? (api.error && !serverErrors.name ? api.error : undefined)}>

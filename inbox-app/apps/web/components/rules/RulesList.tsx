@@ -16,7 +16,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * down buttons: ordinary buttons, so they work with a keyboard, a screen
  * reader and a finger alike. The new order shows at once and is then saved.
  */
-export function RulesList({ rules, stats }: { rules: ListedRule[]; stats: Record<string, Counts> }) {
+export function RulesList({ rules, stats, sets }: { rules: ListedRule[]; stats: Record<string, Counts>; /** The set each rule is in, by rule id. */ sets: Record<string, { id: string; name: string; on: boolean }> }) {
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -77,13 +77,13 @@ export function RulesList({ rules, stats }: { rules: ListedRule[]; stats: Record
   async function remove(rule: ListedRule) {
     const ok = await confirm({
       title: `Delete the rule “${rule.name}”?`,
-      message: "Emails it already handled stay as they are, and its learned patterns are deleted with it. This cannot be undone.",
+      message: "Emails it already handled stay as they are, and the rule stops at once. You can bring it back, with its learned patterns, from Deleted rules.",
       confirmLabel: "Delete rule",
       danger: true,
     });
     if (!ok) return;
     const result = await api.run(`/api/rules/${rule.id}`, { method: "DELETE" });
-    if (result.ok) toast.success("Rule deleted", rule.name);
+    if (result.ok) toast({ title: "Rule deleted", description: rule.name, tone: "good", action: { label: "Deleted rules", onClick: () => router.push("/rules/deleted") } });
     else toast.error("Could not delete the rule", result.error);
   }
 
@@ -93,6 +93,7 @@ export function RulesList({ rules, stats }: { rules: ListedRule[]; stats: Record
       <Stack gap={3} as="ol" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {visible.map((rule, index) => {
           const text = describeRule(rule);
+          const set = sets[rule.id];
           const counts = stats[rule.id] ?? { matches: 0, neededApproval: 0, undoneOrRejected: 0 };
           return (
             <li key={rule.id}>
@@ -110,6 +111,8 @@ export function RulesList({ rules, stats }: { rules: ListedRule[]; stats: Record
                           <Link href={`/rules/${rule.id}`}><strong>{rule.name}</strong></Link>
                           {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>}
                           {!rule.enabled && <Badge>Off</Badge>}
+                          {set && <Link href={`/rules/sets/${set.id}`}><Badge tone={set.on ? "info" : "neutral"}>{set.on ? `Set: ${set.name}` : `Set “${set.name}” is off now`}</Badge></Link>}
+                          {text.also && <Badge>Also checks below</Badge>}
                         </Row>
                         <div className="ui-muted">When an email {text.when}</div>
                         <div className="ui-muted">Then {text.then}</div>
@@ -134,6 +137,7 @@ export function RulesList({ rules, stats }: { rules: ListedRule[]; stats: Record
                             { label: "Edit", icon: "edit", href: `/rules/${rule.id}` },
                             { label: "Recent emails", icon: "mail", href: `/rules/${rule.id}?tab=emails` },
                             { label: "Learned patterns", icon: "zap", href: `/rules/${rule.id}?tab=patterns` },
+                            { label: "History", icon: "clock", href: `/rules/${rule.id}/history` },
                             { label: "Duplicate", icon: "copy", onSelect: () => duplicate(rule) },
                             { type: "separator" },
                             { label: "Delete", icon: "trash", danger: true, onSelect: () => remove(rule) },

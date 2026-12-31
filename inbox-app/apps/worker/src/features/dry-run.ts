@@ -3,7 +3,7 @@ import {
   type Lead, type Message, type PlannerDeps, type PolicyContext, type Rule, type SenderPattern,
 } from "@app/core";
 import {
-  finishLabRun, getAccount, insertLabResult, LAB_JOB, listPatterns, listRules, REPROCESSABLE, startLabRun,
+  finishLabRun, getAccount, insertLabResult, LAB_JOB, listPatterns, listRulesForMatching, REPROCESSABLE, startLabRun,
   type Db, type Job, type LabAction, type LabCustomEmail, type LabMatch, type NewLabResult,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
@@ -143,7 +143,7 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
   try {
     const account = await getAccount(db, run.mail_account_id);
     if (!account) throw new Error("The mailbox no longer exists");
-    const rules = rulesForRun(await listRules(db, account.id), { ruleScope: run.rule_scope, ruleId: run.rule_id });
+    const rules = rulesForRun(await listRulesForMatching(db, account.id), { ruleScope: run.rule_scope, ruleId: run.rule_id });
     const patterns = await listPatterns(db, account.id);
     const mail = readOnly(engine.providerFor(account));
 

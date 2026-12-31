@@ -1,0 +1,25 @@
+import { createRuleSet, getDb, listRuleSets } from "@app/db";
+import { NextResponse } from "next/server";
+import { devAccessDenied, requireAccount } from "@/lib/account";
+import { readSet, setNameTaken, unknownRule } from "./shared";
+
+/** The account's rule sets, each with its rules and whether it is on right now. */
+export async function GET() {
+  const denied = devAccessDenied();
+  if (denied) return denied;
+  return NextResponse.json(await listRuleSets(getDb(), (await requireAccount()).id));
+}
+
+export async function POST(request: Request) {
+  const denied = devAccessDenied();
+  if (denied) return denied;
+  const read = await readSet(request);
+  if ("refused" in read) return read.refused;
+  try {
+    const id = await createRuleSet(getDb(), (await requireAccount()).id, read.set);
+    return id === "unknown_rule" ? unknownRule() : NextResponse.json({ ok: true, id });
+  } catch (error: any) {
+    if (error?.code === "23505") return setNameTaken();
+    throw error;
+  }
+}

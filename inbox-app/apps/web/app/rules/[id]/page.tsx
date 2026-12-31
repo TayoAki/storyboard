@@ -1,8 +1,9 @@
-import { getDb, getRule, listRulePatterns, recentRuleDecisions, ruleStats, suggestPatterns } from "@app/db";
+import { getDb, getRule, listRulePatterns, listRules, listRuleSets, recentRuleDecisions, ruleStats, suggestPatterns } from "@app/db";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { RuleForm } from "@/components/RuleForm";
 import { PatternsPanel } from "@/components/rules/PatternsPanel";
 import { RecentEmails } from "@/components/rules/RecentEmails";
+import { RuleBuilder } from "@/components/rules/RuleBuilder";
 import { RuleSentence } from "@/components/rules/RuleSummary";
 import { RuleTabs } from "@/components/rules/RuleTabs";
 import { Badge, Card, Grid, LinkButton, PageHeader, Stack, StatCard } from "@/components/ui";
@@ -16,13 +17,17 @@ export default async function RulePage({ params, searchParams }: { params: Promi
   const db = getDb();
   const rule = await getRule(db, account.id, (await params).id);
   if (!rule) notFound();
-  const [stats, decisions, patterns, suggestions] = await Promise.all([
+  const [stats, decisions, patterns, suggestions, rules, { sets }] = await Promise.all([
     ruleStats(db, account.id, 7),
     recentRuleDecisions(db, account.id, rule.id, 25),
     listRulePatterns(db, account.id, rule.id),
     suggestPatterns(db, account.id, rule.id),
+    listRules(db, account.id),
+    listRuleSets(db, account.id),
   ]);
   const counts = stats[rule.id] ?? { matches: 0, neededApproval: 0, undoneOrRejected: 0 };
+  const set = sets.find((entry) => entry.rules.some((member) => member.id === rule.id));
+  const place = rules.findIndex((entry) => entry.id === rule.id) + 1;
   const sendsOnPattern = rule.trustLevel === "auto_all" && rule.actions.some((action) => action.type === "reply" || action.type === "forward");
 
   return (
@@ -32,10 +37,11 @@ export default async function RulePage({ params, searchParams }: { params: Promi
         title={rule.name}
         description={
           <>
-            {rule.enabled ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>} {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>} Checked {ordinal(rule.position + 1)} in the list.
+            {rule.enabled ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>} {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>} Checked {ordinal(place)} in the list.
+            {set && <> In the set <Link href={`/rules/sets/${set.id}`}>{set.name}</Link>{set.state.on ? "" : ", which is off right now"}.</>}
           </>
         }
-        actions={<LinkButton href="/rules" icon="arrow-left">All rules</LinkButton>}
+        actions={<><LinkButton href={`/rules/${rule.id}/history`} icon="clock">History</LinkButton><LinkButton href="/rules" icon="arrow-left">All rules</LinkButton></>}
       />
       <Stack gap={5}>
         <Grid min={200}>
@@ -46,7 +52,7 @@ export default async function RulePage({ params, searchParams }: { params: Promi
         <RuleTabs
           initial={(await searchParams).tab}
           suggestionCount={suggestions.length}
-          edit={<RuleForm rule={rule} />}
+          edit={<RuleBuilder rule={rule} rules={rules.map(({ id, name, enabled }) => ({ id, name, enabled }))} />}
           emails={
             <Stack gap={4}>
               <Card title="What this rule does now"><RuleSentence rule={rule} /></Card>

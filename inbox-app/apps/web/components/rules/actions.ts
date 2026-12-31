@@ -1,0 +1,43 @@
+import { TIER, describeTiming, type ActionType } from "@app/core";
+import { ACTION_LABEL } from "../../lib/labels";
+import { ACTION_TYPES, paramOf, type RuleActionType } from "../../lib/rule-actions";
+import { ACTION_FIELDS, type ActionField } from "./action-fields";
+
+/** Reads action-fields.ts. No React, no I/O. */
+
+export type ActionLike = { type: string; params?: Record<string, string>; delayMinutes?: number; cancelIf?: readonly string[] };
+
+const plainName = (type: string) => ACTION_LABEL[type] ?? type.replaceAll("_", " ");
+
+/** The words and control for an action. One that nobody described yet gets its plain name, and a text box when it has a parameter. */
+export function fieldFor(type: string): ActionField {
+  const known = ACTION_FIELDS[type];
+  if (known) return known;
+  const name = plainName(type);
+  const param = (ACTION_TYPES as string[]).includes(type) ? paramOf(type as RuleActionType) : null;
+  return { label: name, phrase: name.charAt(0).toLowerCase() + name.slice(1), ...(param ? { input: { kind: "text", label: name } } : {}) };
+}
+
+/** Every action a rule may use, described ones first and in the order of action-fields.ts. */
+export const OFFERED: RuleActionType[] = [
+  ...(Object.keys(ACTION_FIELDS).filter((type) => (ACTION_TYPES as string[]).includes(type)) as RuleActionType[]),
+  ...ACTION_TYPES.filter((type) => !(type in ACTION_FIELDS)),
+];
+
+export const valueOf = (action: ActionLike): string => {
+  const param = (ACTION_TYPES as string[]).includes(action.type) ? paramOf(action.type as RuleActionType) : null;
+  return (param && action.params?.[param]) || "";
+};
+/** An action of tier 2 leaves the mailbox, so it cannot be undone. */
+export const cannotBeUndone = (type: string): boolean => TIER[type as ActionType] === 2;
+
+const fill = (text: string, action: ActionLike) => text.replaceAll("{value}", valueOf(action).trim() || "…");
+
+/** "archive it after 3 days, unless you replied to it by then". */
+export const actionPhrase = (action: ActionLike): string => fill(fieldFor(action.type).phrase, action) + describeTiming(action);
+
+/** "Archive the email after 3 days". For the trust explanation. */
+export function actionSentence(action: ActionLike): string {
+  const field = fieldFor(action.type);
+  return fill(field.does ?? field.phrase.charAt(0).toUpperCase() + field.phrase.slice(1), action) + describeTiming(action);
+}

@@ -3,6 +3,7 @@
 import type { RuleDraft } from "@app/db";
 import { Checkbox, Field, Grid, Input, NumberInput, Select, Stack, TagInput, Textarea } from "@/components/ui";
 import { ActionsEditor } from "./ActionsEditor";
+import { MoreSettings } from "./MoreSettings";
 import { EMPTY_LEAD, TRUST_CHOICES, joinList, sendsMail, senderProblem, splitList, summarize } from "./rule-draft";
 
 const heading = { fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", margin: 0 } as const;
@@ -22,7 +23,7 @@ export function ProposalEditor({ value: rule, onChange, nameError, existing = fa
   };
   const lead = rule.leadSource ?? EMPTY_LEAD;
   const setLead = (patch: Partial<typeof lead>) => set({ leadSource: { ...lead, ...patch } });
-  const fixedCount = Object.values(rule.conditions).filter((item) => item?.trim()).length + (rule.instructions?.trim() ? 1 : 0);
+  const fixedCount = Object.entries(rule.conditions).filter(([key, item]) => key !== "notFrom" && key !== "notSubject" && item?.trim()).length + (rule.instructions?.trim() ? 1 : 0);
 
   return (
     <Stack gap={5}>
@@ -89,6 +90,7 @@ export function ProposalEditor({ value: rule, onChange, nameError, existing = fa
             </Field>
           </>
         )}
+        <MoreSettings rule={rule} onChange={set} />
       </Stack>
 
       <Stack gap={3}>

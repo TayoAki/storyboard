@@ -1,4 +1,5 @@
 import type { RuleDecision } from "@app/db";
+import Link from "next/link";
 import { Badge, Card, DateTime, EmptyState, SimpleTable, type Tone } from "@/components/ui";
 import { describeAction, SOURCE_TEXT, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
 
@@ -18,6 +19,7 @@ export function RecentEmails({ decisions }: { decisions: RuleDecision[] }) {
             <div key="email" style={{ minWidth: 180 }}>
               <strong>{decision.subject || "(no subject)"}</strong>
               <div className="ui-muted">{decision.fromEmail}</div>
+              <Link href={`/rules/explain/${encodeURIComponent(decision.messageId)}`}>Why this rule?</Link>
             </div>,
             <div key="source" style={{ minWidth: 140 }}>
               {SOURCE_TEXT[decision.source ?? ""] ?? "—"}

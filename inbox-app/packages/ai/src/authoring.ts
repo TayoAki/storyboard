@@ -1,10 +1,21 @@
-import type { ModelUsage, Rule, RuleAction, TrustLevel } from "@app/core";
+import { describeDelay, isAssistantAction, keepUnmentioned } from "@app/core";
+import type { ModelUsage, Rule, RuleAction, TrustLevel, Unmentioned } from "@app/core";
 import { z } from "zod";
 import { chatJson, type LlmConfig } from "./client";
+import { timingOf } from "./rule-delay";
+import { RULE_FORMAT } from "./rule-format";
+
+export { RULE_FORMAT };
 
 /** A rule as the rules API accepts it: everything except the id and position. */
 export type RuleDraft = Omit<Rule, "id" | "position">;
-export type RuleProposal = { rule: RuleDraft; explanation: string; unsure: string[] };
+export type RuleProposal = {
+  rule: RuleDraft;
+  explanation: string;
+  unsure: string[];
+  /** Settings the model's answer said nothing about. When this changes an existing rule, they keep their value: see `keepUnmentioned`. */
+  unmentioned?: Unmentioned;
+};
 
 /** A problem the user can read as it is: the model's answer was unusable, or the request is not a rule. */
 export class AssistantError extends Error {
@@ -81,6 +92,9 @@ const stringList = z
   .transform((value) => (typeof value === "string" ? value.split(/[,|]/) : (value ?? []).map(String)).map((item) => item.trim()).filter(Boolean));
 const text = z.union([z.string(), z.number()]).nullish().transform((value) => (value == null ? "" : String(value).trim()));
 
+// Newer keys: undefined (left out) and null or empty (removed) mean different things when a rule is being changed.
+const stated = <T extends z.ZodType>(schema: T) => z.unknown().optional().transform((value) => (value === undefined ? undefined : (schema.safeParse(value).data as z.output<T> | undefined)));
+
 /** What the model is asked to return for one rule. Deliberately flat so small models fill it reliably. */
 export const rawRuleSchema = z.object({
   name: text,
@@ -89,9 +103,15 @@ export const rawRuleSchema = z.object({
   to: stringList,
   subject_words: stringList,
   body_words: stringList,
+  cc: stated(stringList),
+  not_from: stated(stringList),
+  not_subject_words: stated(stringList),
+  sender_category: stated(stringList),
+  mail_type: stated(text),
+  also_check_rules_below: stated(z.boolean().nullable()),
   match_mode: z.enum(["all", "any"]).catch("all"),
   instructions: text,
-  actions: z.array(z.object({ type: z.string(), label: text, to: text, body: text, guidance: text })).nullish().transform((value) => value ?? []),
+  actions: z.array(z.object({ type: z.string(), label: text, to: text, body: text, guidance: text, folder: text, delay: stated(text), unless: stated(stringList) })).nullish().transform((value) => value ?? []),
   lead: z.object({ trusted_senders: stringList, subject: text, body: text, daily_cap: z.number().nullish() }).nullish(),
   trust_level: z.string().nullish(),
 });
@@ -103,24 +123,7 @@ const draftReplySchema = rawRuleSchema.extend({
   unsure: stringList,
 });
 
-export const RULE_FORMAT = [
-  "A rule is a JSON object with these keys:",
-  '- "name": a short title, at most five words.',
-  '- "kind": "standard", or "lead_source" when the user wants to email new leads or sign-ups that a form tool or sign-up tool reports to them.',
-  '- "from": list of sender addresses ("billing@shop.com") or domains ("@shop.com"). Fill it only when the request names a concrete sender, or a company whose email domain you are sure of. Otherwise [].',
-  '- "subject_words": list of words or phrases; the rule matches when any one appears in the subject. Fill it when the request names subject words, or when that kind of email reliably carries them (receipt, invoice). Otherwise [].',
-  '- "body_words": the same for the email text. Usually [].',
-  '- "to": list of the user\'s own addresses the email was sent to. Usually [].',
-  '- "match_mode": "all" when every filled condition must hold, "any" when one is enough.',
-  '- "instructions": a short description of the emails the rule is for, written as a category ("Newsletters, promotions and marketing emails"), judged by an AI on every email. Use null when the fixed conditions above are enough. Fixed conditions cost nothing to run, so prefer them; use instructions only when senders and words cannot express the request. With match_mode "all", an email must pass the fixed conditions and then the AI check.',
-  '- "actions": ordered list of {"type":"label","label":"Name"} (label names start with a capital letter), {"type":"archive"} (also what "skip the inbox" means), {"type":"mark_read"}, {"type":"star"}, {"type":"draft_reply","guidance":"what the draft should say"}, {"type":"reply","body":"exact text to send back to the sender"}, {"type":"forward","to":"address"}. No other types exist; nothing can be deleted.',
-  '- "lead": null unless kind is "lead_source". Then {"trusted_senders": [addresses the form tool sends its notifications from], "subject": "subject of the email to the lead", "body": "text of the email to the lead", "daily_cap": 20}. The text may use {{first_name}}, {{name}} and {{company}}. Do not add a separate action for emailing the lead.',
-  '- "trust_level": "suggest" (ask before every action), "auto_reversible" (label, archive and similar run by themselves; anything sent waits for approval) or "auto_all" (sending may also run by itself). Use "auto_reversible" unless the user asks to be asked first ("suggest") or explicitly asks for mail to be sent on its own, with words such as "automatically" or "without asking me" ("auto_all").',
-  "Addresses: never invent or guess a recipient. A forward \"to\" and every lead \"trusted_senders\" entry must be copied exactly from the user's own words. When the user did not type one, use \"\" or []; the app asks the user for it, so do not mention it in \"unsure\".",
-].join("\n");
 
-const ACTION_TYPES = ["label", "archive", "mark_read", "star", "draft_reply", "reply", "forward"] as const;
-type DraftActionType = (typeof ACTION_TYPES)[number];
 const TRUST: TrustLevel[] = ["suggest", "auto_reversible", "auto_all"];
 
 export type AddressSource = {
@@ -175,20 +178,52 @@ export function buildProposal(
   if (to.length) conditions.to = to.join(", ").slice(0, 500);
   if (raw.subject_words.length) conditions.subject = words(raw.subject_words);
   if (raw.body_words.length) conditions.body = words(raw.body_words);
+  const senders = (list: string[] | undefined, what: string) => {
+    const bad = (list ?? []).filter((item) => senderPattern(item) === null);
+    if (bad.length) unsure.push(`I left out ${what} “${bad.join("”, “").slice(0, 80)}”: that needs an address or a domain. Add it yourself.`);
+    return (list ?? []).map(senderPattern).filter((item): item is string => item !== null);
+  };
+  const cc = senders(raw.cc, "the copied-in address");
+  if (cc.length) conditions.cc = cc.join(", ").slice(0, 500);
+  // An exception nobody asked for would quietly keep mail out of the rule, so its address or the name in its domain must be in the user's words.
+  const notFrom = senders(raw.not_from, "the exception").filter((pattern) => source.own.toLowerCase().includes(pattern) || source.own.toLowerCase().includes(pattern.split("@")[1]!.split(".")[0]!) || source.alreadyChosen !== undefined);
+  if (notFrom.length) conditions.notFrom = notFrom.join(", ").slice(0, 500);
+  if (raw.not_subject_words?.length) conditions.notSubject = words(raw.not_subject_words);
+  if (raw.sender_category?.length) {
+    conditions.category = words(raw.sender_category);
+    unsure.push(`This only works for senders you have put in the category ${conditions.category}. Check that the name is right.`);
+  }
+  const mailType = raw.mail_type?.toLowerCase();
+  if (mailType === "bulk" || mailType === "personal") conditions.mailType = mailType;
+  const unmentioned: Unmentioned = ["enabled"];
+  const said = { cc: raw.cc, notFrom: raw.not_from, notSubject: raw.not_subject_words, category: raw.sender_category, mailType: raw.mail_type };
+  for (const [field, value] of Object.entries(said)) if (value === undefined) unmentioned.push(`conditions.${field}`);
+  if (raw.also_check_rules_below === undefined) unmentioned.push("continueMatching");
+
   const ownLower = source.own.toLowerCase();
-  const guessed = from.filter((pattern) => !ownLower.includes(pattern.replace(/^@/, "")));
-  if (guessed.length && raw.kind !== "lead_source") unsure.push(`I guessed the sender ${guessed.join(", ")}. Check it against a real email.`);
+  const guess = (list: string[], what: string) => {
+    const guessed = list.filter((pattern) => !ownLower.includes(pattern.replace(/^@/, "")));
+    if (guessed.length && raw.kind !== "lead_source") unsure.push(`I guessed the ${what} ${guessed.join(", ")}. Check it against a real email.`);
+  };
+  guess(from, "sender");
+  guess(cc, "copied-in address");
+  guess(notFrom, "exception");
 
   const actions: RuleAction[] = [];
   const seen = new Set<string>();
-  for (const action of raw.actions) {
-    const type = action.type.trim().toLowerCase().replace(/[\s-]+/g, "_") as DraftActionType;
-    if (!ACTION_TYPES.includes(type)) {
+  const wantedTypes = raw.actions.map((action) => action.type.trim().toLowerCase().replace(/[\s-]+/g, "_"));
+  // An email can only end up in one place. Moving it already takes it out of the inbox.
+  const place = ["mark_spam", "move_folder", "archive"].find((type) => wantedTypes.includes(type) && (type !== "move_folder" || raw.actions[wantedTypes.indexOf(type)]!.folder)) ?? "move_folder";
+  for (const [index, action] of raw.actions.entries()) {
+    const type = wantedTypes[index]!;
+    if (!isAssistantAction(type)) {
       unsure.push(`I left out “${action.type}”: the app cannot do that.`);
       continue;
     }
     if (type !== "label" && seen.has(type)) continue;
+    if (["mark_spam", "move_folder", "archive"].includes(type) && type !== place) continue;
     seen.add(type);
+    const before = actions.length;
     if (type === "label") {
       const label = action.label.slice(0, 60);
       if (!label || seen.has(`label:${label.toLowerCase()}`)) continue;
@@ -204,7 +239,20 @@ export function buildProposal(
       actions.push({ type, params: { body: action.body.slice(0, 5000) } });
     } else if (type === "draft_reply") {
       actions.push(action.guidance ? { type, params: { guidance: action.guidance.slice(0, 1000) } } : { type });
-    } else actions.push({ type });
+    } else if (type === "move_folder") {
+      if (!action.folder) unsure.push("Add the name of the folder to move the emails to.");
+      actions.push({ type, params: { folder: action.folder.slice(0, 60) } });
+    } else {
+      if (type === "mark_spam") {
+        if (!/spam|junk/i.test(source.own)) unsure.push("This marks the emails as spam. Take that out if you did not mean it.");
+        const added = raw.subject_words.filter((word) => !ownLower.includes(word.toLowerCase()));
+        if (added.length) unsure.push(`I chose the words “${added.join("”, “").slice(0, 120)}” myself. An email you want could have one of them in its subject and end up in spam.`);
+      }
+      actions.push({ type });
+    }
+    if (actions.length === before) continue;
+    Object.assign(actions[before]!, timingOf(action, type.replace("_", " "), unsure));
+    if (action.delay === undefined) unmentioned.push(`timing.${before}`);
   }
 
   const instructions = raw.instructions.slice(0, 2000) || null;
@@ -221,7 +269,8 @@ export function buildProposal(
     leadSource = { trustedSenders, template: { subject, body }, dailyCap: Math.min(200, Math.max(1, Number.isFinite(cap) ? cap : 20)) };
   } else {
     if (!actions.length) throw new AssistantError("cannot_draft", "The AI's answer did not say what the rule should do. Say what should happen to the emails, for example “label them” or “archive them”.");
-    if (!Object.keys(conditions).length && !instructions) throw new AssistantError("cannot_draft", "The AI's answer did not say which emails the rule is for. Describe the emails, for example by sender or subject.");
+    // An exception says which emails to leave alone, not which to handle.
+    if (!Object.keys(conditions).some((key) => key !== "notFrom" && key !== "notSubject") && !instructions) throw new AssistantError("cannot_draft", "The AI's answer did not say which emails the rule is for. Describe the emails, for example by sender or subject.");
   }
 
   // A lead rule is triggered by its trusted senders (or the AI instructions), not by fixed conditions.
@@ -248,12 +297,13 @@ export function buildProposal(
     return !(addressIssue && /address|recipient|placeholder|sender/i.test(item));
   });
 
-  const rule: RuleDraft = { name, enabled: true, kind: raw.kind, instructions, conditions, matchMode: raw.match_mode, trustLevel, actions: actions.slice(0, 10), leadSource };
-  return { proposal: { rule, explanation: (extra.explanation ?? "").slice(0, 800), unsure: [...new Set(notes)].slice(0, 10) }, stripped };
+  const rule: RuleDraft = { name, enabled: true, kind: raw.kind, instructions, conditions, matchMode: raw.match_mode, trustLevel, actions: actions.slice(0, 10), leadSource, ...(raw.also_check_rules_below ? { continueMatching: true } : {}) };
+  return { proposal: { rule, explanation: (extra.explanation ?? "").slice(0, 800), unsure: [...new Set(notes)].slice(0, 10), unmentioned }, stripped };
 }
 
 /** The flat shape the model writes, from a stored rule. Used to show the model a rule it may adjust. */
 export function toRawRule(rule: RuleDraft): Record<string, unknown> {
+  const kept = rule.actions.map((action) => action.type).filter((type) => !isAssistantAction(type) && type !== "send_lead_email");
   const list = (value?: string) => (value ? value.split(/[,|]/).map((item) => item.trim()).filter(Boolean) : []);
   return {
     name: rule.name,
@@ -262,9 +312,19 @@ export function toRawRule(rule: RuleDraft): Record<string, unknown> {
     to: list(rule.conditions.to),
     subject_words: list(rule.conditions.subject),
     body_words: list(rule.conditions.body),
+    ...(rule.conditions.cc ? { cc: list(rule.conditions.cc) } : {}),
+    ...(rule.conditions.notFrom ? { not_from: list(rule.conditions.notFrom) } : {}),
+    ...(rule.conditions.notSubject ? { not_subject_words: list(rule.conditions.notSubject) } : {}),
+    ...(rule.conditions.category ? { sender_category: list(rule.conditions.category) } : {}),
+    ...(rule.conditions.mailType ? { mail_type: rule.conditions.mailType } : {}),
+    ...(rule.continueMatching ? { also_check_rules_below: true } : {}),
     match_mode: rule.matchMode,
     instructions: rule.instructions ?? null,
-    actions: rule.actions.filter((action) => action.type !== "send_lead_email").map((action) => ({ type: action.type, ...action.params })),
+    actions: rule.actions.filter((action) => isAssistantAction(action.type)).map((action) => ({
+      type: action.type, ...action.params,
+      ...(action.delayMinutes ? { delay: describeDelay(action.delayMinutes), ...(action.cancelIf?.length ? { unless: action.cancelIf } : {}) } : {}),
+    })),
+    ...(kept.length ? { kept_actions: kept } : {}),
     lead: rule.leadSource
       ? { trusted_senders: rule.leadSource.trustedSenders, subject: rule.leadSource.template.subject, body: rule.leadSource.template.body, daily_cap: rule.leadSource.dailyCap }
       : null,
@@ -332,6 +392,8 @@ export async function draftRule(config: LlmConfig, input: DraftRuleInput): Promi
   if (value.about_email === false) {
     throw new AssistantError("cannot_draft", "That did not read as a rule for your email. Say which emails it is for and what should happen to them, for example “Label receipts and archive them”.");
   }
-  const built = buildProposal(value, { own, untrusted }, { explanation: value.explanation, unsure: value.unsure });
-  return { ...built, usage };
+  const { proposal, stripped } = buildProposal(value, { own, untrusted }, { explanation: value.explanation, unsure: value.unsure });
+  // A second try starts from the first: what the new answer did not mention stays as it was.
+  const { unmentioned = [], ...rest } = proposal;
+  return { proposal: input.previous ? { ...rest, rule: keepUnmentioned(input.previous, rest.rule, unmentioned) } : rest, stripped, usage };
 }

@@ -45,6 +45,9 @@ import * as startFollowUp from "@/app/api/replies/threads/[id]/follow-up/route";
 import * as replyThread from "@/app/api/replies/threads/[id]/route";
 import * as duplicateRule from "@/app/api/rules/[id]/duplicate/route";
 import * as rule from "@/app/api/rules/[id]/route";
+import * as restoreVersion from "@/app/api/rules/[id]/versions/[version]/restore/route";
+import * as restoreDeleted from "@/app/api/rules/deleted/[id]/restore/route";
+import * as ruleSet from "@/app/api/rules/sets/[id]/route";
 import * as undoArchive from "@/app/api/senders/archive/[id]/undo/route";
 import * as sender from "@/app/api/senders/[id]/route";
 import * as senders from "@/app/api/senders/route";
@@ -83,6 +86,8 @@ const soon = () => new Date(Date.now() + 3 * 60 * 60 * 1000);
 async function fixtures() {
   const mine = { mail_account_id: ACCOUNT };
   const ruleId = await addRule(db, ACCOUNT, "Private rule");
+  const deletedRule = await addRule(db, ACCOUNT, "Private deleted rule");
+  await db.query("delete from rules where id = $1", [deletedRule]);
   const waiting = await addAction(db, ACCOUNT);
   const applied = await addAction(db, ACCOUNT, { status: "applied", inverse: { op: "unarchive", messageId: "m1" } });
   const failed = await addAction(db, ACCOUNT, { status: "failed" });
@@ -105,7 +110,7 @@ async function fixtures() {
     return id;
   };
   return {
-    ruleId, waiting: waiting.actionId, applied: applied.actionId, appliedDecision: applied.decisionId, failed: failed.actionId, unknown: unknown.actionId, job: String(job.id), run, chat, senderId, conversation, draftId,
+    ruleId, deletedRule, ruleSet: await put("rule_sets", { ...mine, name: "Private set", enabled: true }), waiting: waiting.actionId, applied: applied.actionId, appliedDecision: applied.decisionId, failed: failed.actionId, unknown: unknown.actionId, job: String(job.id), run, chat, senderId, conversation, draftId,
     ruleDraft: await put("rule_drafts", { ...mine, request: "Private request", status: "ready" }),
     proposal: await put("assistant_proposals", { message_id: message, status: "open" }),
     pattern: await put("sender_patterns", { ...mine, rule_id: ruleId, field: "from", value: "secret@supplier.test" }),
@@ -129,7 +134,7 @@ async function fixtures() {
 }
 
 type Ids = Awaited<ReturnType<typeof fixtures>>;
-type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; body?: unknown };
+type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; /** Further route parameters. */ params?: Record<string, string>; body?: unknown };
 const EDIT = { ...VALID_RULE, name: "Taken over" };
 const DIGEST = { name: "Taken over", enabled: true, sendTime: "09:00", weekdays: [1], timezone: "UTC", sections: ["items"], sendWhenEmpty: false, ruleScope: "all", ruleIds: [] };
 // Reads and refusable changes first, deletions last, so the owner's turn still finds each thing.
@@ -137,6 +142,11 @@ const ATTEMPTS: Attempt[] = [
   { name: "rule", module: rule, method: "GET", id: "ruleId" },
   { name: "rule replace", module: rule, method: "PUT", id: "ruleId", body: EDIT },
   { name: "rule switch", module: rule, method: "PATCH", id: "ruleId", body: { enabled: false } },
+  { name: "restore a version of a rule", module: restoreVersion, method: "POST", id: "ruleId", params: { version: "1" } },
+  { name: "bring back a deleted rule", module: restoreDeleted, method: "POST", id: "deletedRule" },
+  { name: "rule set", module: ruleSet, method: "GET", id: "ruleSet" },
+  { name: "rule set replace", module: ruleSet, method: "PUT", id: "ruleSet", body: { name: "Taken over", ruleIds: [] } },
+  { name: "rule set switch", module: ruleSet, method: "PATCH", id: "ruleSet", body: { enabled: false } },
   { name: "rule copy", module: duplicateRule, method: "POST", id: "ruleId" },
   { name: "approve", module: decideApproval, method: "POST", id: "waiting", body: { decision: "approve" } },
   { name: "undo", module: undoAction, method: "POST", id: "applied" },
@@ -187,6 +197,7 @@ const ATTEMPTS: Attempt[] = [
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
+  { name: "delete the rule set", module: ruleSet, method: "DELETE", id: "ruleSet" },
   { name: "delete the rule", module: rule, method: "DELETE", id: "ruleId" },
 ];
 
@@ -200,7 +211,7 @@ describe("another person's ids", () => {
   it("are treated like invented ones on every route that takes one, and nothing changes; the owner's same call works", async () => {
     const ids = await fixtures();
     const run = (attempt: Attempt, as: "web" | "other" | "nobody", id: string = ids[attempt.id]) =>
-      call((attempt.module as Record<string, any>)[attempt.method], { as, method: attempt.method, params: { [attempt.param ?? "id"]: id }, body: attempt.body });
+      call((attempt.module as Record<string, any>)[attempt.method], { as, method: attempt.method, params: { ...attempt.params, [attempt.param ?? "id"]: id }, body: attempt.body });
 
     const before = await snapshot();
     const reached: string[] = [];
