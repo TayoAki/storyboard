@@ -7,3 +7,4 @@ export * from "./templates";
 export * from "./unsubscribe";
 export * from "./digest";
 export * from "./headers";
+export * from "./drafting";

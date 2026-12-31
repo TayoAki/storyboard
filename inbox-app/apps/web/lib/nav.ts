@@ -30,6 +30,7 @@ export const NAV: NavItem[] = [
   { href: "/templates", label: "Rule templates", group: "Automation", icon: "star" },
   { href: "/assistant", label: "Assistant", group: "Automation", icon: "zap" },
   { href: "/lab", label: "Test lab", group: "Automation", icon: "eye" },
+  { href: "/drafting", label: "Drafting", group: "Automation", icon: "edit" },
   { href: "/insights", label: "Insights", group: "Reports", icon: "chart" },
   { href: "/usage", label: "Usage", group: "Reports", icon: "key" },
   { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home" },

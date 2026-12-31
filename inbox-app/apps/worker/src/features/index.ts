@@ -6,4 +6,5 @@ import "./senders";
 import "./digest";
 import "./assistant";
 import "./mailbox";
+import "./drafting";
 export {};
