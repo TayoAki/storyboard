@@ -10,7 +10,7 @@ type Env = Record<string, string | undefined>;
  * - exempt:    not ours to guard. Health checks, the API-key API under /api/v1,
  *              provider webhooks that prove themselves by their own signature or
  *              secret (named one by one), and the framework's own /_next paths.
- * - public:    reachable signed out (the sign-in screen and its endpoints), but
+ * - public:    reachable signed out (the public site, the sign-in screen and its endpoints), but
  *              still protected against cross-site requests.
  * - protected: everything else. Needs a live session.
  *
@@ -23,6 +23,8 @@ const PUBLIC_PATHS = new Set(["/login", "/favicon.ico", "/api/auth/dev", "/api/a
 for (const path of ["/api/book/slots", "/api/book/create", "/api/book/cancel", "/api/book/reschedule"]) PUBLIC_PATHS.add(path);
 /** /book/<host>, /book/<host>/<type>, /book/cancel/<token> and /book/reschedule/<token>: one or two plain parts and nothing below. */
 const BOOKING_PAGE = /^\/book\/[a-z0-9-]{1,40}(?:\/[A-Za-z0-9_-]{1,64})?$/;
+// The public site (see isSitePath below): what search engines ask for, and the anonymous "Was this helpful?" count.
+for (const path of ["/robots.txt", "/sitemap.xml", "/api/help/feedback"]) PUBLIC_PATHS.add(path);
 /** The API routes that work signed out. The route-scan test checks this list against the routes that exist. */
 export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsWith("/api/"));
 
@@ -35,11 +37,24 @@ export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
+/**
+ * Pages of the public site, which anyone may read. They live in app/(site) and
+ * get its frame instead of the app's. `test/site-public.test.ts` fails when a
+ * page outside that folder is reachable here, or one inside it is not.
+ */
+const SITE_PAGES = new Set(["/home", "/safety", "/security", "/accuracy", "/limits", "/pricing", "/about", "/contact", "/privacy", "/terms", "/changelog", "/status"]);
+const SITE_SECTIONS = ["/features", "/use-cases", "/help"];
+export function isSitePath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
+  return SITE_PAGES.has(path) || SITE_SECTIONS.some((prefix) => under(path, prefix));
+}
+
 export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
   if (path === "/api/health" || under(path, "/api/v1") || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
   if (BOOKING_PAGE.test(path)) return "public";
+  if (isSitePath(path)) return "public";
   return PUBLIC_PATHS.has(path) ? "public" : "protected";
 }
 

@@ -1,6 +1,7 @@
 import { describeWeekdays } from "@app/core";
 import { getDb, listDigestDefinitions, listDigests, MAX_DIGESTS, upcomingDigests, waitingDigestItems } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { DigestSwitch, NewDigestButton } from "@/components/digest/controls";
 import { ItemsByRule, RunList } from "@/components/digest/lists";
@@ -23,7 +24,7 @@ export default async function DigestsPage() {
   return (
     <>
       {pending && <AutoRefresh />}
-      <PageHeader title="Digests" description="Emails to yourself that sum up what was handled and list what your rules saved for later reading. Built from your activity, with no AI." actions={digests.length ? create : undefined} />
+      <PageHeader title="Digests" description="Emails to yourself that sum up what was handled and list what your rules saved for later reading. Built from your activity, with no AI." actions={<><HelpLink article="digests" />{digests.length ? create : undefined}</>} />
       <Stack gap={6}>
         {digests.length === 0 ? (
           <EmptyState icon="mail" title="No digests yet" description={`A digest goes only to ${account.email}, on the days and at the time you choose.`} action={create} />

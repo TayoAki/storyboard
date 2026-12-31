@@ -1,5 +1,6 @@
 import { CLEANUP_STARTING_POINTS } from "@app/core";
 import { activeCleanupRun, getCleanupBreakdown, getCleanupPreset, getCleanupScan, getDb, listCleanupPresets } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { CleanupNav } from "@/components/cleanup/CleanupNav";
 import { CleanupWorkspace } from "@/components/cleanup/CleanupWorkspace";
 import { labelNames } from "@/components/cleanup/data";
@@ -38,7 +39,7 @@ export default async function NewCleanupPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader eyebrow="Clean up" title={preset ? preset.name : "New cleanup"} description="Choose what to look for, see exactly what it covers, then decide." />
+      <PageHeader eyebrow="Clean up" title={preset ? preset.name : "New cleanup"} description="Choose what to look for, see exactly what it covers, then decide." actions={<HelpLink article="clean-up-old-mail" />} />
       <CleanupNav current="/cleanup/new" />
       <Stack gap={5}>
         {missing && <Alert tone="warn" title={missing}>Start again below.</Alert>}

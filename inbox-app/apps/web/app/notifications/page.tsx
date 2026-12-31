@@ -1,5 +1,6 @@
 import { getAccountSettings, getDb, getNotifySettings, getReminderSettings, listChannels, listNotifications } from "@app/db";
 import Link from "next/link";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { NotificationList } from "@/components/notifications/NotificationList";
 import { PreferencesForm } from "@/components/notifications/PreferencesForm";
@@ -24,7 +25,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return (
     <>
       <AutoRefresh seconds={10} />
-      <PageHeader title="Notifications" description="What this app tells you about, and when. Messages carry the sender, the subject and the reason, never the text of an email you received." actions={<LinkButton href="/channels" icon="link">Channels</LinkButton>} />
+      <PageHeader title="Notifications" description="What this app tells you about, and when. Messages carry the sender, the subject and the reason, never the text of an email you received." actions={<><HelpLink article="notifications" /><LinkButton href="/channels" icon="link">Channels</LinkButton></>} />
       <Stack gap={6}>
         {channels.length === 0 && <Alert tone="info" title="There is nowhere to send them yet" actions={<LinkButton size="sm" href="/channels/new">Add a channel</LinkButton>}>Connect your Slack or Telegram first.</Alert>}
         <PreferencesForm settings={settings} channels={channels.map(({ id, name }) => ({ id, name }))} timezone={timezone} />

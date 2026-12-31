@@ -1,5 +1,6 @@
 import { getDb, listLearnableLabels, listSandbox } from "@app/db";
 import { sandboxFiles } from "@app/mail";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { ForgetHistory, OwnMailProgram } from "@/components/sandbox/OwnMailProgram";
 import { SimulateForm } from "@/components/SimulateForm";
@@ -20,7 +21,7 @@ export default async function SandboxPage() {
   return (
     <>
       <AutoRefresh />
-      <PageHeader title="Sandbox inbox" description="A fake mailbox for trying rules safely. Nothing here reaches a real person." />
+      <PageHeader title="Sandbox inbox" description="A fake mailbox for trying rules safely. Nothing here reaches a real person." actions={<HelpLink article="practice-mailbox" />} />
       <Stack gap={6}>
         <SimulateForm />
 

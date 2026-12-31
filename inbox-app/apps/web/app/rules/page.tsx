@@ -1,4 +1,5 @@
 import { getDb, managedRule, listRules, listRuleSets, ruleStats, suggestPatterns } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { RulesList } from "@/components/rules/RulesList";
 import { RulesNav } from "@/components/rules/RulesNav";
 import { Alert, EmptyState, LinkButton, PageHeader, Stack } from "@/components/ui";
@@ -19,7 +20,7 @@ export default async function RulesPage() {
       <PageHeader
         title="Rules"
         description="Each email goes to the first rule in this list that matches it, unless that rule also lets the ones below it act. So order matters: use the arrows to move a rule up or down."
-        actions={<LinkButton href="/rules/new" variant="primary" icon="plus">New rule</LinkButton>}
+        actions={<><HelpLink article="create-a-rule" /><LinkButton href="/rules/new" variant="primary" icon="plus">New rule</LinkButton></>}
       />
       <RulesNav current="/rules" />
       <Stack gap={4}>

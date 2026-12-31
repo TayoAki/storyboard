@@ -1,4 +1,5 @@
 import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats, matchInsights, type EmailDay } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Alert, BarChart, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, percent, shortDay } from "@/components/insights/format";
 import { MatchSection } from "@/components/insights/MatchSection";
@@ -49,7 +50,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Insights"
         description={`What the rules did over the last ${period} days. Every number is counted from your own activity. Days are in ${range.timezone} time.`}
-        actions={<PeriodPicker value={period} />}
+        actions={<><HelpLink article="insights-and-usage" /><PeriodPicker value={period} /></>}
       />
       <Stack gap={6}>
         {total === 0 ? (

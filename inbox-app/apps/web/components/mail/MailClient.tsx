@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Alert, apiRequest, Button, DropdownMenu, type MenuItem, Grow, IconButton, LinkButton, PageHeader, Row, SearchInput, SegmentedControl, SplitPanes, Switch, Tooltip, useDisclosure, useToast } from "@/components/ui";
 import { FolderPane } from "./FolderPane";
 import { LabelDialog } from "./LabelDialog";
@@ -224,7 +225,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, sandbox }:
 
   return (
     <>
-      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide">{sample}</span><LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton></>} />
+      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide"><HelpLink article="read-and-sort-mail" />{sample}</span><LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton></>} />
       {!sandbox && (
         <Alert tone="warn" title="Reading a real mailbox is new" style={{ marginBottom: "var(--s-3)" }}>
           This screen has only been tried on the sandbox mailbox so far. The unread count in the sidebar works for the sandbox mailbox only.

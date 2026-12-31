@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { Blank, LegalDraft } from "@/components/site/LegalDraft";
+import { contactEmail, pageMeta } from "@/lib/site/config";
+
+export const generateMetadata = () => pageMeta({ title: "Privacy (draft)", description: "A draft privacy notice, not yet reviewed by a lawyer.", path: "/privacy", index: false });
+
+export default function PrivacyPage() {
+  const email = contactEmail();
+  return (
+    <LegalDraft title="Privacy" lead="What the app keeps about you, what it sends to others, and how to take it back. The facts below describe what the software does today.">
+      <h2>Who is responsible</h2>
+      <p>
+        <Blank>Name and legal form of the operator</Blank>, <Blank>postal address</Blank>. Contact: {email ? <a href={`mailto:${email}`}>{email}</a> : <Blank>contact address</Blank>}. <Blank>Data protection officer or representative, if one is needed</Blank>
+      </p>
+
+      <h2>When you only read this site</h2>
+      <p>No cookie is set and nothing is loaded from other companies. If you choose a light or dark theme, your browser remembers it on your device. If you press a button under “Was this helpful?”, the app adds one to a daily count for that article. It does not record who you are.</p>
+      <p><Blank>What the web server and hosting provider log, such as network addresses, and for how long</Blank></p>
+
+      <h2>When you use the app</h2>
+      <h3>What is kept</h3>
+      <ul>
+        <li>Your name and address from Google, and a session for each browser you sign in with.</li>
+        <li>For each email the app handles: the sender, the subject, an identifier, the time, which rule matched, why, and what was done.</li>
+        <li>Text the app wrote, sent or drafted for you, and text you typed into it: rules, facts, saved replies, chats with the assistant.</li>
+        <li>For reply tracking: who a conversation is with, its subject, and one line on why an answer is due.</li>
+        <li>Addresses of people who were sent a first reply to an enquiry, so nobody gets it twice.</li>
+        <li>Files you add to the app.</li>
+        <li>A log of account events, such as a mailbox being added or removed. It stays after the mailbox is gone. <Blank>For how long</Blank></li>
+        <li>For a cleanup preview: the sender, subject and a short extract of each conversation found.</li>
+      </ul>
+      <h3>What is not kept</h3>
+      <p>The full text of emails you receive stays in your mailbox. The app reads it when it needs to. The exception is the practice mailbox, which lives inside the app.</p>
+      <h3>How long</h3>
+      <ul>
+        <li>Cleanup previews: 7 days, or 60 days if you used them. Old ones are removed when you next start a preview.</li>
+        <li>Changes noticed in your own mail program, if you turned learning on: 90 days.</li>
+        <li>The text of old drafts the app deleted at your request: 30 days.</li>
+        <li>The log of requests made with an API key: 30 days.</li>
+        <li>A sign-in: 30 days after you last used it, 90 days at most.</li>
+        <li>Everything else: until you delete it. <Blank>Decide whether this needs a limit</Blank></li>
+      </ul>
+
+      <h2>Who else receives data</h2>
+      <ul>
+        <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
+        <li><strong>Composio.</strong> If you connect Gmail, your email passes through it and it holds the access. <Blank>Contract, country and safeguards</Blank></li>
+        <li><strong>Google.</strong> For signing in and as your mail provider.</li>
+        <li><strong>Slack or Telegram.</strong> Only if you connect them: the sender, the subject and the reason for a notification.</li>
+        <li><strong>Hosting.</strong> <Blank>Provider and country</Blank></li>
+      </ul>
+
+      <h2>Cookies</h2>
+      <ul>
+        <li>A sign-in cookie, set when you sign in.</li>
+        <li>A short-lived cookie while you sign in with Google. It protects that step.</li>
+        <li>A cookie that remembers how you folded the app’s menu, set when you change it.</li>
+      </ul>
+      <p>There are no cookies for advertising or for measuring visits.</p>
+
+      <h2>People who write to you</h2>
+      <p>Their emails are handled too. If you use the app for your business, you may have duties towards them. <Blank>Explain the roles of operator and customer, and add a data processing agreement if one is needed</Blank></p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li><Link href="/help/export-and-delete">Download your data</Link> as one file for each mailbox.</li>
+        <li>Delete the data of a mailbox, or remove the mailbox altogether.</li>
+        <li><Blank>How to delete the sign-in account itself. The app has no button for this yet</Blank></li>
+        <li><Blank>Rights under the law that applies, such as access, correction, objection and complaint to an authority</Blank></li>
+      </ul>
+
+      <h2>Legal basis</h2>
+      <p><Blank>The basis for each purpose, under the law that applies</Blank></p>
+
+      <h2>Changes</h2>
+      <p>Version: draft of 31 December 2026. <Blank>How changes are announced</Blank></p>
+    </LegalDraft>
+  );
+}

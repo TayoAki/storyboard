@@ -1,4 +1,5 @@
 import { getDb, listScheduled } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { AutoRefresh } from "@/components/Buttons";
 import { ScheduledList } from "@/components/scheduled/ScheduledList";
 import { ScheduledTabs } from "@/components/scheduled/ScheduledTabs";
@@ -15,7 +16,7 @@ export default async function ScheduledPage() {
   return (
     <>
       <AutoRefresh seconds={10} />
-      <PageHeader title="Scheduled" description="What your rules will do later. Change your mind about any of it before it runs." />
+      <PageHeader title="Scheduled" description="What your rules will do later. Change your mind about any of it before it runs." actions={<HelpLink article="delayed-actions" />} />
       <ScheduledTabs current="waiting" />
       {nextCursor && <Alert tone="info" title={`Showing the next ${LIMIT}`}>More are scheduled after these. Use the calendar to look further ahead.</Alert>}
       {items.length === 0 ? (

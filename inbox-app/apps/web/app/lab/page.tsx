@@ -1,4 +1,5 @@
 import { getDb, listRules } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { CustomTestForm } from "@/components/lab/CustomTestForm";
 import { RecentRunForm } from "@/components/lab/RecentRunForm";
 import { RunHistory } from "@/components/lab/RunHistory";
@@ -16,7 +17,7 @@ export default async function LabPage() {
 
   return (
     <>
-      <PageHeader title="Test lab" description="See what your rules would do before they do it. A dry run never changes your mailbox and never sends anything." />
+      <PageHeader title="Test lab" description="See what your rules would do before they do it. A dry run never changes your mailbox and never sends anything." actions={<HelpLink article="test-your-rules" />} />
       <Stack gap={6}>
         <Card>
           <Tabs

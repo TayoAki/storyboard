@@ -1,5 +1,6 @@
 import { getDb, listSessions } from "@app/db";
 import { redirect } from "next/navigation";
+import { HelpLink } from "@/components/help/HelpLink";
 import { SessionList } from "@/components/accounts/SessionList";
 import { DescriptionList, LinkButton, PageHeader, Section, Stack } from "@/components/ui";
 import { currentSession } from "@/lib/account";
@@ -17,7 +18,7 @@ export default async function SessionsPage() {
       <PageHeader
         title="Signed-in devices"
         description="Everywhere you are signed in. Sign a device out if you no longer use it or do not recognise it."
-        actions={<LinkButton href="/accounts" icon="inbox">Mailboxes</LinkButton>}
+        actions={<><HelpLink article="sign-in-and-devices" /><LinkButton href="/accounts" icon="inbox">Mailboxes</LinkButton></>}
       />
       <Stack gap={6}>
         <SessionList
