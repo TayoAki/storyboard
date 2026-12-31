@@ -36,6 +36,8 @@ export type Sweep = {
   gated: number;
   /** The first setting above the current one where anything changes, and what it would trade. */
   alternative?: { threshold: number; wrongAvoided: number; correctHeldBack: number; wrongShare: Rate; /** Unnecessary approvals per wrong action avoided. */ breakEven: number | null };
+  /** Which settings cost least when one wrong action is as bad as this many unnecessary approvals. Several when they tie. */
+  byCost: { wrongIsWorth: number; best: number[] }[];
   statement: string;
 };
 export type AdversarialReport = {

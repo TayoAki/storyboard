@@ -5,9 +5,8 @@ import { aiConfigFromEnv } from "@app/ai";
 import { loadDataset } from "./dataset";
 import { createEvalDeps, promptFingerprint } from "./deps";
 import { formatSummary, toResultFile } from "./report";
-import { DEFAULT_CONCURRENCY, DEFAULT_THRESHOLD, estimateSuite, runSuite, SUITE_INFO } from "./run";
-import { rulesFor } from "./ruleset";
-import { SUITES, type CaseResult, type SuiteName } from "./types";
+import { DEFAULT_CONCURRENCY, DEFAULT_THRESHOLD, estimateSuite, runSuite } from "./run";
+import { SUITE_INFO, SUITES, type CaseResult, type SuiteName } from "./types";
 
 /**
  * pnpm evals -- --suite rules --model openai/gpt-4o-mini --limit 50
@@ -24,6 +23,7 @@ const HELP = `Usage: pnpm evals -- --suite <${SUITES.join("|")}|all> [options]
   --concurrency <n>     model calls in flight (default ${DEFAULT_CONCURRENCY})
   --out <file>          where to write the JSON result
   --resume              continue an interrupted run of the same suite, model and dataset
+  --max-seconds <n>     stop starting new cases after n seconds; continue with --resume
   --estimate            print the token estimate and stop; calls no model
   --list                list the suites and stop
 
@@ -63,7 +63,7 @@ async function runOne(suite: SuiteName, args: Record<string, string | true>): Pr
   const model = typeof args.model === "string" ? args.model : env.classifyModel;
   if (!env.apiKey) throw new Error("LLM_API_KEY is not set");
   const deps = createEvalDeps({ ...env, classifyModel: model, draftModel: model });
-  const { fingerprint } = await promptFingerprint(rulesFor(suite === "rules-ai" ? "rules-ai" : "rules"));
+  const { fingerprint } = await promptFingerprint(suite);
 
   const out = resolve(typeof args.out === "string" ? args.out : join(resultsDir, `${suite}.${slug(model)}${limit ? `.first-${limit}` : ""}.json`));
   mkdirSync(dirname(out), { recursive: true });
@@ -79,14 +79,21 @@ async function runOne(suite: SuiteName, args: Record<string, string | true>): Pr
   else console.error(`Resuming: ${done.size} case(s) already done.`);
 
   const startedAt = new Date();
+  const maxSeconds = args["max-seconds"] ? Number(args["max-seconds"]) : Infinity;
+  if (!(maxSeconds > 0)) throw new Error("--max-seconds must be above 0");
   const run = await runSuite({
     suite, deps, limit, threshold, concurrency, done, dataset,
+    shouldStop: () => Date.now() - startedAt.getTime() > maxSeconds * 1000,
     onResult: (result, progress) => {
       appendFileSync(partial, `${JSON.stringify(result)}\n`);
       if (progress.finished % 10 === 0 || progress.finished === progress.total) process.stderr.write(`\r${suite}: ${progress.finished}/${progress.total}`);
     },
   });
   process.stderr.write("\n");
+  if (run.stopped) {
+    console.log(`${suite}: stopped after ${maxSeconds} seconds with ${run.results.length} of ${run.total} cases done. Run the same command with --resume to continue.`);
+    return true;
+  }
   const file = toResultFile(run, { model, promptFingerprint: fingerprint, startedAt, finishedAt: new Date() });
   writeFileSync(out, `${JSON.stringify(file, null, 1)}\n`);
   if (file.metrics.errors === 0) rmSync(partial, { force: true });

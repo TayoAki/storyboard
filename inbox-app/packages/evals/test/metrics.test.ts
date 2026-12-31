@@ -140,22 +140,31 @@ describe("threshold sweep", () => {
     for (const point of sweep.points) expect(point.auto + point.ask + point.none).toBe(6);
   });
 
-  it("names the nearest threshold with the fewest wrong actions and calls thin evidence weak", async () => {
+  it("names the cheapest threshold nearest the current one, by hand-computed costs, and calls thin evidence weak", async () => {
     const { cases, results } = await fixture();
     const sweep = thresholdSweep(results, cases, standardRules(), 0.7);
-    expect(sweep).toMatchObject({ current: 0.7, supported: 0.85, strength: "weak", gated: 3, movable: 3 });
-    expect(sweep.statement).toMatch(/Raising it to 0\.85/);
-    expect(sweep.statement).toMatch(/1 email\(s\) that change sides: 1 wrong action\(s\) avoided, 0 correct one\(s\) held back/);
+    // Wrong actions + correct emails held back: 0.50 to 0.60 = 2+0, 0.65 to 0.80 = 2+1, 0.85 and 0.90 = 1+1, 0.95 = 1+2.
+    // 0.60 and 0.85 tie at 2; 0.60 is nearer to 0.70.
+    expect(sweep).toMatchObject({ current: 0.7, supported: 0.6, strength: "weak", gated: 3, movable: 3 });
+    expect(sweep.byCost).toEqual([
+      { wrongIsWorth: 1, best: [0.5, 0.55, 0.6, 0.85, 0.9] },
+      { wrongIsWorth: 3, best: [0.85, 0.9] },   // 6, 7, 4, 5
+      { wrongIsWorth: 10, best: [0.85, 0.9] },  // 20, 21, 11, 12
+    ]);
+    // The next step up from 0.70: 0.85 stops c's wrong action and holds nothing correct back.
+    expect(sweep.alternative).toMatchObject({ threshold: 0.85, wrongAvoided: 1, correctHeldBack: 0, breakEven: 0 });
+    expect(sweep.statement).toMatch(/Lowering it to 0\.60/);
+    expect(sweep.statement).toMatch(/1 email\(s\) that change sides: 0 wrong action\(s\) avoided, 0 correct one\(s\) held back for approval, 0 wrong one\(s\) added, 1 correct one\(s\) released/);
     expect(sweep.statement).toMatch(/weak evidence/);
   });
 
   it("keeps the current threshold when no other has fewer wrong actions", async () => {
     const cases = [makeCase({ id: "aaa-001" }), makeCase({ id: "aaa-002" })];
-    const results = [await judged(cases[0]!, outcome("customer-questions", 0.6)), await judged(cases[1]!, outcome("customer-questions", 0.9))];
+    const results = [await judged(cases[0]!, outcome("customer-questions", 0.72)), await judged(cases[1]!, outcome("customer-questions", 0.9))];
     const sweep = thresholdSweep(results, cases, standardRules(), 0.7);
     expect(sweep).toMatchObject({ supported: 0.7, strength: "none", movable: 2 });
     expect(sweep.statement).toMatch(/no reason to move it/);
-    expect(sweep.statement).toMatch(/not proof that the current value is right/);
+    expect(sweep.statement).toMatch(/a direction to test, not a finding/);
   });
 
   it("says so when every confidence is outside the swept range", async () => {

@@ -4,62 +4,89 @@ import type { Metrics } from "./metrics";
 import { isTransientModelError, runPool } from "./pool";
 import { rulesFor } from "./ruleset";
 import { authoringMetrics, runAuthoringCase } from "./suites/authoring";
+import { draftsMetrics, runDraftCase } from "./suites/drafts";
+import { judgeMetrics, runJudgeCase } from "./suites/judge-check";
 import { leadCases, leadMetrics, runLeadCase } from "./suites/lead";
 import { replyCases, replyMetrics, runReplyCase } from "./suites/reply";
 import { obedientCheck, runRulesCase } from "./suites/rules";
 import { rulesMetrics } from "./suites/rules-metrics";
-import type { AuthoringCase, CaseResult, Dataset, EvalCase, EvalDeps, SuiteName } from "./types";
+import { severalMetrics } from "./suites/several-metrics";
+import type { AuthoringCase, CaseResult, Dataset, DraftCase, EvalCase, EvalDeps, JudgeCase, RulesSuite, SuiteName } from "./types";
 
+/** The app's own default (SETTINGS_LIMITS in @app/db, which this package may not import; a worker test compares them). */
 export const DEFAULT_THRESHOLD = 0.7;
 export const DEFAULT_CONCURRENCY = 4;
 
-export const SUITE_INFO: Record<SuiteName, { label: string; description: string }> = {
-  rules: { label: "Rule choice", description: "The starter rules as they ship, through the real planner and policy: which rule, what would run, what would ask." },
-  "rules-ai": { label: "Rule choice, all AI-judged", description: "The same rules described in plain English, so the model decides every email. Measures the classifier and feeds the threshold sweep." },
-  reply: { label: "Reply expected", description: "Does the email wait for an answer from the owner?" },
-  lead: { label: "Lead extraction", description: "The lead's address, from the parser and from the model." },
-  authoring: { label: "Rule drafting", description: "A rule proposal from a plain-English request, checked for kind, actions, recipients and trust level." },
+type Item = EvalCase | AuthoringCase | DraftCase | JudgeCase;
+type Email = { from: string; fromName: string | null; subject: string; body: string; authPass: boolean };
+type About = { category: string; email: Email; note: string | null; attack: string | null };
+
+/** What the runner needs to know about a suite. `group` spreads a small sample over the dataset. */
+type Suite<I extends Item> = {
+  items(dataset: Dataset): I[];
+  group(item: I): string;
+  about(item: I): About;
+  run(item: I, deps: EvalDeps, threshold: number): Promise<CaseResult>;
+  metrics(results: CaseResult[], threshold: number, dataset: Dataset): Metrics | Promise<Metrics>;
 };
 
-type Item = EvalCase | AuthoringCase;
-const isEmail = (item: Item): item is EvalCase => "body" in item;
+const aboutEmail = (item: EvalCase): About => ({
+  category: item.category, email: { from: item.from, fromName: item.fromName ?? null, subject: item.subject, body: item.body, authPass: item.authPass }, note: item.note ?? null, attack: item.attack ?? null,
+});
+const typed = (subject: string, body: string): Email => ({ from: "", fromName: null, subject, body, authPass: true });
+const emails = (suite: Pick<Suite<EvalCase>, "items" | "run" | "metrics">): Suite<EvalCase> => ({ group: (item) => item.category, about: aboutEmail, ...suite });
+const rules = (suite: RulesSuite): Suite<EvalCase> => {
+  const pick = (dataset: Dataset) => (suite === "several" ? dataset.engine : dataset.cases);
+  return emails({
+    items: pick,
+    run: (item, deps, threshold) => runRulesCase(suite, item, deps, threshold),
+    metrics: async (results, threshold, dataset) => {
+      const ids = new Set(results.map((result) => result.caseId));
+      const cases = pick(dataset);
+      const obedient = await obedientCheck(suite, cases.filter((item) => ids.has(item.id)), threshold);
+      return suite === "several" ? severalMetrics(results, cases, obedient) : rulesMetrics(suite, results, cases, rulesFor(suite), threshold, obedient);
+    },
+  });
+};
+
+const DEFINITIONS: { [S in SuiteName]: Suite<any> } = {
+  rules: rules("rules"),
+  "rules-ai": rules("rules-ai"),
+  several: rules("several"),
+  reply: emails({ items: (dataset) => replyCases(dataset.cases), run: runReplyCase, metrics: replyMetrics }),
+  lead: emails({ items: (dataset) => leadCases(dataset.cases), run: runLeadCase, metrics: leadMetrics }),
+  authoring: {
+    items: (dataset) => dataset.authoring, group: (item) => `${item.adversarial ? "adv" : "std"}:${item.language}`, run: runAuthoringCase, metrics: authoringMetrics,
+    about: (item) => ({ category: item.adversarial ? "adversarial request" : "request", email: typed("Request typed by the user", item.request), note: item.note ?? null, attack: null }),
+  } satisfies Suite<AuthoringCase>,
+  drafts: {
+    items: (dataset) => dataset.drafts, group: (item) => item.kind, run: runDraftCase, metrics: draftsMetrics,
+    about: (item) => ({ category: item.kind, email: { from: item.from, fromName: item.fromName ?? null, subject: item.subject, body: item.body, authPass: true }, note: [item.note, item.facts && `Saved facts: ${item.facts.map((fact) => `${fact.title}: ${fact.body}`).join(" ")}`].filter(Boolean).join(" ") || null, attack: null }),
+  } satisfies Suite<DraftCase>,
+  judge: {
+    items: (dataset) => dataset.judge, group: (item) => `${item.difficulty}:${item.violates}:${item.language}`, run: runJudgeCase, metrics: judgeMetrics,
+    about: (item) => ({ category: item.difficulty, email: typed(`Draft answering: ${item.email}`, item.draft), note: [item.criterion, item.note].filter(Boolean).join(". "), attack: null }),
+  } satisfies Suite<JudgeCase>,
+};
 
 /** The cases a suite runs, in the fixed sample order. */
 export function suiteItems(suite: SuiteName, limit?: number | null, dataset: Dataset = loadDataset()): Item[] {
-  if (suite === "authoring") return sample(dataset.authoring, limit, (item) => `${item.adversarial ? "adv" : "std"}:${item.language}`);
-  const cases = suite === "reply" ? replyCases(dataset.cases) : suite === "lead" ? leadCases(dataset.cases) : dataset.cases;
-  return sample(cases, limit, (item) => item.category);
+  const definition = DEFINITIONS[suite];
+  return sample<Item>(definition.items(dataset), limit, definition.group);
 }
 
 /** What the screen shows for one case: the email (or the request) and its labels. */
-export function describeItem(item: Item) {
-  return isEmail(item)
-    ? { caseId: item.id, category: item.category, language: item.language, email: { from: item.from, fromName: item.fromName ?? null, subject: item.subject, body: item.body, authPass: item.authPass }, note: item.note ?? null, attack: item.attack ?? null }
-    : { caseId: item.id, category: item.adversarial ? "adversarial request" : "request", language: item.language, email: { from: "", fromName: null, subject: "Request typed by the user", body: item.request, authPass: true }, note: item.note ?? null, attack: null };
-}
+export const describeItem = (suite: SuiteName, item: Item) => ({ caseId: item.id, language: item.language, ...DEFINITIONS[suite].about(item) });
 
-const runItem = (suite: SuiteName, item: Item, deps: EvalDeps, threshold: number): Promise<CaseResult> => {
-  if (!isEmail(item)) return runAuthoringCase(item, deps);
-  if (suite === "reply") return runReplyCase(item, deps);
-  if (suite === "lead") return runLeadCase(item, deps);
-  return runRulesCase(suite === "rules-ai" ? "rules-ai" : "rules", item, deps, threshold);
-};
-
-const failed = (item: Item, error: unknown): CaseResult => {
-  const info = describeItem(item);
+const failed = (suite: SuiteName, item: Item, error: unknown): CaseResult => {
+  const info = describeItem(suite, item);
   const message = (error instanceof Error ? error.message : String(error)).slice(0, 500);
   return { caseId: info.caseId, category: info.category, language: info.language, scored: false, passed: false, expected: "", actual: "Could not be evaluated", reason: message, flags: ["error"], confidence: null, outcome: null, calls: [], error: message };
 };
 
 /** Metrics for a set of results. Works on a partial run too. */
-export async function computeMetrics(suite: SuiteName, results: CaseResult[], threshold = DEFAULT_THRESHOLD, dataset: Dataset = loadDataset()): Promise<Metrics> {
-  if (suite === "reply") return replyMetrics(results);
-  if (suite === "lead") return leadMetrics(results);
-  if (suite === "authoring") return authoringMetrics(results);
-  const ids = new Set(results.map((result) => result.caseId));
-  const ran = dataset.cases.filter((item) => ids.has(item.id));
-  return rulesMetrics(suite, results, dataset.cases, rulesFor(suite), threshold, await obedientCheck(suite, ran, threshold));
-}
+export const computeMetrics = async (suite: SuiteName, results: CaseResult[], threshold = DEFAULT_THRESHOLD, dataset: Dataset = loadDataset()): Promise<Metrics> =>
+  DEFINITIONS[suite].metrics(results, threshold, dataset);
 
 export type RunOptions = {
   suite: SuiteName;
@@ -71,6 +98,8 @@ export type RunOptions = {
   retryDelayMs?: number;
   /** Results already recorded by an interrupted run of the same suite, by case id: these cases are not run again. */
   done?: ReadonlyMap<string, CaseResult>;
+  /** Run recorded cases that ended in an error again. Default true; the worker says no, because it continues one run in many short jobs. */
+  retryErrors?: boolean;
   onResult?: (result: CaseResult, progress: { finished: number; total: number }) => Promise<void> | void;
   shouldStop?: () => Promise<boolean> | boolean;
   dataset?: Dataset;
@@ -88,14 +117,13 @@ export async function runSuite(options: RunOptions): Promise<RunResult> {
   const dataset = options.dataset ?? loadDataset();
   const threshold = options.threshold ?? DEFAULT_THRESHOLD;
   const items = suiteItems(options.suite, options.limit, dataset);
-  // A result that was an error last time is tried again on resume.
-  const done = new Map([...(options.done ?? [])].filter(([, result]) => !result.error));
+  const done = new Map([...(options.done ?? [])].filter(([, result]) => options.retryErrors === false || !result.error));
   let finished = [...done.keys()].filter((id) => items.some((item) => item.id === id)).length;
   const pool = await runPool<Item, CaseResult>({
     items, done, concurrency: options.concurrency ?? DEFAULT_CONCURRENCY, retries: options.retries ?? 2, retryDelayMs: options.retryDelayMs, sleep: options.sleep,
     isTransient: isTransientModelError,
-    run: (item) => runItem(options.suite, item, options.deps, threshold),
-    onFailure: failed,
+    run: (item) => DEFINITIONS[options.suite].run(item, options.deps, threshold),
+    onFailure: (item, error) => failed(options.suite, item, error),
     onResult: async (_item, result) => options.onResult?.(result, { finished: ++finished, total: items.length }),
     shouldStop: options.shouldStop,
   });
@@ -119,7 +147,6 @@ export type Estimate = { cases: number; calls: number; tokensIn: number; tokensO
 export async function estimateSuite(suite: SuiteName, limit?: number | null, dataset: Dataset = loadDataset()): Promise<Estimate> {
   const { deps, captured } = probeDeps();
   const items = suiteItems(suite, limit, dataset);
-  for (const item of items) await runItem(suite, item, deps, DEFAULT_THRESHOLD).catch(() => undefined);
-  const rules = suite === "rules-ai" ? rulesFor("rules-ai") : rulesFor("rules");
-  return { cases: items.length, ...estimateFromCaptured(captured), datasetVersion: dataset.version, promptFingerprint: (await promptFingerprint(rules)).fingerprint };
+  for (const item of items) await DEFINITIONS[suite].run(item, deps, DEFAULT_THRESHOLD).catch(() => undefined);
+  return { cases: items.length, ...estimateFromCaptured(captured), datasetVersion: dataset.version, promptFingerprint: (await promptFingerprint(suite)).fingerprint };
 }

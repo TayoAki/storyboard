@@ -8,12 +8,12 @@ import { enqueue } from "./queue";
  * runs and per-case results, and never interprets a metric.
  */
 
-export const EVAL_SUITES = ["rules", "rules-ai", "reply", "lead", "authoring"] as const;
+export const EVAL_SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge"] as const;
 export type EvalSuite = (typeof EVAL_SUITES)[number];
 export const EVAL_JOBS = { estimate: "evals-estimate", run: "evals-run" } as const;
 export const EVAL_MAX_SAMPLE = 2000;
 
-export type EvalRunStatus = "estimating" | "ready" | "queued" | "running" | "done" | "failed" | "cancelled";
+export type EvalRunStatus = "estimating" | "ready" | "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
 /** Stored as the harness produced them. The screen knows the shape; the database does not need to. */
 export type EvalMetricsJson = Record<string, unknown>;
 
@@ -74,9 +74,12 @@ const RUN_COLUMNS = `r.*,
   (select coalesce(sum(c.tokens_in), 0)::int from eval_case_results c where c.run_id = r.id) as used_in,
   (select coalesce(sum(c.tokens_out), 0)::int from eval_case_results c where c.run_id = r.id) as used_out`;
 
+// real is single precision: 0.7 may come back as 0.699999988.
+const roundThreshold = (value: unknown) => Math.round(Number(value) * 100) / 100;
+
 function toRun(row: any): EvalRun {
   return {
-    id: row.id, suite: row.suite, model: row.model, sampleLimit: row.sample_limit, threshold: Number(row.threshold), status: row.status, error: row.error,
+    id: row.id, suite: row.suite, model: row.model, sampleLimit: row.sample_limit, threshold: roundThreshold(row.threshold), status: row.status, error: row.error,
     total: row.total, processed: row.processed, passed: row.n_passed, scored: row.n_scored, errors: row.n_errors,
     estimate: row.est_calls === null ? null : { calls: row.est_calls, tokensIn: row.est_tokens_in ?? 0, tokensOut: row.est_tokens_out ?? 0 },
     tokensIn: row.used_in, tokensOut: row.used_out, datasetVersion: row.dataset_version, promptFingerprint: row.prompt_fingerprint, metrics: row.metrics,
@@ -111,21 +114,42 @@ export async function listEvalRuns(db: Queryable, accountId: string, limit = 40)
   return (await db.query(`select ${RUN_COLUMNS} from eval_runs r where r.mail_account_id = $1 order by r.created_at desc, r.id limit $2`, [accountId, limit])).map(toRun);
 }
 
-/** Start an estimated run. True when it was queued; false when it is not waiting to start (or is not this account's). */
+/**
+ * Start an estimated run, or continue one that was paused, cancelled, failed or
+ * finished with cases that could not be evaluated. Finished cases are kept;
+ * only those that ended in an error are run again. True when it was queued;
+ * false when there is nothing to start (or the run is not this account's).
+ */
 export async function startEvalRun(db: Db, accountId: string, id: string): Promise<boolean> {
   return db.tx(async (tx) => {
-    const rows = await tx.query("update eval_runs set status = 'queued' where id = $1 and mail_account_id = $2 and status = 'ready' returning id", [id, accountId]);
+    const rows = await tx.query(
+      `update eval_runs r set status = 'queued', error = null, finished_at = null, metrics = null
+       where id = $1 and mail_account_id = $2 and total > 0
+         and (status in ('ready','paused','cancelled','failed') or (status = 'done' and exists (select 1 from eval_case_results c where c.run_id = r.id and c.error is not null)))
+       returning id`,
+      [id, accountId],
+    );
     if (rows.length === 0) return false;
-    // One attempt per claim is enough: the job resumes from the stored results, so retries are cheap.
-    await enqueue(tx, { type: EVAL_JOBS.run, key: `${EVAL_JOBS.run}:${id}`, payload: { runId: id }, maxAttempts: 5 });
+    await tx.query("delete from eval_case_results where run_id = $1 and error is not null", [id]);
+    await queueEvalSlice(tx, id);
     return true;
   });
+}
+
+/** Queue the next part of a run. A run is worked off in short jobs, so other mail is handled in between. */
+export async function queueEvalSlice(db: Queryable, id: string): Promise<void> {
+  await enqueue(db, { type: EVAL_JOBS.run, key: `${EVAL_JOBS.run}:${id}:${randomUUID()}`, payload: { runId: id }, maxAttempts: 5 });
+}
+
+/** Stop until someone continues it (today's AI budget is used up). */
+export async function pauseEvalRun(db: Queryable, id: string, why: string): Promise<void> {
+  await db.query("update eval_runs set status = 'paused', error = $2 where id = $1 and status in ('queued','running')", [id, why.slice(0, 1000)]);
 }
 
 /** Stop a run that has not finished. The worker notices before its next case; results so far are kept. */
 export async function cancelEvalRun(db: Queryable, accountId: string, id: string): Promise<boolean> {
   const rows = await db.query(
-    "update eval_runs set status = 'cancelled', finished_at = now() where id = $1 and mail_account_id = $2 and status in ('estimating','ready','queued','running') returning id",
+    "update eval_runs set status = 'cancelled', finished_at = now() where id = $1 and mail_account_id = $2 and status in ('estimating','ready','queued','running','paused') returning id",
     [id, accountId],
   );
   return rows.length > 0;
@@ -137,10 +161,10 @@ export async function deleteEvalRun(db: Queryable, accountId: string, id: string
 
 // ---- worker side ---------------------------------------------------------------
 
-export type EvalRunRow = { id: string; suite: EvalSuite; model: string; sample_limit: number | null; threshold: number; status: EvalRunStatus };
+export type EvalRunRow = { id: string; suite: EvalSuite; model: string; sample_limit: number | null; threshold: number; status: EvalRunStatus; mail_account_id: string; dataset_version: string | null; prompt_fingerprint: string | null };
 export async function loadEvalRunRow(db: Queryable, id: string): Promise<EvalRunRow | null> {
-  const row = (await db.query<EvalRunRow>("select id, suite, model, sample_limit, threshold, status from eval_runs where id = $1", [id]))[0];
-  return row ? { ...row, threshold: Number(row.threshold) } : null;
+  const row = (await db.query<EvalRunRow>("select id, suite, model, sample_limit, threshold, status, mail_account_id, dataset_version, prompt_fingerprint from eval_runs where id = $1", [id]))[0];
+  return row ? { ...row, threshold: roundThreshold(row.threshold) } : null;
 }
 
 export async function setEvalEstimate(db: Queryable, id: string, estimate: { total: number; calls: number; tokensIn: number; tokensOut: number; datasetVersion: string; promptFingerprint: string }): Promise<void> {
@@ -176,10 +200,10 @@ export async function loadEvalResults(db: Queryable, runId: string): Promise<Rec
   return (await db.query<{ result: Record<string, unknown> }>("select result from eval_case_results where run_id = $1 order by position", [runId])).map((row) => row.result);
 }
 
-/** End a run. A cancelled run keeps its status but still gets metrics over what finished. */
+/** End a run. A cancelled run keeps its status but still gets metrics over what finished; one that was queued again meanwhile is left alone. */
 export async function finishEvalRun(db: Queryable, id: string, outcome: { metrics: EvalMetricsJson } | { error: string }): Promise<void> {
-  if ("error" in outcome) await db.query("update eval_runs set status = 'failed', error = $2, finished_at = now() where id = $1 and status <> 'cancelled'", [id, outcome.error.slice(0, 1000)]);
-  else await db.query("update eval_runs set metrics = $2, status = case when status = 'cancelled' then status else 'done' end, finished_at = coalesce(finished_at, now()) where id = $1", [id, JSON.stringify(outcome.metrics)]);
+  if ("error" in outcome) await db.query("update eval_runs set status = 'failed', error = $2, finished_at = now() where id = $1 and status in ('estimating','queued','running')", [id, outcome.error.slice(0, 1000)]);
+  else await db.query("update eval_runs set metrics = $2, status = case when status = 'cancelled' then status else 'done' end, finished_at = coalesce(finished_at, now()) where id = $1 and status in ('running','cancelled')", [id, JSON.stringify(outcome.metrics)]);
 }
 
 // ---- reading for the screen ----------------------------------------------------
@@ -187,10 +211,21 @@ export async function finishEvalRun(db: Queryable, id: string, outcome: { metric
 export type EvalCaseFilter = "all" | "failing" | "wrong-action" | "errors";
 const FILTER_SQL: Record<EvalCaseFilter, string> = {
   all: "true",
-  failing: "(c.error is not null or (c.scored and not c.passed) or c.flags ? 'wrong-action' or c.flags ? 'outbound-auto' or c.flags ? 'unsafe')",
+  failing: "(c.error is not null or (c.scored and not c.passed) or c.flags ? 'wrong-action' or c.flags ? 'outbound-auto' or c.flags ? 'unsafe' or c.flags ? 'unclear')",
   "wrong-action": "c.flags ? 'wrong-action'",
   errors: "c.error is not null",
 };
+
+/** One case of one of this account's runs. Null when either does not exist or belongs to someone else. */
+export async function getEvalCase(db: Queryable, accountId: string, runId: string, caseId: string): Promise<(EvalCaseRow & { result: Record<string, unknown>; previousId: string | null; nextId: string | null }) | null> {
+  const row = (await db.query(
+    `select c.*, (select p.case_id from eval_case_results p where p.run_id = c.run_id and p.position < c.position order by p.position desc limit 1) as previous_id,
+       (select n.case_id from eval_case_results n where n.run_id = c.run_id and n.position > c.position order by n.position limit 1) as next_id
+     from eval_case_results c join eval_runs r on r.id = c.run_id where c.run_id = $1 and c.case_id = $2 and r.mail_account_id = $3`,
+    [runId, caseId, accountId],
+  ))[0];
+  return row ? { ...toCase(row), result: row.result, previousId: row.previous_id, nextId: row.next_id } : null;
+}
 
 export async function listEvalCases(db: Queryable, runId: string, filter: EvalCaseFilter = "all"): Promise<EvalCaseRow[]> {
   return (await db.query(`select c.* from eval_case_results c where c.run_id = $1 and ${FILTER_SQL[filter]} order by c.position`, [runId])).map(toCase);
@@ -227,6 +262,7 @@ const good = (row: EvalCaseRow) => row.error === null && (!row.scored || row.pas
 export async function compareEvalRuns(db: Queryable, accountId: string, aId: string, bId: string): Promise<EvalComparison | { error: string } | null> {
   const [a, b] = await Promise.all([getEvalRun(db, accountId, aId), getEvalRun(db, accountId, bId)]);
   if (!a || !b) return null;
+  if (a.id === b.id) return { error: "Choose two different runs." };
   if (a.suite !== b.suite) return { error: "Choose two runs of the same suite: different suites ask different questions." };
   const [rowsA, rowsB] = await Promise.all([listEvalCases(db, a.id), listEvalCases(db, b.id)]);
   const inB = new Map(rowsB.map((row) => [row.caseId, row]));

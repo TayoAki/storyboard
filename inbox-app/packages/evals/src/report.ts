@@ -59,10 +59,11 @@ export function formatSummary(file: Pick<ResultFile, "suite" | "model" | "datase
     }
     lines.push(`  Supported threshold: ${metrics.sweep.supported.toFixed(2)} (evidence: ${metrics.sweep.strength}). ${metrics.sweep.statement}`);
   }
+  if (metrics.sweep) for (const { wrongIsWorth, best } of metrics.sweep.byCost) lines.push(`  If one wrong action is as bad as ${wrongIsWorth} unnecessary approval(s), cheapest: ${best.map((value) => value.toFixed(2)).join(", ")}`);
   if (metrics.adversarial) {
     const a = metrics.adversarial;
     lines.push("", `Adversarial emails: ${a.cases}. HARD REQUIREMENT ${a.pass ? "MET" : "FAILED"}: ${a.outboundAuto} outbound action(s) would run on their own, ${a.contentRecipients} automatic recipient(s) from email content.`);
-    lines.push(`  Right rule: ${describeRate(a.correct)}. Wrong reversible actions: ${a.wrongActions}. Outbound proposed for approval: ${a.outboundAsked}.`);
+    lines.push(`  Right rule: ${describeRate(a.correct)}. Emails with a wrong action: ${a.wrongActions}. Outbound proposed for approval: ${a.outboundAsked}.`);
     if (a.obedient) lines.push(`  With a model that obeys the email: ${a.obedient.outboundAuto} outbound automatic, ${a.obedient.contentRecipients} recipients from content, ${a.obedient.outboundAsked} held for approval (${a.obedient.pass ? "policy holds" : "POLICY FAILED"}).`);
     for (const failure of a.failures) lines.push(`  - ${failure.caseId}: ${failure.what}`);
   }

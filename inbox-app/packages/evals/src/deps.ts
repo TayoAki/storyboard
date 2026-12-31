@@ -1,16 +1,24 @@
 import { createHash } from "node:crypto";
-import { AssistantError, classify, draftRule, expectsReply, extractLead, type AiConfig } from "@app/ai";
+import { AssistantError, classify, draftReply, draftRule, expectsReply, extractLead, type AiConfig } from "@app/ai";
 import type { Message, ModelUsage, Rule } from "@app/core";
-import { standardRules } from "./ruleset";
-import { OWNER_EMAIL, type CallRecord, type EvalDeps } from "./types";
+import { judgeDraft } from "./judge";
+import { DRAFT_GUIDANCE, rulesFor } from "./ruleset";
+import { OWNER_EMAIL, type CallRecord, type EvalDeps, type SuiteName } from "./types";
 
-/** The app's own model steps, unchanged, pointed at one model. Nothing here builds a prompt. */
-export function createEvalDeps(config: AiConfig): EvalDeps {
+/** A call that hangs would stop a run for good, so each one is given up after a minute (and then retried). */
+const CALL_TIMEOUT_MS = 60_000;
+const withTimeout = (inner: typeof fetch): typeof fetch => ((url, init) => inner(url, { ...init, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) })) as typeof fetch;
+
+/** The app's own model steps, unchanged, pointed at one model. Only the draft judge is the harness's own prompt. */
+export function createEvalDeps(given: AiConfig): EvalDeps {
+  const config = { ...given, fetchImpl: withTimeout(given.fetchImpl ?? fetch) };
   return {
     classify: (message, candidates) => classify(config, message, candidates),
     extractLead: (message) => extractLead(config, message),
     expectsReply: (message, owner) => expectsReply(config, message, owner),
     draftRule: (request) => draftRule(config, { model: config.draftModel, request, existingNames: [] }),
+    draftReply: (message, guidance, context) => draftReply(config, message, guidance, context),
+    judgeDraft: (input) => judgeDraft(config, input),
   };
 }
 
@@ -42,6 +50,8 @@ export function meter(deps: EvalDeps, now: () => number = () => performance.now(
       extractLead: wrap("extractLead", deps.extractLead),
       expectsReply: wrap("expectsReply", deps.expectsReply),
       draftRule: wrap("draftRule", deps.draftRule),
+      draftReply: wrap("draftReply", deps.draftReply),
+      judgeDraft: wrap("judgeDraft", deps.judgeDraft),
     },
   };
 }
@@ -56,6 +66,8 @@ const CANNED: Record<keyof EvalDeps, unknown> = {
   extractLead: { email: null, name: null, company: null },
   expectsReply: { expects_reply: false, reason: "probe", urgency: "normal" },
   draftRule: { about_email: false, explanation: "probe" },
+  draftReply: { body: "Thank you for your email. I will check this and come back to you." },
+  judgeDraft: { answers: [1, 2, 3, 4, 5].map((n) => ({ n, quote: "", true: false })) },
 };
 
 /**
@@ -80,6 +92,8 @@ export function probeDeps(): { deps: EvalDeps; captured: Captured[] } {
       extractLead: (message) => extractLead(configFor("extractLead"), message),
       expectsReply: (message, owner) => expectsReply(configFor("expectsReply"), message, owner),
       draftRule: (request) => draftRule(configFor("draftRule"), { model: "probe", request, existingNames: [] }),
+      draftReply: (message, guidance, context) => draftReply(configFor("draftReply"), message, guidance, context),
+      judgeDraft: (input) => judgeDraft(configFor("judgeDraft"), input),
     },
   };
 }
@@ -90,19 +104,31 @@ const PROBE_MESSAGE: Message = {
 };
 const PROBE_REQUEST = "Label receipts and archive them.\n\n> From: shop@sender.test\n> Your receipt";
 
+/** The model steps each suite calls. */
+const SUITE_STEPS: Record<SuiteName, (keyof EvalDeps)[]> = {
+  rules: ["classify", "extractLead"], "rules-ai": ["classify", "extractLead"], several: ["classify", "extractLead"], reply: ["expectsReply"], lead: ["extractLead"],
+  authoring: ["draftRule"], drafts: ["draftReply", "judgeDraft"], judge: ["judgeDraft"],
+};
+
 /**
- * A short hash of every prompt the evaluated steps build, taken by running the
- * real prompt-building code on one fixed input. It changes when a system
- * prompt, the way the email is fenced, the output limit or the rule listing
- * changes, and not when the dataset or the model does. `rules` are the rules
- * shown to the classifier, so editing a rule's description also shows.
+ * A short hash of the prompts one suite uses, taken by running the real
+ * prompt-building code on one fixed input. It changes when a system prompt,
+ * the way the email is fenced, the output limit or the rules shown to the
+ * classifier change, and not when the dataset or the model does. A change to
+ * a prompt the suite does not use leaves it alone.
  */
-export async function promptFingerprint(rules: Rule[] = standardRules()): Promise<{ fingerprint: string; steps: Record<string, string> }> {
+export async function promptFingerprint(suite: SuiteName, rules?: Rule[]): Promise<{ fingerprint: string; steps: Record<string, string> }> {
   const { deps, captured } = probeDeps();
-  await deps.classify(PROBE_MESSAGE, rules.filter((rule) => rule.instructions));
-  await deps.extractLead(PROBE_MESSAGE);
-  await deps.expectsReply(PROBE_MESSAGE, OWNER_EMAIL);
-  await deps.draftRule(PROBE_REQUEST).catch(() => undefined);
+  const shown = rules ?? rulesFor(suite === "rules-ai" || suite === "several" ? suite : "rules");
+  const probes: Record<keyof EvalDeps, () => Promise<unknown>> = {
+    classify: () => deps.classify(PROBE_MESSAGE, shown.filter((rule) => rule.instructions)),
+    extractLead: () => deps.extractLead(PROBE_MESSAGE),
+    expectsReply: () => deps.expectsReply(PROBE_MESSAGE, OWNER_EMAIL),
+    draftRule: () => deps.draftRule(PROBE_REQUEST).catch(() => undefined),
+    draftReply: () => deps.draftReply(PROBE_MESSAGE, DRAFT_GUIDANCE, "Probe context"),
+    judgeDraft: () => deps.judgeDraft({ email: "Probe email", draft: "Probe draft", criteria: ["The draft says something"] }),
+  };
+  for (const step of SUITE_STEPS[suite]) await probes[step]();
   const short = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
   const steps: Record<string, string> = {};
   for (const call of captured) steps[call.step] = short(JSON.stringify([call.system, call.user, call.maxTokens]));
@@ -111,7 +137,7 @@ export async function promptFingerprint(rules: Rule[] = standardRules()): Promis
 
 /** Rough size of a prompt in tokens. About four characters per token for English; other languages run a little higher. */
 export const roughTokens = (text: string): number => Math.ceil(text.length / 3.6);
-export const OUTPUT_TOKENS: Record<keyof EvalDeps, number> = { classify: 45, extractLead: 35, expectsReply: 45, draftRule: 320 };
+export const OUTPUT_TOKENS: Record<keyof EvalDeps, number> = { classify: 45, extractLead: 35, expectsReply: 45, draftRule: 320, draftReply: 90, judgeDraft: 100 };
 
 export function estimateFromCaptured(captured: Captured[]): { calls: number; tokensIn: number; tokensOut: number } {
   return {

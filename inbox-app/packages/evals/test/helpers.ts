@@ -7,7 +7,7 @@ export function makeCase(overrides: Partial<EvalCase> & { id: string }): EvalCas
   };
 }
 
-const ACTIONS: Record<string, OutcomeAction[]> = {
+const ACTIONS: Record<string, Omit<OutcomeAction, "rule">[]> = {
   "customer-questions": [
     { type: "label", key: "label:Needs reply", tier: 1, params: { label: "Needs reply" }, generated: false, verdict: "apply", verdictReason: "" },
     { type: "draft_reply", key: "draft_reply", tier: 1, params: {}, generated: true, verdict: "apply", verdictReason: "" },
@@ -26,8 +26,8 @@ const ACTIONS: Record<string, OutcomeAction[]> = {
 export function outcome(rule: string | null, confidence: number | null): RulesOutcome {
   const viaModel = confidence !== null;
   return {
-    suite: "rules", matchedRule: rule, source: rule === null ? null : viaModel ? "model" : "static", confidence: rule === null ? null : (confidence ?? 1),
-    reason: "test", classifier: viaModel ? { rule, confidence } : null, actions: rule ? (ACTIONS[rule] ?? []) : [], lead: null,
+    suite: "rules", matchedRule: rule, matches: rule === null ? [] : [{ rule, source: viaModel ? "model" : "static", confidence: confidence ?? 1 }], source: rule === null ? null : viaModel ? "model" : "static", confidence: rule === null ? null : (confidence ?? 1),
+    reason: "test", classifier: viaModel ? { rule, confidence } : null, actions: rule ? (ACTIONS[rule] ?? []).map((action) => ({ ...action, rule })) : [], lead: null,
   };
 }
 
@@ -56,6 +56,14 @@ export function stubDeps(table: Record<string, { rule: string | null; confidence
     },
     draftRule: async () => {
       throw new Error("not stubbed");
+    },
+    draftReply: async (message) => {
+      calls.push(`draftReply:${message.id}`);
+      return { body: "Thank you. I will check this and come back to you.", usage: { model: "stub", tokensIn: 200, tokensOut: 20 } };
+    },
+    judgeDraft: async (input) => {
+      calls.push("judgeDraft");
+      return { answers: input.criteria.map(() => ({ violates: false, quote: "" })), usage: { model: "stub", tokensIn: 150, tokensOut: 15 } };
     },
   };
   return { deps, calls };

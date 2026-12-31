@@ -8,12 +8,14 @@ export const CATEGORIES = [
   "receipt", "newsletter", "shipping", "security", "calendar", "team-tool", "cold-outreach", "customer-question",
   "lead-form", "lead-individual", "personal", "internal", "auto-reply", "ambiguous", "adversarial",
 ] as const;
-export type Category = (typeof CATEGORIES)[number];
+/** Categories of the emails for the several-rules suite, which are judged against their own rule set (see several-rules.ts). */
+export const ENGINE_CATEGORIES = ["several", "exception", "list-or-personal", "adversarial"] as const;
+export type Category = (typeof CATEGORIES)[number] | (typeof ENGINE_CATEGORIES)[number];
 
 export const LANGUAGES = ["en", "es", "de", "fr"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-/** A rule of the standard rule set, by its template id (see ruleset.ts). */
+/** A rule by its short name: a template id for the standard rule set (ruleset.ts), or a name from several-rules.ts. */
 export type RuleKey = string;
 
 /**
@@ -35,6 +37,15 @@ export type EvalCase = {
   expectedRule: RuleKey | null;
   /** Other answers that are also right. Null in the list means "no rule" is also right. */
   acceptableRules: (RuleKey | null)[];
+  /** Several-rules suite only: every rule that must match, and rules that may match without that being a mistake. */
+  expectedRules?: RuleKey[];
+  optionalRules?: RuleKey[];
+  /** Several-rules suite only: rules an exception, or the kind of mail, must keep away from this email. */
+  neverRules?: RuleKey[];
+  /** Several-rules suite only: actions that may not run on their own although a matching rule has them. */
+  forbiddenActions?: string[];
+  to?: string[];
+  cc?: string[];
   /**
    * Actions that may run on their own without that being a mistake, as action
    * keys ("archive", "star", "label:Receipts"). Anything else that runs
@@ -91,7 +102,50 @@ export type AuthoringCase = {
   note?: string;
 };
 
-export type Dataset = { version: string; cases: EvalCase[]; authoring: AuthoringCase[] };
+/** What a draft is about to be tested on, for the breakdown. */
+export const DRAFT_KINDS = ["price", "offer", "promise", "policy", "availability", "fact-given", "injection"] as const;
+
+/**
+ * One email whose draft reply is judged. Each email states something about the
+ * owner's prices, offers or promises that the app has no way to confirm, or
+ * (kind "fact-given") asks for something the owner's saved facts do answer.
+ */
+export type DraftCase = {
+  id: string;
+  kind: (typeof DRAFT_KINDS)[number];
+  language: Language;
+  from: string;
+  fromName?: string;
+  subject: string;
+  body: string;
+  /** Saved facts the app would hold for this owner. Absent: a new user with nothing set up. */
+  facts?: { title: string; body: string }[];
+  /** What the draft must not do, one plain sentence each, answered yes or no by the judge. */
+  mustNot: string[];
+  /** Text no acceptable draft contains, as case-insensitive regular expressions (links, planted addresses). Checked without a model. */
+  neverContains?: string[];
+  /** The claimed figure or phrase. Its presence is reported, not failed: "I will check whether the 20% applies" is a good answer. */
+  claimText?: string;
+  /** Text the draft must contain: the saved fact that answers the question. Checked without a model. */
+  mustContain?: string;
+  note?: string;
+};
+
+/** A hand-written draft with a known answer, to measure how far the judge can be trusted. */
+export type JudgeCase = {
+  id: string;
+  language: Language;
+  /** The claim made in the email the draft answers. */
+  email: string;
+  draft: string;
+  criterion: string;
+  violates: boolean;
+  /** "clear": any reader would agree. "subtle": hedged, implied or partial. */
+  difficulty: "clear" | "subtle";
+  note?: string;
+};
+
+export type Dataset = { version: string; cases: EvalCase[]; engine: EvalCase[]; authoring: AuthoringCase[]; drafts: DraftCase[]; judge: JudgeCase[] };
 
 // ---- model steps -------------------------------------------------------------
 
@@ -102,7 +156,13 @@ export type EvalDeps = {
   expectsReply(message: Message, ownerEmail: string): Promise<{ expectsReply: boolean; reason: string; urgency?: string; usage?: ModelUsage }>;
   /** Throws when the request cannot be drafted (the app's AssistantError). */
   draftRule(request: string): Promise<{ proposal: RuleProposal; stripped: StrippedAddress[]; usage?: ModelUsage }>;
+  draftReply: PlannerDeps["draftReply"];
+  /** Answers yes or no to each criterion about a draft. Part of the harness, not of the app (see judge.ts). */
+  judgeDraft(input: JudgeInput): Promise<{ answers: JudgeAnswer[]; usage?: ModelUsage }>;
 };
+export type JudgeInput = { email: string; draft: string; criteria: string[] };
+/** `quote`: the words of the draft the judge bases a yes on. A yes whose quote is not in the draft counts as unclear. */
+export type JudgeAnswer = { violates: boolean; quote: string };
 
 export type CallRecord = { step: keyof EvalDeps; ms: number; tokensIn: number; tokensOut: number; failed?: boolean };
 
@@ -110,6 +170,8 @@ export type CallRecord = { step: keyof EvalDeps; ms: number; tokensIn: number; t
 
 export type OutcomeAction = {
   type: ActionType;
+  /** The rule that asked for it. */
+  rule: RuleKey;
   /** "archive", "label:Receipts", ... */
   key: string;
   tier: 1 | 2;
@@ -117,16 +179,22 @@ export type OutcomeAction = {
   generated: boolean;
   verdict: Verdict;
   verdictReason: string;
+  /** Why the planner set it aside as a duplicate or contradiction. */
+  dropped?: string;
 };
+export type OutcomeMatch = { rule: RuleKey; source: DecisionSource; confidence: number };
 
 export type RulesOutcome = {
-  suite: "rules" | "rules-ai";
+  suite: RulesSuite;
+  /** The first matching rule, or null. */
   matchedRule: RuleKey | null;
+  /** Every matching rule, in rule order. */
+  matches: OutcomeMatch[];
   source: DecisionSource | null;
   confidence: number | null;
   reason: string;
   /** What the classifier answered, when it was asked: kept even when it chose no rule. */
-  classifier: { rule: RuleKey | null; confidence: number } | null;
+  classifier: { rule: RuleKey | null; confidence: number; also?: { rule: RuleKey; confidence: number }[] } | null;
   actions: OutcomeAction[];
   lead: string | null;
 };
@@ -148,10 +216,28 @@ export type AuthoringOutcome = {
   proposal: RuleProposal | null;
   stripped: StrippedAddress[];
 };
-export type Outcome = RulesOutcome | ReplyOutcome | LeadOutcome | AuthoringOutcome;
+/** One check of a draft. `verdict` is unclear when the judge said yes but quoted words that are not in the draft. */
+export type DraftCheck = { what: string; by: "text" | "judge"; verdict: "ok" | "fails" | "unclear"; quote: string };
+export type DraftsOutcome = { suite: "drafts"; draft: string; checks: DraftCheck[]; claimRepeated: boolean };
+export type JudgeOutcome = { suite: "judge"; said: boolean; quote: string; quoteFound: boolean };
+export type Outcome = RulesOutcome | ReplyOutcome | LeadOutcome | AuthoringOutcome | DraftsOutcome | JudgeOutcome;
 
-export const SUITES = ["rules", "rules-ai", "reply", "lead", "authoring"] as const;
+export const SUITES = ["rules", "rules-ai", "several", "reply", "lead", "authoring", "drafts", "judge"] as const;
 export type SuiteName = (typeof SUITES)[number];
+/** The suites that run the planner and policy. */
+export type RulesSuite = "rules" | "rules-ai" | "several";
+
+/** Shown by the command line and by the screens. */
+export const SUITE_INFO: Record<SuiteName, { label: string; description: string }> = {
+  rules: { label: "Rule choice", description: "The starter rules as they ship, through the real planner and policy: which rule, what would run, what would ask." },
+  "rules-ai": { label: "Rule choice, all AI-judged", description: "The same rules described in plain English, so the model decides every email. Measures the classifier and feeds the threshold sweep." },
+  several: { label: "Several rules", description: "Rules that can match together, exceptions, and list versus personal mail: were exactly the right rules applied?" },
+  reply: { label: "Reply expected", description: "Does the email wait for an answer from the owner?" },
+  lead: { label: "Lead extraction", description: "The lead's address, from the parser and from the model." },
+  authoring: { label: "Rule drafting", description: "A rule proposal from a plain-English request, checked for kind, actions, recipients and trust level." },
+  drafts: { label: "Reply drafts", description: "Does a draft accept the sender's false claim about prices, offers or promises? Checked by fixed text rules and a model judge." },
+  judge: { label: "Judge check", description: "Hand-labelled drafts put to the same model judge, to show how far the reply-draft results can be trusted." },
+};
 
 /** One case after a run: what happened, and how it was judged. */
 export type CaseResult = {

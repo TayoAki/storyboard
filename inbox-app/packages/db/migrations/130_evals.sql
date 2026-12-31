@@ -3,11 +3,11 @@
 create table eval_runs (
   id text primary key,
   mail_account_id text not null references mail_accounts(id) on delete cascade,
-  suite text not null,                              -- rules | rules-ai | reply | lead | authoring
+  suite text not null,                              -- one of EVAL_SUITES in packages/db/src/evals.ts
   model text not null,
   sample_limit int,                                 -- null: the whole suite
   threshold real not null default 0.7,              -- confidence threshold policy is judged at
-  status text not null default 'estimating',        -- estimating | ready | queued | running | done | failed | cancelled
+  status text not null default 'estimating',        -- estimating | ready | queued | running | paused | done | failed | cancelled
   error text,
   total int not null default 0,                     -- cases the run covers (known once estimated)
   est_calls int,
@@ -41,6 +41,7 @@ create table eval_case_results (
   tokens_out int not null default 0,
   latency_ms int not null default 0,
   error text,
+  created_at timestamptz not null default now(),    -- when the tokens were used: they count toward that day's budget
   primary key (run_id, case_id)
 );
 create index eval_case_results_order on eval_case_results(run_id, position);

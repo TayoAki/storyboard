@@ -1,11 +1,13 @@
 import type { Rule } from "@app/core";
 import type { Sweep, SweepPoint } from "./metrics";
 import { percent, rate } from "./stats";
+import { THRESHOLDS } from "./thresholds";
 import { consequences } from "./suites/rules";
 import type { CaseResult, EvalCase, RulesOutcome } from "./types";
 
-/** 0.50, 0.55, ... 0.95 */
-export const THRESHOLDS: number[] = Array.from({ length: 10 }, (_, index) => Math.round((0.5 + index * 0.05) * 100) / 100);
+
+/** How many unnecessary approvals one wrong action is taken to be worth. Only the user can say which applies to them. */
+export const COST_RATIOS = [1, 3, 10];
 
 type Pair = { item: EvalCase; outcome: RulesOutcome };
 
@@ -66,6 +68,10 @@ export function thresholdSweep(results: CaseResult[], cases: EvalCase[], rules: 
   const lowestCost = Math.min(...costs.map((entry) => entry.cost));
   const supported = costs.filter((entry) => entry.cost === lowestCost).reduce((best, entry) => (Math.abs(entry.point.threshold - now.point.threshold) < Math.abs(best.point.threshold - now.point.threshold) ? entry : best));
   const f = (value: number) => value.toFixed(2);
+  const byCost = COST_RATIOS.map((wrongIsWorth) => {
+    const totals = costs.map((entry) => entry.point.wrong * wrongIsWorth + entry.heldBack);
+    return { wrongIsWorth, best: costs.filter((_, index) => totals[index] === Math.min(...totals)).map((entry) => entry.point.threshold) };
+  });
 
   /** What changes between the current setting and another: only these emails are evidence about the difference. */
   const between = (other: (typeof costs)[number]) => {
@@ -115,5 +121,5 @@ export function thresholdSweep(results: CaseResult[], cases: EvalCase[], rules: 
         ? `Of the emails that change, ${percent(share.rate)} change for the better (95% CI ${percent(share.lo)} to ${percent(share.hi)}, which stays above half). This is moderate evidence: enough to try the new value and measure again on mail labelled by someone else, not enough to call it tuned.`
         : `Of the emails that change, ${percent(share.rate)} change for the better (95% CI ${percent(share.lo)} to ${percent(share.hi)}). This is weak evidence: too few emails, labelled by one author, and they could fall the other way on new mail.`);
   }
-  return { points, current: now.point.threshold, supported: supported.point.threshold, strength, movable, gated: gatedIds.size, ...(alternative ? { alternative } : {}), statement };
+  return { points, current: now.point.threshold, supported: supported.point.threshold, strength, movable, gated: gatedIds.size, byCost, ...(alternative ? { alternative } : {}), statement };
 }

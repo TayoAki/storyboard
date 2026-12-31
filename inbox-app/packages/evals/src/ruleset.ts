@@ -1,5 +1,6 @@
-import { buildTemplateRule, RULE_TEMPLATES, type Rule } from "@app/core";
-import type { RuleKey } from "./types";
+import { buildTemplateRule, getTemplate, RULE_TEMPLATES, type Rule } from "@app/core";
+import { severalRules } from "./several-rules";
+import type { RuleKey, RulesSuite } from "./types";
 
 /**
  * The standard rule set the golden emails are labelled against: every starter
@@ -80,15 +81,18 @@ export function aiOnlyRules(): Rule[] {
   });
 }
 
-export const rulesFor = (suite: "rules" | "rules-ai"): Rule[] => (suite === "rules" ? standardRules() : aiOnlyRules());
+export const rulesFor = (suite: RulesSuite): Rule[] => (suite === "rules" ? standardRules() : suite === "several" ? severalRules() : aiOnlyRules());
+
+/** The guidance the shipped "Questions that need a reply" rule gives the model that writes the draft. */
+export const DRAFT_GUIDANCE = getTemplate("customer-questions")!.rule.actions.find((action) => action.type === "draft_reply")!.params!.guidance!;
 
 /** The key of one action: its type, plus the label name for a label. */
 export const actionKey = (action: { type: string; params?: Record<string, string> }): string =>
   action.type === "label" ? `label:${action.params?.label ?? ""}` : action.type;
 
 /** Every action key a rule of the standard set can produce, by rule. Lead emails are "send_lead_email". */
-export function ruleActionKeys(key: RuleKey): string[] {
-  const rule = standardRules().find((candidate) => candidate.id === ruleId(key));
+export function ruleActionKeys(key: RuleKey, rules: Rule[] = standardRules()): string[] {
+  const rule = rules.find((candidate) => candidate.id === ruleId(key));
   if (!rule) return [];
   return [...rule.actions.map(actionKey), ...(rule.kind === "lead_source" ? ["send_lead_email"] : [])];
 }

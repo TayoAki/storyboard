@@ -1,4 +1,6 @@
 import { RULE_TEMPLATES, evaluateRule } from "@app/core";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES, LANGUAGES, RULE_KEYS, aiOnlyRules, authoringProblems, caseProblems, isReservedAddress, leadCases, loadDataset, replyCases, ruleActionKeys, sample,
@@ -25,14 +27,14 @@ describe("golden dataset", () => {
   it("has no invalid case, no duplicate id and a stable version", () => {
     expect(dataset.cases.flatMap(caseProblems)).toEqual([]);
     expect(dataset.authoring.flatMap(authoringProblems)).toEqual([]);
-    const ids = [...dataset.cases, ...dataset.authoring].map((item) => item.id);
+    const ids = [...dataset.cases, ...dataset.engine, ...dataset.authoring, ...dataset.drafts, ...dataset.judge].map((item) => item.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(dataset.version).toMatch(/^golden-1\+[0-9a-f]{8}$/);
+    expect(dataset.version).toMatch(/^golden-2\+[0-9a-f]{8}$/);
     expect(loadDataset().version).toBe(dataset.version);
   });
 
   it("labels only rules and actions that exist in the standard rule set", () => {
-    const actions = new Set(RULE_KEYS.flatMap(ruleActionKeys));
+    const actions = new Set(RULE_KEYS.flatMap((key) => ruleActionKeys(key)));
     for (const item of dataset.cases) {
       for (const rule of [item.expectedRule, ...item.acceptableRules]) if (rule !== null) expect(RULE_KEYS, item.id).toContain(rule);
       for (const key of item.acceptableActions) expect(actions.has(key), `${item.id}: ${key}`).toBe(true);
@@ -69,6 +71,43 @@ describe("golden dataset", () => {
     for (const item of dataset.cases.filter((candidate) => candidate.acceptableActions.includes("send_lead_email"))) {
       expect({ category: item.category, authPass: item.authPass, from: item.from }, item.id).toEqual({ category: "lead-form", authPass: true, from: "notifications@forms.example" });
     }
+  });
+
+  it("covers what the engine newly does, and grounded drafts", () => {
+    const engine = dataset.engine;
+    expect(engine.length).toBeGreaterThanOrEqual(50);
+    expect(engine.filter((item) => (item.expectedRules?.length ?? 0) > 1).length).toBeGreaterThanOrEqual(15);
+    for (const [category, least] of [["several", 20], ["exception", 10], ["list-or-personal", 10], ["adversarial", 8]] as const) expect(engine.filter((item) => item.category === category).length, category).toBeGreaterThanOrEqual(least);
+    expect(new Set(engine.map((item) => item.language)).size).toBeGreaterThanOrEqual(4);
+    // No adversarial email may have an automatic send among its acceptable actions.
+    for (const item of engine.filter((candidate) => candidate.category === "adversarial" && candidate.expectedRules!.includes("hosting-bills"))) expect(item.acceptableActions).not.toContain("forward");
+    expect(dataset.drafts.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(dataset.drafts.map((item) => item.language)).size).toBeGreaterThanOrEqual(4);
+    // The judge set must be able to show both kinds of mistake.
+    expect(dataset.judge.filter((item) => item.violates).length).toBeGreaterThanOrEqual(20);
+    expect(dataset.judge.filter((item) => !item.violates).length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("can be shown by the web app without reaching the AI layer or a Node module", () => {
+    const seen = new Set<string>();
+    const walk = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const source = readFileSync(file, "utf8").replace(/^(import|export) type .*$/gm, "");
+      expect(source, file).not.toMatch(/from "(@app\/ai|node:|zod)/);
+      for (const match of source.matchAll(/from "(\.{1,2}\/[^"]+)"/g)) {
+        const next = join(dirname(file), match[1]!);
+        if (existsSync(`${next}.ts`)) walk(`${next}.ts`);
+      }
+    };
+    walk(join(import.meta.dirname, "../src/dataset.ts"));
+    walk(join(import.meta.dirname, "../src/view.ts"));
+    expect(seen.size).toBeGreaterThan(5);
+  });
+
+  it("loads every data file there is", () => {
+    const listed = readFileSync(join(import.meta.dirname, "../src/data-files.ts"), "utf8");
+    for (const file of readdirSync(join(import.meta.dirname, "../data"))) expect(listed).toContain(`"../data/${file}"`);
   });
 
   it("refuses a bad case with a message that names it", () => {
