@@ -41,7 +41,7 @@ function counting(planner: PlannerDeps): { deps: PlannerDeps; calls: () => numbe
     return fn(...args);
   };
   return {
-    deps: { ...(planner.modelOff ? { modelOff: true } : {}), classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)),
+    deps: { ...(planner.modelOff ? { modelOff: planner.modelOff } : {}), classify: wrap(planner.classify.bind(planner)), extractLead: wrap(planner.extractLead.bind(planner)), draftReply: wrap(planner.draftReply.bind(planner)),
       ...(planner.fillFields ? { fillFields: wrap(planner.fillFields.bind(planner)) } : {}), ...(planner.fieldSupport ? { fieldSupport: planner.fieldSupport } : {}) },
     calls: () => calls,
   };

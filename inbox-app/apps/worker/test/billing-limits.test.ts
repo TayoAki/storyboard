@@ -57,7 +57,7 @@ describe("emails read by the AI", () => {
     const needs = await deliver(db, { from: "y@shop.test", subject: "hello", body: "." });
     await drain(); // the test's AI fails the test when it is called
     expect(await mailbox(db, needs)).toMatchObject({ archived: false });
-    expect(await decisionFor(db, needs)).toMatchObject({ status: "skipped", model: null });
+    expect(await decisionFor(db, needs)).toMatchObject({ status: "skipped", model: null, reason: "This month’s emails for the AI are used up on this plan, so this email was not checked by AI" });
     expect(await exportAccountData(db, ACCOUNT)).not.toBeNull();
   });
   async function draft() {

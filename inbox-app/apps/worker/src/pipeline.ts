@@ -27,8 +27,8 @@ export type Engine = {
 
 /** Thrown in place of a model call once an account has used its daily token budget. */
 export class BudgetReached extends Error {
-  constructor() {
-    super("Daily AI budget reached");
+  constructor(readonly why: string) {
+    super(why);
   }
 }
 
@@ -36,18 +36,18 @@ export class BudgetReached extends Error {
  * What to use for one account: its saved confidence threshold and models, and
  * model steps that refuse to run once its daily token budget is spent.
  */
-export async function accountEngine(engine: Engine, accountId: string): Promise<{ planner: PlannerDeps; confidenceThreshold: number; overBudget: boolean }> {
+export async function accountEngine(engine: Engine, accountId: string): Promise<{ planner: PlannerDeps; confidenceThreshold: number; overBudget: boolean; overBudgetWhy: string | null }> {
   const deployment = engine.deploymentModels ?? { classifyModel: "", draftModel: "" };
   const settings = await loadEngineSettings(engine.db, accountId, deployment);
   const custom = settings.classifyModel !== deployment.classifyModel || settings.draftModel !== deployment.draftModel;
   let planner = custom && engine.plannerFor ? engine.plannerFor({ classifyModel: settings.classifyModel, draftModel: settings.draftModel }) : engine.planner;
   if (settings.overBudget) {
     const stop = async (): Promise<never> => {
-      throw new BudgetReached();
+      throw new BudgetReached(settings.overBudgetWhy!);
     };
-    planner = { modelOff: true, classify: stop, extractLead: stop, draftReply: stop };
+    planner = { modelOff: settings.overBudgetWhy!, classify: stop, extractLead: stop, draftReply: stop };
   }
-  return { planner, confidenceThreshold: settings.confidenceThreshold, overBudget: settings.overBudget };
+  return { planner, confidenceThreshold: settings.confidenceThreshold, overBudget: settings.overBudget, overBudgetWhy: settings.overBudgetWhy };
 }
 
 export function defaultProviderFor(db: Db, env: Record<string, string | undefined> = process.env) {
@@ -219,7 +219,7 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
     } catch (error) {
       if (!(error instanceof BudgetReached)) throw error;
       // Fixed-condition rules never reach a model, so only AI-dependent mail lands here.
-      const written = await writeDecision(db, message, account.id, { ...NOTHING, reason: "Daily AI budget reached, so this email was not checked by AI", status: "skipped" }, [], replaceId);
+      const written = await writeDecision(db, message, account.id, { ...NOTHING, reason: `${error.why}, so this email was not checked by AI`, status: "skipped" }, [], replaceId);
       if (written) await hooks(null, null);
       return;
     }

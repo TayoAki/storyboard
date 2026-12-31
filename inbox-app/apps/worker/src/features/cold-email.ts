@@ -82,7 +82,7 @@ async function check(engine: Engine, account: MailAccount, message: Message): Pr
   }
 
   const settings = await loadEngineSettings(db, account.id, engine.deploymentModels ?? { classifyModel: "", draftModel: "" });
-  if (settings.overBudget) return { verdict: null, answer: { outcome: "undecided", source: "model", reason: "Daily AI budget reached", confidence: 0 } };
+  if (settings.overBudget) return { verdict: null, answer: { outcome: "undecided", source: "model", reason: settings.overBudgetWhy!, confidence: 0 } };
   const [rule] = await db.query<{ instructions: string | null }>("select instructions from rules where id = $1", [coldRuleId(account.id)]);
   const description = rule?.instructions && rule.instructions !== COLD_INSTRUCTIONS ? rule.instructions : null;
   const judged = await (override ?? configured)(message, { ownerEmail: account.email, description }, settings.classifyModel);

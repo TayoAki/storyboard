@@ -89,9 +89,9 @@ async function fillValues(engine: Engine, account: MailAccount, message: Message
     }
   }
   if (wanted.length === 0) return result;
-  const { planner, overBudget } = await accountEngine(engine, account.id);
+  const { planner, overBudgetWhy } = await accountEngine(engine, account.id);
   let answers: Record<string, string | null> = {};
-  let problem = overBudget ? "Today’s AI budget is used up, so the AI wrote nothing." : planner.fillFields ? undefined : "The AI is not available on this server.";
+  let problem = overBudgetWhy ? `${overBudgetWhy}, so the AI wrote nothing.` : planner.fillFields ? undefined : "The AI is not available on this server.";
   if (!problem) {
     try {
       const answer = await planner.fillFields!(message, wanted.map((entry) => entry.request));

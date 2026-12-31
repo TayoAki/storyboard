@@ -118,7 +118,7 @@ describe("account settings", () => {
   it("gives the worker one resolved view: saved values, deployment models as fallback, and budget state", async () => {
     const deployment = { classifyModel: "deploy/classify", draftModel: "deploy/draft" };
     expect(await loadEngineSettings(db, ACCOUNT, deployment)).toEqual({
-      confidenceThreshold: 0.7, classifyModel: "deploy/classify", draftModel: "deploy/draft", dailyTokenBudget: null, tokensUsedToday: 0, overBudget: false,
+      confidenceThreshold: 0.7, classifyModel: "deploy/classify", draftModel: "deploy/draft", dailyTokenBudget: null, tokensUsedToday: 0, overBudget: false, overBudgetWhy: null,
     });
 
     await seedAccount(ACCOUNT, "a"); // 150 tokens today
@@ -135,7 +135,7 @@ describe("account settings", () => {
     await db.query("delete from drafting_playground_runs");
 
     await updateAccountSettings(db, ACCOUNT, { draftModel: "mine/draft", dailyTokenBudget: 1000 });
-    expect(await loadEngineSettings(db, ACCOUNT, deployment)).toMatchObject({ confidenceThreshold: 0.8, classifyModel: "deploy/classify", draftModel: "mine/draft", tokensUsedToday: 150, overBudget: false });
+    expect(await loadEngineSettings(db, ACCOUNT, deployment)).toMatchObject({ confidenceThreshold: 0.8, classifyModel: "deploy/classify", draftModel: "mine/draft", tokensUsedToday: 150, overBudget: false, overBudgetWhy: null });
     await db.query("update decisions set tokens_in = 2000 where id = 'dec_a'");
     expect((await loadEngineSettings(db, ACCOUNT, deployment)).overBudget).toBe(true);
   });
