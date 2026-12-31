@@ -22,3 +22,6 @@ export * from "./sender-category";
 export * from "./cold-email";
 export * from "./drafting";
 export * from "./attachments";
+export * from "./csv";
+export * from "./people";
+export * from "./sequence";

@@ -17,4 +17,6 @@ import "./evals";
 import "./drafting";
 import "./learning";
 import "./attachments";
+import "./people";
+import "./sequences";
 export {};
