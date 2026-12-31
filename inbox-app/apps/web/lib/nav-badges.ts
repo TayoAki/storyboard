@@ -1,4 +1,5 @@
 import { getDb, type Queryable } from "@app/db";
+import { countSuggestedItems } from "@app/db";
 
 /**
  * The numbers shown beside screens in the sidebar, the phone menu and the
@@ -28,6 +29,7 @@ export const COUNTERS = {
   channels: { label: "channels paused after failures", tone: "bad", count: sql("select count(*)::int as n from notify_channels where mail_account_id = $1 and status = 'paused' and paused_by = 'failures'") },
   scheduled: { label: "actions waiting to run", tone: "info", count: sql(`select count(*)::int as n ${OWNED_ACTION} and a.status = 'scheduled'`) },
   categorySuggestions: { label: "category suggestions", tone: "info", count: sql("select count(*)::int as n from sender_category_suggestions where mail_account_id = $1 and status = 'open'") },
+  learning: { label: "learning suggestions", tone: "info", count: countSuggestedItems },
 } satisfies Record<string, Counter>;
 
 export type BadgeKey = keyof typeof COUNTERS;

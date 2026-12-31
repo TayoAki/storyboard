@@ -68,6 +68,15 @@ import * as ruleSet from "@/app/api/rules/sets/[id]/route";
 import * as undoArchive from "@/app/api/senders/archive/[id]/undo/route";
 import * as sender from "@/app/api/senders/[id]/route";
 import * as senders from "@/app/api/senders/route";
+import { addLibraryFile, attachToSandboxMessage, saveUpload } from "@app/db";
+import * as libraryDownload from "@/app/api/files/[id]/download/route";
+import * as libraryRules from "@/app/api/files/[id]/rules/route";
+import * as libraryFile from "@/app/api/files/[id]/route";
+import * as actOnMail from "@/app/api/ingest/sandbox/act/route";
+import * as learningItem from "@/app/api/learning/items/[id]/route";
+import * as attachment from "@/app/api/mail/attachments/[messageId]/[attachmentId]/route";
+import * as draftFiles from "@/app/api/mail/draft-files/[draftId]/route";
+import * as upload from "@/app/api/mail/uploads/[id]/route";
 import { ACCOUNT, OTHER, OWNER, VALID_RULE, addAction, addRule, call, reset, setupDb } from "./helpers";
 
 /**
@@ -166,7 +175,25 @@ async function fixtures() {
     mailThread: "t_draft",
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
+    ...(await fileAndLearningFixtures(ruleId)),
   };
+}
+
+/** Files, attachments and something the app could learn, all the first person's. */
+async function fileAndLearningFixtures(ruleId: string) {
+  const content = Buffer.from("Private content");
+  const file = await addLibraryFile(db, { accountId: ACCOUNT, name: "Private file.pdf", type: "application/pdf", content });
+  const held = await saveUpload(db, { accountId: ACCOUNT, composerId: "private-composer", name: "Private upload.pdf", type: "application/pdf", content });
+  const { messageId } = await addAction(db, ACCOUNT, { status: "skipped" });
+  await attachToSandboxMessage(db, ACCOUNT, messageId, [{ id: "att_0", name: "Private attachment.pdf", type: "application/pdf", content }]);
+  const draftWithFiles = "draft_with_files";
+  await createSandboxStore(db, ACCOUNT).insert({
+    id: draftWithFiles, threadId: "t_files", kind: "draft", fromName: null, fromEmail: OWNER, toEmail: "dana@acme.test", subject: "Private files", body: "x", labels: [], archived: false, isRead: true, starred: false, authPass: true, createdAt: new Date(),
+  });
+  const learning = await put("learning_items", { mail_account_id: ACCOUNT, kind: "rule", rule_id: ruleId, sender_email: "taught@supplier.test", exclude: true });
+  for (const thread of ["l1", "l2"]) await put("mailbox_changes", { mail_account_id: ACCOUNT, position: "1", message_id: thread, thread_id: thread, op: "unarchive", made_by: "user", note: "Private note", item_id: learning, counts: true });
+  if (!file.ok || !held.ok) throw new Error("The fixtures could not be made");
+  return { file: file.id, upload: held.upload.id, attached: messageId, draftWithFiles, learning };
 }
 
 type Ids = Awaited<ReturnType<typeof fixtures>>;
@@ -254,6 +281,16 @@ const ATTEMPTS: Attempt[] = [
   { name: "cold-email result", module: coldResult, method: "GET", id: "coldResult" },
   { name: "correct a cold-email result", module: coldResult, method: "POST", id: "coldResult", body: { cold: false } },
   { name: "judge a sender again", module: coldAllowed, method: "DELETE", id: "coldAllowed" },
+  { name: "attachment", module: attachment, method: "GET", id: "attached", param: "messageId", params: { attachmentId: "att_0" } },
+  { name: "files on a draft", module: draftFiles, method: "GET", id: "draftWithFiles", param: "draftId" },
+  { name: "change the files on a draft", module: draftFiles, method: "PUT", id: "draftWithFiles", param: "draftId", body: { keep: [] } },
+  { name: "remove an upload", module: upload, method: "DELETE", id: "upload" },
+  { name: "library file", module: libraryDownload, method: "GET", id: "file" },
+  { name: "library file edit", module: libraryFile, method: "PATCH", id: "file", body: { note: "Taken over" } },
+  { name: "library file rules", module: libraryRules, method: "PUT", id: "file", body: { ruleIds: [] } },
+  { name: "library file delete", module: libraryFile, method: "DELETE", id: "file" },
+  { name: "learn a suggestion", module: learningItem, method: "POST", id: "learning", body: { decision: "accept" } },
+  { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } },
   { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
@@ -305,6 +342,16 @@ describe("another person's ids", () => {
     expect(discarded.text).not.toContain("Private");
     expect(await snapshot()).toBe(before);
     expect(await db.query("select 1 from mailbox_batches where mail_account_id = $1 and kind = 'send_draft'", [OTHER])).toHaveLength(0);
+  });
+
+  it("the sandbox's 'own mail program' cannot reach the first person's email", async () => {
+    const { attached } = await fixtures();
+    const before = await snapshot();
+    const answers = [];
+    for (const messageId of [attached, "invented"]) answers.push(await call(actOnMail.POST, { as: "other", body: { messageId, op: "archive" } }));
+    expect(answers.map((answer) => [answer.status, answer.text])).toEqual([[404, answers[1]!.text], [404, answers[1]!.text]]);
+    expect(await snapshot()).toBe(before);
+    expect((await call(actOnMail.POST, { body: { messageId: attached, op: "archive" } })).json).toMatchObject({ changed: 1 });
   });
 
   it("lists show the second person nothing of the first person's", async () => {

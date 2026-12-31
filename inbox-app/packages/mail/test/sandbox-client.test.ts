@@ -148,7 +148,7 @@ describe("getThread and listLabels", () => {
     expect(thread.messages.map((message) => [message.id, message.isOutbound, message.bodyText])).toEqual([["c1", false, "Body of c1"], ["c2", true, "Body of c2"]]);
     expect(thread.messages[0]).toMatchObject({ to: [OWNER], cc: ["boss@x.test"], isRead: false });
     expect(thread.drafts).toEqual([
-      { draftId: "c3", threadId: "conv", inReplyToMessageId: "c2", to: ["dana@acme.test"], cc: [], subject: "Re: Quote", body: "Following up", updatedAt: new Date(T0 + 3 * 60_000) },
+      { draftId: "c3", threadId: "conv", inReplyToMessageId: "c2", to: ["dana@acme.test"], cc: [], subject: "Re: Quote", body: "Following up", updatedAt: new Date(T0 + 3 * 60_000), attachments: [] },
     ]);
     await expect(provider.getThread("missing")).rejects.toThrow("not found");
   });

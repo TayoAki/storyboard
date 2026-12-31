@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { createSandboxStore, getDb, ingestMessageEvent } from "@app/db";
+import { cleanFileName, cleanMediaType } from "@app/core";
+import { attachToSandboxMessage, createSandboxStore, getDb, ingestMessageEvent } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
+
+/** Small files only: this is for trying things out. About 1 MB each once decoded. */
+const attachment = z.object({ name: z.string().max(500), type: z.string().max(200).default(""), contentBase64: z.string().min(4).max(1_400_000).regex(/^[A-Za-z0-9+/]+={0,2}$/) });
 
 const schema = z.object({
   from: z.string().email(),
@@ -23,6 +27,7 @@ const schema = z.object({
       autoSubmitted: z.string().max(40).optional(),
     })
     .optional(),
+  attachments: z.array(attachment).max(5).optional(),
 });
 
 const HEADER_NAME = { listUnsubscribe: "List-Unsubscribe", listUnsubscribePost: "List-Unsubscribe-Post", listId: "List-Id", precedence: "Precedence", autoSubmitted: "Auto-Submitted" } as const;
@@ -50,6 +55,10 @@ export async function POST(request: Request) {
     toEmail: account.email, subject: email.subject, body: email.body, labels: [], archived: false, isRead: false,
     starred: false, authPass: email.authPass, createdAt: new Date(), cc: (email.cc ?? []).map((address) => address.toLowerCase()), headers,
   });
+  // Before the event, so that rules already see them.
+  if (email.attachments?.length) {
+    await attachToSandboxMessage(db, account.id, id, email.attachments.map((file, index) => ({ id: `att_${index}`, name: cleanFileName(file.name), type: cleanMediaType(file.type), content: Buffer.from(file.contentBase64, "base64") })));
+  }
   await ingestMessageEvent(db, { accountId: account.id, provider: "sandbox", eventId: `evt_${id}`, messageId: id, payload: { messageId: id } });
   return NextResponse.json({ ok: true, messageId: id });
 }

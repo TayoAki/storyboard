@@ -22,6 +22,8 @@ export type PatternSuggestion = {
   exclude: boolean;
   /** How many emails support the suggestion. */
   count: number;
+  /** How many of those are conversations the user corrected in their own mail program. Absent when none. */
+  fromMailbox?: number;
   lastSeen: Date;
 };
 
@@ -89,29 +91,50 @@ export type SenderHistory = {
   kept: number;
   /** Emails where an action was rejected or undone. */
   refused: number;
+  /** Conversations where the user took back what the rule did, in their own mail program. */
+  wrongInMailbox?: number;
+  /** Conversations the user gave the rule's label by hand, that the rule had not matched. */
+  missedInMailbox?: number;
   lastSeen: Date;
 };
 
 /**
- * Only decisions the AI made count: a fixed condition or an existing pattern
- * needs no further learning. Looks back 90 days.
+ * From inside the app, only decisions the AI made count: a fixed condition or
+ * an existing pattern needs no further learning. From the user's own mail
+ * program (see learning.ts), every correction counts, once per conversation:
+ * one click there can change many emails. An email refused in both places
+ * counts once. Looks back 90 days.
  */
 export async function senderHistory(db: Queryable, accountId: string, ruleId?: string): Promise<SenderHistory[]> {
   const rows = await db.query(
-    `select rule_id, sender, count(*) filter (where refused)::int as refused,
-       count(*) filter (where kept and not refused)::int as kept, max(created_at) as last_seen
-     from (
-       select d.rule_id, lower(d.from_email) as sender, d.created_at,
+    `with signals as (
+       select i.rule_id, i.sender_email as sender, i.exclude, c.thread_id, c.message_id, c.seen_at
+       from learning_items i join mailbox_changes c on c.item_id = i.id and c.counts
+       where i.mail_account_id = $1 and i.kind = 'rule' and ($2::text is null or i.rule_id = $2) and c.seen_at >= now() - interval '90 days'
+     ), history as (
+       select d.rule_id, lower(d.from_email) as sender, d.message_id, d.created_at,
          exists (select 1 from actions_log a where a.decision_id = d.id and a.status in ('rejected', 'undone')) as refused,
          exists (select 1 from actions_log a where a.decision_id = d.id and (a.status = 'applied' or (a.asked and a.status not in ('awaiting_approval', 'rejected')))) as kept
        from decisions d
        where d.mail_account_id = $1 and d.source = 'model' and d.rule_id is not null
          and ($2::text is null or d.rule_id = $2) and d.created_at >= now() - interval '90 days'
-     ) history
-     group by rule_id, sender`,
+     ), counted as (
+       select h.rule_id, h.sender, h.refused, h.created_at as at, null::text as wrong, null::text as missed,
+         h.kept and not h.refused and not exists (select 1 from signals s where s.exclude and s.rule_id = h.rule_id and s.message_id = h.message_id) as kept
+       from history h
+       union all
+       select s.rule_id, s.sender, false, s.seen_at, case when s.exclude then s.thread_id end, case when not s.exclude then s.thread_id end, false
+       from signals s where not (s.exclude and exists (select 1 from history h where h.rule_id = s.rule_id and h.message_id = s.message_id and h.refused))
+     )
+     select rule_id, sender, count(*) filter (where refused)::int as refused, count(*) filter (where kept)::int as kept,
+       count(distinct wrong)::int as wrong, count(distinct missed)::int as missed, max(at) as last_seen
+     from counted group by rule_id, sender`,
     [accountId, ruleId ?? null],
   );
-  return rows.map((row) => ({ ruleId: row.rule_id, sender: row.sender, kept: row.kept, refused: row.refused, lastSeen: row.last_seen }));
+  return rows.map((row) => ({
+    ruleId: row.rule_id, sender: row.sender, kept: row.kept, refused: row.refused, lastSeen: row.last_seen,
+    ...(row.wrong ? { wrongInMailbox: row.wrong } : {}), ...(row.missed ? { missedInMailbox: row.missed } : {}),
+  }));
 }
 
 type Known = { ruleId: string; field: string; value: string; exclude: boolean };
@@ -127,13 +150,16 @@ type Known = { ruleId: string; field: string; value: string; exclude: boolean };
 export function suggestionsFromHistory(history: SenderHistory[], patterns: Known[], dismissed: Known[] = []): PatternSuggestion[] {
   const suggestions: PatternSuggestion[] = [];
   for (const entry of history) {
-    const exclude = entry.refused >= EXCLUDE_THRESHOLD;
-    if (!exclude && entry.kept < INCLUDE_THRESHOLD) continue;
+    const refused = entry.refused + (entry.wrongInMailbox ?? 0);
+    const kept = entry.kept + (entry.missedInMailbox ?? 0);
+    const exclude = refused >= EXCLUDE_THRESHOLD;
+    if (!exclude && kept < INCLUDE_THRESHOLD) continue;
+    const fromMailbox = (exclude ? entry.wrongInMailbox : entry.missedInMailbox) ?? 0;
     const covered = patterns.some((pattern) => pattern.ruleId === entry.ruleId && pattern.field === "from" && senderMatches(pattern.value, entry.sender));
     if (covered) continue;
     const wasDismissed = dismissed.some((d) => d.ruleId === entry.ruleId && d.field === "from" && d.value === entry.sender && d.exclude === exclude);
     if (wasDismissed) continue;
-    suggestions.push({ ruleId: entry.ruleId, field: "from", value: entry.sender, exclude, count: exclude ? entry.refused : entry.kept, lastSeen: entry.lastSeen });
+    suggestions.push({ ruleId: entry.ruleId, field: "from", value: entry.sender, exclude, count: exclude ? refused : kept, ...(fromMailbox ? { fromMailbox } : {}), lastSeen: entry.lastSeen });
   }
   return suggestions.sort((a, b) => Number(b.exclude) - Number(a.exclude) || b.count - a.count || a.value.localeCompare(b.value));
 }

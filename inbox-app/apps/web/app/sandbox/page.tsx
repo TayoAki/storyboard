@@ -1,6 +1,9 @@
-import { getDb, listSandbox } from "@app/db";
+import { getDb, listLearnableLabels, listSandbox } from "@app/db";
+import { sandboxFiles } from "@app/mail";
 import { AutoRefresh } from "@/components/Buttons";
+import { ForgetHistory, OwnMailProgram } from "@/components/sandbox/OwnMailProgram";
 import { SimulateForm } from "@/components/SimulateForm";
+import { AttachmentList } from "@/components/mail/AttachmentList";
 import { Badge, Card, CodeBlock, DateTime, EmptyState, Grow, PageHeader, Row, Section, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -12,7 +15,7 @@ export default async function SandboxPage() {
   const account = await currentAccount();
   if (!account) return null;
   if (account.provider !== "sandbox") return <EmptyState icon="flask" title="The sandbox is off" description="This account uses a real mailbox, so the sandbox is off." />;
-  const messages = await listSandbox(getDb(), account.id);
+  const [messages, labels] = await Promise.all([listSandbox(getDb(), account.id), listLearnableLabels(getDb(), account.id)]);
 
   return (
     <>
@@ -21,7 +24,11 @@ export default async function SandboxPage() {
       <Stack gap={6}>
         <SimulateForm />
 
-        <Section title="Mailbox">
+        <Section
+          title="Mailbox"
+          description="“In my mail program” changes an email directly, the way a click in Gmail would. The app is not told, and has to notice by itself (see Learning)."
+          actions={<ForgetHistory />}
+        >
           <Stack gap={3}>
             {messages.length === 0 && <EmptyState icon="mail" title="Empty" description="Deliver a test email above and it will appear here." />}
             {messages.map((message) => (
@@ -40,12 +47,15 @@ export default async function SandboxPage() {
                         <Badge tone="good" key={label}>{label}</Badge>
                       ))}
                       {message.archived && <Badge>Archived</Badge>}
+                      {message.spam && <Badge tone="warn">Spam</Badge>}
                       {message.starred && <Badge>Starred</Badge>}
                       {message.kind === "inbound" && message.isRead && <Badge>Read</Badge>}
                       {!message.authPass && <Badge tone="bad">Failed authentication</Badge>}
                     </Row>
                   </Row>
                   <CodeBlock>{message.body}</CodeBlock>
+                  <AttachmentList messageId={message.id} files={sandboxFiles(message)} />
+                  {message.kind === "inbound" && <Row><OwnMailProgram messageId={message.id} subject={message.subject} labels={message.labels} archived={message.archived} spam={message.spam ?? false} choices={labels} /></Row>}
                 </Stack>
               </Card>
             ))}

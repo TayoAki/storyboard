@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { makeSnippet, parseMessageHeaders, type Address, type Message } from "@app/core";
+import { attachmentsOf } from "./composio-files";
 import type { Draft } from "./provider";
 
 /**
@@ -10,6 +11,9 @@ import type { Draft } from "./provider";
 
 /** Gmail labels that describe state, not a label the user would pick. They surface as flags on Message, never in `labels`. */
 export const STATE_LABELS = new Set(["INBOX", "UNREAD", "STARRED", "SENT", "DRAFT", "TRASH", "SPAM", "IMPORTANT", "CHAT"]);
+
+/** The error of a call about something Gmail no longer has. */
+export const isMissing = (error: unknown) => /not found|404|invalid id/i.test(error instanceof Error ? error.message : String(error));
 
 export function header(payload: any, name: string): string {
   const headers: any[] = payload?.headers ?? [];
@@ -65,6 +69,7 @@ export function toMessage(data: any, ownerEmail: string, labelName: (id: string)
   const has = (id: string) => ids?.includes(id);
   const body = String(data.messageText ?? data.message_text ?? decodeBody(payload));
   const cc = parseAddressList(data.cc ?? header(payload, "cc"));
+  const attachments = attachmentsOf(data);
   return {
     id: String(data.messageId ?? data.id),
     threadId: String(data.threadId ?? data.thread_id ?? data.messageId ?? data.id),
@@ -79,6 +84,7 @@ export function toMessage(data: any, ownerEmail: string, labelName: (id: string)
     cc,
     snippet: String(data.snippet ?? data.preview?.body ?? "") || makeSnippet(body),
     headers: parseMessageHeaders(Array.isArray(payload.headers) ? payload.headers : null),
+    ...(attachments ? { attachments } : {}),
     // Flags are only stated when Gmail told us the labels; otherwise they stay "not reported".
     ...(ids
       ? {
@@ -98,6 +104,7 @@ export function toDraft(data: any): Draft | null {
   const message = draft?.message ?? {};
   if (!draftId) return null;
   const payload = message.payload ?? {};
+  const attachments = attachmentsOf(message);
   return {
     draftId: String(draftId),
     threadId: String(message.threadId ?? message.thread_id ?? draft.threadId ?? ""),
@@ -108,6 +115,7 @@ export function toDraft(data: any): Draft | null {
     subject: String(message.subject ?? header(payload, "subject")),
     body: String(message.messageText ?? message.message_text ?? decodeBody(payload)),
     updatedAt: timestamp(message),
+    ...(attachments ? { attachments } : {}),
   };
 }
 

@@ -24,6 +24,8 @@ export type CheckInput = {
   body: string;
   /** For a reply: the domains already on the conversation (see `threadDomains`). Omit when the email starts a new conversation. */
   threadDomains?: string[];
+  /** How many files are on the draft. */
+  attachments?: number;
 };
 
 /** More recipients than this asks for a second look. */
@@ -81,7 +83,7 @@ export function preSendChecks(input: CheckInput): PreSendCheck[] {
   }
   if (everyone.length > MANY_RECIPIENTS) checks.push({ code: "many_recipients", severity: "confirm", title: `This goes to ${everyone.length} people`, detail: "Everyone on To and Cc sees every other address." });
   const word = attachmentWord(written) ?? attachmentWord(input.subject);
-  if (word) checks.push({ code: "mentions_attachment", severity: "confirm", title: "You mention an attachment", detail: `You wrote “${word}”, but this app cannot attach files yet. The email would go out without one.` });
+  if (word && !input.attachments) checks.push({ code: "mentions_attachment", severity: "confirm", title: "You mention an attachment, but there is none", detail: `You wrote “${word}”, and no file is attached.` });
 
   return checks.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "block" ? -1 : 1));
 }

@@ -14,4 +14,6 @@ import "./draft-cleanup";
 import "./categories";
 import "./cold-email";
 import "./drafting";
+import "./learning";
+import "./attachments";
 export {};

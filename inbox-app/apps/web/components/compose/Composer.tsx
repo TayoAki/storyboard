@@ -1,11 +1,13 @@
 "use client";
 
+import { ATTACHMENT_LIMITS, formatBytes } from "@app/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert, Button, Card, Collapsible, ComposeField, Field, Input, LinkButton, RecipientInput, Row, ShortcutHint, SplitButton, Stack,
   useConfirm, useHotkeys, useToast, type Recipient,
 } from "@/components/ui";
+import { Attachments } from "./Attachments";
 import { checkMode, preSendChecks, type PreSendCheck } from "./checks";
 import { ChecksDialog } from "./ChecksDialog";
 import { requestJson, sleep } from "./http";
@@ -16,6 +18,7 @@ import { SnippetMenu } from "./SnippetMenu";
 import { OUTBOX_URL, type ComposerInitial, type Content, type SendJson } from "./types";
 import { UndoSetting } from "./UndoSetting";
 import { useAutosave } from "./useAutosave";
+import { useDraftFiles } from "./useDraftFiles";
 import { useLeaveGuard } from "./useLeaveGuard";
 
 const asRecipients = (list: string[]): Recipient[] => list.map((email) => ({ email }));
@@ -51,6 +54,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   const latest = useRef(content);
   latest.current = content;
   const autosave = useAutosave({ composerId: initial.composerId, initialDraftId: initial.draftId, content, inReplyToMessageId: initial.inReplyToMessageId });
+  const files = useDraftFiles({ composerId: initial.composerId, draftId: autosave.draftId, hasRecipient: to.length > 0, save: autosave.save });
   const locked = pending !== null || preparing || gone;
   const sandbox = initial.provider === "sandbox";
 
@@ -74,9 +78,9 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   };
 
   useLeaveGuard({
-    active: autosave.dirty && !locked,
+    active: (autosave.dirty || files.unsaved) && !locked,
     onLeave: async () => {
-      if (await autosave.save()) return true;
+      if ((await autosave.save()) && (await files.settle())) return true;
       return confirm({ title: "Leave without saving?", message: latest.current.to.length === 0 ? "A draft needs at least one recipient before it can be saved. What you wrote will be lost." : "The draft could not be saved. What you wrote since the last save will be lost.", confirmLabel: "Leave", cancelLabel: "Keep writing", danger: true });
     },
   });
@@ -88,7 +92,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
     (document.activeElement as HTMLElement | null)?.blur?.();
     await sleep(0);
     const now = latest.current;
-    const checks = preSendChecks({ mode: checkMode(initial.threaded, now.body), ...now, threadDomains: initial.threaded ? initial.threadDomains : undefined });
+    const checks = preSendChecks({ mode: checkMode(initial.threaded, now.body), ...now, threadDomains: initial.threaded ? initial.threadDomains : undefined, attachments: files.count });
     if (checks.length > 0 && (acknowledged === null || checks.some((check) => check.severity === "block"))) return setAsking({ checks, plan });
 
     setPreparing(true);
@@ -99,11 +103,13 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
     };
     if (!(await autosave.save({ force: true }))) return fail("Not sent", "The draft could not be saved, so nothing was sent. See the note beside the buttons.");
     const draftId = await currentDraftId();
+    if (!(await files.settle())) return fail("Not sent", "Not every file is on the draft yet, so nothing was sent. See the list of files.");
     const sent = latest.current;
     if (!draftId || JSON.stringify(sent) !== JSON.stringify(now)) return fail("Not sent", "The email changed while it was being prepared. Check it and send again.");
 
     const reply = await requestJson<{ sendId: string; sendAfter: string | null; undoSeconds: number; checks?: PreSendCheck[] }>("/api/mail/compose/send", {
-      body: { draftId, ...sent, acknowledged: acknowledged ?? [], sendAt: plan.sendAt?.toISOString() },
+      // The server runs the checks again on the saved draft, but does not count its files. They are on it: `settle` has just made sure.
+      body: { draftId, ...sent, acknowledged: [...(acknowledged ?? []), ...(files.count > 0 ? ["mentions_attachment"] : [])], sendAt: plan.sendAt?.toISOString() },
     });
     if (!reply.ok || !reply.data) {
       setPreparing(false);
@@ -137,10 +143,11 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
 
   async function discard() {
     if (locked) return;
-    if (!autosave.changed && !autosave.draftId) return leave();
+    if (!autosave.changed && !autosave.draftId && files.items.length === 0) return leave();
     const ok = await confirm({ title: "Discard this draft?", message: autosave.draftId ? "The draft is deleted from your mailbox. This cannot be undone." : "What you wrote will be lost.", confirmLabel: "Discard", cancelLabel: "Keep writing", danger: true });
     if (!ok) return;
     setGone(true);
+    files.abandon();
     const draftId = await autosave.stop();
     if (draftId) {
       const reply = await requestJson(`/api/mail/drafts/${encodeURIComponent(draftId)}`, { method: "DELETE" });
@@ -155,13 +162,14 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   }
 
   async function saveAndClose() {
-    if (!autosave.changed && !autosave.dirty) return leave();
-    if (await autosave.save()) {
+    if (!autosave.changed && !autosave.dirty && !files.unsaved) return leave();
+    if ((await autosave.save({ force: files.items.length > 0 })) && (await files.settle())) {
       setGone(true);
       toast.success("Saved to Drafts");
       return leave();
     }
     if (latest.current.to.length === 0) toast.error("Not saved", "A draft needs at least one recipient under To.");
+    else if (files.unsaved) toast.error("Not every file is saved", "See the list of files.");
   }
 
   function insertSnippet(text: string) {
@@ -178,7 +186,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
   /** Escape: with nothing changed it just closes; with changes it asks before discarding. An open menu or tooltip takes the key first. */
   function escape() {
     if (document.querySelector(".ui-floating")) return;
-    if (!autosave.changed) return leave();
+    if (!autosave.changed && !files.unsaved) return leave();
     void discard();
   }
   useHotkeys({ "mod+enter": () => void send({ sendAt: null }), escape }, { allowInInputs: true, enabled: !locked });
@@ -215,9 +223,10 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
             <Field label="Subject">
               <Input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={1000} disabled={locked} autoComplete="off" />
             </Field>
-            <Field label="Message" hint="Plain text. Files cannot be attached yet.">
+            <Field label="Message" hint="Plain text.">
               <ComposeField ref={bodyField} value={body} onChange={setBody} minRows={10} maxRows={28} maxLength={200_000} disabled={locked} toolbar={<SnippetMenu onInsert={insertSnippet} disabled={locked} />} />
             </Field>
+            <Attachments files={files} disabled={locked} hasRecipient={to.length > 0} />
             <Row justify="between" gap={3} align="center">
               <Row gap={2}>
                 <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[{ label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
@@ -243,7 +252,8 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
             <li>After you press Send, the email waits for the undo time, then leaves. It cannot be called back after that.</li>
             <li>“Send later” holds an email for up to 24 hours.</li>
             <li>There is no Bcc: the mailbox connection this app uses has no field for it yet.</li>
-            <li>Files cannot be attached, and the text is plain (no bold, links or images).</li>
+            <li>{`Up to ${ATTACHMENT_LIMITS.filesPerEmail} files, ${formatBytes(ATTACHMENT_LIMITS.email)} together. Programs and scripts are refused. A forward does not take the original’s files along.`}</li>
+            <li>The text is plain (no bold, links or images).</li>
             <li>Replies go to the sender’s address; a separate “reply to” address set by the sender is not read yet.</li>
             <li>{sandbox ? "This account is the sandbox mailbox: drafts and sent mail are stored in this app only, and nothing is delivered to anyone." : "Sending through a connected Gmail account is written from the provider’s documentation and has not been tried against a live mailbox yet. Check your Sent folder after your first email."}</li>
           </ul>

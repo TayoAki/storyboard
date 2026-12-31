@@ -1,5 +1,9 @@
-import { makeSnippet, type Address, type Message } from "@app/core";
-import { labelIdsOf, STATE_LABELS, toDraft, toMessage } from "./composio-parse";
+import { makeSnippet, type Address, type Message, type MessageAttachment } from "@app/core";
+import type { MailChangePage } from "./changes";
+import { historyId, readHistory } from "./composio-changes";
+import { readMessageFile, replaceDraftFiles, uploadFile } from "./composio-files";
+import { isMissing, labelIdsOf, STATE_LABELS, toDraft, toMessage } from "./composio-parse";
+import type { AttachmentContent, DraftFilesInput } from "./files";
 import {
   applyStateInverse, DraftNotFound, pageLimit,
   type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
@@ -32,7 +36,6 @@ const VIEW_QUERY: Record<ThreadView, string> = {
   all: "-in:chats",
 };
 
-const isMissing = (error: unknown) => /not found|404|invalid id/i.test(error instanceof Error ? error.message : String(error));
 const reSubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
 const sentId = (data: any) => String(data.id ?? data.response_data?.id ?? data.message?.id ?? "");
 
@@ -348,6 +351,25 @@ export class ComposioGmailProvider implements MailProvider {
     } catch (error) {
       if (!isMissing(error)) throw error; // already deleted, or already sent
     }
+  }
+
+  // ---- attachments and history (composio-files.ts, composio-changes.ts) -------
+
+  private call = (tool: string, args: Record<string, unknown>) => this.exec(tool, args);
+
+  readAttachment(messageId: string, attachmentId: string, maxBytes: number): Promise<AttachmentContent> {
+    return readMessageFile(this.call, messageId, attachmentId, maxBytes);
+  }
+  setDraftFiles(draftId: string, files: DraftFilesInput): Promise<MessageAttachment[]> {
+    return replaceDraftFiles(this.call, (file) => uploadFile(BASE, this.opts.apiKey, "GMAIL_UPDATE_DRAFT", file), draftId, files);
+  }
+  async changePosition(): Promise<string> {
+    const id = historyId(await this.exec("GMAIL_GET_PROFILE", { user_id: "me" }));
+    if (!id) throw new Error("Gmail did not say where its history stands");
+    return id;
+  }
+  listChanges({ since, limit = 500 }: { since: string; limit?: number }): Promise<MailChangePage> {
+    return readHistory(this.call, async () => (await this.labelMaps()).byId, since, limit);
   }
 
   // ---- outbound -----------------------------------------------------------

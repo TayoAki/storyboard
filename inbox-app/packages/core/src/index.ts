@@ -21,3 +21,4 @@ export * from "./draft-compare";
 export * from "./sender-category";
 export * from "./cold-email";
 export * from "./drafting";
+export * from "./attachments";

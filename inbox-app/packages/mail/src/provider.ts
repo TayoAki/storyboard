@@ -1,4 +1,6 @@
-import type { Address, Message } from "@app/core";
+import type { Address, Message, MessageAttachment } from "@app/core";
+import type { MailChangePage } from "./changes";
+import type { AttachmentContent, DraftFilesInput } from "./files";
 
 /**
  * A reversible change to one message. The same shape describes a change to
@@ -103,6 +105,8 @@ export type Draft = {
   subject: string;
   body: string;
   updatedAt: Date;
+  /** Files on the draft, without their content. Absent when the provider did not say. */
+  attachments?: MessageAttachment[];
 };
 
 export type ThreadDetail = {
@@ -166,11 +170,21 @@ export interface MailReader {
   getDraft(draftId: string): Promise<Draft | null>;
 }
 
+/** Two further read-only abilities, kept apart from `MailReader` so its holders (dry runs, cleanup) see only what they need. */
+export interface MailDetailsReader {
+  /** One attachment of a message, with its content. Throws AttachmentNotFound, or AttachmentTooLarge past `maxBytes`. */
+  readAttachment(messageId: string, attachmentId: string, maxBytes: number): Promise<AttachmentContent>;
+  /** Where the mailbox's history stands now. Changes made from here on are returned by `listChanges({ since })`. */
+  changePosition(): Promise<string>;
+  /** Changes after `since`, whoever made them, oldest first. Throws ChangesTooOld when the history no longer reaches back that far. */
+  listChanges(input: { since: string; limit?: number }): Promise<MailChangePage>;
+}
+
 /**
  * The only way the app touches a mailbox. Reversible writes return their
  * inverse, or null when nothing changed (so there is nothing to undo).
  */
-export interface MailProvider extends MailReader {
+export interface MailProvider extends MailReader, MailDetailsReader {
   addLabel(messageId: string, label: string): Promise<Inverse | null>;
   removeLabel(messageId: string, label: string): Promise<Inverse | null>;
   archive(messageId: string): Promise<Inverse | null>;
@@ -190,6 +204,12 @@ export interface MailProvider extends MailReader {
   saveDraft(input: SaveDraftInput): Promise<SaveDraftResult>;
   /** Delete an unsent draft. Deleting a draft that is already gone is not an error. Cannot be undone. */
   deleteDraft(draftId: string): Promise<void>;
+  /**
+   * Decide which files an unsent draft carries. Its text and recipients are
+   * left alone, and `saveDraft` leaves the files alone in turn. Repeating the
+   * same call changes nothing more. Throws DraftNotFound when it is gone.
+   */
+  setDraftFiles(draftId: string, files: DraftFilesInput): Promise<MessageAttachment[]>;
 
   /** Outbound: cannot be undone. */
   send(input: { to: string; subject: string; body: string }): Promise<{ messageId: string }>;
@@ -268,5 +288,14 @@ export function readOnly(provider: MailReader): MailReader {
     getThread: (threadId) => provider.getThread(threadId),
     listLabels: () => provider.listLabels(),
     getDraft: (draftId) => provider.getDraft(draftId),
+  };
+}
+
+/** The same idea for attachments and history: an object that can read them and do nothing else. */
+export function detailsOnly(provider: MailDetailsReader): MailDetailsReader {
+  return {
+    readAttachment: (messageId, attachmentId, maxBytes) => provider.readAttachment(messageId, attachmentId, maxBytes),
+    changePosition: () => provider.changePosition(),
+    listChanges: (input) => provider.listChanges(input),
   };
 }

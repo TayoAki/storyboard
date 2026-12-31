@@ -144,10 +144,12 @@ describe("pre-send checks", () => {
     expect(codes({ ...base, to: many.slice(0, 6), cc: [...many.slice(6), many[0]!] })).toEqual(["many_recipients"]);
   });
 
-  it("says plainly that a mentioned attachment cannot be sent", () => {
+  it("asks when an attachment is mentioned and there is none, and not when there is one", () => {
     const [check] = preSendChecks({ ...base, body: "Please find the report attached." });
     expect(check).toMatchObject({ code: "mentions_attachment", severity: "confirm" });
-    expect(check!.detail).toContain("cannot attach files yet");
+    expect(check!.detail).toContain("no file is attached");
+    expect(preSendChecks({ ...base, body: "Please find the report attached.", attachments: 0 })).toHaveLength(1);
+    expect(preSendChecks({ ...base, body: "Please find the report attached.", attachments: 1 })).toEqual([]);
     expect(attachmentWord("See the attachment")).toBe("attachment");
     expect(attachmentWord("I am attaching it")).toBe("attaching");
     expect(attachmentWord("An attaché case and a detached house")).toBeNull();

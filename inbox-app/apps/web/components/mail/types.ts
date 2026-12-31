@@ -39,8 +39,11 @@ export type MailMessage = {
   isArchived?: boolean;
   isStarred?: boolean;
   snippet?: string;
+  attachments?: MailAttachment[];
 };
-export type MailDraft = { draftId: string; threadId: string; to: string[]; cc: string[]; subject: string; body: string; updatedAt: string };
+/** Names, types and sizes only. The name came from the sender: show it as text. */
+export type MailAttachment = { id: string; name: string; type: string; size: number };
+export type MailDraft = { draftId: string; threadId: string; to: string[]; cc: string[]; subject: string; body: string; updatedAt: string; attachments?: MailAttachment[] };
 export type DecisionAction = { id: string; type: string; params: Record<string, string>; status: string; tier: number; error: string | null; ruleName: string | null; note: string | null; runAt: string | null };
 export type DecisionMatch = { ruleId: string | null; ruleName: string; source: string; reason: string; confidence: number | null };
 export type Decision = { id: string; messageId: string; matches: DecisionMatch[]; reason: string; status: string; createdAt: string; actions: DecisionAction[] };
