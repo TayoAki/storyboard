@@ -104,7 +104,7 @@ describe("GET /api/mail/threads/[id]", () => {
     expect(result.json.thread.messages.map((message: any) => [message.id, message.isOutbound])).toEqual([["m1", false], ["m2", true]]);
     expect(result.json.thread.messages[0].bodyText).toBe("First <b>message</b>");
     expect(result.json.thread.drafts.map((draft: any) => draft.draftId)).toEqual(["d1"]);
-    expect(result.json.decisions).toEqual([expect.objectContaining({ id: "dec1", messageId: "m1", matches: [{ ruleId: null, ruleName: "Receipts", source: "static", reason: "Matched the subject", confidence: null }], status: "applied", actions: [expect.objectContaining({ id: "act1", type: "label", status: "applied", params: { label: "Receipts" } })] })]);
+    expect(result.json.decisions).toEqual([expect.objectContaining({ id: "dec1", messageId: "m1", matches: [{ ruleId: null, ruleName: "Receipts", source: "static", reason: "Matched the subject", confidence: null, origin: null }], status: "applied", actions: [expect.objectContaining({ id: "act1", type: "label", status: "applied", params: { label: "Receipts" } })] })]);
   });
 
   it("answers not found for another account's conversation, and for one that does not exist", async () => {

@@ -12,6 +12,11 @@ export function RuleSentence({ rule }: { rule: RuleLike }) {
       <div>
         <strong>Then</strong> {text.then}
       </div>
+      {text.conversation && (
+        <div>
+          <strong>In a conversation</strong> {text.conversation.charAt(0).toLowerCase() + text.conversation.slice(1)}
+        </div>
+      )}
       {text.also && (
         <div>
           <strong>After that</strong> the rules below this one are checked too

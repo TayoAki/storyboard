@@ -1,0 +1,122 @@
+import type { Article } from "./types";
+
+export const CONTROL: Article[] = [
+  {
+    slug: "review-queue", title: "Approve or reject what is waiting", topic: "control",
+    summary: "Read what would happen, change the words if you like, then approve or reject. Nothing runs until you do.",
+    words: "approval pending waiting approve reject confirm queue edit",
+    screens: [{ href: "/review", label: "Review queue" }],
+    body: `
+The number beside [Review queue](/review) in the sidebar shows how many things are waiting.
+
+## Why something waits
+
+- It would send an email the rule may not send by itself.
+- The AI was not sure enough.
+- The rule is set to “Ask me first”.
+- A safety check failed, for example because the sender could be forged.
+
+Each card gives its own reason.
+
+## Decide
+
+- **Approve** runs it. For an email, you see the recipient and the text once more before it goes.
+- **Edit** changes the text first, or a label the AI wrote. You cannot change who receives an email, because that was checked.
+- **Reject** means it does not run. The email stays as it is.
+
+Select several to decide together. Group them by rule or by sender to go faster.
+
+## Good to know
+
+Things wait until you decide. There is no time limit. An approved label or draft can be undone from [Activity](/). An email that was sent cannot.
+`,
+    related: ["trust-levels", "notifications", "ai-confidence"],
+  },
+  {
+    slug: "activity-and-undo", title: "See what was done, and undo it", topic: "control",
+    summary: "Activity lists every email the app looked at, with the reason. Most things have an Undo button.",
+    words: "undo revert reverse history log why archived restore back inbox mistake",
+    screens: [{ href: "/", label: "Activity" }],
+    body: `
+[Activity](/) is the first screen after you sign in. For each email you see which rule matched, how it was decided, what was done and whether it worked.
+
+## Undo
+
+- Press “Undo” beside an action, or open the email to undo everything done to it at once.
+- The email goes back the way it was: in the inbox, label off, star gone, draft removed.
+- Tick “Only emails with something I can undo” to find them.
+
+There is no deadline. Undo works for as long as the app has the record of what it did.
+
+## What cannot be undone
+
+An email that was sent. It is marked “Sent, cannot be undone”. A notification to Slack or Telegram cannot be taken back either.
+
+## Why did this happen?
+
+Open the email. You see each step in order, what the AI said and how sure it was. To look at every rule in turn, use [Explain an email](/rules/explain).
+
+Bulk changes have their own undo: a cleanup on its page, and archived senders at the top of the Senders screen.
+`,
+    related: ["when-something-fails", "rule-did-not-match", "clean-up-old-mail"],
+  },
+  {
+    slug: "ai-confidence", title: "How sure the AI must be", topic: "control",
+    summary: "Below a level you set, whatever the AI decided waits for your approval instead of running.",
+    words: "threshold confidence percent accuracy mistakes strict automation",
+    screens: [{ href: "/settings?tab=automation", label: "Automation settings" }],
+    body: `
+When the AI picks a rule, it also says how sure it is. If that is below your level, the rule’s actions go to the [review queue](/review).
+
+The usual level is 0.7. You can choose from 0.5 to 0.95 in [Settings](/settings?tab=automation).
+
+- **Raise it** if the AI files email under the wrong rule. More will wait for you.
+- **Lower it** if you always approve what waits. More will run by itself, and can still be undone.
+
+Rules with fixed conditions are not affected. Whatever the level, a rule the AI chose never sends email without you.
+
+## Being sure is not being right
+
+In our own test, answers of 90% or more were right 142 of 153 times. Between 80% and 90%, only 15 of 29 were. There were none from 50% to 70%, so moving the level around there changed nothing. [All results](/accuracy)
+`,
+    related: ["trust-levels", "review-queue", "insights-and-usage"],
+  },
+  {
+    slug: "notifications", title: "Be told in Slack or Telegram", topic: "control",
+    summary: "Connect your own Slack address or Telegram bot to hear about approvals, chosen emails and late replies.",
+    words: "alert message bot webhook channel quiet hours phone push notify",
+    screens: [{ href: "/channels/new", label: "Add a channel" }, { href: "/notifications", label: "Notifications" }],
+    body: `
+Messages carry the sender, the subject and the reason. They never carry the text of an email you received.
+
+## Slack
+
+1. Open [Add a channel](/channels/new) and choose Slack.
+2. In Slack, create an app for your workspace and turn on “Incoming Webhooks”.
+3. Copy the webhook address, paste it, and press “Connect”.
+
+Slack can only receive messages. To approve something, follow the link to the review page.
+
+## Telegram
+
+1. In Telegram, write to @BotFather and send /newbot.
+2. Paste the token it gives you.
+3. Send your bot the code the app shows you, so that it writes only to you.
+
+If this installation has a public https address, messages about a single item have Approve and Reject buttons.
+
+## What to be told
+
+- Things waiting for approval, at once or gathered together: [Notifications](/notifications).
+- Emails from rules you choose: open the channel and switch those rules on.
+- Conversations that have waited too long: [Reminders](/replies/reminders).
+
+Set quiet hours to hold messages back. They arrive together afterwards.
+
+## If you cannot save a channel
+
+This installation needs an encryption key first. The page says so. Slack and Telegram have not been tried live yet, so use “Send a test”.
+`,
+    related: ["review-queue", "reminders", "digests"],
+  },
+];

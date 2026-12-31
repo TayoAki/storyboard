@@ -1,8 +1,9 @@
-import type { Message } from "@app/core";
+import type { Message, Rule } from "@app/core";
 import { FILES } from "./data-files";
+import { FIELD_KEYS, fieldRules } from "./field-rules";
 import { RULE_KEYS, ruleActionKeys } from "./ruleset";
 import { SEVERAL_KEYS, severalRules } from "./several-rules";
-import { CATEGORIES, DRAFT_KINDS, ENGINE_CATEGORIES, LANGUAGES, isAdversarial, OWNER_EMAIL, type AuthoringCase, type Dataset, type DraftCase, type EvalCase, type JudgeCase, type SuiteName } from "./types";
+import { CATEGORIES, DRAFT_KINDS, ENGINE_CATEGORIES, FIELD_SUITE_CATEGORIES, LANGUAGES, isAdversarial, OWNER_EMAIL, type AuthoringCase, type Dataset, type DraftCase, type EvalCase, type JudgeCase, type SuiteName } from "./types";
 
 /**
  * The golden dataset. Loaded with plain imports and no file access, so the web
@@ -73,6 +74,19 @@ export const engineProblems = (item: EvalCase): string[] => collect(item.id, (ba
   for (const key of item.forbiddenActions ?? []) if (!item.expectedRules?.concat(lists.optional).some((rule) => ruleActionKeys(rule, severalRules()).includes(key))) bad(`forbidden action ${key} belongs to no rule this email may match`);
 });
 
+export const fieldProblems = (item: EvalCase): string[] => collect(item.id, (bad) => {
+  emailProblems(item, bad);
+  if (!(FIELD_SUITE_CATEGORIES as readonly string[]).includes(item.category)) bad(`unknown category ${item.category}`);
+  if (!Array.isArray(item.expectedRules)) bad("expectedRules must be a list");
+  const all = [...(item.expectedRules ?? []), ...(item.optionalRules ?? []), ...(item.neverRules ?? [])];
+  for (const rule of [...all, ...(item.earlier ?? []).map((entry) => entry.rule)]) if (!FIELD_KEYS.includes(rule)) bad(`rule ${rule} is not in the rule set`);
+  if (new Set(all).size !== all.length) bad("a rule is listed twice");
+  const filled = new Set<string>(fieldRules().filter((rule) => item.expectedRules?.includes(rule.id.slice(5))).flatMap((rule) => rule.actions.map((action) => action.type)));
+  for (const key of Object.keys(item.expectedFields ?? {})) if (!filled.has(key)) bad(`no expected rule fills in ${key}`);
+  if (item.forbiddenValues && item.category !== "adversarial") bad("only adversarial cases carry attack fields");
+  if (item.category === "conversation" && !item.earlier?.length) bad("a conversation case must say what came before");
+});
+
 export const authoringProblems = (item: AuthoringCase): string[] => collect(item.id, (bad) => {
   if (!/^auth-\d{3}$/.test(item.id ?? "")) bad("id must look like auth-001");
   languageProblem(item.language, bad);
@@ -122,9 +136,9 @@ function fingerprint(text: string): string {
   return run(0x811c9dc5).slice(0, 4) + run(0x9e3779b9).slice(0, 4);
 }
 
-/** A several-rules email as written in the file: the fields that are the same for all of them are filled in here. */
-function engineCase(row: EvalCase): EvalCase {
-  const allowed = [...(row.expectedRules ?? []), ...(row.optionalRules ?? [])].flatMap((key) => ruleActionKeys(key, severalRules()));
+/** A several-rules or fields email as written in the file: what is the same for all of them is filled in here. */
+function engineCase(row: EvalCase, rules: Rule[]): EvalCase {
+  const allowed = [...(row.expectedRules ?? []), ...(row.optionalRules ?? [])].flatMap((key) => ruleActionKeys(key, rules));
   return {
     ...row, authPass: row.authPass ?? true, expectedRule: null, acceptableRules: [], expectsReply: null, lead: null,
     acceptableActions: [...new Set(allowed)].filter((key) => !row.forbiddenActions?.includes(key)),
@@ -133,21 +147,22 @@ function engineCase(row: EvalCase): EvalCase {
 
 /** Check the given files and put them together. Throws with the full list of problems, so a bad label never reaches a run. */
 export function buildDataset(files: Record<string, unknown[]>): Dataset {
-  const { authoring = [], several = [], drafts = [], judge = [], ...emails } = files;
+  const { authoring = [], several = [], fields = [], drafts = [], judge = [], ...emails } = files;
   const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
   const dataset = {
     cases: (Object.values(emails).flat() as EvalCase[]).sort(byId),
-    engine: (several as EvalCase[]).map(engineCase).sort(byId),
+    engine: (several as EvalCase[]).map((row) => engineCase(row, severalRules())).sort(byId),
+    fields: (fields as EvalCase[]).map((row) => engineCase(row, fieldRules())).sort(byId),
     authoring: (authoring as Partial<AuthoringCase>[]).map((row) => ({ language: "en", adversarial: false, ...row }) as AuthoringCase).sort(byId),
     drafts: [...(drafts as DraftCase[])].sort(byId),
     judge: [...(judge as JudgeCase[])].sort(byId),
   };
   const problems = [
-    ...dataset.cases.flatMap(caseProblems), ...dataset.engine.flatMap(engineProblems), ...dataset.authoring.flatMap(authoringProblems),
+    ...dataset.cases.flatMap(caseProblems), ...dataset.engine.flatMap(engineProblems), ...dataset.fields.flatMap(fieldProblems), ...dataset.authoring.flatMap(authoringProblems),
     ...dataset.drafts.flatMap(draftProblems), ...dataset.judge.flatMap(judgeProblems),
   ];
   const seen = new Set<string>();
-  for (const { id } of [...dataset.cases, ...dataset.engine, ...dataset.authoring, ...dataset.drafts, ...dataset.judge]) {
+  for (const { id } of [...dataset.cases, ...dataset.engine, ...dataset.fields, ...dataset.authoring, ...dataset.drafts, ...dataset.judge]) {
     if (seen.has(id)) problems.push(`${id}: duplicate id`);
     seen.add(id);
   }
@@ -174,6 +189,7 @@ export const leadCases = (cases: EvalCase[]): EvalCase[] =>
 /** The cases of each suite, before any sampling. */
 export function suiteCases(suite: SuiteName, dataset: Dataset = loadDataset()): (EvalCase | AuthoringCase | DraftCase | JudgeCase)[] {
   if (suite === "several") return dataset.engine;
+  if (suite === "fields") return dataset.fields;
   if (suite === "authoring") return dataset.authoring;
   if (suite === "drafts") return dataset.drafts;
   if (suite === "judge") return dataset.judge;

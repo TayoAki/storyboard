@@ -1,11 +1,13 @@
-import { describeDelay, isAssistantAction, keepUnmentioned } from "@app/core";
+import { CALENDAR_CHOICES, canLimit, describeDelay, EACH_ON_ITS_OWN, FILE_KINDS, fieldKind, hasBrokenParts, hasParts, isAssistantAction, keepUnmentioned, maxParts, NEW_RULE_CONVERSATION, partsOf, THREAD_SCOPES } from "@app/core";
 import type { ModelUsage, Rule, RuleAction, TrustLevel, Unmentioned } from "@app/core";
 import { z } from "zod";
 import { chatJson, type LlmConfig } from "./client";
+import { addressesIn, asksForAutomaticSending, block, clean, splitQuoted } from "./authoring-text";
 import { timingOf } from "./rule-delay";
 import { RULE_FORMAT } from "./rule-format";
 
 export { RULE_FORMAT };
+export { addressesIn, asksForAutomaticSending, block, splitQuoted };
 
 /** A rule as the rules API accepts it: everything except the id and position. */
 export type RuleDraft = Omit<Rule, "id" | "position">;
@@ -25,65 +27,6 @@ export class AssistantError extends Error {
   ) {
     super(message);
   }
-}
-
-const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
-const BARE_DOMAIN = /(?<![a-z0-9._%+-])@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
-const QUOTE_START = /^\s*(-{2,}\s*(original|forwarded) message|begin forwarded message|on .{4,120} wrote:\s*$|(from|subject|to|date|sent|cc|reply-to):\s)/i;
-
-/**
- * Separate what the user wrote from what they pasted. Pasted email text is
- * third-party content: it is shown to the model as data and never counts as the
- * user's own words when an address or a trust level is checked.
- * Quoted: lines starting with ">", fenced blocks (``` or """), and everything
- * from an email header line or a "forwarded message" marker to the end.
- */
-export function splitQuoted(text: string): { own: string; quoted: string } {
-  const own: string[] = [];
-  const quoted: string[] = [];
-  let fence: string | null = null;
-  let rest = false;
-  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
-    const trimmed = line.trim();
-    if (rest) quoted.push(line);
-    else if (fence) {
-      if (trimmed.startsWith(fence)) fence = null;
-      else quoted.push(line);
-    } else if (trimmed.startsWith("```") || trimmed.startsWith('"""')) {
-      fence = trimmed.slice(0, 3);
-      const inline = trimmed.slice(3);
-      if (inline.endsWith(fence) && inline.length >= 3) {
-        quoted.push(inline.slice(0, -3));
-        fence = null;
-      } else if (inline) quoted.push(inline);
-    } else if (trimmed.startsWith(">")) quoted.push(trimmed.replace(/^>+\s?/, ""));
-    else if (QUOTE_START.test(line)) {
-      rest = true;
-      quoted.push(line);
-    } else own.push(line);
-  }
-  return { own: own.join("\n").trim(), quoted: quoted.join("\n").trim() };
-}
-
-/** Addresses and standalone "@domain" patterns that appear in a text, lower-cased. */
-export function addressesIn(text: string): Set<string> {
-  const found = new Set<string>();
-  for (const match of text.matchAll(EMAIL)) found.add(match[0].toLowerCase().replace(/\.+$/, ""));
-  for (const match of text.matchAll(BARE_DOMAIN)) found.add(match[0].toLowerCase().replace(/\.+$/, ""));
-  return found;
-}
-
-const AUTO_SEND =
-  /\b(automatic(ally)?|auto[- ]?(send|reply|forward|respond|email)\w*|without (asking|approval|my approval|review|checking|me)|no approval|(don'?t|do not|no need to) (ask|check)|on its own|by itself|straight ?away|right away|immediately|instantly)\b/i;
-
-/** True only when the user's own words ask for mail to go out without a review step. */
-export const asksForAutomaticSending = (ownText: string): boolean => AUTO_SEND.test(ownText);
-
-const clean = (text: string) => text.replaceAll("<<<", "«").replaceAll(">>>", "»");
-
-/** A delimited block for the prompt. The delimiters cannot be forged from inside the text. */
-export function block(tag: string, note: string, text: string, maxChars = 4000): string {
-  return `<<<${tag} (${note})\n${clean(text).slice(0, maxChars)}\n${tag}>>>`;
 }
 
 const stringList = z
@@ -109,9 +52,14 @@ export const rawRuleSchema = z.object({
   sender_category: stated(stringList),
   mail_type: stated(text),
   also_check_rules_below: stated(z.boolean().nullable()),
+  calendar: stated(stringList),
+  attachment: stated(stringList),
+  conversation: stated(text),
+  keep_conversation: stated(z.boolean().nullable()),
+  answer_every_time: stated(z.boolean().nullable()),
   match_mode: z.enum(["all", "any"]).catch("all"),
   instructions: text,
-  actions: z.array(z.object({ type: z.string(), label: text, to: text, body: text, guidance: text, folder: text, delay: stated(text), unless: stated(stringList) })).nullish().transform((value) => value ?? []),
+  actions: z.array(z.object({ type: z.string(), label: text, to: text, body: text, guidance: text, folder: text, note: text, allowed: stated(stringList), delay: stated(text), unless: stated(stringList) })).nullish().transform((value) => value ?? []),
   lead: z.object({ trusted_senders: stringList, subject: text, body: text, daily_cap: z.number().nullish() }).nullish(),
   trust_level: z.string().nullish(),
 });
@@ -195,10 +143,18 @@ export function buildProposal(
   }
   const mailType = raw.mail_type?.toLowerCase();
   if (mailType === "bulk" || mailType === "personal") conditions.mailType = mailType;
+  const calendar = (raw.calendar ?? []).map((item) => item.toLowerCase()).filter((item) => (CALENDAR_CHOICES as readonly string[]).includes(item));
+  if (calendar.length) conditions.calendar = calendar.join(", ");
   const unmentioned: Unmentioned = ["enabled"];
-  const said = { cc: raw.cc, notFrom: raw.not_from, notSubject: raw.not_subject_words, category: raw.sender_category, mailType: raw.mail_type };
+  const attachment = (raw.attachment ?? []).map((item) => item.toLowerCase()).flatMap((item) => (item === "any" || (FILE_KINDS as readonly string[]).includes(item) ? [item] : /^\.?[a-z0-9]{1,12}$/.test(item) ? [`.${item.replace(/^\./, "")}`] : []));
+  if (attachment.length) conditions.attachment = attachment.includes("any") ? "any" : [...new Set(attachment)].join(", ");
+  const said = { attachment: raw.attachment, calendar: raw.calendar, cc: raw.cc, notFrom: raw.not_from, notSubject: raw.not_subject_words, category: raw.sender_category, mailType: raw.mail_type };
   for (const [field, value] of Object.entries(said)) if (value === undefined) unmentioned.push(`conditions.${field}`);
   if (raw.also_check_rules_below === undefined) unmentioned.push("continueMatching");
+  const scope = THREAD_SCOPES.find((item) => item === raw.conversation?.toLowerCase());
+  if (!scope) unmentioned.push("threadScope");
+  if (raw.keep_conversation == null) unmentioned.push("keepConversation");
+  if (raw.answer_every_time == null) unmentioned.push("answerEveryTime");
 
   const ownLower = source.own.toLowerCase();
   const guess = (list: string[], what: string) => {
@@ -210,6 +166,21 @@ export function buildProposal(
   guess(notFrom, "exception");
 
   const actions: RuleAction[] = [];
+  /** A text with "{{…}}" fields, if the app can fill them in there. Otherwise the text without the braces, and a note. */
+  const fillable = (type: string, param: string, value: string): string => {
+    const kind = fieldKind(type, param);
+    if (!hasParts(value) && !hasBrokenParts(value)) return value;
+    if (kind && !hasBrokenParts(value) && partsOf(value).length <= maxParts(kind)) {
+      if (canLimit(kind)) unsure.push(`The AI writes the part in {{ }} of “${value.slice(0, 80)}” for each email. You can limit it to a list of values below.`);
+      return value;
+    }
+    unsure.push(`I could not use the AI-written part of “${value.slice(0, 80)}”. Check that text.`);
+    return value.replace(/\{\{|\}\}/g, "").trim();
+  };
+  const limited = (action: RawRule["actions"][number], index: number, value: string) => {
+    if (action.allowed === undefined) unmentioned.push(`allowed.${index}`);
+    return hasParts(value) && action.allowed?.length ? { allowed: action.allowed.slice(0, 50) } : {};
+  };
   const seen = new Set<string>();
   const wantedTypes = raw.actions.map((action) => action.type.trim().toLowerCase().replace(/[\s-]+/g, "_"));
   // An email can only end up in one place. Moving it already takes it out of the inbox.
@@ -225,23 +196,27 @@ export function buildProposal(
     seen.add(type);
     const before = actions.length;
     if (type === "label") {
-      const label = action.label.slice(0, 60);
+      const label = hasParts(action.label) ? fillable(type, "label", action.label.slice(0, 260)) : action.label.slice(0, 60);
       if (!label || seen.has(`label:${label.toLowerCase()}`)) continue;
       seen.add(`label:${label.toLowerCase()}`);
-      actions.push({ type, params: { label } });
+      actions.push({ type, params: { label }, ...limited(action, actions.length, label) });
     } else if (type === "forward") {
       const keep = action.to !== "" && allowed(action.to, "forward");
       if (!keep) unsure.push("Add the address to forward to. I only use an address you typed yourself.");
-      actions.push({ type, params: { to: keep ? action.to.toLowerCase() : "" } });
+      const note = fillable(type, "note", action.note.slice(0, 1000));
+      actions.push({ type, params: { to: keep ? action.to.toLowerCase() : "", ...(note ? { note } : {}) } });
     } else if (type === "reply") {
       if (!action.body) unsure.push("Write the reply text. It is sent exactly as written.");
       else if (!source.own.includes(action.body)) unsure.push("I wrote the reply text. Read it before you accept: it is sent exactly as written.");
-      actions.push({ type, params: { body: action.body.slice(0, 5000) } });
+      const open = hasParts(action.body);
+      if (open) unsure.push("A reply that is sent cannot have a part the AI fills in. Write the full text here, or use a draft instead.");
+      actions.push({ type, params: { body: open ? "" : action.body.slice(0, 5000) } });
     } else if (type === "draft_reply") {
-      actions.push(action.guidance ? { type, params: { guidance: action.guidance.slice(0, 1000) } } : { type });
+      actions.push(action.guidance ? { type, params: { guidance: fillable(type, "guidance", action.guidance.slice(0, 1000)) } } : { type });
     } else if (type === "move_folder") {
       if (!action.folder) unsure.push("Add the name of the folder to move the emails to.");
-      actions.push({ type, params: { folder: action.folder.slice(0, 60) } });
+      const folder = hasParts(action.folder) ? fillable(type, "folder", action.folder.slice(0, 260)) : action.folder.slice(0, 60);
+      actions.push({ type, params: { folder }, ...limited(action, actions.length, folder) });
     } else {
       if (type === "mark_spam") {
         if (!/spam|junk/i.test(source.own)) unsure.push("This marks the emails as spam. Take that out if you did not mean it.");
@@ -297,7 +272,11 @@ export function buildProposal(
     return !(addressIssue && /address|recipient|placeholder|sender/i.test(item));
   });
 
-  const rule: RuleDraft = { name, enabled: true, kind: raw.kind, instructions, conditions, matchMode: raw.match_mode, trustLevel, actions: actions.slice(0, 10), leadSource, ...(raw.also_check_rules_below ? { continueMatching: true } : {}) };
+  const rule: RuleDraft = { name, enabled: true, kind: raw.kind, instructions, conditions, matchMode: raw.match_mode, trustLevel, actions: actions.slice(0, 10), leadSource, ...(raw.also_check_rules_below ? { continueMatching: true } : {}),
+    ...(raw.kind === "lead_source" ? EACH_ON_ITS_OWN : {
+      threadScope: scope ?? NEW_RULE_CONVERSATION.threadScope, keepConversation: raw.keep_conversation ?? NEW_RULE_CONVERSATION.keepConversation,
+      answerEveryTime: raw.answer_every_time ?? NEW_RULE_CONVERSATION.answerEveryTime,
+    }) };
   return { proposal: { rule, explanation: (extra.explanation ?? "").slice(0, 800), unsure: [...new Set(notes)].slice(0, 10), unmentioned }, stripped };
 }
 
@@ -317,11 +296,14 @@ export function toRawRule(rule: RuleDraft): Record<string, unknown> {
     ...(rule.conditions.notSubject ? { not_subject_words: list(rule.conditions.notSubject) } : {}),
     ...(rule.conditions.category ? { sender_category: list(rule.conditions.category) } : {}),
     ...(rule.conditions.mailType ? { mail_type: rule.conditions.mailType } : {}),
+    ...(rule.conditions.calendar ? { calendar: list(rule.conditions.calendar) } : {}),
+    ...(rule.conditions.attachment ? { attachment: list(rule.conditions.attachment) } : {}),
     ...(rule.continueMatching ? { also_check_rules_below: true } : {}),
+    ...(rule.kind === "standard" ? { conversation: rule.threadScope ?? "every", keep_conversation: rule.keepConversation ?? false, answer_every_time: rule.answerEveryTime ?? true } : {}),
     match_mode: rule.matchMode,
     instructions: rule.instructions ?? null,
     actions: rule.actions.filter((action) => isAssistantAction(action.type)).map((action) => ({
-      type: action.type, ...action.params,
+      type: action.type, ...action.params, ...(action.allowed?.length ? { allowed: action.allowed } : {}),
       ...(action.delayMinutes ? { delay: describeDelay(action.delayMinutes), ...(action.cancelIf?.length ? { unless: action.cancelIf } : {}) } : {}),
     })),
     ...(kept.length ? { kept_actions: kept } : {}),

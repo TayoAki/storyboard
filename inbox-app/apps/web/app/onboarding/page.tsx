@@ -1,5 +1,6 @@
 import { RULE_TEMPLATES } from "@app/core";
 import { getAccountSettings, getDb, getOnboarding, listRules } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import type { SampleOption } from "@/components/onboarding/SampleStep";
 import { PageHeader } from "@/components/ui";
@@ -33,7 +34,7 @@ export default async function OnboardingPage() {
 
   return (
     <>
-      <PageHeader title="Set up" description="Five short steps. You can go back, skip ahead, or leave and pick up where you stopped." />
+      <PageHeader title="Set up" description="Five short steps. You can go back, skip ahead, or leave and pick up where you stopped." actions={<HelpLink article="guided-setup" />} />
       <OnboardingFlow
         account={{ email: account.email, provider: account.provider }}
         displayName={settings.displayName}

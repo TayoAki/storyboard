@@ -1,4 +1,5 @@
 import { getDb, getWritingProfile, listFacts, listSavedReplies } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { DraftingNav } from "@/components/drafting/DraftingNav";
 import { ProfileForm } from "@/components/drafting/ProfileForm";
 import { LinkButton, PageHeader } from "@/components/ui";
@@ -19,7 +20,7 @@ export default async function DraftingPage() {
       <PageHeader
         title="Drafting"
         description="Make reply drafts sound like you and know your facts. Drafts stay drafts: the app never sends one for you."
-        actions={<LinkButton href="/drafting/playground" icon="zap">Try a draft</LinkButton>}
+        actions={<><HelpLink article="reply-drafts" /><LinkButton href="/drafting/playground" icon="zap">Try a draft</LinkButton></>}
       />
       <DraftingNav current="profile" counts={{ replies: replies.length, facts: facts.length }} />
       <ProfileForm initial={profile} />

@@ -49,6 +49,8 @@ export * from "./category-runs";
 export * from "./category-views";
 export * from "./cold-email";
 export * from "./managed-rules";
+export * from "./conversation";
+export * from "./filled-fields";
 export { createSandboxStore } from "./sandbox-store"; // wraps the one in ./repo with attachments and history; a named export wins over `export *`
 export * from "./sandbox-store";
 export * from "./learning-match";
@@ -73,3 +75,4 @@ export * from "./sequence-enroll";
 export * from "./sequence-views";
 export * from "./people-scan";
 export * from "./people-sample";
+export * from "./help-votes";

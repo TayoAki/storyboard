@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Rule } from "@app/core";
 import type { Db, Queryable } from "./db";
-import { rowToRule } from "./repo";
+import { conversationColumns, rowToRule } from "./repo";
 
 /** Everything about a rule the user can edit. Position is changed only by reordering. */
 export type RuleInput = Omit<Rule, "id" | "position">;
@@ -15,12 +15,13 @@ export async function getRule(db: Queryable, accountId: string, id: string): Pro
 export async function updateRule(db: Queryable, accountId: string, id: string, rule: RuleInput): Promise<boolean> {
   const rows = await db.query(
     `update rules set name = $3, enabled = $4, kind = $5, instructions = $6, conditions = $7, match_mode = $8,
-       trust_level = $9, actions = $10, lead_source = $11, continue_matching = $12
+       trust_level = $9, actions = $10, lead_source = $11, continue_matching = $12,
+       thread_scope = $13, keep_conversation = $14, answer_every_time = $15
      where id = $1 and mail_account_id = $2 returning id`,
     [
       id, accountId, rule.name, rule.enabled, rule.kind, rule.instructions ?? null, JSON.stringify(rule.conditions),
       rule.matchMode, rule.trustLevel, JSON.stringify(rule.actions), rule.leadSource ? JSON.stringify(rule.leadSource) : null,
-      rule.continueMatching ?? false,
+      rule.continueMatching ?? false, ...conversationColumns(rule),
     ],
   );
   return rows.length > 0;
@@ -73,8 +74,8 @@ export async function duplicateRule(db: Db, accountId: string, id: string): Prom
 
     const copyId = `rule_${randomUUID()}`;
     await tx.query(
-      `insert into rules (id, mail_account_id, name, enabled, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching)
-       select $3, mail_account_id, $4, false, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching
+      `insert into rules (id, mail_account_id, name, enabled, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching, thread_scope, keep_conversation, answer_every_time)
+       select $3, mail_account_id, $4, false, kind, instructions, conditions, match_mode, trust_level, actions, lead_source, position, continue_matching, thread_scope, keep_conversation, answer_every_time
        from rules where id = $1 and mail_account_id = $2`,
       [id, accountId, copyId, name],
     );
@@ -120,6 +121,8 @@ export type RuleDecision = {
   fromEmail: string;
   subject: string;
   source: string | null;
+  /** For source "thread": how the match it continues was made. */
+  origin: string | null;
   reason: string;
   confidence: number | null;
   status: string;
@@ -130,7 +133,7 @@ export type RuleDecision = {
 /** The latest emails a rule handled, newest first, with what was done to each. No message text. */
 export async function recentRuleDecisions(db: Queryable, accountId: string, ruleId: string, limit = 25): Promise<RuleDecision[]> {
   const rows = await db.query(
-    `select d.id, d.message_id, d.from_email, d.subject, r.source, r.reason, r.confidence, d.status, d.created_at,
+    `select d.id, d.message_id, d.from_email, d.subject, r.source, r.origin, r.reason, r.confidence, d.status, d.created_at,
        coalesce((
          select json_agg(json_build_object('type', a.type, 'status', a.status, 'label', a.params->>'label', 'to', a.params->>'to') order by a.position)
          from actions_log a where a.decision_id = d.id and coalesce(a.rule_id, $2) = $2), '[]'::json) as actions
@@ -140,7 +143,7 @@ export async function recentRuleDecisions(db: Queryable, accountId: string, rule
     [accountId, ruleId, limit],
   );
   return rows.map((row) => ({
-    id: row.id, messageId: row.message_id, fromEmail: row.from_email, subject: row.subject, source: row.source, reason: row.reason,
+    id: row.id, messageId: row.message_id, fromEmail: row.from_email, subject: row.subject, source: row.source, origin: row.origin, reason: row.reason,
     confidence: row.confidence, status: row.status, createdAt: row.created_at, actions: row.actions,
   }));
 }

@@ -1,9 +1,9 @@
-import { keepUnmentioned, MAX_DELAY_MINUTES } from "@app/core";
+import { hasParts, keepUnmentioned, MAX_DELAY_MINUTES } from "@app/core";
 import type { RuleDraft, RuleProposal } from "@app/db";
 import { paramOf, type RuleActionType } from "../../lib/rule-actions";
 import { isSenderPattern, parseRule, splitList } from "../../lib/rule-schema";
 import { cannotBeUndone, fieldFor, OFFERED } from "../rules/actions";
-import { CONTINUES, describeThen, describeWhen, ruleLines } from "../rules/summary";
+import { CONTINUES, describeConversation, describeThen, describeWhen, ruleLines } from "../rules/summary";
 
 /** Helpers shared by the rule proposal editor and the chat cards. No React, no I/O. The words come from components/rules, so both screens say the same. */
 
@@ -22,7 +22,7 @@ export const senderProblem = (value: string): string | null => (isSenderPattern(
 const isPlace = (type: string) => Boolean(fieldFor(type).place);
 /** What can still be added: every other action once, and one place for the email to go. */
 export const addable = (actions: RuleDraft["actions"]): RuleActionType[] =>
-  OFFERED.filter((type) => type === "label" || (!actions.some((action) => action.type === type) && !(isPlace(type) && actions.some((action) => isPlace(action.type)))));
+  OFFERED.filter((type) => (type !== "attach_files" || actions.some((action) => action.type === "draft_reply")) && (type === "label" || (!actions.some((action) => action.type === type) && !(isPlace(type) && actions.some((action) => isPlace(action.type))))));
 
 export function newAction(type: RuleActionType): DraftAction {
   const param = paramOf(type);
@@ -32,7 +32,8 @@ export function newAction(type: RuleActionType): DraftAction {
 /** The rule as a few plain sentences, kept in step with the form as it is edited. */
 export function summarize(rule: RuleDraft): string {
   const also = rule.continueMatching ? ` ${CONTINUES}.` : "";
-  return `When an email ${describeWhen(rule)}: ${describeThen(rule)}.${also} ${trustSentence(rule)}`;
+  const conversation = describeConversation(rule);
+  return `When an email ${describeWhen(rule)}: ${describeThen(rule)}.${conversation ? ` ${conversation}.` : ""}${also} ${trustSentence(rule)}`;
 }
 
 export const sendsMail = (rule: RuleDraft): boolean => rule.kind === "lead_source" || rule.actions.some((action) => cannotBeUndone(action.type));
@@ -65,10 +66,15 @@ export function toPayload(rule: RuleDraft) {
     conditions,
     matchMode: rule.matchMode,
     continueMatching: rule.continueMatching ?? false,
+    // Left out when the suggestion is from before these settings: the API then keeps what the rule has, or uses the default for a new one.
+    ...(rule.threadScope ? { threadScope: rule.threadScope } : {}),
+    ...(rule.keepConversation !== undefined ? { keepConversation: rule.keepConversation } : {}),
+    ...(rule.answerEveryTime !== undefined ? { answerEveryTime: rule.answerEveryTime } : {}),
     trustLevel: rule.trustLevel,
     actions: rule.actions.map((action) => ({
       type: action.type,
       ...(action.params && Object.keys(action.params).length ? { params: action.params } : {}),
+      ...(action.allowed?.length && Object.values(action.params ?? {}).some(hasParts) ? { allowed: action.allowed } : {}),
       ...(action.delayMinutes ? { delayMinutes: action.delayMinutes, ...(action.cancelIf?.length ? { cancelIf: action.cancelIf } : {}) } : {}),
     })),
     leadSource: rule.kind === "lead_source" ? rule.leadSource : null,
@@ -83,7 +89,7 @@ export function toPayload(rule: RuleDraft) {
  */
 export function applySuggestion(current: RuleDraft, proposal: RuleProposal & { unmentioned?: string[] }): RuleDraft {
   const unmentioned = proposal.unmentioned ?? [
-    "enabled", "continueMatching", ...["cc", "category", "mailType", "notFrom", "notSubject"].map((field) => `conditions.${field}`), ...proposal.rule.actions.map((_, index) => `timing.${index}`),
+    "enabled", "continueMatching", "threadScope", "keepConversation", "answerEveryTime", ...["cc", "category", "mailType", "calendar", "attachment", "notFrom", "notSubject"].map((field) => `conditions.${field}`), ...proposal.rule.actions.map((_, index) => `timing.${index}`),
   ];
   return keepUnmentioned(current, proposal.rule, unmentioned);
 }

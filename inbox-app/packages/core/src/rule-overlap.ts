@@ -1,3 +1,4 @@
+import { FILE_KINDS, fileKind } from "./attachments";
 import { patternMatches, senderMatches, textMatches } from "./match";
 import type { Message, Rule, SenderPattern } from "./types";
 
@@ -7,8 +8,8 @@ import type { Message, Rule, SenderPattern } from "./types";
  * means "not proven", never "they cannot overlap".
  */
 
-type Field = "from" | "to" | "cc" | "subject" | "body" | "category" | "mailType";
-const FIELDS: readonly Field[] = ["from", "to", "cc", "subject", "body", "category", "mailType"];
+type Field = "from" | "to" | "cc" | "subject" | "body" | "category" | "mailType" | "calendar" | "attachment";
+const FIELDS: readonly Field[] = ["from", "to", "cc", "subject", "body", "category", "mailType", "calendar", "attachment"];
 /** A set of emails: every listed field must hold, by any one of its alternatives. {} is every email. */
 type Shape = Partial<Record<Field, string[]>>;
 
@@ -59,15 +60,24 @@ function factsOf(rule: Rule, patterns: SenderPattern[]): Facts {
 function implied(field: Field, inner: string, outer: string): boolean {
   if (field === "from" || field === "to" || field === "cc") return inner === outer || (outer.startsWith("@") && inner.endsWith(outer));
   if (field === "subject" || field === "body") return inner.includes(outer);
+  // Any PDF is a file, and "report.pdf" is one of the PDFs.
+  if (field === "attachment") return outer === "any" || inner === outer || (!(FILE_KINDS as readonly string[]).includes(inner) && inner !== "any" && fileKind({ name: `x.${inner.replace(/^\./, "")}`, type: "" }) === outer);
+  if (field === "calendar") return inner === outer || outer === "any";
   return inner === outer;
 }
 
 const inside = (inner: Shape, outer: Shape) =>
   FIELDS.every((field) => !outer[field] || Boolean(inner[field]?.length && inner[field]!.every((a) => outer[field]!.some((b) => implied(field, a, b)))));
 
+/** `a` looks at every email of a conversation that `b` looks at. The first email always comes before the user wrote anything. */
+function looksWider(a: Rule, b: Rule): boolean {
+  const [wide, narrow] = [a.threadScope ?? "every", b.threadScope ?? "every"];
+  return wide === "every" || wide === narrow || (wide === "until_replied" && narrow === "first");
+}
+
 /** `a` surely takes every email of `shape` that `b` could match. `a`'s own exceptions must not let any through. */
 function takes(a: Facts, shape: Shape, b: Facts): boolean {
-  if (!a.sure.some((sure) => inside(shape, sure))) return false;
+  if (!looksWider(a.rule, b.rule) || !a.sure.some((sure) => inside(shape, sure))) return false;
   const fromSafe = a.notFrom.every(
     (except) =>
       b.notFrom.some((other) => implied("from", except, other)) ||
@@ -125,14 +135,14 @@ function sameMail(a: Rule, b: Rule): boolean {
     const count = picking.filter((list) => list.length).length + (rule.instructions?.trim() ? 1 : 0);
     const text = (rule.instructions ?? "").trim().toLowerCase().replace(/\s+/g, " ");
     const lead = rule.kind === "lead_source" ? sorted(rule.leadSource?.trustedSenders.join(",")) : null;
-    return JSON.stringify([rule.kind, lead ?? picking, text, count > 1 && !lead ? rule.matchMode : "", sorted(rule.conditions.notFrom), sorted(rule.conditions.notSubject)]);
+    return JSON.stringify([rule.kind, lead ?? picking, text, count > 1 && !lead ? rule.matchMode : "", sorted(rule.conditions.notFrom), sorted(rule.conditions.notSubject), rule.threadScope ?? "every"]);
   };
   return key(a) === key(b);
 }
 function sameActions(a: Rule, b: Rule): boolean {
   const key = (rule: Rule) =>
     JSON.stringify([
-      rule.actions.map((action) => JSON.stringify([action.type, Object.entries(action.params ?? {}).sort(), action.delayMinutes ?? 0, [...(action.cancelIf ?? [])].sort()])).sort(),
+      rule.actions.map((action) => JSON.stringify([action.type, Object.entries(action.params ?? {}).sort(), action.delayMinutes ?? 0, [...(action.allowed ?? [])].sort(), [...(action.cancelIf ?? [])].sort()])).sort(),
       rule.leadSource?.template ?? null,
     ]);
   return key(a) === key(b);
@@ -172,6 +182,8 @@ export type SharedMail = {
 
 /** Sender and subject conditions are all that can be re-checked without opening the email. False means "no" or "cannot tell". */
 function fitsBySenderAndSubject(facts: Facts, patterns: SenderPattern[], email: HandledEmail): boolean {
+  // Where the email stood in its conversation cannot be told from what is stored here.
+  if ((facts.rule.threadScope ?? "every") !== "every") return false;
   const message = { from: { email: email.fromEmail }, subject: email.subject } as Message;
   if (facts.notFrom.some((except) => senderMatches(except, email.fromEmail)) || facts.notSubject.some((except) => textMatches(except, email.subject))) return false;
   if (patterns.some((pattern) => pattern.ruleId === facts.rule.id && !pattern.exclude && patternMatches(pattern, message))) return true;

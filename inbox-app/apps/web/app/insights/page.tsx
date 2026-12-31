@@ -1,4 +1,5 @@
 import { actionsByType, emailsPerDay, getDb, leadEmails, reliability, insightRuleStats, matchInsights, type EmailDay } from "@app/db";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Alert, BarChart, Card, EmptyState, Grid, LineChart, LinkButton, PageHeader, Section, SimpleTable, Stack, StatCard } from "@/components/ui";
 import { count, percent, shortDay } from "@/components/insights/format";
 import { MatchSection } from "@/components/insights/MatchSection";
@@ -12,8 +13,8 @@ import { ACTION_LABEL } from "@/lib/labels";
 export const dynamic = "force-dynamic";
 
 const sum = (days: EmailDay[], pick: (day: EmailDay) => number) => days.reduce((total, day) => total + pick(day), 0);
-const withoutAi = (day: EmailDay) => day.byCondition + day.byPattern;
-const decided = (day: EmailDay) => day.byCondition + day.byPattern + day.byModel;
+const withoutAi = (day: EmailDay) => day.byCondition + day.byPattern + day.byConversation;
+const decided = (day: EmailDay) => withoutAi(day) + day.byModel;
 
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ days?: string | string[] }> }) {
   const account = await currentAccount();
@@ -49,7 +50,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Insights"
         description={`What the rules did over the last ${period} days. Every number is counted from your own activity. Days are in ${range.timezone} time.`}
-        actions={<PeriodPicker value={period} />}
+        actions={<><HelpLink article="insights-and-usage" /><PeriodPicker value={period} /></>}
       />
       <Stack gap={6}>
         {total === 0 ? (
@@ -108,11 +109,12 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                     series={[
                       { name: "Fixed condition", values: days.map((day) => day.byCondition) },
                       { name: "Learned pattern", values: days.map((day) => day.byPattern) },
+                      { name: "Same conversation", values: days.map((day) => day.byConversation) },
                       { name: "AI", values: days.map((day) => day.byModel) },
                     ]}
                   />
                   <p className="ui-muted" style={{ marginTop: "var(--s-3)" }}>
-                    “AI” counts every email where a model was asked, including those where it found no matching rule.
+                    “AI” counts every email where a model was asked, including those where it found no matching rule. “Same conversation” counts emails that stayed with the rule that handled the one before.
                   </p>
                 </Card>
               </Stack>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Alert, Badge, Button, Card, CodeBlock, CopyButton, DescriptionList, Field, LinkButton, Row, Select, Spinner, Stack, useApi, type Tone } from "@/components/ui";
-import { describeAction, SOURCE_TEXT, STATUS_TEXT } from "@/lib/labels";
+import { describeAction, matchedBy, STATUS_TEXT } from "@/lib/labels";
 
 export type SampleOption = { id: string; label: string; from: string; fromName?: string; subject: string; body: string; needsAi: boolean };
 
@@ -65,7 +65,7 @@ function Result({ decision }: { decision: NonNullable<Status["decision"]> }) {
               { term: "Why", detail: decision.reason },
               {
                 term: "Decided by",
-                detail: decision.source === "model" ? `The AI${decision.confidence !== null ? `, ${Math.round(decision.confidence * 100)}% sure` : ""}` : `A ${SOURCE_TEXT[decision.source ?? ""] ?? "rule"}, without the AI`,
+                detail: decision.source === "model" ? `The AI${decision.confidence !== null ? `, ${Math.round(decision.confidence * 100)}% sure` : ""}` : `${matchedBy({ source: decision.source }).replace(/^./, (letter) => letter.toUpperCase())}, without the AI`,
               },
               {
                 term: "What it did",

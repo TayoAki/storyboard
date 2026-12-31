@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { FilledField, HeldBack, MatchOrigin } from "@app/core";
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
 
@@ -26,11 +27,14 @@ export type LabAction = {
   /** It would wait this long before running (after the approval, when it asks). */
   delayMinutes?: number;
   cancelIf?: string[];
-  /** Left out because an earlier action already covers or contradicts it. */
+  /** Left out: an earlier action covers or contradicts it, the rule already answered, or the AI could not fill it in. */
   dropped?: boolean;
+  /** What the AI wrote into its fields. */
+  filled?: FilledField[];
 };
 
-export type LabMatch = { ruleId: string; ruleName: string; source: "static" | "pattern" | "model"; reason: string; confidence: number };
+export type LabMatch = { ruleId: string; ruleName: string; source: LabSource; reason: string; confidence: number; /** For "thread": how the match it continues was made. */ origin?: MatchOrigin };
+export type LabSource = "static" | "pattern" | "model" | "thread";
 
 export type LabCustomEmail = { from: string; fromName?: string; subject: string; body?: string; authPass: boolean };
 
@@ -73,6 +77,7 @@ export type LabResult = {
   id: string;
   position: number;
   messageId: string | null;
+  threadId?: string | null;
   fromEmail: string;
   subject: string;
   receivedAt: Date | null;
@@ -80,11 +85,13 @@ export type LabResult = {
   matched: boolean;
   ruleId: string | null;
   ruleName: string | null;
-  source: "static" | "pattern" | "model" | null;
+  source: LabSource | null;
   reason: string;
   confidence: number | null;
   /** Every rule that matched, in rule order. `ruleId` above is the first. */
   matches: LabMatch[];
+  /** Rules left out because of where the email stands in its conversation. */
+  heldBack?: HeldBack[];
   actions: LabAction[];
   lead: { email: string; name?: string; company?: string; extractedBy: string } | null;
   model: string | null;
@@ -138,9 +145,9 @@ function toRun(row: any): LabRun {
 
 function toResult(row: any): LabResult {
   return {
-    id: String(row.id), position: row.position, messageId: row.message_id, fromEmail: row.from_email, subject: row.subject,
+    id: String(row.id), position: row.position, messageId: row.message_id, threadId: row.thread_id, fromEmail: row.from_email, subject: row.subject,
     receivedAt: row.received_at, authPass: row.auth_pass, matched: row.matched, ruleId: row.rule_id, ruleName: row.rule_name,
-    source: row.source, reason: row.reason, confidence: row.confidence, matches: row.matches ?? [], actions: row.actions ?? [], lead: row.lead,
+    source: row.source, reason: row.reason, confidence: row.confidence, matches: row.matches ?? [], heldBack: row.held_back ?? [], actions: row.actions ?? [], lead: row.lead,
     model: row.model, tokensIn: row.tokens_in, tokensOut: row.tokens_out, modelCalls: row.model_calls, error: row.error,
     hadDecision: row.had_decision, backfillAt: row.backfill_at,
   };
@@ -225,13 +232,14 @@ export async function insertLabResult(db: Queryable, runId: string, position: nu
   try {
     await db.query(
       `insert into lab_results (run_id, position, message_id, from_email, subject, received_at, auth_pass, matched, rule_id, rule_name,
-         source, reason, confidence, actions, lead, n_apply, n_ask, n_skip, model, tokens_in, tokens_out, model_calls, error, had_decision, matches)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+         source, reason, confidence, actions, lead, n_apply, n_ask, n_skip, model, tokens_in, tokens_out, model_calls, error, had_decision, matches, thread_id, held_back)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
        on conflict (run_id, position) do nothing`,
       [
         runId, position, r.messageId, r.fromEmail, r.subject, r.receivedAt, r.authPass, r.matched, r.ruleId, r.ruleName,
         r.source, r.reason, r.confidence, JSON.stringify(r.actions), r.lead ? JSON.stringify(r.lead) : null,
         count("apply"), count("ask"), count("skip"), r.model, r.tokensIn, r.tokensOut, r.modelCalls, r.error, r.hadDecision, JSON.stringify(r.matches),
+        r.threadId ?? null, r.heldBack?.length ? JSON.stringify(r.heldBack) : null,
       ],
     );
     return true;

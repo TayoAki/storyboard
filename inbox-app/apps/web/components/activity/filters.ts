@@ -14,6 +14,7 @@ export const STATUS_OPTIONS = [
 export const SOURCE_OPTIONS = [
   { value: "static", label: "Fixed condition" },
   { value: "pattern", label: "Learned pattern" },
+  { value: "thread", label: "Same conversation" },
   { value: "model", label: "AI" },
 ];
 

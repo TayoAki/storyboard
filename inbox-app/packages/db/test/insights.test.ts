@@ -93,7 +93,7 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-const blank = { total: 0, auto: 0, approval: 0, noMatch: 0, failed: 0, other: 0, byCondition: 0, byPattern: 0, byModel: 0, noDecision: 0 };
+const blank = { total: 0, auto: 0, approval: 0, noMatch: 0, failed: 0, other: 0, byCondition: 0, byPattern: 0, byModel: 0, byConversation: 0, noDecision: 0 };
 
 describe("insight queries", () => {
   it("counts incoming emails per day by outcome and by how they were decided", async () => {

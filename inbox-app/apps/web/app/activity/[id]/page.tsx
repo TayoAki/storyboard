@@ -1,5 +1,6 @@
 import { getDb, getDecisionDetail, type DetailJob } from "@app/db";
 import { notFound } from "next/navigation";
+import { HelpLink } from "@/components/help/HelpLink";
 import { DecisionControls } from "@/components/activity/DecisionControls";
 import { MatchedRules } from "@/components/activity/MatchedRules";
 import { StatusBadge } from "@/components/activity/shared";
@@ -41,7 +42,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
     ...(matches.length ? [{ term: matches.length === 1 ? "Rule" : `${matches.length} rules matched`, detail: <MatchedRules matches={matches} /> }] : [{ term: "Rule", detail: "None" }]),
     ...(matches.length ? [] : [{
       term: "Decided by",
-      detail: decision.source === "model" ? "AI" : decision.source === "pattern" ? "A learned pattern" : decision.source === "static" ? "A fixed condition" : "Nothing matched",
+      detail: "Nothing matched",
     }]),
     {
       term: "AI use",
@@ -58,9 +59,13 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
         description="The full story of this email: what arrived, how it was matched, and everything that was done."
         actions={
           <>
+            <HelpLink article="activity-and-undo" />
             <StatusBadge status={decision.status} />
             <LinkButton href={`/rules/explain/${encodeURIComponent(decision.message_id)}`} icon="help" size="sm">
               Why this happened
+            </LinkButton>
+            <LinkButton href={`/rules/conversations/${encodeURIComponent(decision.thread_id)}`} icon="reply" size="sm">
+              Whole conversation
             </LinkButton>
             <LinkButton href="/" icon="arrow-left" size="sm">
               All activity

@@ -46,6 +46,22 @@ export function addressAppearsInMessage(email: string, message: Message): boolea
   return message.bodyText.toLowerCase().includes(email.toLowerCase());
 }
 
+const LABELLED = /^\s*[\p{L}][\p{L}\p{M} _/()'-]{0,40}\s*:\s*\S/u;
+/** Reads like what a form tool sends: at least two "Label: value" lines. A receipt or a notice from the same tool is not a lead. */
+export const looksLikeSubmission = (message: Pick<Message, "bodyText">): boolean => message.bodyText.split(/\r?\n/).filter((line) => LABELLED.test(line) && !/^\s*https?:/i.test(line)).length >= 2;
+
+/**
+ * May this address be taken as the lead? It has to be written in the email, or
+ * a model could make one up. Someone who writes in directly often gives their
+ * address only as the sender: that counts too, but only when the AI matched
+ * the rule. For a trusted form tool the sender is the tool, not the lead.
+ */
+export function isUsableLead(email: string, message: Message, matchedByModel: boolean): boolean {
+  if (!isValidEmail(email)) return false;
+  if (email.toLowerCase() === message.from.email.toLowerCase()) return matchedByModel;
+  return addressAppearsInMessage(email, message);
+}
+
 /**
  * Lead-supplied values go into an outgoing email, so treat them as hostile:
  * one line, no links, no markup, short.

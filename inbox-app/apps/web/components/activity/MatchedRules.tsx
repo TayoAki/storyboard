@@ -1,11 +1,10 @@
 import type { ActivityMatch } from "@app/db";
 import Link from "next/link";
-import { SOURCE_TEXT } from "@/lib/labels";
+import { matchedBy } from "@/lib/labels";
 
-/** "matched by a fixed condition", "chosen by the AI, 82% sure". */
-export function matchedHow(match: Pick<ActivityMatch, "source" | "confidence">): string {
-  if (match.source === "model") return `chosen by the AI${match.confidence != null ? `, ${Math.round(match.confidence * 100)}% sure` : ""}`;
-  return `matched by a ${SOURCE_TEXT[match.source] ?? match.source}`;
+/** "matched by a fixed condition", "chosen by the AI, 82% sure", "kept from the same conversation, first chosen by the AI". */
+export function matchedHow(match: Pick<ActivityMatch, "source" | "confidence" | "origin">): string {
+  return `${match.source === "model" ? "chosen by" : match.source === "thread" ? "kept from" : "matched by"} ${matchedBy(match)}`;
 }
 
 /** Every rule that matched one email, in rule order, with how each matched. */

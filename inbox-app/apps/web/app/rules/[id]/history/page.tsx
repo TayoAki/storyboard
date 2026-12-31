@@ -1,5 +1,6 @@
 import { getDb, getRule, managedRule, listRuleVersions } from "@app/db";
 import { notFound } from "next/navigation";
+import { HelpLink } from "@/components/help/HelpLink";
 import { CHANGE_LOOK, changedSettings, changeTitle, describeActor } from "@/components/rules/history";
 import { Alert, Badge, Card, DateTime, LinkButton, PageHeader, Row, Stack, Timeline, TimelineItem } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -26,7 +27,7 @@ export default async function RuleHistoryPage({ params, searchParams }: { params
         eyebrow="Rule history"
         title={rule?.name ?? versions[0]!.rule.name}
         description="Every change to this rule, newest first: who made it, and what it did."
-        actions={rule ? <LinkButton href={`/rules/${id}`} icon="arrow-left">Back to the rule</LinkButton> : <LinkButton href="/rules/deleted" icon="arrow-left">Deleted rules</LinkButton>}
+        actions={<><HelpLink article="rule-history" />{rule ? <LinkButton href={`/rules/${id}`} icon="arrow-left">Back to the rule</LinkButton> : <LinkButton href="/rules/deleted" icon="arrow-left">Deleted rules</LinkButton>}</>}
       />
       <Stack gap={4}>
         {!rule && <Alert tone="warn" title="This rule was deleted" actions={<LinkButton size="sm" href="/rules/deleted">Deleted rules</LinkButton>}>You can bring it back from the deleted rules.</Alert>}

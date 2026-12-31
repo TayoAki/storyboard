@@ -1,6 +1,7 @@
 // Server-safe pieces shared by Activity, the decision page, the review queue and Failures.
+import type { FilledField } from "@app/core";
 import { Badge, type Tone } from "@/components/ui";
-import { describeAction, SOURCE_TEXT, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
+import { describeAction, matchedBy, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
 
 export const toneOf = (status: string): Tone => (STATUS_TONE[status] || "neutral") as Tone;
 export const statusText = (status: string) => STATUS_TEXT[status] ?? status;
@@ -12,16 +13,18 @@ export const EDITABLE_FIELDS: Record<string, ("subject" | "body")[]> = {
   draft_reply: ["body"],
 };
 
+/** The field the AI filled in that a person may change before approving. A draft's guidance is not one: the draft itself is. */
+export const editableFill = (item: { filled?: FilledField[] | null }) => item.filled?.find((field) => field.kind !== "guidance" && field.result !== null);
+export const isEditable = (item: { type: string; filled?: FilledField[] | null }) => (EDITABLE_FIELDS[item.type] ?? []).length > 0 || Boolean(editableFill(item));
+
 export function StatusBadge({ status }: { status: string }) {
   return <Badge tone={toneOf(status)}>{statusText(status)}</Badge>;
 }
 
 /** "Rule “Receipts”, matched by a fixed condition" in plain words. */
-export function howDecided(d: { rule_name: string | null; source: string | null; confidence: number | null }): string {
+export function howDecided(d: { rule_name: string | null; source: string | null; confidence: number | null; origin?: string | null }): string {
   if (!d.rule_name) return "No rule";
-  const via = d.source ? (SOURCE_TEXT[d.source] ?? d.source) : null;
-  const confidence = d.source === "model" && d.confidence != null ? ` (${Math.round(d.confidence * 100)}% sure)` : "";
-  return `Rule “${d.rule_name}”${via ? `, matched by ${via === "AI" ? "the AI" : `a ${via}`}` : ""}${confidence}`;
+  return `Rule “${d.rule_name}”${d.source ? `, matched by ${matchedBy(d)}` : ""}`;
 }
 
 export const actionText = (action: { type: string; params: Record<string, string> }) => describeAction(action.type, action.params ?? {});

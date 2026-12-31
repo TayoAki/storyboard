@@ -1,3 +1,5 @@
+import { hasAttachment } from "./attachments";
+import { calendarMatches } from "./calendar";
 import type { Conditions, Message, Rule, SenderPattern } from "./types";
 
 /** List or automated mail, judged from headers only, so a sender cannot fake it with words in the body. */
@@ -34,6 +36,10 @@ export function senderMatches(pattern: string, email: string): boolean {
     .some((part) => (part.startsWith("@") ? address.endsWith(part) : address === part));
 }
 
+/** Does it carry what a rule's `attachment` condition asks for? Null: the provider did not say. */
+export const attachmentMatches = (wanted: string, message: Pick<Message, "attachments">): boolean | null =>
+  hasAttachment(message, wanted.split(/[,|]/).some((part) => part.trim().toLowerCase() === "any") ? null : wanted);
+
 function conditionResults(conditions: Conditions, message: Message): boolean[] {
   const results: boolean[] = [];
   if (conditions.from) results.push(senderMatches(conditions.from, message.from.email));
@@ -47,6 +53,9 @@ function conditionResults(conditions: Conditions, message: Message): boolean[] {
   }
   if (conditions.mailType === "bulk") results.push(isBulkMail(message));
   if (conditions.mailType === "personal") results.push(!isBulkMail(message));
+  // Not reported is not a match, and never read as "has none".
+  if (conditions.attachment) results.push(attachmentMatches(conditions.attachment, message) === true);
+  if (conditions.calendar) results.push(calendarMatches(conditions.calendar, message));
   return results;
 }
 
