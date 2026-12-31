@@ -43,6 +43,7 @@ async function plant(table: string, columns: ColumnRow[], links: Map<string, str
       return set(pick[column.column_name] ?? (copy === 0 || column.column_name !== "id" ? text : `${text}-${copy}`));
     }
     if (column.data_type === "jsonb") return set(JSON.stringify({ text, accountId: ACCOUNT, messageId: text, list: [text] }), "::jsonb");
+    if (column.data_type === "json") return set(JSON.stringify({ text }), "::json");
     if (column.udt_name === "_text") return set([text], "::text[]");
     if (/^_(int|float|numeric)/.test(column.udt_name)) return set([1], `::${column.udt_name.slice(1)}[]`);
     if (column.udt_name === "bytea") return set(Buffer.from(text));

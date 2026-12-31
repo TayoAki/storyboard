@@ -47,6 +47,7 @@ export const ADMIN_COLUMNS = {
   assistant_messages: ["thread_id", "created_at", "model", "tokens_in", "tokens_out", errorClass],
   assistant_threads: ["id", "mail_account_id"],
   mail_translations: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
+  tool_calls: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
   lab_results: ["run_id", "model", "tokens_in", "tokens_out", errorClass],
   lab_runs: ["id", "mail_account_id", "created_at"],
   eval_case_results: ["run_id", "created_at", "tokens_in", "tokens_out", errorClass],
