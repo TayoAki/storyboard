@@ -1,0 +1,4 @@
+# Files that many features append one line to: keep both sides on merge.
+packages/*/src/index.ts merge=union
+apps/web/lib/nav.ts merge=union
+apps/worker/src/features/index.ts merge=union

@@ -5,6 +5,8 @@ import {
   type Db, type Handlers, type Job, type MailAccount,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type Inverse, type MailProvider } from "@app/mail";
+import "./features";
+import { featureHandlers, runMessageHooks } from "./hooks";
 
 export type Engine = {
   db: Db;
@@ -48,6 +50,7 @@ export async function processMessage(engine: Engine, payload: { accountId: strin
 
     if (message.isOutbound) {
       await db.query(insertDecision, [randomUUID(), ...base, null, null, null, "Sent by the account owner", null, null, 0, 0, "skipped"]);
+      await runMessageHooks({ engine, account, message, decisionId: null, plan: null });
       return;
     }
 
@@ -56,6 +59,7 @@ export async function processMessage(engine: Engine, payload: { accountId: strin
 
     if (!plan.matched) {
       await db.query(insertDecision, [randomUUID(), ...base, null, null, null, plan.reason, null, usage?.model ?? null, usage?.tokensIn ?? 0, usage?.tokensOut ?? 0, "no_match"]);
+      await runMessageHooks({ engine, account, message, decisionId: null, plan });
       return;
     }
 
@@ -86,6 +90,7 @@ export async function processMessage(engine: Engine, payload: { accountId: strin
     });
     if (!created) return;
     decisionId = id;
+    await runMessageHooks({ engine, account, message, decisionId: id, plan });
   }
 
   const provider = engine.providerFor(account);
@@ -206,7 +211,9 @@ export async function undoAction(engine: Engine, payload: { actionId: string }):
 }
 
 export function createHandlers(engine: Engine): Handlers {
+  const extra = Object.fromEntries(Object.entries(featureHandlers()).map(([type, handler]) => [type, (job: Job) => handler(engine, job)]));
   return {
+    ...extra,
     "process-message": (job) => processMessage(engine, job.payload as any, job),
     "execute-action": (job) => executeApproved(engine, job.payload as any, job),
     "undo-action": (job) => undoAction(engine, job.payload as any),

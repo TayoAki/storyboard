@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { currentAccount } from "@/lib/account";
+import { NAV } from "@/lib/nav";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Inbox app", description: "Email rules you can trust and undo" };
@@ -16,10 +17,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <header className="top">
             <span className="brand">Inbox app</span>
             <nav className="nav">
-              <Link href="/">Activity</Link>
-              <Link href="/review">Review queue</Link>
-              <Link href="/rules">Rules</Link>
-              <Link href="/sandbox">Sandbox inbox</Link>
+              {NAV.map((item) => (
+                <Link key={item.href} href={item.href}>{item.label}</Link>
+              ))}
             </nav>
             <span className="account">{account ? `${account.email} · ${account.provider}` : "no account"}</span>
           </header>
