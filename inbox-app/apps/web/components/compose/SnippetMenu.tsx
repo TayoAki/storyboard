@@ -10,10 +10,9 @@ type Snippet = { id: string; title: string; body: string };
  * this asks for them once and shows nothing at all when that part is not
  * there (404), fails, or has none.
  */
-// Asked once per page load, however often the editor is shown again (after an undo, say).
-let loaded: Promise<Snippet[]> | null = null;
+// Asked again each time the editor opens, so a reply edited since, or another mailbox's replies, are never shown.
 const loadSnippets = () =>
-  (loaded ??= fetch("/api/drafting/snippets", { cache: "no-store" })
+  fetch("/api/drafting/snippets", { cache: "no-store" })
     .then(async (response) => (response.ok ? response.json() : null))
     .then((data) => {
       if (!data || !Array.isArray(data.snippets)) return [];
@@ -22,7 +21,7 @@ const loadSnippets = () =>
         .slice(0, 50)
         .map((entry: any, index: number): Snippet => ({ id: String(entry.id ?? index), title: entry.title || "Untitled", body: entry.body }));
     })
-    .catch(() => []));
+    .catch(() => []);
 
 export function SnippetMenu({ onInsert, disabled }: { onInsert: (text: string) => void; disabled?: boolean }) {
   const [snippets, setSnippets] = useState<Snippet[]>([]);
@@ -38,7 +37,11 @@ export function SnippetMenu({ onInsert, disabled }: { onInsert: (text: string) =
     <DropdownMenu
       label="Saved replies"
       trigger={<Button size="sm" variant="ghost" icon="plus" disabled={disabled}>Insert a saved reply</Button>}
-      items={snippets.map((snippet) => ({ label: snippet.title.slice(0, 80), onSelect: () => onInsert(snippet.body) }))}
+      items={snippets.map((snippet) => ({ label: snippet.title.slice(0, 80), onSelect: () => {
+          onInsert(snippet.body);
+          // Only a use count: if it fails, the text is in the email all the same.
+          void fetch(`/api/drafting/snippets/${encodeURIComponent(snippet.id)}/used`, { method: "POST" }).catch(() => {});
+        } }))}
     />
   );
 }

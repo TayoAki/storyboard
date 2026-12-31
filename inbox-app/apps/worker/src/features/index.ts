@@ -8,4 +8,5 @@ import "./assistant";
 import "./mailbox";
 import "./categories";
 import "./cold-email";
+import "./drafting";
 export {};

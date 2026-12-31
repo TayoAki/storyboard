@@ -9,3 +9,4 @@ export * from "./digest";
 export * from "./headers";
 export * from "./sender-category";
 export * from "./cold-email";
+export * from "./drafting";
