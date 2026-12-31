@@ -57,7 +57,7 @@ export function withFieldSupport(planner: PlannerDeps, { db, account, mail, retr
     newNamesLeft: async () => Math.min(NEW_NAMES_PER_DAY, await newNamesLeft(db, account.id)) - names.size,
   };
   return {
-    ...(planner.modelOff ? { modelOff: true } : {}),
+    ...(planner.modelOff ? { modelOff: planner.modelOff } : {}),
     classify: (...args) => planner.classify(...args),
     extractLead: (message) => planner.extractLead(message),
     draftReply: (...args) => planner.draftReply(...args),

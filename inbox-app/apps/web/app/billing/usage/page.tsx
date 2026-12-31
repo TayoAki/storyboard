@@ -19,7 +19,7 @@ export default async function BillingUsage() {
         {page.uses.map((use) => (
           <Card key={use.key} footer={<LinkButton size="sm" variant="ghost" href={WHERE[use.key].href}>{WHERE[use.key].label}</LinkButton>}>
             <UseBar use={use} explain />
-            {use.key === "aiEmailsPerMonth" && <p className="ui-muted" style={{ margin: "var(--s-2) 0 0" }}>Each email counts once for every time the AI decided about it. The count starts again on <DateTime value={usageResetsAt()} dateOnly />, by UTC time.{use.limit !== null && " In the activity list, emails skipped for this reason read “Daily AI budget reached”, the same words as for the daily budget in Settings."}</p>}
+            {use.key === "aiEmailsPerMonth" && <p className="ui-muted" style={{ margin: "var(--s-2) 0 0" }}>Each email counts once for every time the AI decided about it. The count starts again on <DateTime value={usageResetsAt()} dateOnly />, by UTC time.</p>}
           </Card>
         ))}
         {limited && <Alert tone="info" title="What no limit ever stops">Mail coming in, undo, approving and rejecting, emails and actions that are already waiting, your data as a file, leaving the team, cancelling the plan and closing your account.</Alert>}

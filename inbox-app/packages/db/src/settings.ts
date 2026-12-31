@@ -182,7 +182,11 @@ export type EngineSettings = {
   tokensUsedToday: number;
   /** True when a budget is set and today's use has reached it, or the plan's emails for the month are used up (billing/limits.ts): the worker should not call a model. */
   overBudget: boolean;
+  /** Which of the two it is, as a sentence without its end, for the screens. Null when neither. */
+  overBudgetWhy: string | null;
 };
+export const DAILY_BUDGET_REACHED = "Daily AI budget reached";
+export const PLAN_EMAILS_USED_UP = "This month’s emails for the AI are used up on this plan";
 
 /**
  * What the worker should use for one account: the saved settings, falling back
@@ -195,12 +199,15 @@ export async function loadEngineSettings(
 ): Promise<EngineSettings> {
   const settings = await getAccountSettings(db, accountId);
   const used = await tokensUsedToday(db, accountId, settings.timezone);
+  // The plan first: when both are reached, tomorrow does not help.
+  const overBudgetWhy = (await aiLimitReached(db, accountId)) ? PLAN_EMAILS_USED_UP : settings.dailyTokenBudget !== null && used >= settings.dailyTokenBudget ? DAILY_BUDGET_REACHED : null;
   return {
     confidenceThreshold: settings.confidenceThreshold,
     classifyModel: settings.classifyModel ?? deployment.classifyModel,
     draftModel: settings.draftModel ?? deployment.draftModel,
     dailyTokenBudget: settings.dailyTokenBudget,
     tokensUsedToday: used,
-    overBudget: (settings.dailyTokenBudget !== null && used >= settings.dailyTokenBudget) || (await aiLimitReached(db, accountId)),
+    overBudget: overBudgetWhy !== null,
+    overBudgetWhy,
   };
 }

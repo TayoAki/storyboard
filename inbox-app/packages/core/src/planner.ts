@@ -190,8 +190,8 @@ export async function planMessage(message: Message, rules: Rule[], patterns: Sen
         clash(action, actions) ??
         (answers && (await alreadyAnswered(rule, message)) ? ALREADY_ANSWERED : undefined) ??
         (open.some((field) => !field.kind) ? NOT_FILLABLE : undefined) ??
-        (action.type === "draft_reply" && deps.modelOff ? "Daily AI budget reached, so no draft was written" : undefined) ??
-        (open.length > 0 && deps.modelOff ? "Daily AI budget reached, so the AI could not fill this in" : undefined);
+        (action.type === "draft_reply" && deps.modelOff ? `${modelOffWhy(deps)}, so no draft was written` : undefined) ??
+        (open.length > 0 && deps.modelOff ? `${modelOffWhy(deps)}, so the AI could not fill this in` : undefined);
       if (early) {
         actions.push({ ...own, type: action.type, params: { ...(action.params ?? {}) }, generated: open.length > 0, dropped: early });
         continue;
@@ -228,3 +228,5 @@ export async function planMessage(message: Message, rules: Rule[], patterns: Sen
 function clamp(value: number): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
+
+const modelOffWhy = (deps: PlannerDeps) => (typeof deps.modelOff === "string" ? deps.modelOff : "Daily AI budget reached");

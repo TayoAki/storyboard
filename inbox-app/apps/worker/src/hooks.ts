@@ -156,7 +156,7 @@ export async function collectDraftContext(input: DraftContextInput): Promise<str
  */
 export function withDraftContext(planner: PlannerDeps, input: Omit<DraftContextInput, "message">): PlannerDeps {
   return {
-    ...(planner.modelOff ? { modelOff: true } : {}),
+    ...(planner.modelOff ? { modelOff: planner.modelOff } : {}),
     classify: (...args) => planner.classify(...args),
     ...(planner.fillFields ? { fillFields: (...args) => planner.fillFields!(...args) } : {}),
     ...(planner.fieldSupport ? { fieldSupport: planner.fieldSupport } : {}),

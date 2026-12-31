@@ -269,7 +269,7 @@ export type ClassifyResult = {
 /** Model-backed steps, injected so the planner stays pure and testable. */
 export type PlannerDeps = {
   /** True when no model may be called now (budget used). Rules already matched without a model still run. */
-  modelOff?: boolean;
+  modelOff?: true | string; // a string says why, in place of the daily budget
   /** `fields`: "{{…}}" fields to fill in with the same question, so one email costs one call. */
   classify(message: Message, candidates: Rule[], fields?: FieldRequest[]): Promise<ClassifyResult>;
   /** Fill in "{{…}}" fields. Called at most once per email, for all fields together. Absent: they cannot be filled in. */

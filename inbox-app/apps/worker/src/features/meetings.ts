@@ -1,6 +1,6 @@
 import { aiConfigFromEnv, readForMeeting, type AiConfig } from "@app/ai";
 import { checkBrief, lastSaid, pickBriefMail, unproven, BRIEF_LIMITS, type MeetingPerson, type Message } from "@app/core";
-import { BRIEF_JOB, failBrief, finishBrief, getAccount, getMeeting, getMeetingSettings, isSkipped, loadEngineSettings, startBrief, type BriefResult } from "@app/db";
+import { BRIEF_JOB, failBrief, finishBrief, getAccount, getMeeting, getMeetingSettings, isSkipped, loadEngineSettings, PLAN_EMAILS_USED_UP, startBrief, type BriefResult } from "@app/db";
 import { readOnly, type MailReader } from "@app/mail";
 import { registerHandler } from "../hooks";
 
@@ -82,7 +82,8 @@ registerHandler(BRIEF_JOB, async (engine, job) => {
     const env = aiConfigFromEnv();
     const base = llm ?? env;
     const limits = await loadEngineSettings(engine.db, account.id, { classifyModel: base.classifyModel, draftModel: base.draftModel });
-    if (limits.overBudget) result.aiSkipped = "Today's AI budget is used up, so only the last emails are shown. Prepare again tomorrow, or raise the budget in Settings.";
+    if (limits.overBudgetWhy === PLAN_EMAILS_USED_UP) result.aiSkipped = `${PLAN_EMAILS_USED_UP}, so only the last emails are shown.`;
+    else if (limits.overBudget) result.aiSkipped = "Today's AI budget is used up, so only the last emails are shown. Prepare again tomorrow, or raise the budget in Settings.";
     else if (!base.apiKey) result.aiSkipped = "No AI service is set up, so only the last emails are shown.";
     else {
       try {

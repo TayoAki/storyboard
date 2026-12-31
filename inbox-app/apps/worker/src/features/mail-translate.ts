@@ -1,5 +1,5 @@
 import { aiConfigFromEnv, translateEmail } from "@app/ai";
-import { finishTranslation, getAccount, getTranslation, loadEngineSettings, TRANSLATE_JOB, TRANSLATE_MAX_CHARS } from "@app/db";
+import { finishTranslation, getAccount, getTranslation, loadEngineSettings, PLAN_EMAILS_USED_UP, TRANSLATE_JOB, TRANSLATE_MAX_CHARS } from "@app/db";
 import { registerHandler } from "../hooks";
 
 /** Translating one email, because a person pressed the button. Reads the email and writes a text for the screen, nothing else. */
@@ -23,6 +23,7 @@ registerHandler(TRANSLATE_JOB, async (engine, job) => {
   const account = await getAccount(db, accountId);
   if (!account || account.status !== "active") return fail("The mailbox is not connected.");
   const settings = await loadEngineSettings(db, accountId, engine.deploymentModels ?? { classifyModel: "", draftModel: "" });
+  if (settings.overBudgetWhy === PLAN_EMAILS_USED_UP) return fail(`${PLAN_EMAILS_USED_UP}.`);
   if (settings.overBudget) return fail("Today’s AI budget is used up. Try again tomorrow, or raise it in Settings.");
   let message;
   try {
