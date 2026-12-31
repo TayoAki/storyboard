@@ -107,9 +107,9 @@ export type UpcomingStep = { enrollment: EnrollmentView; at: Date; mode: "draft"
 /** What the active sequences will do next, soonest first. Each time is the earliest: hours, limits and a reply can still change it. */
 export async function upcomingSteps(db: Queryable, accountId: string, days: number, limit = 200): Promise<{ steps: UpcomingStep[]; total: number }> {
   const rows = await db.query(
-    `select x.*, s.mode, s.subject, s.position as step_position, n2.auto_send from (${ENROLLMENTS} and e.status = 'active' and n.status = 'active' and e.run_at < now() + make_interval(days => $2)) x
+    `select x.*, s.mode, s.subject, s.position as step_position, n2.auto_send, (select co.name from contacts c2 join companies co on co.id = c2.company_id where c2.id = x.contact_id) as company_name from (${ENROLLMENTS} and e.status = 'active' and n.status = 'active' and e.run_at < now() + make_interval(days => $2)) x
        join sequence_steps s on s.id = x.next_step_id join sequences n2 on n2.id = x.sequence_id order by x.run_at, x.id limit $3`, [accountId, days, limit]);
-  return { total: rows[0]?.total ?? 0, steps: rows.map((row) => ({ enrollment: toView(row), at: row.run_at, mode: row.mode === "send" && row.auto_send && row.trusted ? "send" : "draft", subject: row.subject || "Reply in the same conversation" })) };
+  return { total: rows[0]?.total ?? 0, steps: rows.map((row) => ({ enrollment: toView(row), at: row.run_at, mode: row.mode === "send" && row.auto_send && row.trusted ? "send" : "draft", subject: row.subject.trim() ? renderStep({ subject: row.subject, body: "" }, { email: row.email, name: row.name, company: row.company_name }).subject : "Reply in the same conversation" })) };
 }
 
 /** For the sidebar: drafts to send and questions to answer. */

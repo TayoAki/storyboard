@@ -30,7 +30,7 @@ export default async function LostLeadsPage() {
         {total > 0 && (
           <Card flush title="Latest" footer={total > leads.length ? <Link href="/leads/list?state=lost">All {total}</Link> : undefined}>
             <SimpleTable caption="Lost leads" columns={[{ header: "Lead" }, { header: "Why" }, { header: "Value", align: "right" }, { header: "Lost" }]}
-              rows={leads.map((lead) => ({ key: lead.id, cells: [<span key="t" style={{ overflowWrap: "anywhere" }}><Link href={`/leads/${lead.id}`}>{lead.title}</Link></span>, <span key="w">{lead.lostReason ?? <span className="ui-muted">No reason given</span>}{lead.lostNote && <div className="ui-muted">{lead.lostNote}</div>}</span>, money(lead.valueCents, lead.currency), <span key="d" style={{ whiteSpace: "nowrap" }}>{day(lead.closedAt, tz)}</span>] }))} />
+              rows={leads.map((lead) => ({ key: lead.id, cells: [<span key="t" style={{ display: "inline-block", minWidth: 120, overflowWrap: "anywhere" }}><Link href={`/leads/${lead.id}`}>{lead.title}</Link></span>, <span key="w">{lead.lostReason ?? <span className="ui-muted">No reason given</span>}{lead.lostNote && <div className="ui-muted">{lead.lostNote}</div>}</span>, money(lead.valueCents, lead.currency), <span key="d" style={{ whiteSpace: "nowrap" }}>{day(lead.closedAt, tz)}</span>] }))} />
           </Card>
         )}
       </Stack>

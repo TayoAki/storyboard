@@ -26,7 +26,7 @@ export default async function SequencePersonPage({ params }: { params: Promise<{
     <>
       {live && <AutoRefresh seconds={6} />}
       <PageHeader
-        eyebrow={<Link href={`/leads/sequences/${person.sequenceId}`}>{person.sequenceName}</Link>} title={person.name ?? person.email} description={<Row gap={2}><EnrollmentBadge person={person} /><span>{person.email}</span></Row>}
+        eyebrow={<Link href={`/leads/sequences/${person.sequenceId}`}>{person.sequenceName}</Link>} title={person.name ?? person.email} description={<><EnrollmentBadge person={person} />{" "}{person.email}</>}
         actions={<>{person.leadId && <Link href={`/leads/${person.leadId}`}>The lead</Link>}<Link href={`/people/${person.contactId}`}>The person</Link>{live && <StopButton id={person.id} name={person.name ?? person.email} />}</>}
       />
       <Stack gap={5}>

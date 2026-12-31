@@ -120,3 +120,16 @@ create index people_events_contact on people_events(contact_id, at desc);
 create index people_events_lead on people_events(lead_id, at desc);
 create index people_events_enrollment on people_events(enrollment_id, at);
 create index people_events_kind on people_events(mail_account_id, kind, at);
+
+-- An answer must stop a sequence at once. Mail is otherwise looked at after the rules have run, which can wait
+-- for an AI model that is slow or down, so while anybody is in a sequence each new email gets a small job of
+-- its own that asks no model (apps/worker/src/features/sequences.ts). It is queued with the email, before the rules.
+create function sequence_check_new_mail() returns trigger language plpgsql as $$
+begin
+  if new.message_id is not null and exists (select 1 from sequence_enrollments where mail_account_id = new.mail_account_id and status in ('active', 'drafted', 'held')) then
+    insert into jobs (type, key, payload) values ('sequence-answer', 'sequence-answer:' || new.mail_account_id || ':' || new.message_id, jsonb_build_object('accountId', new.mail_account_id, 'messageId', new.message_id))
+      on conflict (key) do nothing;
+  end if;
+  return null;
+end $$;
+create trigger sequence_check_new_mail after insert on inbound_events for each row execute function sequence_check_new_mail();

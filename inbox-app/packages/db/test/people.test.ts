@@ -203,6 +203,13 @@ describe("CSV files", () => {
     await expect(importPeople(db, ME, input("Email,Name\na@b.test,x", ["email", "email"]))).rejects.toThrow("Two columns");
     await expect(importPeople(db, ME, input("Email,Name\na@b.test,x", ["email", "field:other"]))).rejects.toThrow("no longer exists");
   });
+  it("a named company takes the domain of the address, and none is made that nobody uses", async () => {
+    await importPeople(db, ME, input("Email,Company\nann@pellworks.test,Pell Works\nbob@gmail.com,Bobco", ["email", "company"]));
+    expect((await listCompanies(db, ME, {})).companies.map((row) => [row.name, row.domain]).sort()).toEqual([["Bobco", null], ["Pell Works", "pellworks.test"]]);
+    await importPeople(db, ME, input("Email,Company\nann@pellworks.test,Another\ncat@pellworks.test,", ["email", "company"]));
+    expect((await listCompanies(db, ME, {})).companies).toHaveLength(2);
+    expect((await person("cat@")).companyName).toBe("Pell Works");
+  });
   it("undoing takes out only those who are still nothing but an import", async () => {
     const id = await importPeople(db, ME, input("Email\na@x.test\nb@x.test\nc@x.test\nd@x.test", ["email"]));
     await note(mail({ from: { email: "a@x.test" } }));

@@ -145,6 +145,16 @@ describe("what ends it", () => {
     await nothingMore("reply");
   });
 
+  it("an answer stops it at once, also while the AI model is down and the rules cannot run", async () => {
+    await leadInSequence(db);
+    await db.query("update rules set conditions = '{}'");
+    await db.query("insert into rules (id, mail_account_id, name, instructions, position) values ('ai', $1, 'Needs AI', 'Anything', 9)", [ACCOUNT]);
+    await answer({ body: "stop" });
+    await run(db); // the planner of these tests throws when a model is asked
+    expect((await db.query("select status from jobs where type = 'process-message' order by id desc limit 1"))[0].status).toBe("dead");
+    await nothingMore("unsubscribe");
+  });
+
   it("a colleague who answers in the conversation", async () => {
     await leadInSequence(db);
     await due(db);

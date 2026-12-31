@@ -37,6 +37,16 @@ export async function noteForSequences(db: Db, account: MailAccount, message: Me
 }
 onMessage("sequences", ({ engine, account, message }) => noteForSequences(engine.db, account, message));
 
+/** A new email while somebody is in a sequence: looked at before the rules run, and without a model, so an answer stops everything at once. */
+async function readAnswer(engine: Engine, job: Job): Promise<void> {
+  const { accountId, messageId } = job.payload as { accountId: string; messageId: string };
+  const account = await getAccount(engine.db, accountId);
+  if (!account || account.status !== "active") return;
+  const message = await engine.providerFor(account).getMessage(messageId);
+  await recordPeopleMessage(engine.db, account.id, account.email, message);
+  await noteForSequences(engine.db, account, message);
+}
+
 /**
  * Look in the mailbox for anything since they started that the app has not
  * processed: an answer from any of their addresses, or in a conversation the
@@ -177,3 +187,4 @@ async function draftOutcome(db: Db, provider: MailProvider, account: MailAccount
 
 registerHandler(SEQUENCE_JOBS.step, runStep);
 registerHandler(SEQUENCE_JOBS.watch, watchDraft);
+registerHandler(SEQUENCE_JOBS.answer, readAnswer);

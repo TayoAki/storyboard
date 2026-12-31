@@ -10,7 +10,7 @@ import { sequenceFormData } from "@/components/leads/sequence-data";
 import { one, type Params } from "@/components/people/filter";
 import { plural } from "@/components/people/format";
 import { pageOf, timezoneOf } from "@/components/people/page-data";
-import { Badge, ButtonGroup, Card, Grid, LinkButton, PageHeader, Pagination, Row, Stack, StatCard, Timeline, TimelineItem } from "@/components/ui";
+import { Badge, Card, Grid, LinkButton, PageHeader, Pagination, Row, Stack, StatCard, Timeline, TimelineItem } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export default async function SequencePage({ params, searchParams }: { params: P
   return (
     <>
       {sequence.status === "active" && counts.active > 0 && <AutoRefresh seconds={10} />}
-      <PageHeader eyebrow={<Link href="/leads/sequences">Sequences</Link>} title={sequence.name} description={<Row gap={2}><SequenceBadge status={sequence.status} />{sends ? <Badge tone="accent" icon="zap">May send by itself</Badge> : <Badge>Drafts only</Badge>}</Row>} actions={<SequenceActions sequence={sequence} />} />
+      <PageHeader eyebrow={<Link href="/leads/sequences">Sequences</Link>} title={sequence.name} description={<><SequenceBadge status={sequence.status} />{" "}{sends ? <Badge tone="accent" icon="zap">May send by itself</Badge> : <Badge>Drafts only</Badge>}</>} actions={<SequenceActions sequence={sequence} />} />
       <Stack gap={5}>
         <Grid min={150}>
           <StatCard label="In it now" value={counts.active + counts.drafted + counts.held} hint={`${counts.started} ever`} /><StatCard label="Wait for you" value={counts.drafted + counts.held} /><StatCard label="Emails sent" value={counts.sent} hint={counts.failed ? `${counts.failed} went wrong` : undefined} /><StatCard label="Replied" value={counts.replied} hint={counts.started ? `of ${plural(counts.started, "person", "people")}` : undefined} />
@@ -58,13 +58,13 @@ export default async function SequencePage({ params, searchParams }: { params: P
             <ul style={{ margin: 0, paddingLeft: "var(--s-5)", display: "grid", gap: "var(--s-2)" }}>
               <li>Ends at the first answer, returned email or “stop”, and when you write to them yourself.</li>
               <li>Never writes to anybody on your <Link href="/people/do-not-contact">do-not-contact list</Link>.</li>
-              {sends && <li>Sends at most {sequence.dailyCap} emails in 24 hours, {describeWeekdays(sequence.sendDays).toLowerCase()}, from {sequence.sendFrom} to {sequence.sendUntil}{quiet ? `, and not in your quiet hours (${quiet})` : ""}.</li>}
+              {sends && <li>Sends at most {sequence.dailyCap} emails in 24 hours, {describeWeekdays(sequence.sendDays).replace(/^Every/, "every")}, from {sequence.sendFrom} to {sequence.sendUntil}{quiet ? `, and not in your quiet hours (${quiet})` : ""}.</li>}
               {sends && <li>Sends only to leads from a trusted form tool. Everybody else gets a draft for you to check.</li>}
               <li>{sequence.enrollRuleName ? <>New leads of the rule <Link href={`/rules/${sequence.enrollRuleId}`}>{sequence.enrollRuleName}</Link> start by themselves.</> : "Nobody starts by themselves. You add people."}</li>
             </ul>
           </Card>
         </Grid>
-        <Row><ButtonGroup label="Show">{SHOW.map(([value, label]) => <LinkButton key={label} size="sm" href={href(value)} variant={value === status ? "primary" : "secondary"} aria-current={value === status ? "true" : undefined}>{label}</LinkButton>)}</ButtonGroup></Row>
+        <Row gap={2} role="group" aria-label="Show">{SHOW.map(([value, label]) => <LinkButton key={label} size="sm" href={href(value)} variant={value === status ? "primary" : "secondary"} aria-current={value === status ? "true" : undefined}>{label}</LinkButton>)}</Row>
         <EnrollmentTable people={people} title={plural(total, "person", "people")} tz={tz} sequenceId={id} />
         {total > PAGE && <Pagination page={page} pageCount={Math.ceil(total / PAGE)} hrefFor={(next) => href(status, next)} />}
       </Stack>

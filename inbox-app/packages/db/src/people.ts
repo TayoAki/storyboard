@@ -67,15 +67,23 @@ export async function companyForEmail(tx: Queryable, accountId: string, email: s
   return row!.id;
 }
 
-/** A company by its name, for a person whose address does not tell it. */
-export async function companyByName(tx: Queryable, accountId: string, rawName: string, source: ContactSource): Promise<string | null> {
+/**
+ * A company by its name. When the user names one for an address whose domain
+ * has no company yet, the new company gets that domain, so later mail finds
+ * the same one. A name out of a stranger's form never claims a domain.
+ */
+export async function companyByName(tx: Queryable, accountId: string, rawName: string, source: ContactSource, email?: string): Promise<string | null> {
   const name = cleanName(rawName);
   if (!name) return null;
-  await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`company:${accountId}:${name.toLowerCase()}`]);
+  await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`company:${accountId}`]);
   const [found] = await tx.query<{ id: string }>("select id from companies where mail_account_id = $1 and lower(name) = lower($2) order by created_at limit 1", [accountId, name]);
   if (found) return found.id;
   const id = newId("co");
-  await tx.query("insert into companies (id, mail_account_id, name, source) values ($1, $2, $3, $4)", [id, accountId, name, source]);
+  const own = email && (source === "import" || source === "manual") ? companyDomain(email) : null;
+  const domain = own && !(await getPeopleSettings(tx, accountId)).ignoredDomains.includes(own) ? own : null;
+  const [made] = domain ? await tx.query(
+    "insert into companies (id, mail_account_id, name, domain, source) values ($1, $2, $3, $4, $5) on conflict (mail_account_id, domain) where domain is not null do nothing returning id", [id, accountId, name, domain, source]) : [];
+  if (!made) await tx.query("insert into companies (id, mail_account_id, name, source) values ($1, $2, $3, $4)", [id, accountId, name, source]);
   return id;
 }
 
@@ -156,7 +164,7 @@ export async function ensureContact(tx: Queryable, accountId: string, input: New
   const [address] = await tx.query<{ contact_id: string | null; name_seen: string | null }>("select contact_id, name_seen from people_addresses where mail_account_id = $1 and email = $2 for update", [accountId, email]);
   if (address!.contact_id) return { id: address!.contact_id, made: false };
   const id = newId("ct");
-  const company = (input.companyName ? await companyByName(tx, accountId, input.companyName, input.source) : null) ?? (await companyForEmail(tx, accountId, email, input.source));
+  const company = (input.companyName ? await companyByName(tx, accountId, input.companyName, input.source, email) : null) ?? (await companyForEmail(tx, accountId, email, input.source));
   await tx.query(
     "insert into contacts (id, mail_account_id, name, name_source, company_id, job_title, phone, source) values ($1, $2, $3, $4, $5, $6, $7, $8)",
     [id, accountId, cleanName(input.name) ?? address!.name_seen, input.nameByUser && cleanName(input.name) ? "user" : "mail", company, cleanName(input.jobTitle, PEOPLE_LIMITS.title), cleanPhone(input.phone), input.source],
@@ -189,7 +197,7 @@ async function chosenCompany(tx: Queryable, accountId: string, input: ContactInp
     if (!own) throw new PeopleError("Choose a company from the list.", 400, "company");
     return input.companyId;
   }
-  if (input.companyName?.trim()) return companyByName(tx, accountId, input.companyName, "manual");
+  if (input.companyName?.trim()) return companyByName(tx, accountId, input.companyName, "manual", primary);
   return input.companyId === null ? null : companyForEmail(tx, accountId, primary, "manual");
 }
 

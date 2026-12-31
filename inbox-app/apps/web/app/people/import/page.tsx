@@ -23,7 +23,7 @@ export default async function ImportPage() {
         {imports.length > 0 && (
           <Card flush title="Earlier imports">
             <SimpleTable caption="Earlier imports" columns={[{ header: "File" }, { header: "When" }, { header: "New", align: "right" }, { header: "Updated", align: "right" }, { header: "Left out", align: "right" }]}
-              rows={imports.map((entry) => ({ key: entry.id, cells: [<span key="f" style={{ overflowWrap: "anywhere" }}><Link href={`/people/import/${entry.id}`}>{entry.filename}</Link> {entry.status === "undone" && <Badge>Undone</Badge>}</span>, <span key="w" style={{ whiteSpace: "nowrap" }}>{dayTime(entry.createdAt, tz)}</span>, entry.created, entry.updated, entry.skipped] }))} />
+              rows={imports.map((entry) => ({ key: entry.id, cells: [<span key="f" style={{ display: "inline-block", minWidth: 120, overflowWrap: "anywhere" }}><Link href={`/people/import/${entry.id}`}>{entry.filename}</Link> {entry.status === "undone" && <Badge>Undone</Badge>}</span>, <span key="w" style={{ whiteSpace: "nowrap" }}>{dayTime(entry.createdAt, tz)}</span>, entry.created, entry.updated, entry.skipped] }))} />
           </Card>
         )}
       </Stack>

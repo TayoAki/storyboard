@@ -7,7 +7,7 @@ import { quietHoursFor } from "./notify";
 
 /** Follow-up sequences: writing, changing, pausing. Who is in them: sequence-enroll.ts. Whether a step may go: sequence-run.ts. */
 
-export const SEQUENCE_JOBS = { step: "sequence-step", watch: "sequence-watch" } as const;
+export const SEQUENCE_JOBS = { step: "sequence-step", watch: "sequence-watch", /** Queued by a trigger on inbound_events (migration 302). */ answer: "sequence-answer" } as const;
 export type SequenceStatus = "active" | "paused" | "archived";
 export type SequenceStep = { id: string; position: number; waitHours: number; mode: "draft" | "send"; subject: string; body: string };
 export type Sequence = {

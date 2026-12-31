@@ -84,7 +84,7 @@ export function SequenceForm({ sequence, rules, people = 0, quiet }: { sequence?
             {auto && !steps.some((step) => step.mode === "send") && <Alert tone="info">No step is set to “Send it”, so all of them still only make drafts.</Alert>}
             {auto && !rules.some((entry) => entry.canSend) && <Alert tone="warn" title="Nothing can be sent yet">None of your lead rules may send by itself, so every step will make a draft.</Alert>}
             <Grid min={180}>
-              <Field label="At most in 24 hours" error={issues.dailyCap} hint="The lead rule’s own limit counts too."><NumberInput min={1} max={100} value={cap} onChange={(event) => setCap(Number(event.target.value))} /></Field>
+              <Field label="At most in 24 hours" error={issues.dailyCap}><NumberInput min={1} max={100} value={cap} onChange={(event) => setCap(Number(event.target.value))} /></Field>
               <Field label="Not before" error={issues.sendHours}><Input type="time" value={from} onChange={(event) => setFrom(event.target.value)} /></Field>
               <Field label="Not after"><Input type="time" value={until} onChange={(event) => setUntil(event.target.value)} /></Field>
             </Grid>
@@ -93,12 +93,12 @@ export function SequenceForm({ sequence, rules, people = 0, quiet }: { sequence?
               <Row gap={3}>{DAYS.map(([value, label]) => <Checkbox key={value} label={label} checked={days.includes(value)} onChange={(event) => setDays(event.target.checked ? [...days, value] : days.filter((day) => day !== value))} />)}</Row>
               {issues.sendDays && <p role="alert" style={{ color: "var(--bad)", margin: "var(--s-2) 0 0" }}>{issues.sendDays}</p>}
             </fieldset>
-            {quiet && <p className="ui-muted" style={{ margin: 0 }}>Your quiet hours ({quiet}) apply as well.</p>}
+            <p className="ui-muted" style={{ margin: 0 }}>The lead rule’s own daily limit counts too{quiet ? `, and your quiet hours (${quiet}) apply` : ""}.</p>
           </Stack>
         </Card>
 
         <Card title="Who starts by themselves">
-          <Field label="Start for every new lead of" error={issues.enrollRuleId} hint={rules.length === 0 ? "You have no lead rule yet." : rule && !rule.canSend ? "This rule may not send by itself, so its leads get drafts." : "Everybody else is added by you."}>
+          <Field label="Start for every new lead of" error={issues.enrollRuleId} hint={rules.length === 0 ? "You have no lead rule yet." : rule && !rule.canSend ? "This rule may not send by itself, so its leads get drafts." : rule ? "You can still add others yourself." : undefined}>
             <Select value={ruleId} onChange={(event) => setRuleId(event.target.value)} options={[{ value: "", label: "Nobody. I add people myself" }, ...rules.map((entry) => ({ value: entry.id, label: entry.name }))]} />
           </Field>
         </Card>

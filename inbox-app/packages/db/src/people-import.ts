@@ -1,6 +1,6 @@
 import { cleanFieldValue, cleanName, isValidEmail, parseCsv, PEOPLE_LIMITS, toCsv, type PeopleField, type PeopleFilter } from "@app/core";
 import type { Db, Queryable } from "./db";
-import { companyByName, companyForEmail, ensureContact, newId, peopleGone, PeopleError, recordPeopleEvent } from "./people";
+import { companyByName, ensureContact, newId, peopleGone, PeopleError, recordPeopleEvent } from "./people";
 import { addPeopleNote, listPeopleFields, setFieldValues } from "./people-manage";
 import { listPeople } from "./people-query";
 
@@ -63,7 +63,6 @@ export async function importPeople(db: Db, accountId: string, input: ImportInput
     const id = newId("im");
     await tx.query("insert into people_imports (id, mail_account_id, filename, mapping) values ($1, $2, $3, $4)", [id, accountId, filename, JSON.stringify(input.mapping)]);
     const tags = new Map((await tx.query<{ id: string; name: string }>("select id, name from people_tags where mail_account_id = $1", [accountId])).map((tag) => [tag.name.toLowerCase(), tag.id]));
-    const companies = new Map<string, string | null>();
     const counts = { created: 0, updated: 0, skipped: 0 };
     for (const row of rows) {
       const settle = (outcome: "created" | "updated" | "skipped", note: string | null, contactId: string | null) => {
@@ -71,14 +70,12 @@ export async function importPeople(db: Db, accountId: string, input: ImportInput
         return tx.query("insert into people_import_rows (import_id, line, email, name, outcome, note, contact_id) values ($1, $2, $3, $4, $5, $6, $7)", [id, row.line, row.email.slice(0, 254) || null, row.name, outcome, note?.slice(0, 500) || null, contactId]);
       };
       if (row.problem) { await settle("skipped", row.problem, null); continue; }
-      const { id: contactId, made } = await ensureContact(tx, accountId, { email: row.email, name: row.name, nameByUser: true, source: "import", jobTitle: row.jobTitle, phone: row.phone });
+      const { id: contactId, made } = await ensureContact(tx, accountId, { email: row.email, name: row.name, nameByUser: true, companyName: row.company, source: "import", jobTitle: row.jobTitle, phone: row.phone });
       if (!made && input.existing === "skip") { await settle("skipped", "Already in your people", contactId); continue; }
-      if (row.company) {
-        const key = row.company.toLowerCase();
-        if (!companies.has(key)) companies.set(key, await companyByName(tx, accountId, row.company, "import"));
-      }
-      const company = row.company ? companies.get(row.company.toLowerCase())! : made ? await companyForEmail(tx, accountId, row.email, "import") : null;
       const over = made || input.existing === "replace";
+      // Someone new got theirs above. For the others a company is only made when it is going to be used.
+      const [had] = made || !row.company ? [] : await tx.query<{ company_id: string | null }>("select company_id from contacts where id = $1", [contactId]);
+      const company = had && row.company && (over || !had.company_id) ? await companyByName(tx, accountId, row.company, "import", row.email) : null;
       await tx.query(
         `update contacts set name = case when $2::text is not null and ($6 or name is null) then $2 else name end, name_source = case when $2::text is not null and ($6 or name is null) then 'user' else name_source end,
            company_id = case when $3::text is not null and ($6 or company_id is null) then $3 else company_id end, job_title = case when $4::text is not null and ($6 or job_title is null) then $4 else job_title end,
