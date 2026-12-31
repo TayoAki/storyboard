@@ -16,7 +16,9 @@ export async function setupDb(): Promise<Db> {
 }
 
 export async function reset(db: Db) {
-  await db.query("truncate users, jobs cascade");
+  // Everything hangs off users by "on delete cascade". Far cheaper than truncate, which rewrites every table's files.
+  await db.query("delete from users");
+  await db.query("delete from jobs");
   await db.query("insert into users (id, email) values ('user_test', $1)", [OWNER]);
   await db.query("insert into mail_accounts (id, user_id, provider, email) values ($1, 'user_test', 'sandbox', $2)", [ACCOUNT, OWNER]);
 }

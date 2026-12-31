@@ -54,7 +54,11 @@ export const SCHEMAS: Record<string, Json> = {
     conditions: { type: "object", additionalProperties: str },
     matchMode: { type: "string", enum: ["all", "any"] },
     trustLevel: { type: "string", enum: ["suggest", "auto_reversible", "auto_all"] },
-    actions: arr({ type: "object", properties: { type: str, params: { type: "object", additionalProperties: str } }, required: ["type"], additionalProperties: false }),
+    continueMatching: { ...bool, description: "After this rule matches, rules below it are checked too." },
+    actions: arr({ type: "object", properties: {
+      type: str, params: { type: "object", additionalProperties: str },
+      delayMinutes: { ...int, description: "Wait this long before running." }, cancelIf: { ...arr(str), description: "Cancel a delayed action if one is true by then: replied, starred, read." },
+    }, required: ["type"], additionalProperties: false }),
     leadSource: { type: ["object", "null"], properties: { trustedSenders: arr(str), template: obj({ subject: str, body: str }), dailyCap: int }, required: ["trustedSenders", "template", "dailyCap"], additionalProperties: false },
     position: int,
   }),

@@ -11,7 +11,7 @@ const iso = (value: Date | string | null | undefined): string | null => (value =
 
 export const toApiRule = (rule: Rule) => ({
   id: rule.id, name: rule.name, enabled: rule.enabled, kind: rule.kind, instructions: rule.instructions ?? null, conditions: rule.conditions,
-  matchMode: rule.matchMode, trustLevel: rule.trustLevel, actions: rule.actions, leadSource: rule.leadSource ?? null, position: rule.position,
+  matchMode: rule.matchMode, trustLevel: rule.trustLevel, continueMatching: rule.continueMatching ?? false, actions: rule.actions, leadSource: rule.leadSource ?? null, position: rule.position,
 });
 
 /** Nothing from the provider connection (its id, tokens) and no model keys: those never leave the server. */

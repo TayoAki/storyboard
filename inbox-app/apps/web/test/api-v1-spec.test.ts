@@ -189,7 +189,7 @@ describe("the OpenAPI document and the routes agree", () => {
 
   it("the shape check itself catches a wrong answer", () => {
     const schema = spec.paths["/rules/{id}"].get.responses["200"].content["application/json"].schema;
-    const good = { data: { id: "r", name: "n", enabled: true, kind: "standard", instructions: null, conditions: {}, matchMode: "all", trustLevel: "suggest", actions: [], leadSource: null, position: 0 } };
+    const good = { data: { id: "r", name: "n", enabled: true, kind: "standard", instructions: null, conditions: {}, matchMode: "all", trustLevel: "suggest", continueMatching: false, actions: [], leadSource: null, position: 0 } };
     expect(validate(spec, schema, good)).toEqual([]);
     expect(validate(spec, schema, { data: { ...good.data, trustLevel: "always" } })).toHaveLength(1);
     expect(validate(spec, schema, { data: { ...good.data, secret: "x" } })).toHaveLength(1);
