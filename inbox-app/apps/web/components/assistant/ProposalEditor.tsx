@@ -82,7 +82,7 @@ export function ProposalEditor({ value: rule, onChange, nameError, existing = fa
           </>
         ) : (
           <>
-            <Field label="Trusted senders" required hint="The address your form tool sends lead notifications from. Only these can trigger an email without your approval, so the assistant never guesses it.">
+            <Field label="Trusted senders" required hint="The address your form tool sends lead notifications from. Only these can have the app email somebody else without your approval, so the assistant never guesses it.">
               <TagInput value={lead.trustedSenders} onChange={(items) => setLead({ trustedSenders: items.map((item) => item.toLowerCase()) })} validate={senderProblem} placeholder="notifications@yourformtool.com" max={20} />
             </Field>
             <Field label="Also catch leads from other senders" optional hint="Described in plain English. These always wait for your approval.">

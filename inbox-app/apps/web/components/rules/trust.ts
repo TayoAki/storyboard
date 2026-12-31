@@ -16,9 +16,9 @@ export type TrustExplanation = {
 const SENDING: Record<string, { runs: string; waits: string }> = {
   reply: {
     runs: "but only when the email matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check",
-    waits: "when the AI picked this rule or it was carried on from earlier in the conversation, or the sender failed the authenticity check",
+    waits: "when the AI picked this rule (unless auto mode is on) or it was carried on from earlier in the conversation, or the sender failed the authenticity check",
   },
-  forward: { runs: "but only when it matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check", waits: "when the AI picked this rule or it was carried on from earlier in the conversation, or the sender failed the authenticity check" },
+  forward: { runs: "but only when it matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check", waits: "when the AI picked this rule (unless auto mode is on) or it was carried on from earlier in the conversation, or the sender failed the authenticity check" },
 };
 
 /**
@@ -47,7 +47,7 @@ export function explainTrust(rule: RuleLike): TrustExplanation[] {
     ...outbound.flatMap((action) => (mayRun(action) ? [`${actionSentence(action)}, ${SENDING[action.type]!.runs}`] : [])),
   ];
   const stillWaits = [
-    ...(lead ? ["A lead email when the lead was found by the AI or a learned pattern, the sender failed the authenticity check, or the daily cap is reached"] : []),
+    ...(lead ? ["A lead email when the lead was found by the AI or a learned pattern (with auto mode on, a lead who wrote in directly does not wait), the sender failed the authenticity check, or the daily cap is reached"] : []),
     ...outbound.map((action) => (mayRun(action) ? `${actionSentence(action)}, ${SENDING[action.type]!.waits}` : `${actionSentence(action)}, always${isFilled(action) ? ", because the AI writes part of it" : ""}`)),
   ];
 

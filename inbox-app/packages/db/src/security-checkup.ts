@@ -1,6 +1,7 @@
 import { blockedDomainsRuleState } from "./blocked-domains";
 import type { Queryable } from "./db";
 import { listRetention } from "./retention";
+import { getAccountSettings } from "./settings";
 import { openDeviceNotices } from "./security-log";
 import { getTwoStep, twoStepAvailable } from "./two-step";
 
@@ -53,9 +54,11 @@ export async function securityCheckup(db: Queryable, input: { userId: string; se
 
   const [rules] = await db.query(
     `select count(*)::int as n from rules r where r.mail_account_id = $1 and r.enabled and r.trust_level = 'auto_all'
-       and exists (select 1 from jsonb_array_elements(r.actions) a where a->>'type' in ('reply', 'forward', 'send_lead_email'))`,
+       and (r.kind = 'lead_source' or exists (select 1 from jsonb_array_elements(r.actions) a where a->>'type' in ('reply', 'forward')))`,
     [account],
   );
+  const { autoMode, autoModeConfidence, autoModeDailyCap } = await getAccountSettings(db, account);
+  if (autoMode) add({ id: "auto-mode", state: "info", title: "Auto mode is on", detail: `Rules that may send do so even when the AI chose them, if it is ${Math.round(autoModeConfidence * 100)}% sure, up to ${autoModeDailyCap} emails in 24 hours.`, href: "/settings?tab=automation", action: "Change it" });
   add(rules.n
     ? { id: "rules", state: "info", title: `${many(rules.n, "rule")} may send email without asking you`, detail: "Only to senders and within the limits you set. Everything else waits for your approval.", href: "/rules", action: "See rules" }
     : { id: "rules", state: "good", title: "No rule sends email without asking you", detail: "Every email a rule wants to send waits in the review queue.", href: "/rules", action: "See rules" });

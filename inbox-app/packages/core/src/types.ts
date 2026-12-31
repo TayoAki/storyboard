@@ -297,4 +297,6 @@ export type PolicyContext = {
   leadsSentToday: number;
   /** True when this lead address was contacted before. */
   leadAlreadyContacted: boolean;
+  /** Set when the mailbox is in auto mode: an email of a rule the AI chose may go out when it was at least this sure. */
+  auto?: { minConfidence: number } | null;
 };

@@ -6,7 +6,7 @@ import type { Engine } from "./pipeline";
 
 /** Running actions that policy or a person has allowed: at once, when due, or in reverse. Deciding is pipeline.ts. */
 
-export type ActionRow = { id: string; decision_id: string; type: keyof typeof TIER; tier: number; params: Record<string, string>; status: string };
+export type ActionRow = { id: string; decision_id: string; type: keyof typeof TIER; tier: number; params: Record<string, string>; status: string; auto_mode?: boolean };
 
 export const isFinalAttempt = (job?: Job) => !job || job.attempts >= job.max_attempts;
 
@@ -30,6 +30,16 @@ export async function executeAction(engine: Engine, provider: MailProvider, acco
   if (action.status === "executing" && outbound) {
     await db.query("update actions_log set status = 'unknown', error = 'Interrupted while sending. Not retried, to avoid sending twice. Check the Sent folder.' where id = $1 and status = 'executing'", [action.id]);
     return;
+  }
+
+  // Auto mode was switched off while this was on its way: a person decides after all.
+  if (action.auto_mode) {
+    const held = await db.query(
+      `update actions_log set status = 'awaiting_approval', asked = true, ask_reason = $3, policy_reason = $3, auto_mode = false
+       where id = $1 and status = 'pending' and not exists (select 1 from account_settings where mail_account_id = $2 and auto_mode) returning id`,
+      [action.id, account.id, "Auto mode was switched off before this was sent"],
+    );
+    if (held.length > 0) return;
   }
 
   // Reserve the lead before sending, so two jobs can never email the same lead.

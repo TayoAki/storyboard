@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { ALREADY_ANSWERED, decideAction, isAutoReply, NEW_NAMES_PER_DAY, originOf, planMessage, TIER, type CancelCondition, type FilledField, type HeldBack, type Message, type Plan, type PlannerDeps, type PolicyContext, type RuleMatch } from "@app/core";
+import { ALREADY_ANSWERED, decideAction, isAutoReply, NEW_NAMES_PER_DAY, originOf, planMessage, TIER, type CancelCondition, type FilledField, type HeldBack, type Message, type Plan, type PlannedAction, type PlannerDeps, type PolicyContext, type RuleMatch } from "@app/core";
 import {
+  autoModeSends, type EngineSettings,
   claimNewName, createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE, ruleAnsweredThread, SENT_BY_OWNER,
   type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
@@ -36,7 +37,7 @@ export class BudgetReached extends Error {
  * What to use for one account: its saved confidence threshold and models, and
  * model steps that refuse to run once its daily token budget is spent.
  */
-export async function accountEngine(engine: Engine, accountId: string): Promise<{ planner: PlannerDeps; confidenceThreshold: number; overBudget: boolean; overBudgetWhy: string | null }> {
+export async function accountEngine(engine: Engine, accountId: string): Promise<{ planner: PlannerDeps; confidenceThreshold: number; auto: EngineSettings["auto"]; overBudget: boolean; overBudgetWhy: string | null }> {
   const deployment = engine.deploymentModels ?? { classifyModel: "", draftModel: "" };
   const settings = await loadEngineSettings(engine.db, accountId, deployment);
   const custom = settings.classifyModel !== deployment.classifyModel || settings.draftModel !== deployment.draftModel;
@@ -47,7 +48,7 @@ export async function accountEngine(engine: Engine, accountId: string): Promise<
     };
     planner = { modelOff: settings.overBudgetWhy!, classify: stop, extractLead: stop, draftReply: stop };
   }
-  return { planner, confidenceThreshold: settings.confidenceThreshold, overBudget: settings.overBudget, overBudgetWhy: settings.overBudgetWhy };
+  return { planner, confidenceThreshold: settings.confidenceThreshold, auto: settings.auto, overBudget: settings.overBudget, overBudgetWhy: settings.overBudgetWhy };
 }
 
 export function defaultProviderFor(db: Db, env: Record<string, string | undefined> = process.env) {
@@ -81,6 +82,8 @@ type NewAction = {
   type: keyof typeof TIER; params: Record<string, string>; verdict: string; reason: string;
   ruleId: string; ruleName: string; delayMinutes: number; cancelIf: CancelCondition[];
   filled?: FilledField[];
+  /** Allowed only by auto mode, which sends at most this many in 24 hours. */
+  autoCap?: number;
   /** A reply or draft of a rule that answers a conversation only once. */
   onceOnly: boolean;
 };
@@ -104,19 +107,23 @@ async function overLimit(tx: Queryable, accountId: string, message: Message, dec
 async function insertActions(tx: Queryable, accountId: string, message: Message, decisionId: string, actions: NewAction[]): Promise<void> {
   // Taken before the lock on new names, whatever the order of the actions, so two emails cannot wait for each other.
   if (actions.some((action) => action.onceOnly && action.verdict !== "skip")) await tx.query("select pg_advisory_xact_lock(hashtext('answers:' || $1 || ':' || $2))", [accountId, message.threadId]);
+  if (actions.some((action) => action.autoCap)) await tx.query("select pg_advisory_xact_lock(hashtext('auto-mode:' || $1))", [accountId]);
   for (const [position, planned] of actions.entries()) {
     const over = await overLimit(tx, accountId, message, decisionId, planned);
-    const action = over ? { ...planned, verdict: "skip", reason: over } : planned;
+    // Counted under the lock, so emails handled side by side cannot each believe they are the last one allowed.
+    const full = !over && planned.autoCap !== undefined && (await autoModeSends(tx, accountId)) >= planned.autoCap;
+    const action: NewAction = over ? { ...planned, verdict: "skip", reason: over, autoCap: undefined }
+      : full ? { ...planned, verdict: "ask", reason: `Auto mode already sent its ${planned.autoCap} emails for 24 hours`, autoCap: undefined } : planned;
     const later = action.verdict === "apply" && action.delayMinutes > 0;
     const status = later ? "scheduled" : action.verdict === "apply" ? "pending" : action.verdict === "ask" ? "awaiting_approval" : "skipped";
     const asked = action.verdict === "ask";
     const id = randomUUID();
     const runAt = later ? new Date(Date.now() + action.delayMinutes * 60_000) : null;
     await tx.query(
-      `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, asked, ask_reason, rule_id, rule_name, delay_minutes, cancel_if, run_at, filled)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, asked, ask_reason, rule_id, rule_name, delay_minutes, cancel_if, run_at, filled, auto_mode)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [id, decisionId, position, action.type, TIER[action.type], JSON.stringify(action.params), status, action.reason, asked, asked ? action.reason : null,
-        action.ruleId, action.ruleName, action.delayMinutes, action.cancelIf, runAt, action.filled?.length ? JSON.stringify(action.filled) : null],
+        action.ruleId, action.ruleName, action.delayMinutes, action.cancelIf, runAt, action.filled?.length ? JSON.stringify(action.filled) : null, action.autoCap !== undefined],
     );
     if (runAt) await enqueueScheduled(tx, id, runAt);
   }
@@ -237,13 +244,14 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
       leadAlreadyContacted: plan.lead
         ? (await db.query("select 1 from leads_contacted where mail_account_id = $1 and email = $2", [account.id, plan.lead.email])).length > 0
         : false,
+      auto: forAccount.auto,
     };
     const matches = plan.matches ?? [plan];
     const matched = plan;
     const actions: NewAction[] = plan.actions.map((action) => {
       const { rule } = matches.find((match) => match.rule.id === action.ruleId) ?? matched;
       return {
-        type: action.type, params: action.params, ...decideVerdict(action, matched, message, ctx),
+        type: action.type, params: action.params, ...decideVerdict(action, matched, message, ctx, forAccount.auto?.dailyCap),
         ruleId: rule.id, ruleName: rule.name, delayMinutes: action.delayMinutes ?? 0, cancelIf: action.cancelIf ?? [], filled: action.filled,
         onceOnly: rule.answerEveryTime === false && (action.type === "reply" || action.type === "draft_reply"),
       };
@@ -269,9 +277,9 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
   }
 }
 
-function decideVerdict(...args: Parameters<typeof decideAction>): { verdict: string; reason: string } {
-  const { verdict, reason } = decideAction(...args);
-  return { verdict, reason };
+function decideVerdict(action: PlannedAction, plan: Extract<Plan, { matched: true }>, message: Message, ctx: PolicyContext, cap?: number): Pick<NewAction, "verdict" | "reason" | "autoCap"> {
+  const { verdict, reason, auto } = decideAction(action, plan, message, ctx);
+  return { verdict, reason, ...(auto ? { autoCap: cap ?? 0 } : {}) };
 }
 
 export function createHandlers(engine: Engine): Handlers {

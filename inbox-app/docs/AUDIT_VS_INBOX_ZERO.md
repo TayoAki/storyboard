@@ -13,7 +13,7 @@ This is a feature inventory only. Nothing here was copied from Inbox Zero's code
 | Screen files | about 300 (signed-in app) | 390 (everything, public site and admin included) |
 | Reusable component files | about 150 | 403 |
 | API route files | several hundred | about 375 |
-| Database tables | 95 | 229 |
+| Database tables | 106 | 229 |
 | Languages | 10 | 1 |
 | Mail providers used by real people | Gmail, Outlook | none yet |
 

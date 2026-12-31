@@ -48,7 +48,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <DescriptionList items={[
               { term: "Source", detail: lead.source }, { term: "Came in", detail: day(lead.createdAt, tz) }, ...(lead.ruleId ? [{ term: "Found by", detail: <Link href={`/rules/${lead.ruleId}`}>{lead.ruleName}</Link> }] : []),
               ...(lead.messageId ? [{ term: "First email", detail: <Link href={`/rules/explain/${encodeURIComponent(lead.messageId)}`}>Why it became a lead</Link> }] : []),
-              { term: "Automatic emails", detail: lead.trusted ? `Allowed, to ${lead.trustedEmail}. It came from a trusted form tool.` : "Not without you. It did not come from a trusted form tool." },
+              { term: "Automatic emails", detail: lead.trusted ? `Allowed, to ${lead.trustedEmail}. It came from a trusted form tool.` : "Sequences only leave drafts for you. It did not come from a trusted form tool." },
               ...form.fields.filter((field) => field.value).map((field) => ({ term: field.name, detail: field.value })),
             ]} />
           </Card>

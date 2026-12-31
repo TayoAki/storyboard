@@ -148,7 +148,7 @@ class RunMemory {
   }
 }
 
-async function policyContext(engine: Engine, accountId: string, message: Message, lead: Lead | undefined, ledger: LeadLedger): Promise<PolicyContext> {
+async function policyContext(engine: Engine, accountId: string, message: Message, lead: Lead | undefined, ledger: LeadLedger, auto: PolicyContext["auto"]): Promise<PolicyContext> {
   const { db } = engine;
   const sentToday = Number((await db.query("select count(*)::int as n from leads_contacted where mail_account_id = $1 and contacted_at >= date_trunc('day', now())", [accountId]))[0].n);
   const email = lead?.email.toLowerCase();
@@ -162,6 +162,7 @@ async function policyContext(engine: Engine, accountId: string, message: Message
     : [];
   return {
     confidenceThreshold: engine.confidenceThreshold,
+    auto,
     leadsSentToday: sentToday + ledger.sent,
     leadAlreadyContacted: before.length > 0 || (email ? ledger.contacted.has(email) : false),
   };
@@ -222,7 +223,7 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
         const scoped = { ...engine, confidenceThreshold: forAccount.confidenceThreshold };
         // The same extra draft guidance the pipeline would use, so a dry-run draft reads like the real one.
         const planner = forAccount.overBudget ? forAccount.planner : withDraftContext(withFieldSupport(forAccount.planner, context, memory.names), { engine, account });
-        outcome = await dryRunMessage(current, rules, patterns, planner, (lead) => policyContext(scoped, account.id, current, lead, ledger));
+        outcome = await dryRunMessage(current, rules, patterns, planner, (lead) => policyContext(scoped, account.id, current, lead, ledger, forAccount.auto));
       } catch (error) {
         outcome = {
           messageId: id, threadId: message?.threadId ?? null, fromEmail: message?.from.email ?? "unknown", subject: message?.subject ?? "(could not be read)", receivedAt: message?.receivedAt ?? null,

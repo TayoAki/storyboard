@@ -118,7 +118,7 @@ describe("account settings", () => {
   it("gives the worker one resolved view: saved values, deployment models as fallback, and budget state", async () => {
     const deployment = { classifyModel: "deploy/classify", draftModel: "deploy/draft" };
     expect(await loadEngineSettings(db, ACCOUNT, deployment)).toEqual({
-      confidenceThreshold: 0.7, classifyModel: "deploy/classify", draftModel: "deploy/draft", dailyTokenBudget: null, tokensUsedToday: 0, overBudget: false, overBudgetWhy: null,
+      confidenceThreshold: 0.7, classifyModel: "deploy/classify", draftModel: "deploy/draft", dailyTokenBudget: null, tokensUsedToday: 0, overBudget: false, overBudgetWhy: null, auto: null,
     });
 
     await seedAccount(ACCOUNT, "a"); // 150 tokens today

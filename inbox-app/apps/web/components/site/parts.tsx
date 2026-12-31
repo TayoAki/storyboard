@@ -83,11 +83,11 @@ export function Promises() {
       </section>
       <section className="site-promise">
         <h3 className="site-h3">Asks you first</h3>
-        <TickList icon="clock" items={["Sending, forwarding or replying, unless you allowed that rule to send your own fixed text", "Anything the AI was not sure about", "Everything a rule does, if you set it to “Ask me first”"]} />
+        <TickList icon="clock" items={["Sending, forwarding or replying, unless you allowed that rule to send your own fixed text", "Emails from a rule the AI picked, unless you turn on auto mode", "Anything the AI was not sure about", "Everything a rule does, if you set it to “Ask me first”"]} />
       </section>
       <section className="site-promise site-promise-deep">
         <h3 className="site-h3">Never does</h3>
-        <TickList icon="close" items={["Delete an email you received", "Send words the AI wrote without you approving them", "Email someone the AI picked without you approving it", "Open a link from an email"]} />
+        <TickList icon="close" items={["Delete an email you received", "Send words the AI wrote without you approving them", "Open a link from an email"]} />
       </section>
     </div>
   );

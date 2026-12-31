@@ -9,11 +9,16 @@ export type SettingsView = {
   classifyModel: string | null;
   draftModel: string | null;
   dailyTokenBudget: number | null;
+  autoMode: boolean;
+  autoModeConfidence: number;
+  autoModeDailyCap: number;
 };
 
 export type Limits = {
   confidenceThreshold: { min: number; max: number; default: number };
   dailyTokenBudget: { min: number; max: number };
+  autoModeConfidence: { min: number; max: number; default: number };
+  autoModeDailyCap: { min: number; max: number; default: number };
 };
 
 /** What the running deployment is configured with, read from its environment on the server. */

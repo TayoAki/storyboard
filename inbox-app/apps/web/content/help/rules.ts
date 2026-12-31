@@ -97,7 +97,7 @@ Tick “Wait before doing this” and choose up to 90 days. You can cancel it if
   {
     slug: "trust-levels", title: "How much a rule may do without you", topic: "rules",
     summary: "Three levels: ask me first, do what can be undone, or also send on its own when the checks pass.",
-    words: "permission automatic approval suggest auto send allow safety level",
+    words: "auto mode automode permission automatic approval suggest auto send allow safety level",
     screens: [{ href: "/rules", label: "Rules" }],
     body: `
 ## The three levels
@@ -111,11 +111,23 @@ Tick “Wait before doing this” and choose up to 90 days. You can cancel it if
 All of these must be true:
 
 - You wrote the text. Words written by the AI always wait for you.
-- The rule matched this email by a fixed condition or a learned pattern. It waits if the AI chose the rule, or if the rule was carried on from earlier in the conversation.
+- The rule matched this email by a fixed condition or a learned pattern. It waits if the AI chose the rule (unless you turn on auto mode, below), or if the rule was carried on from earlier in the conversation.
 - Your mail service confirms the sender’s address is genuine.
 - A forward goes to the address you typed in the rule.
 
 If one of them fails, the email waits in the review queue and the reason is shown.
+
+## Auto mode
+
+In [Automation settings](/settings?tab=automation) you can let the app send without you when the AI chose the rule. It is off until you turn it on, and it works only for rules at the third level.
+
+- The AI must be at least 90% sure. You can change that.
+- At most 20 emails go out in 24 hours. You can change that too.
+- The sender’s address must be confirmed as genuine, and the text must be yours. Words the AI wrote still wait.
+- Automatic replies are not answered.
+- A lead who wrote to you directly can be emailed. An address that is only named in the email still waits, because anybody could have put it there.
+
+The AI does pick the wrong rule sometimes, so look at [Activity](/) in the first days. Turn auto mode off and anything not yet sent waits for you.
 
 ## When the AI is unsure
 

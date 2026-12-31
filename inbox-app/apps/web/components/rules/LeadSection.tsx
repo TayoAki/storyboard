@@ -16,7 +16,7 @@ export function LeadWhenSection({ draft, set, error }: SectionProps) {
         <Field
           label="Trusted senders"
           required
-          hint="The address your form tool sends notifications from. Only leads reported by these senders can ever be emailed without you."
+          hint="The address your form tool sends notifications from. Only leads reported by these senders are emailed without you. With auto mode on in Settings, so are leads who write to you directly."
           error={error("leadSource.trustedSenders")}
         >
           <TagInput value={draft.trustedSenders} onChange={(trustedSenders) => set({ trustedSenders }, "leadSource.trustedSenders")} placeholder="notifications@typeform.com" validate={sender} max={20} />

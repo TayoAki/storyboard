@@ -55,7 +55,7 @@ export function AutomationPanel({ settings, limits, deployment, tokensToday }: {
             <ul className="ui-muted" style={{ margin: 0, paddingLeft: "var(--s-4)" }}>
               <li>Raise it if the AI files emails under the wrong rule: more will wait for your approval.</li>
               <li>Lower it if the review queue fills with decisions you always approve: more will run on their own, and stay undoable.</li>
-              <li>Whatever the value, the AI alone can never make the app send an email.</li>
+              <li>This is about steps that can be undone. Emails wait whatever the value, unless you turn on auto mode above.</li>
             </ul>
             <p>Applies to emails processed after you save.</p>
           </Stack>

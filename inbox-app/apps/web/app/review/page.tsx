@@ -24,7 +24,7 @@ export default async function ReviewPage() {
         <EmptyState
           icon="check-circle"
           title="Nothing is waiting for you"
-          description="Two kinds of action stop here: an email the app wants to send when the rule does not allow sending on its own (or the lead did not come from a trusted sender), and anything the AI was not sure about. Rules set to “suggest only” send everything here."
+          description="Two kinds of action stop here: an email the app wants to send when the rule does not allow sending on its own (or the AI chose the rule and auto mode is off), and anything the AI was not sure about. Rules set to “suggest only” send everything here."
           action={<LinkButton href="/rules">See your rules</LinkButton>}
         />
       ) : (

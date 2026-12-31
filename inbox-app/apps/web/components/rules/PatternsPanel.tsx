@@ -75,7 +75,7 @@ export function PatternsPanel(props: { ruleId: string; ruleName: string; sendsOn
           </ul>
           <div className="ui-muted">
             {props.isLeadRule
-              ? "A lead found through a pattern is never emailed on its own: that email waits for your approval. Only your trusted senders can trigger an automatic lead email."
+              ? "A lead found through a pattern waits for your approval. Only your trusted senders can trigger an automatic lead email. With auto mode on, so can a lead who writes in directly, if the AI finds them."
               : props.sendsOnPattern
                 ? "This rule may send email on its own. An “always match” pattern counts as your decision, not the AI’s, so its fixed reply or forward will then run without asking for those emails."
                 : "Patterns do not change what is allowed to run on its own. That is set by the rule’s trust level."}

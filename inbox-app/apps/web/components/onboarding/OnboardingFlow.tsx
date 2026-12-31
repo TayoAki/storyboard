@@ -147,12 +147,12 @@ export function OnboardingFlow(props: OnboardingProps) {
               />
               <Promise3
                 icon="lock" tone="bad" title="Never does"
-                items={["Deletes an email for good.", "Lets the AI pick who receives an email.", "Sends text the AI wrote without you approving it."]}
+                items={["Deletes an email for good.", "Sends text the AI wrote without you approving it."]}
               />
             </Grid>
             <p className="ui-muted" style={{ margin: 0 }}>
               One exception you control: a rule can send on its own only if you wrote its text and fixed its recipient yourself, and you switched that rule to “can send by
-              itself”. No starter rule does this unless you fill in those details.
+              itself”. If the AI picked the rule it still asks, until you turn on auto mode in Settings. No starter rule does this unless you fill in those details.
             </p>
           </Stack>
         </Card>

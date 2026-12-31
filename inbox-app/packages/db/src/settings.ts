@@ -12,6 +12,12 @@ export type AccountSettings = {
   draftModel: string | null;
   /** Tokens per day (in the account's time zone). Null: no per-account budget. */
   dailyTokenBudget: number | null;
+  /** On: emails of a rule the AI chose may go out without approval, for rules that may send. See core's policy.ts. */
+  autoMode: boolean;
+  /** How sure the AI must be of the rule before that happens. */
+  autoModeConfidence: number;
+  /** The most emails auto mode sends in 24 hours; after that they wait for approval. */
+  autoModeDailyCap: number;
   /** Null until the user saves something. */
   updatedAt: Date | null;
 };
@@ -22,6 +28,8 @@ export const SETTINGS_LIMITS = {
   /** Lower than 0.5 would let the AI act on a coin flip; higher than 0.95 would send almost everything to review. */
   confidenceThreshold: { min: 0.5, max: 0.95, default: 0.7 },
   dailyTokenBudget: { min: 1_000, max: 50_000_000 },
+  autoModeConfidence: { min: 0.8, max: 0.99, default: 0.9 },
+  autoModeDailyCap: { min: 1, max: 200, default: 20 },
   displayName: { max: 80 },
   modelName: { max: 100 },
 } as const;
@@ -33,6 +41,9 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   classifyModel: null,
   draftModel: null,
   dailyTokenBudget: null,
+  autoMode: false,
+  autoModeConfidence: SETTINGS_LIMITS.autoModeConfidence.default,
+  autoModeDailyCap: SETTINGS_LIMITS.autoModeDailyCap.default,
   updatedAt: null,
 };
 
@@ -101,6 +112,23 @@ export function validateSettingsPatch(patch: AccountSettingsPatch): AccountSetti
     } else clean.dailyTokenBudget = value;
   }
 
+  if (patch.autoMode !== undefined) {
+    if (typeof patch.autoMode !== "boolean") issues.autoMode = "Auto mode is either on or off.";
+    else clean.autoMode = patch.autoMode;
+  }
+  if (patch.autoModeConfidence !== undefined) {
+    const value = patch.autoModeConfidence;
+    const { min, max } = limits.autoModeConfidence;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) issues.autoModeConfidence = `Choose a value from ${min} to ${max}.`;
+    else clean.autoModeConfidence = Math.round(value * 100) / 100;
+  }
+  if (patch.autoModeDailyCap !== undefined) {
+    const value = patch.autoModeDailyCap;
+    const { min, max } = limits.autoModeDailyCap;
+    if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) issues.autoModeDailyCap = `Enter a whole number from ${min} to ${max}.`;
+    else clean.autoModeDailyCap = value;
+  }
+
   if (Object.keys(issues).length) throw new SettingsError(issues);
   return clean;
 }
@@ -117,6 +145,9 @@ function rowToSettings(row: any): AccountSettings {
     classifyModel: row.classify_model || null,
     draftModel: row.draft_model || null,
     dailyTokenBudget: row.daily_token_budget ?? null,
+    autoMode: row.auto_mode === true,
+    autoModeConfidence: Math.round(Number(row.auto_mode_confidence) * 100) / 100,
+    autoModeDailyCap: row.auto_mode_daily_cap,
     updatedAt: row.updated_at ?? null,
   };
 }
@@ -132,13 +163,14 @@ export async function updateAccountSettings(db: Queryable, accountId: string, pa
   const clean = validateSettingsPatch(patch);
   const next = { ...(await getAccountSettings(db, accountId)), ...clean };
   const rows = await db.query(
-    `insert into account_settings (mail_account_id, display_name, timezone, confidence_threshold, classify_model, draft_model, daily_token_budget)
-     values ($1,$2,$3,$4,$5,$6,$7)
+    `insert into account_settings (mail_account_id, display_name, timezone, confidence_threshold, classify_model, draft_model, daily_token_budget, auto_mode, auto_mode_confidence, auto_mode_daily_cap)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
      on conflict (mail_account_id) do update set display_name = excluded.display_name, timezone = excluded.timezone,
        confidence_threshold = excluded.confidence_threshold, classify_model = excluded.classify_model,
-       draft_model = excluded.draft_model, daily_token_budget = excluded.daily_token_budget, updated_at = now()
+       draft_model = excluded.draft_model, daily_token_budget = excluded.daily_token_budget,
+       auto_mode = excluded.auto_mode, auto_mode_confidence = excluded.auto_mode_confidence, auto_mode_daily_cap = excluded.auto_mode_daily_cap, updated_at = now()
      returning *`,
-    [accountId, next.displayName, next.timezone, next.confidenceThreshold, next.classifyModel, next.draftModel, next.dailyTokenBudget],
+    [accountId, next.displayName, next.timezone, next.confidenceThreshold, next.classifyModel, next.draftModel, next.dailyTokenBudget, next.autoMode, next.autoModeConfidence, next.autoModeDailyCap],
   );
   return rowToSettings(rows[0]);
 }
@@ -185,6 +217,8 @@ export type EngineSettings = {
   overBudget: boolean;
   /** Which of the two it is, as a sentence without its end, for the screens. Null when neither. */
   overBudgetWhy: string | null;
+  /** Null: every email of a rule the AI chose waits for approval. */
+  auto: { minConfidence: number; dailyCap: number } | null;
 };
 export const DAILY_BUDGET_REACHED = "Daily AI budget reached";
 export const PLAN_EMAILS_USED_UP = "This month’s emails for the AI are used up on this plan";
@@ -210,5 +244,23 @@ export async function loadEngineSettings(
     tokensUsedToday: used,
     overBudget: overBudgetWhy !== null,
     overBudgetWhy,
+    auto: settings.autoMode ? { minConfidence: settings.autoModeConfidence, dailyCap: settings.autoModeDailyCap } : null,
   };
 }
+
+/** Emails allowed by auto mode alone in the last 24 hours. One held back or cancelled since does not count. */
+export async function autoModeSends(db: Queryable, accountId: string): Promise<number> {
+  const [row] = await db.query<{ n: number }>(
+    `select count(*)::int as n from actions_log a join decisions d on d.id = a.decision_id
+     where d.mail_account_id = $1 and a.auto_mode and a.queued_at > now() - interval '24 hours' and a.status not in ('skipped', 'cancelled')`,
+    [accountId],
+  );
+  return row!.n;
+}
+/** Rules auto mode can work for: they may send, and the AI (or, for leads, an email from anywhere) can set them off. */
+export const autoModeRules = (db: Queryable, accountId: string) =>
+  db.query<{ id: string; name: string; may_send: boolean }>(
+    `select id, name, trust_level = 'auto_all' as may_send from rules where mail_account_id = $1 and enabled and coalesce(trim(instructions), '') <> ''
+       and (kind = 'lead_source' or exists (select 1 from jsonb_array_elements(actions) a where a->>'type' in ('reply', 'forward'))) order by position`,
+    [accountId],
+  );

@@ -73,7 +73,7 @@ The usual level is 0.7. You can choose from 0.5 to 0.95 in [Settings](/settings?
 - **Raise it** if the AI files email under the wrong rule. More will wait for you.
 - **Lower it** if you always approve what waits. More will run by itself, and can still be undone.
 
-Rules with fixed conditions are not affected. Whatever the level, a rule the AI chose never sends email without you.
+Rules with fixed conditions are not affected. Whatever the level, a rule the AI chose does not send email without you, unless you turn on [auto mode](/help/trust-levels).
 
 ## Being sure is not being right
 

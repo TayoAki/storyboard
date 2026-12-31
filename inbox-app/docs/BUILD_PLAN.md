@@ -502,6 +502,8 @@ Size: 369 pages (390 screen files with layouts and page states), 403 component f
 | Gmail through Composio, Google sign-in | Written from documents, never run live |
 | Outlook, Microsoft sign-in, other languages, phone apps, production container image | Not built |
 
+**Auto mode** (added after the third wave, off by default): emails of a rule the AI chose may go out without approval, for rules at the highest trust level, when the AI is at least 90% sure, the sender is verified and the text is the user's own, at most 20 in 24 hours. AI-written text and addresses only named inside an email still wait. Replaying the recorded answers of the real model on the 46 hostile emails of each rule suite at 90%: none caused a send. Below 90%, in the suite with several rules, 2 did.
+
 **Known gaps:** removing a mailbox does not unregister its Telegram webhook; pictures embedded inside an email show as placeholders; sending from another address works in the test mailbox only; two mailboxes are not checked against each other for bookings; calendar invitations are not emailed; an approver's role is not checked again when a delayed tool call runs; there is no way back in when both the phone and the recovery codes are lost; blocking a domain does not block its subdomains; meeting action items have no reminders and do not become tasks; a plan change that needs the bank's extra confirmation is refused; the app makes no refunds; tasks have no retention setting; people without rights still see some review buttons, which the server refuses.
 
 **Next, in order:** one real Gmail account through Composio, end to end; Google sign-in; Stripe with a test key; a real calendar; then Outlook. Hosting and a container image come before anyone else uses it.

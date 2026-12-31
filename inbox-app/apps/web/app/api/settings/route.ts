@@ -12,6 +12,9 @@ const patchSchema = z
     classifyModel: z.string().nullable(),
     draftModel: z.string().nullable(),
     dailyTokenBudget: z.number().nullable(),
+    autoMode: z.boolean(),
+    autoModeConfidence: z.number(),
+    autoModeDailyCap: z.number(),
   })
   .partial()
   .strict();
