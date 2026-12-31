@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { fitsTelegram, type Outgoing } from "@app/core";
+import { fitsTelegram, may, type Outgoing } from "@app/core";
 import { bulkDecide } from "../activity/commands";
 import type { Db, Queryable } from "../db";
+import { memberAccess } from "../mailboxes";
 import { enqueue } from "../queue";
 import { NOTIFY_JOBS } from "./channels";
 import { fingerprint, randomButtonToken } from "./secrets";
@@ -79,7 +80,7 @@ export async function decideFromButton(db: Db, press: ButtonPress): Promise<Butt
   const decision = parsed[1] === "a" ? "approve" : "reject";
   return db.tx(async (tx) => {
     const [token] = await tx.query(
-      `select t.*, t.expires_at <= now() as expired, u.email as person from notify_button_tokens t join notify_channels c on c.id = t.channel_id
+      `select t.*, t.expires_at <= now() as expired, u.email as person, u.id as person_id from notify_button_tokens t join notify_channels c on c.id = t.channel_id
        -- The person who linked the chat, and only while they still have this mailbox.
        join mailbox_members m on m.user_id = c.linked_user_id and m.mailbox_id = c.mail_account_id join users u on u.id = m.user_id
        where t.token_hash = $1 and t.channel_id = $2 and t.chat_id = $3 and c.chat_id = t.chat_id and c.status <> 'removing' and t.mail_account_id = c.mail_account_id for update of t`,
@@ -94,9 +95,12 @@ export async function decideFromButton(db: Db, press: ButtonPress): Promise<Butt
     if (!action || action.mail_account_id !== token.mail_account_id) return no("That item was not found.");
     if (action.status === "awaiting_approval" && shownHash(action) !== token.shown_hash) return no("This item has changed since the message was sent. Open the review page.");
 
+    // What this person may do today, not when the chat was linked: a viewer's button is refused like a viewer's click.
+    const actor = await memberAccess(tx, token.person_id, token.mail_account_id);
+    if (!may(actor, "approve")) return no("Your role in this mailbox does not let you approve or reject.");
     // The same path as the web, inside this transaction.
     const nested: Db = { query: tx.query, tx: (fn) => fn(tx), close: async () => {} };
-    const [result] = await bulkDecide(nested, token.mail_account_id, [{ id: token.action_id, decision }]);
+    const [result] = await bulkDecide(nested, token.mail_account_id, [{ id: token.action_id, decision }], { actor, via: "telegram" });
     if (result?.outcome === "error") throw new Error(result.message);
     const fresh = result?.outcome === "approved" || result?.outcome === "rejected";
     if (fresh) {
@@ -106,14 +110,17 @@ export async function decideFromButton(db: Db, press: ButtonPress): Promise<Butt
         [token.action_id, result!.outcome, JSON.stringify({ via: "telegram", channelId: press.channelId }), `${token.person} (from Telegram)`],
       );
     }
+    // Someone else has to approve it: say so and leave the buttons as they are, so nothing looks decided.
+    if (result?.outcome === "not_allowed") return no(result.message ?? "Someone else has to approve this.");
     const later = decision === "approve" && action.delay_minutes > 0 ? " It runs after the delay set in the rule." : "";
     const text =
       result?.outcome === "approved" ? `Approved from Telegram.${later}` : result?.outcome === "rejected" ? "Rejected from Telegram. It will not run."
+      : result?.outcome === "needs_second" ? "Approved from Telegram. One more person has to approve before it runs."
       : result?.outcome === "already_approved" ? "This was already approved in the app." : result?.outcome === "already_rejected" ? "This was already rejected in the app."
       : (result?.message ?? "This is no longer waiting for approval.");
     await tx.query("update notify_button_tokens set used_at = now(), outcome = $2 where id = $1", [token.id, text]);
     // Take the buttons off the message and say what was decided.
     await enqueue(tx, { type: NOTIFY_JOBS.telegramEdit, key: `${NOTIFY_JOBS.telegramEdit}:${token.id}`, payload: { accountId: token.mail_account_id, notificationId: token.notification_id, text }, maxAttempts: 3 });
-    return { done: fresh, text };
+    return { done: fresh || result?.outcome === "needs_second", text };
   });
 }

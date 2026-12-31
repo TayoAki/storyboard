@@ -37,7 +37,7 @@ function queryFrom(schema: z.ZodType, about: Record<string, string>): Json[] {
     .map(([name, json]) => ({ name, in: "query", description: about[name] ?? "", schema: json }));
 }
 
-const AUTH: ApiErrorCode[] = ["missing_credentials", "malformed_credentials", "invalid_key", "key_revoked", "key_expired", "insufficient_scope", "rate_limited", "internal_error"];
+const AUTH: ApiErrorCode[] = ["missing_credentials", "malformed_credentials", "invalid_key", "key_revoked", "key_expired", "insufficient_scope", "not_permitted", "rate_limited", "internal_error"];
 const WRITE: ApiErrorCode[] = ["invalid_json", "unsupported_media_type", "payload_too_large", "validation_failed", "invalid_idempotency_key", "idempotency_key_reused", "idempotency_in_progress"];
 const LIST: ApiErrorCode[] = ["validation_failed", "invalid_cursor"];
 
@@ -78,7 +78,8 @@ export const OPERATIONS: Operation[] = [
 export function errorCodesOf(operation: Operation): ApiErrorCode[] {
   if (operation.scope === null) return [];
   const write = operation.method !== "get";
-  return [...new Set([...operation.errors, ...(write ? WRITE : []), ...AUTH])];
+  const lockable: ApiErrorCode[] = operation.scope === "rules:write" && operation.path !== "/rules" ? ["rule_locked"] : [];
+  return [...new Set([...operation.errors, ...lockable, ...(write ? WRITE : []), ...AUTH])];
 }
 
 function toOpenApiOperation(operation: Operation): Json {

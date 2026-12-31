@@ -1,3 +1,4 @@
+import { actorProblem } from "./actor";
 import type { Db, Queryable } from "./db";
 
 /**
@@ -151,6 +152,8 @@ export type DeleteResult = { deleted: Record<string, number>; total: number };
  * mailbox. Runs in one transaction: all of it happens or none of it.
  */
 export async function deleteAccountData(db: Db, accountId: string): Promise<DeleteResult> {
+  const refused = actorProblem(accountId, "owner");
+  if (refused) throw new Error(refused);
   return db.tx(async (tx) => {
     const deleted: Record<string, number> = {};
     if (await hasJobsTable(tx)) deleted.jobs = (await tx.query(`delete from jobs where ${JOBS_WHERE} returning 1`, [accountId])).length;

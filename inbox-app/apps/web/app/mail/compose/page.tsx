@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getComposeSettings, getDb, listIdentities, listOutbox, listSignatures, mailReaderFor } from "@app/db";
 import type { MailReader } from "@app/mail";
 import type { ReactNode } from "react";
+import { ReplyingWarning } from "@/components/team/Presence";
 import { HelpLink } from "@/components/help/HelpLink";
 import { Composer } from "@/components/compose/Composer";
 import { forwardPrefill, parseToParam, replyPrefill, safeReturnTo, type ComposeMode } from "@/components/compose/prefill";
@@ -61,6 +62,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   let initial: ComposerInitial;
   let description: string;
   let warning: ReactNode = null;
+  let threadId: string | null = null;
 
   if (draftId) {
     const draft = await reader.getDraft(draftId).catch(() => null);
@@ -82,6 +84,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       );
     }
     const domains = await conversationDomains(reader, draft.threadId, account.email);
+    if (domains) threadId = draft.threadId;
     const from = draft.from && identities.find((entry) => entry.email === draft.from!.email && entry.name === (draft.from!.name ?? ""));
     initial = { ...base, identityId: from?.id ?? null, draftId, to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, threaded: domains !== undefined, threadDomains: domains };
     description = domains ? "A reply you started. It saves as you type." : "An email you started. It saves as you type.";
@@ -93,6 +96,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       initial = { ...base, draftId: null, ...prefill, body: signed(prefill.body), threaded: false, ...(message.attachments?.length ? { bring: { messageId: message.id, files: message.attachments.map(({ id, name, size }) => ({ id, name, size })) } } : {}) };
       description = `Forwarding “${message.subject || "(no subject)"}” from ${message.from.name ?? message.from.email}.`;
     } else {
+      threadId = message.threadId;
       const prefill = replyPrefill(message, account.email, source.mode === "replyAll");
       const domains = await conversationDomains(reader, message.threadId, account.email);
       initial = { ...base, draftId: null, ...prefill, body: signed(prefill.body), threaded: true, threadDomains: domains ?? [] };
@@ -109,6 +113,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       <PageHeader title={TITLES[mode]} description={description} actions={actions} />
       <Stack gap={4}>
         {warning}
+        {threadId && <ReplyingWarning threadId={threadId} />}
         <Composer key={`${mode}:${draftId ?? source?.id ?? "new"}`} initial={initial} />
       </Stack>
     </>

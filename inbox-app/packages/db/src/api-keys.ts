@@ -1,10 +1,16 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { may, scopeNeed } from "@app/core";
+import { currentActor, type Actor } from "./actor";
 import type { Db, Queryable } from "./db";
+import { memberAccess } from "./mailboxes";
 
 /**
  * API keys for the developer API. A key is shown once, when it is made; the
  * database keeps only its SHA-256 and a short prefix that is safe to show.
- * A key belongs to one mail account and can do only what its scopes name.
+ * A key belongs to one mail account and can do only what its scopes name. It
+ * acts for the person who made it: at every use its scopes are cut down to
+ * what that person may do in the mailbox at that moment, and when they are no
+ * longer in it the key does not work at all.
  */
 
 export const API_SCOPES = ["read", "rules:write", "review:write"] as const;
@@ -33,19 +39,21 @@ export type ApiKey = {
   lastUsedAt: Date | null;
   useCount: number;
   rotatedFrom: string | null;
+  /** The person it acts for. */
+  createdBy: string;
   createdAt: Date;
   /** active | expired | revoked */
   state: "active" | "expired" | "revoked";
 };
 
-const COLUMNS = "id, mail_account_id, name, prefix, scopes, rate_limit, expires_at, revoked_at, last_used_at, use_count, rotated_from, created_at";
+const COLUMNS = "id, mail_account_id, name, prefix, scopes, rate_limit, expires_at, revoked_at, last_used_at, use_count, rotated_from, created_by, created_at";
 
 function toKey(row: any, now = new Date()): ApiKey {
   const expired = row.expires_at != null && new Date(row.expires_at) <= now;
   return {
     id: row.id, accountId: row.mail_account_id, name: row.name, prefix: row.prefix, scopes: row.scopes, rateLimit: row.rate_limit,
     expiresAt: row.expires_at, revokedAt: row.revoked_at, lastUsedAt: row.last_used_at, useCount: Number(row.use_count),
-    rotatedFrom: row.rotated_from, createdAt: row.created_at,
+    rotatedFrom: row.rotated_from, createdBy: row.created_by, createdAt: row.created_at,
     state: row.revoked_at ? "revoked" : expired ? "expired" : "active",
   };
 }
@@ -83,6 +91,13 @@ function checkNew(input: NewApiKey, now = new Date()): NewApiKey {
   return { name, scopes, expiresAt };
 }
 
+/** A person can only give a key what they may do themselves. */
+function withinOwnRights(actor: Actor | null, scopes: ApiScope[]): void {
+  const beyond = actor ? scopes.filter((scope) => !may(actor, scopeNeed(scope))) : [];
+  if (beyond.length) throw new ApiKeyError("invalid", `Your role in this mailbox does not allow: ${beyond.join(", ")}. A key can never do more than the person who made it.`);
+}
+
+/** The key acts for the person the request is for; made outside a request (a script), for the mailbox's owner. */
 async function insertKey(tx: Queryable, accountId: string, input: NewApiKey, rotatedFrom: string | null): Promise<{ key: ApiKey; token: string }> {
   // One account's keys are counted and added one at a time, so two requests cannot both take the last place.
   await tx.query("select id from mail_accounts where id = $1 for update", [accountId]);
@@ -90,9 +105,9 @@ async function insertKey(tx: Queryable, accountId: string, input: NewApiKey, rot
   if ((held?.n ?? 0) >= MAX_API_KEYS) throw new ApiKeyError("limit", `An account can have at most ${MAX_API_KEYS} keys. Revoke one you no longer use first.`);
   const made = generateApiKey();
   const [row] = await tx.query(
-    `insert into api_keys (id, mail_account_id, name, prefix, key_hash, scopes, rate_limit, expires_at, rotated_from)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${COLUMNS}`,
-    [`key_${randomUUID()}`, accountId, input.name, made.prefix, made.hash, input.scopes, API_RATE_LIMIT_PER_MINUTE, input.expiresAt ?? null, rotatedFrom],
+    `insert into api_keys (id, mail_account_id, name, prefix, key_hash, scopes, rate_limit, expires_at, rotated_from, created_by)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, (select user_id from mail_accounts where id = $2))) returning ${COLUMNS}`,
+    [`key_${randomUUID()}`, accountId, input.name, made.prefix, made.hash, input.scopes, API_RATE_LIMIT_PER_MINUTE, input.expiresAt ?? null, rotatedFrom, currentActor()?.userId ?? null],
   );
   return { key: toKey(row), token: made.token };
 }
@@ -100,6 +115,7 @@ async function insertKey(tx: Queryable, accountId: string, input: NewApiKey, rot
 /** Make a key. `token` is the only time the key itself is available. Throws ApiKeyError. */
 export async function createApiKey(db: Db, accountId: string, input: NewApiKey): Promise<{ key: ApiKey; token: string }> {
   const checked = checkNew(input);
+  withinOwnRights(currentActor(), checked.scopes);
   return db.tx((tx) => insertKey(tx, accountId, checked, null));
 }
 
@@ -113,33 +129,43 @@ export async function getApiKey(db: Queryable, accountId: string, id: string): P
   return row ? toKey(row) : null;
 }
 
+/** Whether the person the request is for may replace, rename or stop this key: their own, or any as an admin. */
+const manageable = "($3::text is null or created_by = $3)";
+const onlyOwn = (): string | null => {
+  const actor = currentActor();
+  return !actor || may(actor, "team") ? null : actor.userId;
+};
+
 /** Stop a key working, at once. False when it is not the account's or was already revoked. */
 export async function revokeApiKey(db: Queryable, accountId: string, id: string): Promise<boolean> {
-  return (await db.query("update api_keys set revoked_at = now() where id = $1 and mail_account_id = $2 and revoked_at is null returning id", [id, accountId])).length > 0;
+  return (await db.query(`update api_keys set revoked_at = now() where id = $1 and mail_account_id = $2 and ${manageable} and revoked_at is null returning id`, [id, accountId, onlyOwn()])).length > 0;
 }
 
 export async function renameApiKey(db: Queryable, accountId: string, id: string, name: string): Promise<boolean> {
   const clean = name.trim();
   if (!clean || clean.length > API_KEY_NAME_MAX) throw new ApiKeyError("invalid", `Give the key a name of at most ${API_KEY_NAME_MAX} characters.`);
-  return (await db.query("update api_keys set name = $3 where id = $1 and mail_account_id = $2 returning id", [id, accountId, clean])).length > 0;
+  return (await db.query(`update api_keys set name = $4 where id = $1 and mail_account_id = $2 and ${manageable} returning id`, [id, accountId, onlyOwn(), clean])).length > 0;
 }
 
 /**
  * Replace a key with a new one that has the same name, scopes and expiry. The
- * old key stops working in the same transaction. Null when the key is not the
- * account's, or is revoked already.
+ * old key stops working in the same transaction. The new one acts for the
+ * person who asked, so replacing a colleague's key never hands over their
+ * rights. Null when the key is not theirs to replace, or is revoked already.
  */
 export async function rotateApiKey(db: Db, accountId: string, id: string): Promise<{ key: ApiKey; token: string } | null> {
   return db.tx(async (tx) => {
-    const [old] = await tx.query(`update api_keys set revoked_at = now() where id = $1 and mail_account_id = $2 and revoked_at is null returning ${COLUMNS}`, [id, accountId]);
+    const [old] = await tx.query(`update api_keys set revoked_at = now() where id = $1 and mail_account_id = $2 and ${manageable} and revoked_at is null returning ${COLUMNS}`, [id, accountId, onlyOwn()]);
     if (!old) return null;
+    withinOwnRights(currentActor(), old.scopes);
     const expiresAt = old.expires_at && new Date(old.expires_at) > new Date() ? old.expires_at : null;
     return insertKey(tx, accountId, { name: old.name, scopes: old.scopes, expiresAt }, old.id);
   });
 }
 
 export type ApiKeyCheck =
-  | { ok: true; key: ApiKey }
+  /** `key.scopes` holds only what the key may do right now; `actor` is the person it acts for. */
+  | { ok: true; key: ApiKey; actor: Actor }
   | { ok: false; reason: "malformed" | "unknown" | "revoked" | "expired" };
 
 /**
@@ -157,7 +183,9 @@ export async function verifyApiKey(db: Queryable, token: string): Promise<ApiKey
   if (!row || !same) return { ok: false, reason: "unknown" };
   const key = toKey(row);
   if (key.state !== "active") return { ok: false, reason: key.state };
-  return { ok: true, key };
+  const actor = await memberAccess(db, key.createdBy, key.accountId);
+  if (!actor) return { ok: false, reason: "revoked" };
+  return { ok: true, actor, key: { ...key, scopes: key.scopes.filter((scope) => may(actor, scopeNeed(scope))) } };
 }
 
 export type RateLimitState = { allowed: boolean; limit: number; remaining: number; /** Seconds until the count starts again. */ resetSeconds: number };

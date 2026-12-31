@@ -33,6 +33,7 @@ export * from "./email-frame";
 export * from "./mail-search";
 export * from "./snooze";
 export * from "./vacation";
+export * from "./access";
 export * from "./report-waits";
 export * from "./report-stats";
 export * from "./report-time";

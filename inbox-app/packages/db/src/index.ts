@@ -68,6 +68,8 @@ export * from "./mail-translations";
 export * from "./mail-blocked";
 export * from "./sandbox-threads";
 export * from "./mail-client-samples";
+export * from "./actor";
+export * from "./team";
 export * from "./report-facts";
 export * from "./report-scan";
 export * from "./report-range";

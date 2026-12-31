@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { AccessPolicy } from "@app/core";
 import type { Db, Queryable } from "./db";
 
 /**
@@ -28,8 +29,14 @@ export type SessionView = {
   createdAt: Date;
   lastUsedAt: Date;
   expiresAt: Date;
-  mailbox: { id: string; provider: string } | null;
+  /** With this person's role there, and the team's settings for what members may do. */
+  mailbox: { id: string; provider: string; role: string; policy: AccessPolicy } | null;
 };
+
+/** Reads the policy columns of team_settings; a mailbox without a row has the defaults. */
+export const policyOf = (row: { send_by?: string | null; rules_by?: string | null; replies_by?: string | null }): AccessPolicy => ({
+  send: row.send_by === "admin" ? "admin" : "member", rules: row.rules_by === "admin" ? "admin" : "member", replies: row.replies_by === "admin" ? "admin" : "member",
+});
 
 export type SessionSummary = { id: string; method: string; userAgent: string | null; createdAt: Date; lastUsedAt: Date; expiresAt: Date };
 
@@ -70,12 +77,12 @@ export async function findSession(db: Queryable, token: string | null | undefine
   const [row] = await db.query(
     `select s.id, s.method, s.created_at, s.last_used_at, s.expires_at,
             u.id as user_id, u.email as user_email, u.name as user_name,
-            box.id as mailbox_id, box.provider as mailbox_provider
+            box.id as mailbox_id, box.provider as mailbox_provider, box.role as mailbox_role, box.send_by, box.rules_by, box.replies_by
      from sessions s
      join users u on u.id = s.user_id
      left join lateral (
-       select a.id, a.provider
-       from mailbox_members m join mail_accounts a on a.id = m.mailbox_id
+       select a.id, a.provider, m.role, t.send_by, t.rules_by, t.replies_by
+       from mailbox_members m join mail_accounts a on a.id = m.mailbox_id left join team_settings t on t.mail_account_id = a.id
        where m.user_id = s.user_id
        order by (a.id is not distinct from s.selected_mailbox_id) desc, m.is_default desc, a.created_at, a.id
        limit 1
@@ -91,7 +98,7 @@ export async function findSession(db: Queryable, token: string | null | undefine
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
-    mailbox: row.mailbox_id ? { id: row.mailbox_id, provider: row.mailbox_provider } : null,
+    mailbox: row.mailbox_id ? { id: row.mailbox_id, provider: row.mailbox_provider, role: row.mailbox_role, policy: policyOf(row) } : null,
   };
 }
 

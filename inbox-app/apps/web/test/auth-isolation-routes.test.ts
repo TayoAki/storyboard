@@ -83,6 +83,7 @@ import * as attachment from "@/app/api/mail/attachments/[messageId]/[attachmentI
 import * as draftFiles from "@/app/api/mail/draft-files/[draftId]/route";
 import * as upload from "@/app/api/mail/uploads/[id]/route";
 import { MAIL_ATTEMPTS, mailFixtures } from "./mail-attempts";
+import { TEAM_ATTEMPTS, teamFixtures } from "./team-attempts";
 import { ACCOUNT, OTHER, OWNER, VALID_RULE, addAction, addRule, call, reset, setupDb } from "./helpers";
 
 /**
@@ -185,7 +186,7 @@ async function fixtures() {
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
     ...(await fileAndLearningFixtures(ruleId)),
-    ...(await mailFixtures(db, ACCOUNT, OWNER)),
+    ...(await mailFixtures(db, ACCOUNT, OWNER)), ...(await teamFixtures(db)),
   };
 }
 
@@ -207,10 +208,8 @@ async function fileAndLearningFixtures(ruleId: string) {
 }
 
 /** Reports have to be on before a report can be sent. */
-async function reportsOn<T>(made: Promise<T>): Promise<T> {
-  await db.query("insert into report_state (mail_account_id, caught_up_at) values ($1, now()) on conflict do nothing", [ACCOUNT]);
-  return made;
-}
+const reportsOn = <T>(made: Promise<T>): Promise<T> =>
+  db.query("insert into report_state (mail_account_id, caught_up_at) values ($1, now()) on conflict do nothing", [ACCOUNT]).then(() => made);
 
 type Ids = Awaited<ReturnType<typeof fixtures>>;
 type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; /** Further route parameters. */ params?: Record<string, string>; body?: unknown };
@@ -302,7 +301,6 @@ const ATTEMPTS: Attempt[] = [
   { name: "cold-email result", module: coldResult, method: "GET", id: "coldResult" },
   { name: "correct a cold-email result", module: coldResult, method: "POST", id: "coldResult", body: { cold: false } },
   { name: "judge a sender again", module: coldAllowed, method: "DELETE", id: "coldAllowed" },
-  ...MAIL_ATTEMPTS,
   { name: "attachment", module: attachment, method: "GET", id: "attached", param: "messageId", params: { attachmentId: "att_0" } },
   { name: "files on a draft", module: draftFiles, method: "GET", id: "draftWithFiles", param: "draftId" },
   { name: "change the files on a draft", module: draftFiles, method: "PUT", id: "draftWithFiles", param: "draftId", body: { keep: [] } },
@@ -313,6 +311,7 @@ const ATTEMPTS: Attempt[] = [
   { name: "library file delete", module: libraryFile, method: "DELETE", id: "file" },
   { name: "learn a suggestion", module: learningItem, method: "POST", id: "learning", body: { decision: "accept" } },
   { name: "undo something learned", module: learningItem, method: "POST", id: "learning", body: { decision: "undo" } },
+  ...MAIL_ATTEMPTS, ...TEAM_ATTEMPTS,
   { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },

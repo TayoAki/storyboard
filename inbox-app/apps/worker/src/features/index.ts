@@ -20,5 +20,6 @@ import "./attachments";
 import "./mail-snooze";
 import "./mail-vacation";
 import "./mail-translate";
+import "./team";
 import "./reports";
 export {};

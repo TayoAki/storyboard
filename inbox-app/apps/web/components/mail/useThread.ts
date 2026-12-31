@@ -1,5 +1,6 @@
 "use client";
 
+import { onlyLooking } from "@/components/team/role";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/components/ui";
 import { applyToThread, threadState } from "./list-state";
@@ -80,6 +81,6 @@ export function useAutoRead(threadId: string | null, data: ThreadData | null, ma
     const last = messages[messages.length - 1]?.id ?? "";
     if (seen.current.last === last) return;
     seen.current.last = last;
-    if (threadState(data).unread) latest.current();
+    if (threadState(data).unread && !onlyLooking()) latest.current();
   }, [threadId, data]);
 }

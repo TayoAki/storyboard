@@ -1,0 +1,156 @@
+import { may, refusal, type Access, type Need } from "@app/core";
+import { isStateChanging } from "./policy";
+
+/**
+ * What each address does, so the proxy can decide who may call it.
+ *
+ * WRITING A NEW ROUTE? Add one line to ROUTES. Until you do:
+ *  - it is still safe: anything that changes state (POST, PUT, PATCH, DELETE)
+ *    needs at least a member, and only GET is open to a viewer;
+ *  - apps/web/test/access-routes.test.ts fails and prints the line to add.
+ * The first line that fits wins, so put the more particular one first. `*` is
+ * one part of the address, `**` is everything below. Which role may do what is
+ * not decided here but in packages/core/src/access.ts.
+ *
+ *   read      looks (also a POST that only reads, or marks one's own things)
+ *   act       changes mail, drafts, conversations, or starts work for the worker
+ *   send      sends or schedules an email
+ *   approve   decides a waiting action
+ *   rules     changes what the app does by itself
+ *   replies   changes the texts and facts drafts are written from
+ *   mailbox   settings of the mailbox, its connections, everything at once (export)
+ *   team      people, roles, locks, who approves
+ *   owner     removing or handing over
+ *   self      about the person, not the mailbox: any signed-in person
+ */
+export type RouteNeed = Need | "self";
+type Methods = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "WRITE" | "ANY";
+/** `mailboxInPath`: the role that counts is the one in the mailbox the address names, not in the selected one. */
+type Entry = { methods: Methods; path: string; need: RouteNeed; mailboxInPath?: boolean };
+const on = (methods: Methods, path: string, need: RouteNeed, extra: Pick<Entry, "mailboxInPath"> = {}): Entry => ({ methods, path, need, ...extra });
+
+export const ROUTES: Entry[] = [
+  // The person themselves, and their list of mailboxes.
+  on("ANY", "/api/auth/**", "self"),
+  on("POST", "/api/accounts/*/check", "mailbox", { mailboxInPath: true }),
+  on("PATCH", "/api/accounts/*", "self"), // their own name for it, their own default
+  on("DELETE", "/api/accounts/*", "owner", { mailboxInPath: true }),
+  on("ANY", "/api/accounts/**", "self"),
+  // Everything about the mailbox at once.
+  on("GET", "/api/account/export", "mailbox"),
+  on("POST", "/api/account/delete", "owner"),
+  on("WRITE", "/api/settings", "mailbox"),
+  on("WRITE", "/api/usage/prices", "mailbox"),
+  on("WRITE", "/api/evals/**", "mailbox"),
+  // Mail.
+  on("POST", "/api/activity/live", "read"),
+  on("POST", "/api/actions/*/undo", "act"),
+  on("POST", "/api/decisions/*/undo-all", "act"),
+  on("POST", "/api/mail/compose/send", "send"),
+  on("POST", "/api/mail/compose/sends/*/cancel", "act"),
+  on("POST", "/api/mail/compose/sends/*/*", "send"),
+  on("PUT", "/api/mail/compose/settings", "mailbox"),
+  on("WRITE", "/api/mail/absences/**", "mailbox"), // answers everybody who writes, by itself
+  on("WRITE", "/api/mail/identities/**", "mailbox"),
+  on("WRITE", "/api/mail/**", "act"),
+  on("WRITE", "/api/senders/rule", "rules"),
+  on("WRITE", "/api/senders/**", "act"),
+  on("POST", "/api/cleanup/presets", "rules"),
+  on("WRITE", "/api/cleanup/presets/*", "rules"),
+  on("WRITE", "/api/cleanup/**", "act"),
+  on("WRITE", "/api/failures/actions/*/resolve", "send"),
+  on("WRITE", "/api/failures/**", "act"),
+  on("PUT", "/api/replies/**", "rules"),
+  on("DELETE", "/api/replies/labels", "rules"),
+  on("POST", "/api/replies/**", "act"),
+  on("POST", "/api/ingest/sandbox/**", "act"),
+  on("WRITE", "/api/onboarding/**", "act"),
+  // Waiting and delayed actions.
+  on("POST", "/api/approvals/**", "approve"),
+  on("POST", "/api/scheduled/bulk", "approve"),
+  // What the app does by itself.
+  on("WRITE", "/api/rules/**", "rules"),
+  on("WRITE", "/api/patterns/**", "rules"),
+  on("POST", "/api/learning/check", "act"),
+  on("WRITE", "/api/learning/**", "rules"),
+  on("POST", "/api/digest/*/send-now", "act"),
+  on("WRITE", "/api/digest/**", "rules"),
+  on("WRITE", "/api/reports/settings", "mailbox"), // DELETE throws away everything kept for reports
+  on("POST", "/api/reports/saved/*/send-now", "act"),
+  on("WRITE", "/api/reports/saved/**", "rules"), // it emails itself on a schedule, like a digest
+  on("WRITE", "/api/reports/**", "act"),
+  on("POST", "/api/categories/assign", "act"),
+  on("POST", "/api/categories/runs/**", "act"),
+  on("WRITE", "/api/categories/**", "rules"),
+  on("POST", "/api/cold-email/results/*", "act"),
+  on("WRITE", "/api/cold-email/**", "rules"),
+  on("WRITE", "/api/lab/**", "act"),
+  on("PATCH", "/api/assistant/proposals/*", "rules"),
+  on("WRITE", "/api/assistant/**", "act"),
+  // Texts and facts.
+  on("POST", "/api/drafting/snippets/*/used", "act"),
+  on("POST", "/api/drafting/playground", "act"),
+  on("WRITE", "/api/drafting/**", "replies"),
+  on("PUT", "/api/files/*/rules", "rules"),
+  on("WRITE", "/api/files/**", "replies"),
+  // Ways in and out. A key is cut down to its maker's rights, so a member may make one.
+  on("WRITE", "/api/developers/keys/**", "act"),
+  on("PUT", "/api/channels/*/rules", "rules"),
+  on("WRITE", "/api/channels/**", "mailbox"),
+  on("POST", "/api/notifications/*/cancel", "act"),
+  on("WRITE", "/api/notifications/**", "mailbox"),
+  // The team.
+  on("POST", "/api/team/invitations/accept", "self"),
+  on("POST", "/api/team/leave", "read"),
+  on("POST", "/api/team/mentions/seen", "read"),
+  on("POST", "/api/team/transfer", "owner"),
+  on("WRITE", "/api/team/conversations/**", "act"),
+  on("WRITE", "/api/team/comments/*", "act"),
+  on("WRITE", "/api/team/**", "team"),
+];
+
+const covers = (entry: Entry, method: string) => entry.methods === "ANY" || entry.methods === method || (entry.methods === "WRITE" && isStateChanging(method));
+function fits(pattern: string, have: string[]): boolean {
+  const want = pattern.split("/");
+  for (const [index, part] of want.entries()) {
+    if (part === "**") return true; // also when nothing is below
+    if (have[index] === undefined || (part !== "*" && part !== have[index])) return false;
+  }
+  return want.length === have.length;
+}
+function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+/** The address as the router matches it: without a closing slash, and with `%64elete` read as `delete`, so another spelling of an address is still that address. A slash inside a part stays inside it. */
+const partsOf = (pathname: string) => pathname.replace(/\/+$/, "").split("/").map(decode);
+
+export type Classified = { need: RouteNeed; listed: boolean; mailboxInPath: string | null };
+/** What a request does. Unlisted: a look is "read", everything else "act". A page is only ever looked at; a write to one needs a member. */
+export function classifyRequest(method: string, pathname: string): Classified {
+  const parts = partsOf(pathname);
+  const entry = ROUTES.find((candidate) => covers(candidate, method.toUpperCase()) && fits(candidate.path, parts));
+  if (!entry) return { need: isStateChanging(method) ? "act" : "read", listed: false, mailboxInPath: null };
+  return { need: entry.need, listed: true, mailboxInPath: entry.mailboxInPath ? (parts[3] ?? "") : null };
+}
+
+/** Why this person may not make this request, or null when they may. */
+export const accessProblem = (access: Access | null | undefined, need: RouteNeed): string | null => (need === "self" || may(access, need) ? null : refusal(access, need));
+
+/** How the proxy tells the route what it checked, so lib/account.ts can check the same thing again against the mailbox the route really gets. The proxy always sets it, so a value sent by a browser never arrives. */
+export const NEED_HEADER = "x-inbox-need";
+
+/** The rule a request changes, for the lock check. "all": the order of the rules. */
+export function ruleTouched(method: string, pathname: string): string | "all" | null {
+  if (!isStateChanging(method)) return null;
+  const parts = partsOf(pathname); // ["", "api", "rules", id, ...] or ["", "api", "v1", "rules", id, ...]
+  const at = parts[2] === "v1" ? 3 : 2;
+  if (parts[at] !== "rules" || !parts[at + 1]) return null;
+  const id = parts[at + 1]!;
+  if (id === "reorder") return "all";
+  if (["sets", "deleted", "choices"].includes(id) || parts[at + 2] === "duplicate") return null;
+  return id;
+}
