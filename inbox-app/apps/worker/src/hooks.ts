@@ -157,7 +157,9 @@ export async function collectDraftContext(input: DraftContextInput): Promise<str
 export function withDraftContext(planner: PlannerDeps, input: Omit<DraftContextInput, "message">): PlannerDeps {
   return {
     ...(planner.modelOff ? { modelOff: true } : {}),
-    classify: (message, candidates) => planner.classify(message, candidates),
+    classify: (...args) => planner.classify(...args),
+    ...(planner.fillFields ? { fillFields: (...args) => planner.fillFields!(...args) } : {}),
+    ...(planner.fieldSupport ? { fieldSupport: planner.fieldSupport } : {}),
     extractLead: (message) => planner.extractLead(message),
     draftReply: async (message, guidance, context) => planner.draftReply(message, guidance, context ?? (await collectDraftContext({ ...input, message }))),
   };

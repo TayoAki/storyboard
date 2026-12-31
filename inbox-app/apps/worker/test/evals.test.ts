@@ -19,6 +19,7 @@ let asked: string[] = [];
 function stub(overrides: Partial<EvalDeps> = {}): EvalDeps {
   return {
     classify: async (message) => { asked.push(message.id); return { ruleId: null, confidence: 0.9, reason: "stub", usage }; },
+    fillFields: async (_message, fields) => ({ values: Object.fromEntries(fields.map((field) => [field.key, null])), usage }),
     extractLead: async (message) => { asked.push(message.id); return { lead: null, usage }; },
     expectsReply: async (message) => { asked.push(message.id); return { expectsReply: /\?/.test(message.bodyText), reason: "stub", urgency: "normal", usage }; },
     draftRule: async () => { throw new Error("not used"); },

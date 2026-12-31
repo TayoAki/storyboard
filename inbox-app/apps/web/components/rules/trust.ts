@@ -1,4 +1,4 @@
-import { actionSentence, cannotBeUndone, fieldFor } from "./actions";
+import { actionSentence, cannotBeUndone, fieldFor, isFilled } from "./actions";
 import type { RuleLike } from "./summary";
 
 export type TrustLevel = "suggest" | "auto_reversible" | "auto_all";
@@ -16,9 +16,9 @@ export type TrustExplanation = {
 const SENDING: Record<string, { runs: string; waits: string }> = {
   reply: {
     runs: "but only when the email matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check",
-    waits: "when the AI picked this rule, or the sender failed the authenticity check",
+    waits: "when the AI picked this rule or it was carried on from earlier in the conversation, or the sender failed the authenticity check",
   },
-  forward: { runs: "but only when it matched a fixed condition or a learned pattern (not the AI)", waits: "when the AI picked this rule" },
+  forward: { runs: "but only when it matched a fixed condition or a learned pattern (not the AI) and the sender passed the authenticity check", waits: "when the AI picked this rule or it was carried on from earlier in the conversation, or the sender failed the authenticity check" },
 };
 
 /**
@@ -39,13 +39,16 @@ export function explainTrust(rule: RuleLike): TrustExplanation[] {
 
   const noUndo = actions.some((action) => fieldFor(action.type).noUndo);
 
+  /** Text the AI wrote never leaves without a person, whatever the rule allows. */
+  const mayRun = (action: (typeof outbound)[number]) => Boolean(SENDING[action.type]) && !isFilled(action);
+
   const autoSend = [
     ...(lead ? [`Email the lead your template, but only when the notification is from a trusted sender that passed the authenticity check, and fewer than ${cap} lead emails went out today`] : []),
-    ...outbound.flatMap((action) => (SENDING[action.type] ? [`${actionSentence(action)}, ${SENDING[action.type]!.runs}`] : [])),
+    ...outbound.flatMap((action) => (mayRun(action) ? [`${actionSentence(action)}, ${SENDING[action.type]!.runs}`] : [])),
   ];
   const stillWaits = [
     ...(lead ? ["A lead email when the lead was found by the AI or a learned pattern, the sender failed the authenticity check, or the daily cap is reached"] : []),
-    ...outbound.map((action) => (SENDING[action.type] ? `${actionSentence(action)}, ${SENDING[action.type]!.waits}` : `${actionSentence(action)}, always`)),
+    ...outbound.map((action) => (mayRun(action) ? `${actionSentence(action)}, ${SENDING[action.type]!.waits}` : `${actionSentence(action)}, always${isFilled(action) ? ", because the AI writes part of it" : ""}`)),
   ];
 
   return [

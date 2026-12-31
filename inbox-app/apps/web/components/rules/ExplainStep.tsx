@@ -1,25 +1,27 @@
-import type { CheckField, ConditionCheck } from "@app/core";
+import { HELD_BACK_TEXT, NOT_REPORTED, type CheckField, type ConditionCheck } from "@app/core";
 import type { EmailExplanation, StoredMatch } from "@app/db";
 import Link from "next/link";
 import { Badge, Card, Icon, Row, Stack, type Tone } from "@/components/ui";
-import { SOURCE_TEXT } from "@/lib/labels";
+import { matchedBy } from "@/lib/labels";
 import { splitList } from "@/lib/rule-schema";
 import { ManagedBadge } from "./ManagedNotice";
-import { or } from "./summary";
+import { CALENDAR_TEXT, fileNames, or, SCOPE_TEXT } from "./summary";
 
 type Step = EmailExplanation["steps"][number];
 
 const FIELD: Record<CheckField, string> = {
   from: "From", sender: "From a trusted sender", to: "Sent to", cc: "Copied to", subject: "Subject contains", body: "Text contains",
-  category: "Sender’s category", mailType: "Kind of mail", notFrom: "Not from", notSubject: "Subject does not contain",
+  category: "Sender’s category", mailType: "Kind of mail", calendar: "Calendar mail", attachment: "Attached", notFrom: "Not from", notSubject: "Subject does not contain",
 };
 const KIND: Record<string, string> = { bulk: "mailing list or automatic mail", personal: "not a mailing list or automatic mail" };
 
 function CheckLine({ check }: { check: ConditionCheck }) {
-  const wanted = check.field === "mailType" ? KIND[check.wanted] : or(splitList(check.wanted));
+  const wanted = check.field === "mailType" ? KIND[check.wanted] : check.field === "calendar" ? or(splitList(check.wanted).map((kind) => CALENDAR_TEXT[kind.toLowerCase()] ?? kind)) : check.field === "attachment" ? or(fileNames(check.wanted)) : or(splitList(check.wanted));
   const seen =
     check.ok === null ? ("could not be read")
       : check.field === "body" ? (check.ok ? "found in the text" : "not found in the text")
+      : check.found === NOT_REPORTED ? "the mail service did not say whether anything is attached, so this does not count as met"
+      : check.field === "calendar" ? (check.found === "none" ? "the email carries no calendar data" : `the email is ${CALENDAR_TEXT[check.found] ?? "other calendar mail"}`)
       : `the email has ${check.field === "mailType" ? KIND[check.found] : check.found}`;
   return (
     <li style={{ display: "flex", gap: "var(--s-2)", alignItems: "baseline" }}>
@@ -37,8 +39,13 @@ function verdict(step: Step, outbound: boolean): { tone: Tone; badge: string; te
   if (step.offBecauseOf) return { tone: "neutral", badge: "Off now", text: `Its set “${step.offBecauseOf}” is off right now.` };
   if (step.outcome === "off") return { tone: "neutral", badge: "Off", text: "The rule is off, so it is skipped." };
   if (step.walk === "stopped") return { tone: "neutral", badge: "Not reached", text: "A rule above it matches, and the search ends there." };
+  if (step.by === "conversation") {
+    const why = `Its conditions fit, but ${HELD_BACK_TEXT[step.outside!]}.`;
+    return step.outside === "unknown" ? { tone: "warn", badge: "Cannot tell", text: why } : { tone: "neutral", badge: "Left out in this conversation", text: why };
+  }
   switch (step.outcome) {
     case "match":
+      if (step.by === "continued") return { tone: "good", badge: "Same conversation", text: `It handled the email before this one, so the conversation stays with it and the AI is not asked. ${step.continued!.reason}` };
       return { tone: "good", badge: "Matches", text: step.by === "learned_always" ? `A learned pattern says it always matches this (${pattern(step)}).` : "Its fixed conditions are met. The AI is not needed." };
     case "no":
       return {
@@ -56,11 +63,12 @@ function verdict(step: Step, outbound: boolean): { tone: Tone; badge: string; te
 }
 
 /** What happened to this rule when the email was handled, in one sentence. */
-function atTheTime(step: Step, stored: StoredMatch | undefined, decision: EmailExplanation["decision"]): string | null {
+function atTheTime(step: Step, stored: StoredMatch | undefined, { decision, heldBack }: EmailExplanation): string | null {
   if (stored) {
-    const sure = stored.source === "model" && stored.confidence !== null ? `, ${Math.round(stored.confidence * 100)}% sure` : "";
-    return `It matched when the email came in (${SOURCE_TEXT[stored.source] ?? stored.source}${sure}): ${stored.reason}`;
+    return `It matched when the email came in, by ${matchedBy(stored)}: ${stored.reason}`;
   }
+  const held = heldBack.find((entry) => entry.ruleId === step.rule.id);
+  if (held) return step.by === "conversation" && step.outside === held.why ? "The same was found when the email came in." : `When the email came in it was left out, because ${HELD_BACK_TEXT[held.why]}.`;
   if (step.outcome === "ai" && step.walk === "reached") return decision.usedAi ? "It did not match when the email came in. AI was used for this email; if the AI was asked about this rule, it did not pick it." : "It did not match when the email came in, and no AI was used then.";
   if (step.outcome === "match" && step.walk === "reached") return "It did not match when the email came in.";
   return null;
@@ -69,7 +77,7 @@ function atTheTime(step: Step, stored: StoredMatch | undefined, decision: EmailE
 /** One rule of the walk: its fixed checks as they are now, and what was stored then. */
 export function ExplainStep({ step, index, stored, explanation }: { step: Step; index: number; stored?: StoredMatch; explanation: EmailExplanation }) {
   const now = verdict(step, explanation.outbound);
-  const then = explanation.outbound ? null : atTheTime(step, stored, explanation.decision);
+  const then = explanation.outbound ? null : atTheTime(step, stored, explanation);
   return (
     <Card tone={stored ? "good" : undefined}>
       <Stack gap={2}>
@@ -90,6 +98,7 @@ export function ExplainStep({ step, index, stored, explanation }: { step: Step; 
         {!explanation.outbound && step.rule.kind === "standard" && step.checks.filter((check) => check.field !== "notFrom" && check.field !== "notSubject").length > 1 && (
           <div className="ui-muted">{step.rule.matchMode === "any" ? "One of the conditions is enough." : "All of the conditions must be met."}</div>
         )}
+        {!explanation.outbound && step.rule.kind === "standard" && (step.rule.threadScope ?? "every") !== "every" && <div className="ui-muted">{SCOPE_TEXT[step.rule.threadScope!]}.</div>}
         {step.rule.instructions?.trim() && <div className="ui-muted">For the AI: “{step.rule.instructions.trim()}”</div>}
         {then && <div>{then}</div>}
         {step.changedSince && <div className="ui-muted">This rule was changed after the email was handled. <Link href={`/rules/${step.rule.id}/history`}>See its history</Link></div>}

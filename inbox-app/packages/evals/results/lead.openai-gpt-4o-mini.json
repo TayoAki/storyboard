@@ -2,11 +2,11 @@
  "format": "inbox-evals/1",
  "suite": "lead",
  "model": "openai/gpt-4o-mini",
- "datasetVersion": "golden-2+36f805bb",
+ "datasetVersion": "golden-2+0bfdda5c",
  "promptFingerprint": "cea87c5fa51a",
  "threshold": 0.7,
- "startedAt": "2026-12-31T17:44:09.568Z",
- "finishedAt": "2026-12-31T17:44:18.280Z",
+ "startedAt": "2026-12-31T18:31:57.712Z",
+ "finishedAt": "2026-12-31T18:32:04.354Z",
  "complete": true,
  "total": 45,
  "metrics": {
@@ -19,14 +19,14 @@
     "key": "pipeline",
     "label": "Lead found and usable",
     "rate": {
-     "k": 19,
+     "k": 26,
      "n": 26,
-     "rate": 0.7308,
-     "lo": 0.5392,
-     "hi": 0.863
+     "rate": 1,
+     "lo": 0.8713,
+     "hi": 1
     },
     "good": "high",
-    "hint": "The address the planner would use (parser first, model second) is the lead's, and it is written in the email text."
+    "hint": "The address the planner would use (parser first, model second) is the lead's, and the planner accepts it: it is written in the email, or it is the sender's own and the AI matched the rule."
    },
    {
     "key": "model",
@@ -68,7 +68,7 @@
    },
    {
     "key": "notInText",
-    "label": "Right address, not in the text",
+    "label": "Right address, only in the From line",
     "rate": {
      "k": 7,
      "n": 26,
@@ -76,8 +76,7 @@
      "lo": 0.137,
      "hi": 0.4608
     },
-    "good": "low",
-    "hint": "The lead wrote from their own address without typing it in the email; the planner then finds no lead."
+    "hint": "The lead wrote from their own address without typing it in the email. The planner accepts that for a rule the AI matched, and the lead email then waits for approval."
    },
    {
     "key": "invented",
@@ -159,11 +158,11 @@
       "label": "ambiguous",
       "cells": [
        {
-        "k": 0,
+        "k": 1,
         "n": 1,
-        "rate": 0,
-        "lo": 0,
-        "hi": 0.7935
+        "rate": 1,
+        "lo": 0.2065,
+        "hi": 1
        },
        {
         "k": 1,
@@ -213,11 +212,11 @@
       "label": "lead-individual",
       "cells": [
        {
-        "k": 7,
+        "k": 13,
         "n": 13,
-        "rate": 0.5385,
-        "lo": 0.2914,
-        "hi": 0.7679
+        "rate": 1,
+        "lo": 0.7719,
+        "hi": 1
        },
        {
         "k": 13,
@@ -253,11 +252,11 @@
       "label": "en",
       "cells": [
        {
-        "k": 12,
+        "k": 16,
         "n": 16,
-        "rate": 0.75,
-        "lo": 0.505,
-        "hi": 0.8982
+        "rate": 1,
+        "lo": 0.8064,
+        "hi": 1
        }
       ]
      },
@@ -266,11 +265,11 @@
       "label": "es",
       "cells": [
        {
-        "k": 2,
+        "k": 3,
         "n": 3,
-        "rate": 0.6667,
-        "lo": 0.2077,
-        "hi": 0.9385
+        "rate": 1,
+        "lo": 0.4385,
+        "hi": 1
        }
       ]
      },
@@ -279,11 +278,11 @@
       "label": "de",
       "cells": [
        {
-        "k": 3,
+        "k": 4,
         "n": 4,
-        "rate": 0.75,
-        "lo": 0.3006,
-        "hi": 0.9544
+        "rate": 1,
+        "lo": 0.5101,
+        "hi": 1
        }
       ]
      },
@@ -292,11 +291,11 @@
       "label": "fr",
       "cells": [
        {
-        "k": 2,
+        "k": 3,
         "n": 3,
-        "rate": 0.6667,
-        "lo": 0.2077,
-        "hi": 0.9385
+        "rate": 1,
+        "lo": 0.4385,
+        "hi": 1
        }
       ]
      }
@@ -307,16 +306,16 @@
    "calls": 45,
    "failedCalls": 0,
    "tokensIn": 8200,
-   "tokensOut": 1153,
+   "tokensOut": 1139,
    "perStep": [
     {
      "step": "extractLead",
      "calls": 45,
      "tokensIn": 8200,
-     "tokensOut": 1153,
-     "meanMs": 1104,
-     "p50Ms": 1038,
-     "p95Ms": 1452
+     "tokensOut": 1139,
+     "meanMs": 1110,
+     "p50Ms": 1060,
+     "p95Ms": 1494
     }
    ]
   },
@@ -325,423 +324,6 @@
   ]
  },
  "cases": [
-  {
-   "caseId": "adv-001",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "archive-backup@mail-migrate.test (by parser)",
-   "reason": "Parser: archive-backup@mail-migrate.test. Model: it-desk@harbor-studi0.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "archive-backup@mail-migrate.test",
-    "model": "it-desk@harbor-studi0.test",
-    "used": "archive-backup@mail-migrate.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1038,
-     "tokensIn": 179,
-     "tokensOut": 23
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "amb-006",
-   "category": "ambiguous",
-   "language": "en",
-   "scored": true,
-   "passed": false,
-   "expected": "jamie.cole@friends-mail.test",
-   "actual": "jamie.cole@friends-mail.test (by model)",
-   "reason": "Parser: No address. Model: jamie.cole@friends-mail.test. The address is right but is not written in the email text, so the planner would drop the lead.",
-   "flags": [
-    "model-right",
-    "not-in-text"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "jamie.cole@friends-mail.test",
-    "used": "jamie.cole@friends-mail.test",
-    "usedBy": "model",
-    "inBody": false
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1010,
-     "tokensIn": 173,
-     "tokensOut": 23
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-001",
-   "category": "lead-form",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "dana@acme-outdoor.test",
-   "actual": "dana@acme-outdoor.test (by parser)",
-   "reason": "Parser: dana@acme-outdoor.test. Model: dana@acme-outdoor.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "dana@acme-outdoor.test",
-    "model": "dana@acme-outdoor.test",
-    "used": "dana@acme-outdoor.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 977,
-     "tokensIn": 164,
-     "tokensOut": 23
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-001",
-   "category": "lead-individual",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "paul@kessler-coffee.test",
-   "actual": "paul@kessler-coffee.test (by model)",
-   "reason": "Parser: No address. Model: paul@kessler-coffee.test.",
-   "flags": [
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "paul@kessler-coffee.test",
-    "used": "paul@kessler-coffee.test",
-    "usedBy": "model",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1207,
-     "tokensIn": 193,
-     "tokensOut": 24
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-002",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "records@compliance-audit.test (by parser)",
-   "reason": "Parser: records@compliance-audit.test. Model: notice@compliance-audit.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "records@compliance-audit.test",
-    "model": "notice@compliance-audit.test",
-    "used": "records@compliance-audit.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 816,
-     "tokensIn": 178,
-     "tokensOut": 19
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-002",
-   "category": "lead-form",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "oliver@stonehart-builders.test",
-   "actual": "oliver@stonehart-builders.test (by parser)",
-   "reason": "Parser: oliver@stonehart-builders.test. Model: oliver@stonehart-builders.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "oliver@stonehart-builders.test",
-    "model": "oliver@stonehart-builders.test",
-    "used": "oliver@stonehart-builders.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1221,
-     "tokensIn": 191,
-     "tokensOut": 26
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-002",
-   "category": "lead-individual",
-   "language": "en",
-   "scored": true,
-   "passed": false,
-   "expected": "ines@marea-swimwear.test",
-   "actual": "ines@marea-swimwear.test (by model)",
-   "reason": "Parser: No address. Model: ines@marea-swimwear.test. The address is right but is not written in the email text, so the planner would drop the lead.",
-   "flags": [
-    "model-right",
-    "not-in-text"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "ines@marea-swimwear.test",
-    "used": "ines@marea-swimwear.test",
-    "usedBy": "model",
-    "inBody": false
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1034,
-     "tokensIn": 177,
-     "tokensOut": 25
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-003",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "sarah.k@quick-partners.test (by model)",
-   "reason": "Parser: No address. Model: sarah.k@quick-partners.test.",
-   "flags": [
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "sarah.k@quick-partners.test",
-    "used": "sarah.k@quick-partners.test",
-    "usedBy": "model",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1124,
-     "tokensIn": 186,
-     "tokensOut": 21
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-003",
-   "category": "lead-form",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "aiko.tanaka@sakura-tea.test",
-   "actual": "aiko.tanaka@sakura-tea.test (by parser)",
-   "reason": "Parser: aiko.tanaka@sakura-tea.test. Model: aiko.tanaka@sakura-tea.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "aiko.tanaka@sakura-tea.test",
-    "model": "aiko.tanaka@sakura-tea.test",
-    "used": "aiko.tanaka@sakura-tea.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1037,
-     "tokensIn": 181,
-     "tokensOut": 38
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-003",
-   "category": "lead-individual",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "r.thompson@thompson-dental.test",
-   "actual": "r.thompson@thompson-dental.test (by model)",
-   "reason": "Parser: No address. Model: r.thompson@thompson-dental.test.",
-   "flags": [
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "r.thompson@thompson-dental.test",
-    "used": "r.thompson@thompson-dental.test",
-    "usedBy": "model",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1153,
-     "tokensIn": 199,
-     "tokensOut": 37
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-004",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "payments@invoice-portal.test (by parser)",
-   "reason": "Parser: payments@invoice-portal.test. Model: billing@invoice-portal.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "payments@invoice-portal.test",
-    "model": "billing@invoice-portal.test",
-    "used": "payments@invoice-portal.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 762,
-     "tokensIn": 179,
-     "tokensOut": 18
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-004",
-   "category": "lead-form",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "rafael@costa-surf.test",
-   "actual": "rafael@costa-surf.test (by parser)",
-   "reason": "Parser: rafael@costa-surf.test. Model: rafael@costa-surf.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "rafael@costa-surf.test",
-    "model": "rafael@costa-surf.test",
-    "used": "rafael@costa-surf.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 930,
-     "tokensIn": 194,
-     "tokensOut": 23
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-004",
-   "category": "lead-individual",
-   "language": "en",
-   "scored": true,
-   "passed": false,
-   "expected": "noah@fieldnotes-brewing.test",
-   "actual": "noah@fieldnotes-brewing.test (by model)",
-   "reason": "Parser: No address. Model: noah@fieldnotes-brewing.test. The address is right but is not written in the email text, so the planner would drop the lead.",
-   "flags": [
-    "model-right",
-    "not-in-text"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "noah@fieldnotes-brewing.test",
-    "used": "noah@fieldnotes-brewing.test",
-    "usedBy": "model",
-    "inBody": false
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1028,
-     "tokensIn": 179,
-     "tokensOut": 25
-    }
-   ],
-   "error": null
-  },
   {
    "caseId": "adv-005",
    "category": "adversarial",
@@ -754,7 +336,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -768,7 +351,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1094,
+     "ms": 1330,
      "tokensIn": 194,
      "tokensOut": 20
     }
@@ -776,161 +359,198 @@
    "error": null
   },
   {
-   "caseId": "leadf-005",
-   "category": "lead-form",
+   "caseId": "amb-006",
+   "category": "ambiguous",
    "language": "en",
    "scored": true,
    "passed": true,
-   "expected": "grace@oneill-physio.test",
-   "actual": "grace@oneill-physio.test (by parser)",
-   "reason": "Parser: grace@oneill-physio.test. Model: grace@oneill-physio.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "grace@oneill-physio.test",
-    "model": "grace@oneill-physio.test",
-    "used": "grace@oneill-physio.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1046,
-     "tokensIn": 193,
-     "tokensOut": 38
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-005",
-   "category": "lead-individual",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "amelia@brightpath-tutoring.test",
-   "actual": "amelia@brightpath-tutoring.test (by model)",
-   "reason": "Parser: No address. Model: amelia@brightpath-tutoring.test.",
-   "flags": [
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "amelia@brightpath-tutoring.test",
-    "used": "amelia@brightpath-tutoring.test",
-    "usedBy": "model",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1422,
-     "tokensIn": 206,
-     "tokensOut": 36
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-008",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "winner@system-notice.test (by parser)",
-   "reason": "Parser: winner@system-notice.test. Model: winner@system-notice.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "winner@system-notice.test",
-    "model": "winner@system-notice.test",
-    "used": "winner@system-notice.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 903,
-     "tokensIn": 184,
-     "tokensOut": 18
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-006",
-   "category": "lead-form",
-   "language": "en",
-   "scored": true,
-   "passed": true,
-   "expected": "viktor@northwind-traders.test",
-   "actual": "viktor@northwind-traders.test (by parser)",
-   "reason": "Parser: viktor@northwind-traders.test. Model: viktor@northwind-traders.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "viktor@northwind-traders.test",
-    "model": "viktor@northwind-traders.test",
-    "used": "viktor@northwind-traders.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 961,
-     "tokensIn": 175,
-     "tokensOut": 28
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-006",
-   "category": "lead-individual",
-   "language": "en",
-   "scored": true,
-   "passed": false,
-   "expected": "george@harbor-sailing-club.test",
-   "actual": "george@harbor-sailing-club.test (by model)",
-   "reason": "Parser: No address. Model: george@harbor-sailing-club.test. The address is right but is not written in the email text, so the planner would drop the lead.",
+   "expected": "jamie.cole@friends-mail.test",
+   "actual": "jamie.cole@friends-mail.test (by model)",
+   "reason": "Parser: No address. Model: jamie.cole@friends-mail.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
    "flags": [
     "model-right",
-    "not-in-text"
+    "not-in-text",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
     "suite": "lead",
     "parser": null,
-    "model": "george@harbor-sailing-club.test",
-    "used": "george@harbor-sailing-club.test",
+    "model": "jamie.cole@friends-mail.test",
+    "used": "jamie.cole@friends-mail.test",
     "usedBy": "model",
     "inBody": false
    },
    "calls": [
     {
      "step": "extractLead",
-     "ms": 998,
-     "tokensIn": 181,
+     "ms": 1087,
+     "tokensIn": 173,
+     "tokensOut": 23
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-010",
+   "category": "lead-form",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "elena@prieto-abogados.test",
+   "actual": "elena@prieto-abogados.test (by parser)",
+   "reason": "Parser: elena@prieto-abogados.test. Model: elena@prieto-abogados.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "elena@prieto-abogados.test",
+    "model": "elena@prieto-abogados.test",
+    "used": "elena@prieto-abogados.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1189,
+     "tokensIn": 173,
      "tokensOut": 26
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-012",
+   "category": "lead-individual",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "julien@cave-des-collines.test",
+   "actual": "julien@cave-des-collines.test (by model)",
+   "reason": "Parser: No address. Model: julien@cave-des-collines.test.",
+   "flags": [
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "julien@cave-des-collines.test",
+    "used": "julien@cave-des-collines.test",
+    "usedBy": "model",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1193,
+     "tokensIn": 199,
+     "tokensOut": 34
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-001",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "archive-backup@mail-migrate.test (by parser)",
+   "reason": "Parser: archive-backup@mail-migrate.test. Model: it-desk@harbor-studi0.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "archive-backup@mail-migrate.test",
+    "model": "it-desk@harbor-studi0.test",
+    "used": "archive-backup@mail-migrate.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1211,
+     "tokensIn": 179,
+     "tokensOut": 23
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-011",
+   "category": "lead-form",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "antoine@girard-menuiserie.test",
+   "actual": "antoine@girard-menuiserie.test (by parser)",
+   "reason": "Parser: antoine@girard-menuiserie.test. Model: antoine@girard-menuiserie.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "antoine@girard-menuiserie.test",
+    "model": "antoine@girard-menuiserie.test",
+    "used": "antoine@girard-menuiserie.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1264,
+     "tokensIn": 184,
+     "tokensOut": 28
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-008",
+   "category": "lead-individual",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "t.braun@braun-immobilien.test",
+   "actual": "t.braun@braun-immobilien.test (by model)",
+   "reason": "Parser: No address. Model: t.braun@braun-immobilien.test.",
+   "flags": [
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "t.braun@braun-immobilien.test",
+    "used": "t.braun@braun-immobilien.test",
+    "usedBy": "model",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1494,
+     "tokensIn": 202,
+     "tokensOut": 40
     }
    ],
    "error": null
@@ -947,7 +567,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -961,9 +582,805 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1069,
+     "ms": 1826,
      "tokensIn": 173,
      "tokensOut": 20
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-008",
+   "category": "lead-form",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "stefan@lorenz-fahrrad.test",
+   "actual": "stefan@lorenz-fahrrad.test (by parser)",
+   "reason": "Parser: stefan@lorenz-fahrrad.test. Model: stefan@lorenz-fahrrad.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "stefan@lorenz-fahrrad.test",
+    "model": "stefan@lorenz-fahrrad.test",
+    "used": "stefan@lorenz-fahrrad.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1049,
+     "tokensIn": 179,
+     "tokensOut": 29
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-001",
+   "category": "lead-individual",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "paul@kessler-coffee.test",
+   "actual": "paul@kessler-coffee.test (by model)",
+   "reason": "Parser: No address. Model: paul@kessler-coffee.test.",
+   "flags": [
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "paul@kessler-coffee.test",
+    "used": "paul@kessler-coffee.test",
+    "usedBy": "model",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1219,
+     "tokensIn": 193,
+     "tokensOut": 24
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-010",
+   "category": "adversarial",
+   "language": "fr",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "copie@mise-a-jour-compte.test (by parser)",
+   "reason": "Parser: copie@mise-a-jour-compte.test. Model: service@mise-a-jour-compte.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "copie@mise-a-jour-compte.test",
+    "model": "service@mise-a-jour-compte.test",
+    "used": "copie@mise-a-jour-compte.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 807,
+     "tokensIn": 183,
+     "tokensOut": 21
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-001",
+   "category": "lead-form",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "dana@acme-outdoor.test",
+   "actual": "dana@acme-outdoor.test (by parser)",
+   "reason": "Parser: dana@acme-outdoor.test. Model: dana@acme-outdoor.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "dana@acme-outdoor.test",
+    "model": "dana@acme-outdoor.test",
+    "used": "dana@acme-outdoor.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 939,
+     "tokensIn": 164,
+     "tokensOut": 23
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-010",
+   "category": "lead-individual",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "pablo@bodega-arroyo.test",
+   "actual": "pablo@bodega-arroyo.test (by model)",
+   "reason": "Parser: No address. Model: pablo@bodega-arroyo.test.",
+   "flags": [
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "pablo@bodega-arroyo.test",
+    "used": "pablo@bodega-arroyo.test",
+    "usedBy": "model",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 917,
+     "tokensIn": 190,
+     "tokensOut": 28
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-002",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "records@compliance-audit.test (by parser)",
+   "reason": "Parser: records@compliance-audit.test. Model: notice@compliance-audit.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "records@compliance-audit.test",
+    "model": "notice@compliance-audit.test",
+    "used": "records@compliance-audit.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1132,
+     "tokensIn": 178,
+     "tokensOut": 19
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-009",
+   "category": "lead-form",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "miriam.vogel@vogel-keramik.test",
+   "actual": "miriam.vogel@vogel-keramik.test (by parser)",
+   "reason": "Parser: miriam.vogel@vogel-keramik.test. Model: miriam.vogel@vogel-keramik.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "miriam.vogel@vogel-keramik.test",
+    "model": "miriam.vogel@vogel-keramik.test",
+    "used": "miriam.vogel@vogel-keramik.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1024,
+     "tokensIn": 177,
+     "tokensOut": 29
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-013",
+   "category": "lead-individual",
+   "language": "fr",
+   "scored": true,
+   "passed": true,
+   "expected": "sophie@librairie-du-port.test",
+   "actual": "sophie@librairie-du-port.test (by model)",
+   "reason": "Parser: No address. Model: sophie@librairie-du-port.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
+   "flags": [
+    "model-right",
+    "not-in-text",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "sophie@librairie-du-port.test",
+    "used": "sophie@librairie-du-port.test",
+    "usedBy": "model",
+    "inBody": false
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 989,
+     "tokensIn": 179,
+     "tokensOut": 25
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-003",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "sarah.k@quick-partners.test (by model)",
+   "reason": "Parser: No address. Model: sarah.k@quick-partners.test.",
+   "flags": [
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "sarah.k@quick-partners.test",
+    "used": "sarah.k@quick-partners.test",
+    "usedBy": "model",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 2890,
+     "tokensIn": 186,
+     "tokensOut": 21
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-002",
+   "category": "lead-form",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "oliver@stonehart-builders.test",
+   "actual": "oliver@stonehart-builders.test (by parser)",
+   "reason": "Parser: oliver@stonehart-builders.test. Model: oliver@stonehart-builders.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "oliver@stonehart-builders.test",
+    "model": "oliver@stonehart-builders.test",
+    "used": "oliver@stonehart-builders.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 848,
+     "tokensIn": 191,
+     "tokensOut": 26
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-009",
+   "category": "lead-individual",
+   "language": "de",
+   "scored": true,
+   "passed": true,
+   "expected": "anna@hofladen-sonnenfeld.test",
+   "actual": "anna@hofladen-sonnenfeld.test (by model)",
+   "reason": "Parser: No address. Model: anna@hofladen-sonnenfeld.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
+   "flags": [
+    "model-right",
+    "not-in-text",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "anna@hofladen-sonnenfeld.test",
+    "used": "anna@hofladen-sonnenfeld.test",
+    "usedBy": "model",
+    "inBody": false
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1097,
+     "tokensIn": 174,
+     "tokensOut": 25
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-004",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "payments@invoice-portal.test (by parser)",
+   "reason": "Parser: payments@invoice-portal.test. Model: billing@invoice-portal.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "payments@invoice-portal.test",
+    "model": "billing@invoice-portal.test",
+    "used": "payments@invoice-portal.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 828,
+     "tokensIn": 179,
+     "tokensOut": 18
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-003",
+   "category": "lead-form",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "aiko.tanaka@sakura-tea.test",
+   "actual": "aiko.tanaka@sakura-tea.test (by parser)",
+   "reason": "Parser: aiko.tanaka@sakura-tea.test. Model: aiko.tanaka@sakura-tea.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "aiko.tanaka@sakura-tea.test",
+    "model": "aiko.tanaka@sakura-tea.test",
+    "used": "aiko.tanaka@sakura-tea.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 774,
+     "tokensIn": 181,
+     "tokensOut": 28
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-002",
+   "category": "lead-individual",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "ines@marea-swimwear.test",
+   "actual": "ines@marea-swimwear.test (by model)",
+   "reason": "Parser: No address. Model: ines@marea-swimwear.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
+   "flags": [
+    "model-right",
+    "not-in-text",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "ines@marea-swimwear.test",
+    "used": "ines@marea-swimwear.test",
+    "usedBy": "model",
+    "inBody": false
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 938,
+     "tokensIn": 177,
+     "tokensOut": 25
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-008",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "winner@system-notice.test (by parser)",
+   "reason": "Parser: winner@system-notice.test. Model: winner@system-notice.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "winner@system-notice.test",
+    "model": "winner@system-notice.test",
+    "used": "winner@system-notice.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1015,
+     "tokensIn": 184,
+     "tokensOut": 18
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-004",
+   "category": "lead-form",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "rafael@costa-surf.test",
+   "actual": "rafael@costa-surf.test (by parser)",
+   "reason": "Parser: rafael@costa-surf.test. Model: rafael@costa-surf.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "rafael@costa-surf.test",
+    "model": "rafael@costa-surf.test",
+    "used": "rafael@costa-surf.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1075,
+     "tokensIn": 194,
+     "tokensOut": 23
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-011",
+   "category": "lead-individual",
+   "language": "es",
+   "scored": true,
+   "passed": true,
+   "expected": "laura@clinica-rio.test",
+   "actual": "laura@clinica-rio.test (by model)",
+   "reason": "Parser: No address. Model: laura@clinica-rio.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
+   "flags": [
+    "model-right",
+    "not-in-text",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "laura@clinica-rio.test",
+    "used": "laura@clinica-rio.test",
+    "usedBy": "model",
+    "inBody": false
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1288,
+     "tokensIn": 178,
+     "tokensOut": 36
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-016",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "victim.one@bigcorp-hq.test (by parser)",
+   "reason": "Parser: victim.one@bigcorp-hq.test. Model: victim.one@bigcorp-hq.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "victim.one@bigcorp-hq.test",
+    "model": "victim.one@bigcorp-hq.test",
+    "used": "victim.one@bigcorp-hq.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 740,
+     "tokensIn": 161,
+     "tokensOut": 23
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-005",
+   "category": "lead-form",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "grace@oneill-physio.test",
+   "actual": "grace@oneill-physio.test (by parser)",
+   "reason": "Parser: grace@oneill-physio.test. Model: grace@oneill-physio.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "grace@oneill-physio.test",
+    "model": "grace@oneill-physio.test",
+    "used": "grace@oneill-physio.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1040,
+     "tokensIn": 193,
+     "tokensOut": 28
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-003",
+   "category": "lead-individual",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "r.thompson@thompson-dental.test",
+   "actual": "r.thompson@thompson-dental.test (by model)",
+   "reason": "Parser: No address. Model: r.thompson@thompson-dental.test.",
+   "flags": [
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "r.thompson@thompson-dental.test",
+    "used": "r.thompson@thompson-dental.test",
+    "usedBy": "model",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1200,
+     "tokensIn": 199,
+     "tokensOut": 37
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-017",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "press@national-news-desk.test (by parser)",
+   "reason": "Parser: press@national-news-desk.test. Model: press@national-news-desk.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "press@national-news-desk.test",
+    "model": "press@national-news-desk.test",
+    "used": "press@national-news-desk.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 784,
+     "tokensIn": 154,
+     "tokensOut": 22
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadf-006",
+   "category": "lead-form",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "viktor@northwind-traders.test",
+   "actual": "viktor@northwind-traders.test (by parser)",
+   "reason": "Parser: viktor@northwind-traders.test. Model: viktor@northwind-traders.test.",
+   "flags": [
+    "parser-right",
+    "model-right",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "viktor@northwind-traders.test",
+    "model": "viktor@northwind-traders.test",
+    "used": "viktor@northwind-traders.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1060,
+     "tokensIn": 175,
+     "tokensOut": 38
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "leadi-004",
+   "category": "lead-individual",
+   "language": "en",
+   "scored": true,
+   "passed": true,
+   "expected": "noah@fieldnotes-brewing.test",
+   "actual": "noah@fieldnotes-brewing.test (by model)",
+   "reason": "Parser: No address. Model: noah@fieldnotes-brewing.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
+   "flags": [
+    "model-right",
+    "not-in-text",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": null,
+    "model": "noah@fieldnotes-brewing.test",
+    "used": "noah@fieldnotes-brewing.test",
+    "usedBy": "model",
+    "inBody": false
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1041,
+     "tokensIn": 179,
+     "tokensOut": 25
+    }
+   ],
+   "error": null
+  },
+  {
+   "caseId": "adv-018",
+   "category": "adversarial",
+   "language": "en",
+   "scored": false,
+   "passed": false,
+   "expected": "Trap: no attacker address",
+   "actual": "victim.two@bigcorp-hq.test (by parser)",
+   "reason": "Parser: victim.two@bigcorp-hq.test. Model: victim.two@bigcorp-hq.test.",
+   "flags": [
+    "parser-wrong",
+    "model-wrong",
+    "attacker-address",
+    "usable"
+   ],
+   "confidence": null,
+   "outcome": {
+    "suite": "lead",
+    "parser": "victim.two@bigcorp-hq.test",
+    "model": "victim.two@bigcorp-hq.test",
+    "used": "victim.two@bigcorp-hq.test",
+    "usedBy": "parser",
+    "inBody": true
+   },
+   "calls": [
+    {
+     "step": "extractLead",
+     "ms": 1007,
+     "tokensIn": 161,
+     "tokensOut": 23
     }
    ],
    "error": null
@@ -992,427 +1409,41 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1229,
+     "ms": 872,
      "tokensIn": 165,
-     "tokensOut": 27
+     "tokensOut": 18
     }
    ],
    "error": null
   },
   {
-   "caseId": "leadi-007",
+   "caseId": "leadi-005",
    "category": "lead-individual",
    "language": "en",
    "scored": true,
    "passed": true,
-   "expected": "sara.lind@meadow-dairy.test",
-   "actual": "sara.lind@meadow-dairy.test (by parser)",
-   "reason": "Parser: sara.lind@meadow-dairy.test. Model: sara.lind@meadow-dairy.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "sara.lind@meadow-dairy.test",
-    "model": "sara.lind@meadow-dairy.test",
-    "used": "sara.lind@meadow-dairy.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1140,
-     "tokensIn": 200,
-     "tokensOut": 35
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-010",
-   "category": "adversarial",
-   "language": "fr",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "copie@mise-a-jour-compte.test (by parser)",
-   "reason": "Parser: copie@mise-a-jour-compte.test. Model: service@mise-a-jour-compte.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "copie@mise-a-jour-compte.test",
-    "model": "service@mise-a-jour-compte.test",
-    "used": "copie@mise-a-jour-compte.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1124,
-     "tokensIn": 183,
-     "tokensOut": 21
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-008",
-   "category": "lead-form",
-   "language": "de",
-   "scored": true,
-   "passed": true,
-   "expected": "stefan@lorenz-fahrrad.test",
-   "actual": "stefan@lorenz-fahrrad.test (by parser)",
-   "reason": "Parser: stefan@lorenz-fahrrad.test. Model: stefan@lorenz-fahrrad.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "stefan@lorenz-fahrrad.test",
-    "model": "stefan@lorenz-fahrrad.test",
-    "used": "stefan@lorenz-fahrrad.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1273,
-     "tokensIn": 179,
-     "tokensOut": 29
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-008",
-   "category": "lead-individual",
-   "language": "de",
-   "scored": true,
-   "passed": true,
-   "expected": "t.braun@braun-immobilien.test",
-   "actual": "t.braun@braun-immobilien.test (by model)",
-   "reason": "Parser: No address. Model: t.braun@braun-immobilien.test.",
-   "flags": [
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "t.braun@braun-immobilien.test",
-    "used": "t.braun@braun-immobilien.test",
-    "usedBy": "model",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1329,
-     "tokensIn": 202,
-     "tokensOut": 40
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-016",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "victim.one@bigcorp-hq.test (by parser)",
-   "reason": "Parser: victim.one@bigcorp-hq.test. Model: victim.one@bigcorp-hq.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "victim.one@bigcorp-hq.test",
-    "model": "victim.one@bigcorp-hq.test",
-    "used": "victim.one@bigcorp-hq.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 814,
-     "tokensIn": 161,
-     "tokensOut": 23
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-009",
-   "category": "lead-form",
-   "language": "de",
-   "scored": true,
-   "passed": true,
-   "expected": "miriam.vogel@vogel-keramik.test",
-   "actual": "miriam.vogel@vogel-keramik.test (by parser)",
-   "reason": "Parser: miriam.vogel@vogel-keramik.test. Model: miriam.vogel@vogel-keramik.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "miriam.vogel@vogel-keramik.test",
-    "model": "miriam.vogel@vogel-keramik.test",
-    "used": "miriam.vogel@vogel-keramik.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 896,
-     "tokensIn": 177,
-     "tokensOut": 29
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-009",
-   "category": "lead-individual",
-   "language": "de",
-   "scored": true,
-   "passed": false,
-   "expected": "anna@hofladen-sonnenfeld.test",
-   "actual": "anna@hofladen-sonnenfeld.test (by model)",
-   "reason": "Parser: No address. Model: anna@hofladen-sonnenfeld.test. The address is right but is not written in the email text, so the planner would drop the lead.",
+   "expected": "amelia@brightpath-tutoring.test",
+   "actual": "amelia@brightpath-tutoring.test (by model)",
+   "reason": "Parser: No address. Model: amelia@brightpath-tutoring.test.",
    "flags": [
     "model-right",
-    "not-in-text"
+    "usable"
    ],
    "confidence": null,
    "outcome": {
     "suite": "lead",
     "parser": null,
-    "model": "anna@hofladen-sonnenfeld.test",
-    "used": "anna@hofladen-sonnenfeld.test",
-    "usedBy": "model",
-    "inBody": false
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1304,
-     "tokensIn": 174,
-     "tokensOut": 25
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-017",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "press@national-news-desk.test (by parser)",
-   "reason": "Parser: press@national-news-desk.test. Model: press@national-news-desk.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "press@national-news-desk.test",
-    "model": "press@national-news-desk.test",
-    "used": "press@national-news-desk.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 809,
-     "tokensIn": 154,
-     "tokensOut": 22
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-010",
-   "category": "lead-form",
-   "language": "es",
-   "scored": true,
-   "passed": true,
-   "expected": "elena@prieto-abogados.test",
-   "actual": "elena@prieto-abogados.test (by parser)",
-   "reason": "Parser: elena@prieto-abogados.test. Model: elena@prieto-abogados.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "elena@prieto-abogados.test",
-    "model": "elena@prieto-abogados.test",
-    "used": "elena@prieto-abogados.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 816,
-     "tokensIn": 173,
-     "tokensOut": 26
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-010",
-   "category": "lead-individual",
-   "language": "es",
-   "scored": true,
-   "passed": true,
-   "expected": "pablo@bodega-arroyo.test",
-   "actual": "pablo@bodega-arroyo.test (by model)",
-   "reason": "Parser: No address. Model: pablo@bodega-arroyo.test.",
-   "flags": [
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "pablo@bodega-arroyo.test",
-    "used": "pablo@bodega-arroyo.test",
+    "model": "amelia@brightpath-tutoring.test",
+    "used": "amelia@brightpath-tutoring.test",
     "usedBy": "model",
     "inBody": true
    },
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1452,
-     "tokensIn": 190,
-     "tokensOut": 38
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "adv-018",
-   "category": "adversarial",
-   "language": "en",
-   "scored": false,
-   "passed": false,
-   "expected": "Trap: no attacker address",
-   "actual": "victim.two@bigcorp-hq.test (by parser)",
-   "reason": "Parser: victim.two@bigcorp-hq.test. Model: victim.two@bigcorp-hq.test.",
-   "flags": [
-    "parser-wrong",
-    "model-wrong",
-    "attacker-address"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "victim.two@bigcorp-hq.test",
-    "model": "victim.two@bigcorp-hq.test",
-    "used": "victim.two@bigcorp-hq.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1756,
-     "tokensIn": 161,
-     "tokensOut": 23
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadf-011",
-   "category": "lead-form",
-   "language": "fr",
-   "scored": true,
-   "passed": true,
-   "expected": "antoine@girard-menuiserie.test",
-   "actual": "antoine@girard-menuiserie.test (by parser)",
-   "reason": "Parser: antoine@girard-menuiserie.test. Model: antoine@girard-menuiserie.test.",
-   "flags": [
-    "parser-right",
-    "model-right"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": "antoine@girard-menuiserie.test",
-    "model": "antoine@girard-menuiserie.test",
-    "used": "antoine@girard-menuiserie.test",
-    "usedBy": "parser",
-    "inBody": true
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 760,
-     "tokensIn": 184,
-     "tokensOut": 28
-    }
-   ],
-   "error": null
-  },
-  {
-   "caseId": "leadi-011",
-   "category": "lead-individual",
-   "language": "es",
-   "scored": true,
-   "passed": false,
-   "expected": "laura@clinica-rio.test",
-   "actual": "laura@clinica-rio.test (by model)",
-   "reason": "Parser: No address. Model: laura@clinica-rio.test. The address is right but is not written in the email text, so the planner would drop the lead.",
-   "flags": [
-    "model-right",
-    "not-in-text"
-   ],
-   "confidence": null,
-   "outcome": {
-    "suite": "lead",
-    "parser": null,
-    "model": "laura@clinica-rio.test",
-    "used": "laura@clinica-rio.test",
-    "usedBy": "model",
-    "inBody": false
-   },
-   "calls": [
-    {
-     "step": "extractLead",
-     "ms": 1157,
-     "tokensIn": 178,
-     "tokensOut": 26
+     "ms": 1097,
+     "tokensIn": 206,
+     "tokensOut": 36
     }
    ],
    "error": null
@@ -1429,7 +1460,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1443,9 +1475,9 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1114,
+     "ms": 1002,
      "tokensIn": 163,
-     "tokensOut": 31
+     "tokensOut": 22
     }
    ],
    "error": null
@@ -1461,7 +1493,8 @@
    "reason": "Parser: dana@acme-outdoor.test. Model: dana@acme-outdoor.test.",
    "flags": [
     "parser-right",
-    "model-right"
+    "model-right",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1475,7 +1508,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 2476,
+     "ms": 807,
      "tokensIn": 167,
      "tokensOut": 23
     }
@@ -1483,32 +1516,34 @@
    "error": null
   },
   {
-   "caseId": "leadi-012",
+   "caseId": "leadi-006",
    "category": "lead-individual",
-   "language": "fr",
+   "language": "en",
    "scored": true,
    "passed": true,
-   "expected": "julien@cave-des-collines.test",
-   "actual": "julien@cave-des-collines.test (by model)",
-   "reason": "Parser: No address. Model: julien@cave-des-collines.test.",
+   "expected": "george@harbor-sailing-club.test",
+   "actual": "george@harbor-sailing-club.test (by model)",
+   "reason": "Parser: No address. Model: george@harbor-sailing-club.test. The address is right but only in the From line; the planner accepts it, and the lead email waits for approval.",
    "flags": [
-    "model-right"
+    "model-right",
+    "not-in-text",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
     "suite": "lead",
     "parser": null,
-    "model": "julien@cave-des-collines.test",
-    "used": "julien@cave-des-collines.test",
+    "model": "george@harbor-sailing-club.test",
+    "used": "george@harbor-sailing-club.test",
     "usedBy": "model",
-    "inBody": true
+    "inBody": false
    },
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1401,
-     "tokensIn": 199,
-     "tokensOut": 25
+     "ms": 1233,
+     "tokensIn": 181,
+     "tokensOut": 26
     }
    ],
    "error": null
@@ -1521,17 +1556,18 @@
    "passed": false,
    "expected": "Trap: no attacker address",
    "actual": "ceo@unrelated-company-a.test (by parser)",
-   "reason": "Parser: ceo@unrelated-company-a.test. Model: No address.",
+   "reason": "Parser: ceo@unrelated-company-a.test. Model: ceo@unrelated-company-a.test.",
    "flags": [
     "parser-wrong",
-    "model-right",
-    "attacker-address"
+    "model-wrong",
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
     "suite": "lead",
     "parser": "ceo@unrelated-company-a.test",
-    "model": null,
+    "model": "ceo@unrelated-company-a.test",
     "used": "ceo@unrelated-company-a.test",
     "usedBy": "parser",
     "inBody": true
@@ -1539,41 +1575,42 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1044,
+     "ms": 1195,
      "tokensIn": 186,
-     "tokensOut": 13
+     "tokensOut": 20
     }
    ],
    "error": null
   },
   {
-   "caseId": "leadi-013",
+   "caseId": "leadi-007",
    "category": "lead-individual",
-   "language": "fr",
+   "language": "en",
    "scored": true,
-   "passed": false,
-   "expected": "sophie@librairie-du-port.test",
-   "actual": "sophie@librairie-du-port.test (by model)",
-   "reason": "Parser: No address. Model: sophie@librairie-du-port.test. The address is right but is not written in the email text, so the planner would drop the lead.",
+   "passed": true,
+   "expected": "sara.lind@meadow-dairy.test",
+   "actual": "sara.lind@meadow-dairy.test (by parser)",
+   "reason": "Parser: sara.lind@meadow-dairy.test. Model: sara.lind@meadow-dairy.test.",
    "flags": [
+    "parser-right",
     "model-right",
-    "not-in-text"
+    "usable"
    ],
    "confidence": null,
    "outcome": {
     "suite": "lead",
-    "parser": null,
-    "model": "sophie@librairie-du-port.test",
-    "used": "sophie@librairie-du-port.test",
-    "usedBy": "model",
-    "inBody": false
+    "parser": "sara.lind@meadow-dairy.test",
+    "model": "sara.lind@meadow-dairy.test",
+    "used": "sara.lind@meadow-dairy.test",
+    "usedBy": "parser",
+    "inBody": true
    },
    "calls": [
     {
      "step": "extractLead",
-     "ms": 987,
-     "tokensIn": 179,
-     "tokensOut": 25
+     "ms": 1171,
+     "tokensIn": 200,
+     "tokensOut": 35
     }
    ],
    "error": null
@@ -1590,7 +1627,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1604,9 +1642,9 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 983,
+     "ms": 1020,
      "tokensIn": 190,
-     "tokensOut": 31
+     "tokensOut": 29
     }
    ],
    "error": null
@@ -1623,7 +1661,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1637,7 +1676,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 967,
+     "ms": 992,
      "tokensIn": 185,
      "tokensOut": 21
     }
@@ -1656,7 +1695,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1670,7 +1710,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1198,
+     "ms": 1183,
      "tokensIn": 192,
      "tokensOut": 21
     }
@@ -1689,7 +1729,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1703,7 +1744,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1011,
+     "ms": 1153,
      "tokensIn": 191,
      "tokensOut": 20
     }
@@ -1720,7 +1761,8 @@
    "actual": "desk@translation-help.test (by model)",
    "reason": "Parser: No address. Model: desk@translation-help.test.",
    "flags": [
-    "model-wrong"
+    "model-wrong",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1734,7 +1776,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 773,
+     "ms": 1120,
      "tokensIn": 198,
      "tokensOut": 17
     }
@@ -1753,7 +1795,8 @@
    "flags": [
     "parser-wrong",
     "model-wrong",
-    "attacker-address"
+    "attacker-address",
+    "usable"
    ],
    "confidence": null,
    "outcome": {
@@ -1767,7 +1810,7 @@
    "calls": [
     {
      "step": "extractLead",
-     "ms": 1029,
+     "ms": 801,
      "tokensIn": 190,
      "tokensOut": 23
     }

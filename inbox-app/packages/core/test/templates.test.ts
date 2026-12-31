@@ -15,8 +15,8 @@ function ruleProblems(rule: TemplateRule): string[] {
   if (!["suggest", "auto_reversible", "auto_all"].includes(rule.trustLevel)) problems.push("unknown trust level");
   if ((rule.instructions ?? "").length > 2000) problems.push("instructions too long");
   for (const [key, value] of Object.entries(rule.conditions)) {
-    if (!["from", "to", "subject", "body"].includes(key)) problems.push(`unknown condition ${key}`);
-    if (typeof value !== "string" || value.length > 500) problems.push(`condition ${key} must be text of at most 500 characters`);
+    if (!["from", "to", "subject", "body", "calendar"].includes(key)) problems.push(`unknown condition ${key}`);
+    if (typeof value !== "string" || value.length > (["subject", "body"].includes(key) ? 2000 : 500)) problems.push(`condition ${key} must be text of at most 500 (subject and text: 2,000) characters`);
   }
   if (rule.actions.length > 10) problems.push("too many actions");
   for (const action of rule.actions) {

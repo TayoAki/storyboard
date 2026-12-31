@@ -17,7 +17,7 @@ const sender = (entry: string) => (isSenderPattern(entry) ? null : SENDER_HELP);
 
 /** Which emails a standard rule is for: fixed conditions, an AI description, or both. */
 export function WhenSection({ draft, set, error }: SectionProps) {
-  const fixed = [draft.from, draft.to, draft.subject, draft.body, draft.cc, draft.category].filter((list) => list.length > 0).length + (draft.mailType ? 1 : 0);
+  const fixed = [draft.from, draft.to, draft.subject, draft.body, draft.cc, draft.category].filter((list) => list.length > 0).length + (draft.mailType ? 1 : 0) + (draft.calendar.length ? 1 : 0) + (draft.attachment.length ? 1 : 0);
   const ai = draft.instructions.trim().length > 0;
   return (
     <Card title="1. When" description="Which emails is this rule for? Fixed conditions are checked first and cost nothing. The AI is only asked when they cannot decide.">

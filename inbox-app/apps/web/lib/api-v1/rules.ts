@@ -7,9 +7,10 @@ import { toApiRule } from "./serialize";
  * A rule body, checked by the web app's own schema (lib/rule-schema.ts), so
  * the API cannot store a rule the rule builder would refuse: the same trust
  * levels, the same single fixed forwarding address, the same lead-rule checks.
+ * `current` is the rule being replaced, for settings the body leaves out.
  */
-export function readRule(body: unknown) {
-  const parsed = parseRule(body);
+export function readRule(body: unknown, current?: Parameters<typeof parseRule>[1]) {
+  const parsed = parseRule(body, current);
   if (!parsed.ok) throw new ApiError("validation_failed", parsed.error, parsed.issues);
   return parsed.rule;
 }

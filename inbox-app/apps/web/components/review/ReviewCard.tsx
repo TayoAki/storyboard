@@ -3,7 +3,8 @@
 import type { ReviewItem } from "@app/db";
 import Link from "next/link";
 import { Badge, Button, Card, Checkbox, DateTime, Grow, Row, Stack } from "@/components/ui";
-import { actionText, EDITABLE_FIELDS, howDecided } from "@/components/activity/shared";
+import { FilledNote } from "@/components/activity/FilledNote";
+import { actionText, editableFill, howDecided, isEditable } from "@/components/activity/shared";
 import { describePlan } from "@/components/scheduled/text";
 import { previewOf, SendPreview, type Edit } from "./preview";
 
@@ -24,7 +25,9 @@ type Props = {
 /** One action waiting for approval: what it is, why it stopped here, and exactly what approving will do. */
 export function ReviewCard({ item, from, edit, active, selected, busy, onFocus, onSelect, onApprove, onReject, onEdit }: Props) {
   const preview = previewOf(item, edit);
-  const editable = (EDITABLE_FIELDS[item.type] ?? []).length > 0;
+  const editable = isEditable(item);
+  const field = editableFill(item);
+  const shown = edit?.value !== undefined && field ? { ...item, params: { ...item.params, [field.param]: edit.value } } : item;
   return (
     <div className="act-review-card" data-active={active} data-review-id={item.id} onClick={onFocus} onFocusCapture={onFocus}>
       <Card tone={preview.kind === "send" ? "warn" : undefined}>
@@ -34,7 +37,7 @@ export function ReviewCard({ item, from, edit, active, selected, busy, onFocus, 
               onChange={(event) => onSelect(event.target.checked)}
             />
             <Grow style={{ flexBasis: 240 }}>
-              <strong>{actionText(item)}</strong>{" "}
+              <strong>{actionText(shown)}</strong>{" "}
               {preview.kind === "send" && (
                 <Badge tone="warn" icon="send">
                   Sends email
@@ -54,6 +57,7 @@ export function ReviewCard({ item, from, edit, active, selected, busy, onFocus, 
               {item.policy_reason}
             </Badge>
           </Row>
+          <FilledNote filled={item.filled} />
           <SendPreview preview={preview} from={from} edited={!!edit} />
           {preview.kind === "none" && <div className="ui-muted">Changes only this email in your mailbox. You can undo it afterwards from Activity.</div>}
           <Row gap={2}>
@@ -65,7 +69,7 @@ export function ReviewCard({ item, from, edit, active, selected, busy, onFocus, 
             </Button>
             {editable && (
               <Button size="sm" icon="edit" disabled={busy} onClick={onEdit}>
-                Edit text
+                {field ? "Change" : "Edit text"}
               </Button>
             )}
           </Row>

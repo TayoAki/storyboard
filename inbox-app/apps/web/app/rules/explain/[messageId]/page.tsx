@@ -1,9 +1,9 @@
-import { explainEmail, getDb } from "@app/db";
+import { explainEmail, getDb, type EmailExplanation } from "@app/db";
 import { notFound } from "next/navigation";
 import { ExplainStep } from "@/components/rules/ExplainStep";
 import { Alert, Card, DateTime, DescriptionList, EmptyState, LinkButton, PageHeader, Section, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
-import { SOURCE_TEXT, STATUS_TEXT } from "@/lib/labels";
+import { matchedBy, STATUS_TEXT } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,14 @@ const decode = (text: string) => {
     return text;
   }
 };
+
+/** Where the email stands, in the words the conversation settings use. */
+function placeText({ place, outbound }: EmailExplanation): string {
+  if (outbound) return "You sent it";
+  const first = place.first === null ? "It could not be found out whether this is the first message" : place.first ? "The first message" : "A later message";
+  const mine = place.userTookPart === null ? "nor whether you had written before it" : place.userTookPart ? "and you had written before it" : "and you had not written before it";
+  return place.first ? first : `${first}, ${mine}`;
+}
 
 export default async function ExplainPage({ params }: { params: Promise<{ messageId: string }> }) {
   const account = await currentAccount();
@@ -33,7 +41,7 @@ export default async function ExplainPage({ params }: { params: Promise<{ messag
         actions={<LinkButton href="/rules/explain" icon="arrow-left">Other emails</LinkButton>}
       />
       <Stack gap={5}>
-        <Card title="What happened" actions={<LinkButton size="sm" href={`/activity/${encodeURIComponent(decision.id)}`}>Full story</LinkButton>}>
+        <Card title="What happened" actions={<><LinkButton size="sm" href={`/rules/conversations/${encodeURIComponent(decision.threadId)}`}>Whole conversation</LinkButton><LinkButton size="sm" href={`/activity/${encodeURIComponent(decision.id)}`}>Full story</LinkButton></>}>
           <DescriptionList
             items={[
               { term: "From", detail: decision.fromEmail },
@@ -41,13 +49,14 @@ export default async function ExplainPage({ params }: { params: Promise<{ messag
               { term: "Result", detail: STATUS_TEXT[decision.status] ?? decision.status },
               { term: "Rule", detail: stored.length ? stored.map((match) => match.ruleName).join(", ") : "None" },
               { term: "Reason given", detail: decision.reason },
+              { term: "In its conversation", detail: placeText(explanation) },
             ]}
           />
         </Card>
         {explanation.unreadable && <Alert tone="warn" title="Only the sender and subject could be checked">{explanation.unreadable}</Alert>}
         {gone.length > 0 && (
           <Alert tone="info" title="A rule that matched then is gone now" actions={<LinkButton size="sm" href="/rules/deleted">Deleted rules</LinkButton>}>
-            {gone.map((match) => <div key={match.ruleName}>“{match.ruleName}” matched ({SOURCE_TEXT[match.source] ?? match.source}): {match.reason}</div>)}
+            {gone.map((match) => <div key={match.ruleName}>“{match.ruleName}” matched by {matchedBy(match)}: {match.reason}</div>)}
           </Alert>
         )}
         <Section title="Your rules, one by one" description="Checked now, with the rules as they are today. Where that differs from what happened then, the rule says so.">

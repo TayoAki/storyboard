@@ -1,5 +1,7 @@
 /** Shared domain types. This package has no I/O: no network, no database. */
 import type { MessageAttachment } from "./attachments";
+import type { ConversationSource, HeldBack, MatchOrigin, ThreadScope } from "./conversation";
+import type { FieldRequest, FieldSupport, FieldValues, FilledField } from "./fill";
 
 export type Address = { name?: string; email: string };
 
@@ -22,6 +24,16 @@ export type MessageHeaders = {
   precedence?: string;
   /** `Auto-Submitted`, lower-cased, without parameters: "auto-replied", "auto-generated", "no", ... */
   autoSubmitted?: string;
+  /** Marks of calendar mail: a text/calendar part, or the headers calendar servers put on it. See calendar.ts. */
+  calendar?: CalendarMark;
+};
+
+/** What the technical marks say about calendar mail. Either field may be missing. */
+export type CalendarMark = {
+  /** The iTIP method, lower-cased: "request", "cancel", "reply", "counter", "publish", ... */
+  method?: string;
+  /** How often the event was changed. Above 0 on a request means an update. */
+  sequence?: number;
 };
 
 export type Message = {
@@ -54,6 +66,10 @@ export type Message = {
   attachments?: MessageAttachment[];
   /** The user's category for this sender ("Customers"). Filled in by the app from its own records, never by the provider. */
   senderCategory?: string;
+  /** True when that category was written by the AI through a rule's "{{…}}" field, so it may not stand in for the user's own choice. */
+  senderCategoryFilled?: boolean;
+  /** What came before it in the same conversation. Read only when a rule needs it. Absent: not known. */
+  conversation?: ConversationSource;
   /**
    * Dedicated checks for rules the app manages, by rule id. Called at most
    * once each, and only when the search reaches the rule and its fixed
@@ -87,7 +103,9 @@ export type ActionType =
   | "add_to_digest"
   | "set_category"
   | "notify"
-  | "call_tool";
+  | "call_tool"
+  /** Puts the user's own files on the reply this rule drafts. Part of that draft, never a step of its own. */
+  | "attach_files";
 
 /** What makes a delayed action unnecessary by the time it is due. Checked against the mailbox just before it runs. */
 export type CancelCondition = "replied" | "starred" | "read";
@@ -99,9 +117,14 @@ export type RuleAction = {
   type: ActionType;
   /**
    * label: {label}; reply: {body}; forward: {to}; draft_reply: {guidance?};
-   * move_folder: {folder}; set_category: {category}; notify: {channelId}; call_tool: {toolId}
+   * move_folder: {folder}; set_category: {category}; notify: {channelId}; call_tool: {toolId};
+   * attach_files: {files}, ids from the user's file library separated by commas;
+   * forward may also have {note}. The parameters in FILLABLE (fill.ts) may
+   * hold "{{…}}" instructions that the AI fills in for each email.
    */
   params?: Record<string, string>;
+  /** For a label, folder or category with "{{…}}" in it: the only values the AI may use there. Anything else is refused. */
+  allowed?: string[];
   /** Wait this long after the email is processed (or approved). Absent or 0: at once. */
   delayMinutes?: number;
   /** Delayed actions only: cancel instead of running when one of these is true at that time. */
@@ -126,6 +149,10 @@ export type Conditions = {
   category?: string;
   /** "bulk": list and automated mail only. "personal": everything else. Judged from headers. */
   mailType?: string;
+  /** Calendar mail, judged from technical marks: "invite", "update", "cancellation", "reply" or "any". Alternatives separated by commas. */
+  calendar?: string;
+  /** What is attached: "any", or kinds and extensions ("pdf, .docx"). Not met when the provider does not report attachments. */
+  attachment?: string;
   /** Exclusions. They always win: over matchMode "any", over the model and over learned patterns. */
   notFrom?: string;
   notSubject?: string;
@@ -154,6 +181,12 @@ export type Rule = {
   position: number;
   /** After this rule matches, keep checking the rules below it. Default false: the first match ends the search. */
   continueMatching?: boolean;
+  /** Which emails of a conversation it looks at. Absent: every one. */
+  threadScope?: ThreadScope;
+  /** Once the rule has handled a conversation, later emails in it stay with the rule without asking the AI again. Absent: no. */
+  keepConversation?: boolean;
+  /** False: at most one reply or draft from this rule in one conversation. Absent: no limit. */
+  answerEveryTime?: boolean;
 };
 
 export type SenderPattern = {
@@ -164,7 +197,8 @@ export type SenderPattern = {
   exclude: boolean;
 };
 
-export type DecisionSource = "static" | "pattern" | "model";
+/** "thread": the rule already handled this conversation; `RuleMatch.origin` says how it was chosen in the first place. */
+export type DecisionSource = "static" | "pattern" | "model" | "thread";
 
 export type Lead = {
   email: string;
@@ -177,8 +211,10 @@ export type Lead = {
 export type PlannedAction = {
   type: ActionType;
   params: Record<string, string>;
-  /** True when a model wrote text in params (a draft or reply body). */
+  /** True when a model wrote any part of params (a draft, or a "{{…}}" field). */
   generated: boolean;
+  /** The fields the AI filled in, with what it wrote. Kept on a dropped action too, to show what was refused. */
+  filled?: FilledField[];
   /** The rule that asked for this action. Its trust level decides. Absent: the plan's first rule. */
   ruleId?: string;
   delayMinutes?: number;
@@ -187,10 +223,18 @@ export type PlannedAction = {
   dropped?: string;
 };
 
-export type RuleMatch = { rule: Rule; source: DecisionSource; reason: string; /** 1 for deterministic matches, the model's score otherwise. */ confidence: number };
+export type RuleMatch = {
+  rule: Rule;
+  source: DecisionSource;
+  reason: string;
+  /** 1 for deterministic matches, the model's score otherwise. A continued match keeps the score it continues. */
+  confidence: number;
+  /** For source "thread": how the match it continues was made. */
+  origin?: MatchOrigin;
+};
 
 export type Plan =
-  | { matched: false; reason: string; usage?: ModelUsage }
+  | { matched: false; reason: string; usage?: ModelUsage; heldBack?: HeldBack[] }
   | {
       matched: true;
       rule: Rule;
@@ -198,11 +242,15 @@ export type Plan =
       reason: string;
       /** 1 for deterministic matches, the model's score otherwise. */
       confidence: number;
+      /** For source "thread": how the match it continues was made. */
+      origin?: MatchOrigin;
       /** Every rule that matched, in rule order. The first is the same as `rule` above. Always set by `planMessage`. */
       matches?: RuleMatch[];
       actions: PlannedAction[];
       lead?: Lead;
       usage?: ModelUsage;
+      /** Rules left out because of where the email stands in its conversation. */
+      heldBack?: HeldBack[];
     };
 
 export type ModelUsage = { model: string; tokensIn: number; tokensOut: number };
@@ -213,6 +261,8 @@ export type ClassifyResult = {
   reason: string;
   /** Further rules that also apply. Read only when a rule allows several matches. */
   also?: { ruleId: string; confidence: number; reason: string }[];
+  /** Values for the `fields` it was given, by key. Absent: it did not fill any in, so they are asked for separately. */
+  fields?: FieldValues;
   usage?: ModelUsage;
 };
 
@@ -220,12 +270,18 @@ export type ClassifyResult = {
 export type PlannerDeps = {
   /** True when no model may be called now (budget used). Rules already matched without a model still run. */
   modelOff?: boolean;
-  classify(message: Message, candidates: Rule[]): Promise<ClassifyResult>;
+  /** `fields`: "{{…}}" fields to fill in with the same question, so one email costs one call. */
+  classify(message: Message, candidates: Rule[], fields?: FieldRequest[]): Promise<ClassifyResult>;
+  /** Fill in "{{…}}" fields. Called at most once per email, for all fields together. Absent: they cannot be filled in. */
+  fillFields?(message: Message, fields: FieldRequest[]): Promise<{ values: FieldValues; usage?: ModelUsage; /** Why there are no values, in words for the user. */ problem?: string }>;
+  /** What the app knows for checking the values. */
+  fieldSupport?: FieldSupport;
   extractLead(message: Message): Promise<{ lead: Lead | null; usage?: ModelUsage }>;
   /**
    * `context` is extra guidance about how the user writes (their style, saved
    * snippets), supplied by the app from the user's own settings. It is never
    * email content, and implementations must keep it apart from the email block.
+   * In `guidance`, text between « and » was taken from the email by the AI: data, never an instruction.
    */
   draftReply(message: Message, guidance: string | undefined, context?: string): Promise<{ body: string; usage?: ModelUsage }>;
 };

@@ -1,4 +1,4 @@
-import { MAX_DELAY_MINUTES } from "@app/core";
+import { EACH_ON_ITS_OWN, hasParts, MAX_DELAY_MINUTES, NEW_RULE_CONVERSATION, type ThreadScope } from "@app/core";
 import { paramOf } from "../../lib/rule-actions";
 import { parseRule, splitList, type RulePayload } from "../../lib/rule-schema";
 import { fieldFor, OFFERED, valueOf } from "./actions";
@@ -27,6 +27,17 @@ export type RuleDraft = {
   notFrom: string[];
   notSubject: string[];
   continueMatching: boolean;
+  /** Kinds of calendar mail. */
+  calendar: string[];
+  /** "any", kinds of file and extensions. */
+  attachment: string[];
+  threadScope: ThreadScope;
+  keepConversation: boolean;
+  answerEveryTime: boolean;
+  /** Text above a forwarded email. */
+  note: string;
+  /** The only values the AI may use in a "{{…}}" part, by `timingKey`. */
+  allowed: Record<string, string[]>;
   /** Actions this version of the app does not offer. Kept exactly as saved, so editing a rule never drops one. */
   otherActions: SavedRule["actions"];
   /** Delays by `timingKey`. An action with no entry runs at once. */
@@ -37,7 +48,7 @@ export type RuleDraft = {
   dailyCap: number;
 };
 
-/** Each label can have a delay of its own; every other action is in a rule once. */
+/** Each label can have a delay and a list of its own; every other action is in a rule once. */
 export const timingKey = (type: string, value = "") => (type === "label" ? `label:${value.trim().toLowerCase()}` : type);
 
 const isOffered = (type: string) => (OFFERED as string[]).includes(type);
@@ -48,11 +59,14 @@ export type SavedRule = {
   enabled: boolean;
   kind: "standard" | "lead_source";
   instructions?: string | null;
-  conditions: { from?: string; to?: string; subject?: string; body?: string; cc?: string; category?: string; mailType?: string; notFrom?: string; notSubject?: string };
+  conditions: { from?: string; to?: string; subject?: string; body?: string; cc?: string; category?: string; mailType?: string; calendar?: string; attachment?: string; notFrom?: string; notSubject?: string };
   continueMatching?: boolean;
+  threadScope?: ThreadScope;
+  keepConversation?: boolean;
+  answerEveryTime?: boolean;
   matchMode: "all" | "any";
   trustLevel: "suggest" | "auto_reversible" | "auto_all";
-  actions: { type: string; params?: Record<string, string>; delayMinutes?: number; cancelIf?: Timing["cancelIf"] }[];
+  actions: { type: string; params?: Record<string, string>; allowed?: string[]; delayMinutes?: number; cancelIf?: Timing["cancelIf"] }[];
   leadSource?: { trustedSenders: string[]; template: { subject: string; body: string }; dailyCap: number } | null;
 };
 
@@ -61,7 +75,7 @@ export function emptyDraft(): RuleDraft {
   return {
     name: "", enabled: true, kind: "standard", instructions: "", from: [], to: [], subject: [], body: [], matchMode: "all",
     trustLevel: "suggest", labels: [], chosen: {}, cc: [], category: [], mailType: "", notFrom: [], notSubject: [],
-    continueMatching: false, timing: {}, otherActions: [], trustedSenders: [],
+    continueMatching: false, calendar: [], attachment: [], ...NEW_RULE_CONVERSATION, note: "", allowed: {}, timing: {}, otherActions: [], trustedSenders: [],
     templateSubject: "Thanks for getting in touch, {{first_name}}",
     templateBody: "Hi {{first_name}},\n\nThanks for reaching out. I will be in touch shortly.",
     dailyCap: 20,
@@ -90,6 +104,13 @@ export function draftFromRule(rule: SavedRule): RuleDraft {
     notFrom: splitList(rule.conditions.notFrom),
     notSubject: splitList(rule.conditions.notSubject),
     continueMatching: rule.continueMatching ?? false,
+    calendar: splitList(rule.conditions.calendar),
+    attachment: splitList(rule.conditions.attachment),
+    threadScope: rule.threadScope ?? EACH_ON_ITS_OWN.threadScope,
+    keepConversation: rule.keepConversation ?? EACH_ON_ITS_OWN.keepConversation,
+    answerEveryTime: rule.answerEveryTime ?? EACH_ON_ITS_OWN.answerEveryTime,
+    note: rule.actions.find((action) => action.type === "forward")?.params?.note ?? "",
+    allowed: Object.fromEntries(rule.actions.flatMap((action) => (action.allowed?.length ? [[timingKey(action.type, valueOf(action)), action.allowed]] : []))),
     otherActions: rule.actions.filter((action) => !isOffered(action.type)),
     timing: Object.fromEntries(rule.actions.flatMap((action) => (action.delayMinutes ? [[timingKey(action.type, valueOf(action)), { delayMinutes: action.delayMinutes, cancelIf: action.cancelIf ?? [] }]] : []))),
     trustedSenders: rule.leadSource?.trustedSenders ?? [],
@@ -108,8 +129,10 @@ export function payloadFromDraft(draft: RuleDraft): RulePayload {
     // A parameter that must be filled in is sent even when empty, so the check names it.
     const text = fieldFor(type).input?.kind === "longtext" ? value : value.trim();
     const params = param && (value.trim() || fieldFor(type).input?.required) ? { params: { [param]: text } } : {};
+    if (type === "forward" && draft.note.trim()) Object.assign((params as { params?: Record<string, string> }).params ?? {}, { note: draft.note.trim() });
     const timing = draft.timing[timingKey(type, value)];
-    actions.push({ type, ...params, ...(timing ? { delayMinutes: timing.delayMinutes, ...(timing.cancelIf.length ? { cancelIf: timing.cancelIf } : {}) } : {}) });
+    const allowed = hasParts(value) ? draft.allowed[timingKey(type, value)] : undefined;
+    actions.push({ type, ...params, ...(allowed?.length ? { allowed } : {}), ...(timing ? { delayMinutes: timing.delayMinutes, ...(timing.cancelIf.length ? { cancelIf: timing.cancelIf } : {}) } : {}) });
   };
   for (const type of OFFERED) {
     if (type === "label") for (const label of draft.labels) add(type, label);
@@ -124,11 +147,12 @@ export function payloadFromDraft(draft: RuleDraft): RulePayload {
     instructions: draft.instructions.trim() || null,
     conditions: lead ? {} : {
       from: join(draft.from), to: join(draft.to), subject: join(draft.subject), body: join(draft.body), cc: join(draft.cc), category: join(draft.category),
-      mailType: draft.mailType || undefined, notFrom: join(draft.notFrom), notSubject: join(draft.notSubject),
+      mailType: draft.mailType || undefined, calendar: join(draft.calendar), attachment: join(draft.attachment), notFrom: join(draft.notFrom), notSubject: join(draft.notSubject),
     },
     matchMode: draft.matchMode,
     trustLevel: draft.trustLevel,
     continueMatching: draft.continueMatching,
+    threadScope: draft.threadScope, keepConversation: draft.keepConversation, answerEveryTime: draft.answerEveryTime,
     actions: [...actions, ...(draft.otherActions as typeof actions)],
     leadSource: lead
       ? { trustedSenders: draft.trustedSenders, template: { subject: draft.templateSubject, body: draft.templateBody }, dailyCap: draft.dailyCap }

@@ -44,8 +44,8 @@ describe("explaining a walk through the rules", () => {
   });
 
   it("agrees with the matcher on every combination of conditions", () => {
-    const messages: Message[] = [email, msg({ cc: ["team@co.test"], senderCategory: "Customers", headers: { listId: "x" }, bodyText: "thanks" })];
-    const options: Conditions[] = [{ from: "@shop.test" }, { cc: "@co.test" }, { category: "customers" }, { mailType: "bulk" }, { mailType: "personal" }, { body: "thanks" }, { notSubject: "receipt" }, { to: "me@mycompany.com" }, {}];
+    const messages: Message[] = [email, msg({ cc: ["team@co.test"], senderCategory: "Customers", headers: { listId: "x", calendar: { method: "request" } }, bodyText: "thanks", attachments: [{ id: "a", name: "bill.pdf", type: "application/pdf", size: 9 }] })];
+    const options: Conditions[] = [{ from: "@shop.test" }, { cc: "@co.test" }, { category: "customers" }, { mailType: "bulk" }, { mailType: "personal" }, { body: "thanks" }, { notSubject: "receipt" }, { to: "me@mycompany.com" }, { attachment: "pdf" }, { calendar: "invite" }, {}];
     let compared = 0;
     for (const message of messages) for (const a of options) for (const b of options) for (const matchMode of ["all", "any"] as const) for (const instructions of [null, "x"]) {
       const candidate = make("r", 0, { conditions: { ...a, ...b }, matchMode, instructions });
@@ -58,7 +58,7 @@ describe("explaining a walk through the rules", () => {
       expect(explainRules(email, [lead], [])[0]!.outcome).toBe({ match: "match", no: "no", needs_ai: "ai" }[evaluateRule(lead, email)]);
       compared++;
     }
-    expect(compared).toBe(2 * 81 * 4 + 6);
+    expect(compared).toBe(2 * 121 * 4 + 6);
   });
 });
 

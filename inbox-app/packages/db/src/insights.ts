@@ -39,6 +39,8 @@ export type EmailDay = {
   byCondition: number;
   byPattern: number;
   byModel: number;
+  /** A rule carried on from an earlier email of the same conversation. */
+  byConversation: number;
   /** No rule matched and no model was asked. */
   noDecision: number;
 };
@@ -56,6 +58,7 @@ export async function emailsPerDay(db: Queryable, range: InsightRange): Promise<
        count(*) filter (where method = 'static')::int as "byCondition",
        count(*) filter (where method = 'pattern')::int as "byPattern",
        count(*) filter (where method = 'model')::int as "byModel",
+       count(*) filter (where method = 'thread')::int as "byConversation",
        count(*) filter (where method = 'none')::int as "noDecision"
      from (
        select to_char(d.created_at at time zone $4, 'YYYY-MM-DD') as day,
@@ -67,7 +70,7 @@ export async function emailsPerDay(db: Queryable, range: InsightRange): Promise<
            else 'other'
          end as outcome,
          case
-           when d.source in ('static', 'pattern', 'model') then d.source
+           when d.source in ('static', 'pattern', 'model', 'thread') then d.source
            when d.model is not null then 'model'
            else 'none'
          end as method
@@ -77,7 +80,7 @@ export async function emailsPerDay(db: Queryable, range: InsightRange): Promise<
      group by day`,
     params(range),
   );
-  return fillDays(range, rows, { total: 0, auto: 0, approval: 0, noMatch: 0, failed: 0, other: 0, byCondition: 0, byPattern: 0, byModel: 0, noDecision: 0 });
+  return fillDays(range, rows, { total: 0, auto: 0, approval: 0, noMatch: 0, failed: 0, other: 0, byCondition: 0, byPattern: 0, byModel: 0, byConversation: 0, noDecision: 0 });
 }
 
 export type InsightRuleStats = {
