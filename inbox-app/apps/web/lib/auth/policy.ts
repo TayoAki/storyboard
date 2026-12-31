@@ -19,6 +19,10 @@ type Env = Record<string, string | undefined>;
 export type PathKind = "exempt" | "public" | "protected";
 
 const PUBLIC_PATHS = new Set(["/login", "/favicon.ico", "/api/auth/dev", "/api/auth/google/start", "/api/auth/google/callback", "/api/auth/signout"]);
+// The booking page for guests (app/book), signed out: its four API routes by exact name, and its pages by shape.
+for (const path of ["/api/book/slots", "/api/book/create", "/api/book/cancel", "/api/book/reschedule"]) PUBLIC_PATHS.add(path);
+/** /book/<host>, /book/<host>/<type>, /book/cancel/<token> and /book/reschedule/<token>: one or two plain parts and nothing below. */
+const BOOKING_PAGE = /^\/book\/[a-z0-9-]{1,40}(?:\/[A-Za-z0-9_-]{1,64})?$/;
 // The public site (see isSitePath below): what search engines ask for, and the anonymous "Was this helpful?" count.
 for (const path of ["/robots.txt", "/sitemap.xml", "/api/help/feedback"]) PUBLIC_PATHS.add(path);
 /** The API routes that work signed out. The route-scan test checks this list against the routes that exist. */
@@ -49,6 +53,7 @@ export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
   if (path === "/api/health" || under(path, "/api/v1") || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
+  if (BOOKING_PAGE.test(path)) return "public";
   if (isSitePath(path)) return "public";
   return PUBLIC_PATHS.has(path) ? "public" : "protected";
 }

@@ -185,7 +185,7 @@ async function fixtures() {
     batch: await put("mailbox_batches", { ...mine, kind: "ops", status: "done", label: "Private change" }),
     save: await put("mailbox_batches", { ...mine, kind: "save_draft", status: "queued" }),
     ...(await fileAndLearningFixtures(ruleId)),
-    ...(await areaFixtures(db)),
+    ...(await areaFixtures(db, put)),
   };
 }
 

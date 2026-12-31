@@ -21,7 +21,7 @@ export default function SecurityPage() {
       <Band title="Keeping people apart">
         <Ledger
           rows={[
-            { term: "Signed in or not", detail: "Every page and address is closed unless it is on a short public list, such as this site. An automated test goes through the whole app and fails if anything else opens." },
+            { term: "Signed in or not", detail: "Every page and address is closed unless it is on a short public list, such as this site and the booking pages people open. An automated test goes through the whole app and fails if anything else opens." },
             { term: "Your mailbox only", detail: "Each request is checked against the mailboxes you belong to. Someone else’s item looks the same as one that does not exist." },
             { term: "Other websites", detail: "A page on another site cannot make a change here in your name." },
           ]}
@@ -41,6 +41,8 @@ export default function SecurityPage() {
         <Ledger
           rows={[
             { term: "Slack and Telegram", detail: "The addresses and bot tokens you save are encrypted before they are stored, and left out of exports." },
+            { term: "Outside calendars", detail: "If you connect one, the app asks only to read. The key it gets is encrypted before it is stored." },
+            { term: "Booking links", detail: "The links in a guest’s email hold a long random code. Each does one thing, and only a fingerprint of it is kept." },
             { term: "API keys", detail: "A key is shown once. Only a fingerprint is kept. Each key does only what you ticked." },
             { term: "Email as text", detail: "Emails are shown as text. If you ask for the design, it is cleaned first and shown in a closed-off frame. Scripts never run. Outside pictures load only when you ask, through this app. Links that disguise where they go are pointed out." },
             { term: "The AI service", detail: <>Parts of emails are sent to the AI service this installation uses. <Link href="/help/what-the-ai-sees">Exactly what is sent, and when</Link></> },
