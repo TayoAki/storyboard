@@ -1,4 +1,5 @@
 import {
+  createDigest, DEFAULT_DIGEST_SETTINGS, ensureCategories, findCategory, getDigestDefinition, mergeCategories, setColdFilter, coldRuleId, updateCategory, updateDigest,
   asRuleActor, addPattern, blockRuleId, createRuleSet, deleteAccountData, deleteRule, duplicateRule, getRule, getRuleVersion, listDeletedRules, listRulePatterns, listRules,
   listRuleSets, listRuleVersions, migrate, reorderRules, restoreDeletedRule, restoreRuleVersion, setRuleEnabled, updateRule, upsertRule, type Db, type RuleInput,
 } from "@app/db";
@@ -109,13 +110,55 @@ describe("rule history", () => {
     expect(await restoreDeletedRule(db, ACCOUNT, id)).toBe("missing");
   });
 
-  it("does not bring back the rule that follows the blocked senders", async () => {
+  it("does not bring back the rules the app keeps itself", async () => {
     const id = blockRuleId(ACCOUNT);
     await addRule(db, { id, name: "Blocked", conditions: { from: "a@b.test" } });
     await deleteRule(db, ACCOUNT, id);
-    expect(await listDeletedRules(db, ACCOUNT)).toMatchObject([{ id, managed: true }]);
+    expect(await listDeletedRules(db, ACCOUNT)).toMatchObject([{ id, managed: { href: "/senders" } }]);
     expect(await restoreDeletedRule(db, ACCOUNT, id)).toBe("managed");
     expect(await restoreRuleVersion(db, ACCOUNT, id, 1)).toBe("managed");
+    await setColdFilter(db, ACCOUNT, { on: true });
+    expect(await restoreRuleVersion(db, ACCOUNT, coldRuleId(ACCOUNT), 1)).toBe("managed");
+  });
+
+  it("says why a rule changed when a category it uses was renamed or merged", async () => {
+    await ensureCategories(db, ACCOUNT);
+    const id = await addRule(db, { name: "A", conditions: { category: "Suppliers" }, actions: [{ type: "set_category", params: { category: "Suppliers" } }] });
+    const other = await addRule(db, { name: "B" });
+    const you = asRuleActor(db, dana);
+    const category = async (name: string) => (await findCategory(db, ACCOUNT, name))!.id;
+    await updateCategory(you, ACCOUNT, await category("Suppliers"), { name: "Vendors" });
+    await mergeCategories(you, ACCOUNT, await category("Vendors"), await category("Team"));
+    expect((await listRuleVersions(db, ACCOUNT, id)).reverse().map((entry) => [entry.change, entry.actor, entry.reason, entry.rule.conditions.category])).toEqual([
+      ["created", null, null, "Suppliers"], ["edited", dana, "Category “Suppliers” was renamed to “Vendors”", "Vendors"], ["edited", dana, "Category “Vendors” was merged into “Team”", "Team"],
+    ]);
+    expect(await changes(other)).toEqual(["created"]);
+    await setRuleEnabled(you, ACCOUNT, other, false); // the reason does not stick
+    expect((await listRuleVersions(db, ACCOUNT, other))[0]).toMatchObject({ change: "turned_off", reason: null });
+  });
+
+  it("records which rules a digest starts and stops listing, and only those", async () => {
+    const [a, b] = [await addRule(db, { name: "A" }), await addRule(db, { name: "B" })];
+    const you = asRuleActor(db, dana);
+    const log = async (id: string) => (await listRuleVersions(db, ACCOUNT, id)).reverse().slice(1).map((entry) => [entry.change, entry.digest, entry.actor]);
+    const all = await createDigest(you, ACCOUNT, { ...DEFAULT_DIGEST_SETTINGS, name: "Everything", ruleScope: "all", ruleIds: [] });
+    if (!all.ok) throw new Error(all.reason);
+    const made = await createDigest(you, ACCOUNT, { ...DEFAULT_DIGEST_SETTINGS, name: "Money", ruleScope: "chosen", ruleIds: [a!] });
+    if (!made.ok) throw new Error(made.reason);
+    expect(await log(a!)).toEqual([["digest_added", "Money", dana]]);
+    // Saved again without touching the rules, then with the other rule instead.
+    await updateDigest(you, ACCOUNT, made.digest.id, { ...made.digest, sendTime: "09:00" });
+    await updateDigest(you, ACCOUNT, made.digest.id, { ...made.digest, ruleIds: [b!] });
+    expect(await log(a!)).toEqual([["digest_added", "Money", dana], ["digest_removed", "Money", dana]]);
+    expect(await log(b!)).toEqual([["digest_added", "Money", dana]]);
+    // From every rule to chosen ones: the one left out is no longer listed.
+    await updateDigest(you, ACCOUNT, all.digest.id, { ...all.digest, ruleScope: "chosen", ruleIds: [b!] });
+    expect((await log(a!)).at(-1)).toEqual(["digest_removed", "Everything", dana]);
+    expect(await log(b!)).toHaveLength(1);
+
+    await deleteRule(you, ACCOUNT, b!);
+    await restoreDeletedRule(you, ACCOUNT, b!);
+    expect((await getDigestDefinition(db, ACCOUNT, made.digest.id))!.ruleIds).toEqual([b]);
   });
 
   it("leaves no history behind when the account's data is erased or the account is removed", async () => {

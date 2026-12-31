@@ -3,7 +3,7 @@ import type { Rule } from "@app/core";
 import type { Db, Queryable } from "./db";
 import { rowToRule, upsertRule } from "./repo";
 import { noteMoves, updateRule, writeRuleOrder } from "./rule-admin";
-import { blockRuleId } from "./senders";
+import { managedRule, type ManagedRule } from "./managed-rules";
 
 /**
  * Reading and restoring rule history. Writing it is the database's job: a
@@ -13,7 +13,7 @@ import { blockRuleId } from "./senders";
 
 /** Who is changing rules. `label` is the signed-in person (for "assistant": the person who confirmed the suggestion), or the name of the API key. */
 export type RuleActor = { kind: "person" | "assistant" | "api"; label?: string };
-export type RuleChange = "existing" | "created" | "edited" | "turned_on" | "turned_off" | "moved" | "deleted" | "restored";
+export type RuleChange = "existing" | "created" | "edited" | "turned_on" | "turned_off" | "moved" | "deleted" | "restored" | "digest_added" | "digest_removed";
 
 /**
  * The same database, with every rule change made through it recorded as made
@@ -38,6 +38,10 @@ export type RuleVersion = {
   /** 1-based place in the list after the change, and before it for a move. */
   place: number | null;
   previousPlace: number | null;
+  /** Why, when it changed because of something else: a renamed category. */
+  reason: string | null;
+  /** The digest that started or stopped listing the rule. */
+  digest: string | null;
   /** For a restore: the version that was brought back. */
   restoredVersion: number | null;
   at: Date;
@@ -45,7 +49,7 @@ export type RuleVersion = {
 
 const toVersion = (row: any): RuleVersion => ({
   version: row.version, change: row.change, actor: row.actor_kind ? { kind: row.actor_kind, ...(row.actor_label ? { label: row.actor_label } : {}) } : null,
-  rule: rowToRule(row.snapshot), place: row.place, previousPlace: row.previous_place, restoredVersion: row.restored_version, at: row.created_at,
+  rule: rowToRule(row.snapshot), place: row.place, previousPlace: row.previous_place, restoredVersion: row.restored_version, reason: row.reason, digest: row.extras?.digest ?? null, at: row.created_at,
 });
 
 /** Versions of a rule, newest first. Works for a deleted rule too. */
@@ -65,11 +69,13 @@ export async function getRuleVersion(db: Queryable, accountId: string, ruleId: s
   return { version: found, previous: previous ?? null, latest: last!.n };
 }
 
-/** The app keeps this rule in step with the blocked-senders list, so an old version of it must not come back on its own. */
-export const isManagedRule = (accountId: string, ruleId: string) => ruleId === blockRuleId(accountId);
+/** A managed rule is decided on its own screen, so an old version of it must not come back from here. */
+export const isManagedRule = (accountId: string, ruleId: string) => managedRule(accountId, ruleId) !== null;
 
 const latestVersion = async (tx: Queryable, accountId: string, ruleId: string) =>
   (await tx.query<{ n: number | null }>("select max(version) as n from rule_versions where mail_account_id = $1 and rule_id = $2", [accountId, ruleId]))[0]!.n;
+/** Say why rules are about to change, for the rest of this transaction. Shown in each changed rule's history. */
+export const noteRuleReason = (tx: Queryable, reason: string) => tx.query("select set_config('app.rule_reason', $1, true)", [reason]);
 const markRestore = (tx: Queryable, version: number) => tx.query("select set_config('app.rule_restored', $1, true)", [String(version)]);
 
 export type RestoreResult = "restored" | "unchanged" | "missing" | "deleted" | "managed";
@@ -92,7 +98,7 @@ export async function restoreRuleVersion(db: Db, accountId: string, ruleId: stri
   });
 }
 
-export type DeletedRule = { id: string; version: number; actor: RuleActor | null; rule: Rule; deletedAt: Date; patterns: number; managed: boolean };
+export type DeletedRule = { id: string; version: number; actor: RuleActor | null; rule: Rule; deletedAt: Date; patterns: number; managed: ManagedRule | null };
 
 /** Rules that were deleted and not brought back, latest first. */
 export async function listDeletedRules(db: Queryable, accountId: string, limit = 100): Promise<DeletedRule[]> {
@@ -106,13 +112,13 @@ export async function listDeletedRules(db: Queryable, accountId: string, limit =
   );
   return rows.map((row) => {
     const { version, actor, rule, at } = toVersion(row);
-    return { id: row.rule_id, version, actor, rule, deletedAt: at, patterns: row.extras.patterns?.length ?? 0, managed: isManagedRule(accountId, row.rule_id) };
+    return { id: row.rule_id, version, actor, rule, deletedAt: at, patterns: row.extras.patterns?.length ?? 0, managed: managedRule(accountId, row.rule_id) };
   });
 }
 
 /**
  * Bring back a deleted rule under its old id, at its old place, with its
- * learned patterns and its set (when that still exists). It comes back
+ * learned patterns, its set and its digests (when those still exist). It comes back
  * switched off, so it cannot act before the user has looked at it.
  */
 export async function restoreDeletedRule(db: Db, accountId: string, ruleId: string): Promise<{ id: string; name: string } | "missing" | "managed"> {
@@ -145,6 +151,10 @@ export async function restoreDeletedRule(db: Db, accountId: string, ruleId: stri
       );
     }
     if (row.extras.setId) await tx.query("insert into rule_set_rules (rule_id, set_id) select $1, id from rule_sets where id = $2 and mail_account_id = $3 on conflict do nothing", [ruleId, row.extras.setId, accountId]);
+    await tx.query(
+      "insert into digest_rules (digest_id, rule_id) select id, $1 from digest_definitions where mail_account_id = $2 and rule_scope = 'chosen' and id = any($3) on conflict do nothing",
+      [ruleId, accountId, row.extras.digestIds ?? []],
+    );
     return { id: ruleId, name };
   });
 }

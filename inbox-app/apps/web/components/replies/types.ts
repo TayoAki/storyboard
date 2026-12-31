@@ -9,6 +9,8 @@ export type ReplyItem = {
   urgency: "low" | "normal" | "high";
   since: string;
   snoozedUntil: string | null;
+  /** When a reminder is due. Null when reminders are off. */
+  dueAt: string | null;
   /** No longer limits anything: a follow-up can be drafted on any waiting conversation, addressed to its tracked contact. */
   canFollowUp: boolean;
   followUp: { id: string; status: "queued" | "drafting" | "drafted" | "failed" | "undo_requested"; body: string | null; error: string | null } | null;
@@ -24,6 +26,9 @@ const RANK = { high: 0, normal: 1, low: 2 } as const;
 export const tabOf = (item: ReplyItem): ReplyTab => (item.state === "waiting" ? "theirs" : "mine");
 export const snoozed = (item: ReplyItem, now: number) => item.snoozedUntil !== null && Date.parse(item.snoozedUntil) > now;
 export const overdue = (item: ReplyItem, now: number, overdueDays: number) => now - Date.parse(item.since) >= overdueDays * DAY;
+
+/** Has waited as long as the user's reminder setting allows. */
+export const due = (item: ReplyItem, now: number) => item.dueAt !== null && Date.parse(item.dueAt) <= now && !snoozed(item, now);
 
 /** The rows one tab shows, after search, filter and sort. Snoozed rows appear only under the Snoozed filter. */
 export function visibleItems(

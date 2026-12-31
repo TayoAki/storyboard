@@ -12,6 +12,7 @@
  *   phrase   ends the sentence "Then …": "notify you". {value} is the parameter's value.
  *   does     the same as an order, for the trust explanation: "Notify you". Optional: phrase with a capital.
  *   place    true when it decides where the email ends up. These are offered as one choice. Optional.
+ *   noUndo   true when it cannot be taken back even though it runs like a reversible action (a message to the user). Optional.
  *   input    the control for the action's one parameter (the `param` in lib/rule-actions.ts):
  *     kind         "text", "longtext", "email", "tags" (several values, one action each) or "choice".
  *     label, hint, placeholder, required, maxLength
@@ -34,7 +35,7 @@ export type ActionInput = {
   choicesFrom?: `/api/${string}`;
   choicesKey?: string;
 };
-export type ActionField = { label: string; help?: string; phrase: string; does?: string; place?: boolean; input?: ActionInput };
+export type ActionField = { label: string; help?: string; phrase: string; does?: string; place?: boolean; noUndo?: boolean; input?: ActionInput };
 
 export const ACTION_FIELDS: Record<string, ActionField> = {
   label: { label: "Add labels", phrase: "label it “{value}”", does: "Add the label “{value}”", input: { kind: "tags", label: "Add labels", hint: "Press Enter after each label.", placeholder: "Receipts" } },
@@ -46,6 +47,7 @@ export const ACTION_FIELDS: Record<string, ActionField> = {
   draft_reply: { label: "Draft a reply", help: "The AI writes a reply and saves it in your drafts. You decide whether to send it.", phrase: "write a draft reply for you to review", does: "Save a draft reply in your drafts (the app never sends a draft)", input: { kind: "longtext", label: "Guidance for the draft", hint: "Tone, what to say, what to avoid.", placeholder: "Friendly and short. Offer a call next week.", maxLength: 1000 } },
   reply: { label: "Send a fixed reply", help: "The same text every time, to whoever sent the email.", phrase: "send your fixed reply", input: { kind: "longtext", label: "Reply text", placeholder: "Thanks for your email. We reply within one working day.", required: true, maxLength: 5000 } },
   forward: { label: "Forward it", help: "To one address that you type here.", phrase: "forward it to {value}", does: "Forward the email to {value}", input: { kind: "email", label: "Forward to", hint: "Only this address ever receives the forward. The AI cannot change it.", placeholder: "books@yourcompany.com", required: true } },
-  notify: { label: "Notify me", help: "Sends a short message to a channel you connected, such as Slack or Telegram.", phrase: "notify you", does: "Send you a notification", input: { kind: "choice", label: "Channel", required: true, choicesFrom: "/api/channels", choicesKey: "channels" } },
+  notify: { label: "Notify me", help: "Sends a short message to a channel you connected, such as Slack or Telegram.", phrase: "notify you", does: "Send you a notification", noUndo: true, input: { kind: "choice", label: "Channel", required: true, choicesFrom: "/api/channels", choicesKey: "channels" } },
+  set_category: { label: "Set the sender’s category", help: "Puts the sender in one of your categories. A category you chose yourself for a sender is kept.", phrase: "put the sender in the category “{value}”", input: { kind: "choice", label: "Category", required: true, choicesFrom: "/api/rules/choices/categories" } },
   add_to_digest: { label: "Add it to your digest", help: "Lists it in the summary email the app sends you.", phrase: "add it to your digest", does: "Add the email to your digest" },
 };

@@ -10,11 +10,13 @@ export type Filters = {
   /** "" any · "7" / "30": wrote in the last N days · "quiet": nothing in 30 days */
   recency: string;
   hasLink: boolean;
+  /** "" any · "-" none · a category id */
+  category: string;
 };
 
-export const NO_FILTERS: Filters = { query: "", status: "", volume: "", recency: "", hasLink: false };
+export const NO_FILTERS: Filters = { query: "", status: "", volume: "", recency: "", hasLink: false, category: "" };
 
-export const isFiltered = (filters: Filters) => Boolean(filters.query.trim() || filters.status || filters.volume || filters.recency || filters.hasLink);
+export const isFiltered = (filters: Filters) => Boolean(filters.query.trim() || filters.status || filters.volume || filters.recency || filters.hasLink || filters.category);
 
 export function applyFilters(senders: SenderRow[], filters: Filters): SenderRow[] {
   const query = filters.query.trim().toLowerCase();
@@ -29,6 +31,7 @@ export function applyFilters(senders: SenderRow[], filters: Filters): SenderRow[
     if (filters.recency === "quiet" && daysSince(sender.lastSeenAt) <= 30) return false;
     if ((filters.recency === "7" || filters.recency === "30") && daysSince(sender.lastSeenAt) > Number(filters.recency)) return false;
     if (filters.hasLink && !sender.unsubscribeUrl) return false;
+    if (filters.category && (sender.category?.id ?? "-") !== filters.category) return false;
     return true;
   });
 }
@@ -42,6 +45,7 @@ const READ: Record<string, (sender: SenderRow) => string | number> = {
   archived: (sender) => sender.archived,
   lastSeenAt: (sender) => time(sender.lastSeenAt),
   status: STATUS_ORDER,
+  category: (sender) => sender.category?.name?.toLowerCase() ?? "\uffff",
   link: (sender) => (sender.unsubscribeUrl ? 1 : 0),
 };
 

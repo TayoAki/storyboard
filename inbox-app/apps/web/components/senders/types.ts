@@ -1,9 +1,13 @@
-import type { ArchiveBatch, Sender, SenderDetail } from "@app/db";
+import type { ArchiveBatch, Sender, SenderCategory, SenderDetail } from "@app/db";
 
 type Time = Date | string;
 
 /** A sender as a client component sees it: dates may have crossed the wire as text. */
-export type SenderRow = Omit<Sender, "firstSeenAt" | "lastSeenAt"> & { firstSeenAt: Time; lastSeenAt: Time };
+export type SenderRow = Omit<Sender, "firstSeenAt" | "lastSeenAt" | "category"> & {
+  firstSeenAt: Time;
+  lastSeenAt: Time;
+  category: (Omit<SenderCategory, "assignedAt"> & { assignedAt: Time }) | null;
+};
 
 export type BatchRow = Omit<ArchiveBatch, "createdAt" | "finishedAt" | "undoneAt"> & { createdAt: Time; finishedAt: Time | null; undoneAt: Time | null };
 

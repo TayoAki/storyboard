@@ -1,5 +1,9 @@
-import { createApiKey, getRule, getRuleSet, listRuleVersions, type Db, type RuleDraft } from "@app/db";
+import { blockRuleId, coldRuleId, createApiKey, getRule, getRuleSet, listRuleVersions, type Db, type RuleDraft } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PATCH as patchCategory } from "@/app/api/categories/[id]/route";
+import { PUT as notifyRule } from "@/app/api/channels/[id]/rules/route";
+import { POST as createDigestRoute } from "@/app/api/digest/route";
+import { GET as categoryChoices } from "@/app/api/rules/choices/categories/route";
 import { DELETE as remove, PATCH as toggle, PUT as replace } from "@/app/api/rules/[id]/route";
 import { POST as restoreVersion } from "@/app/api/rules/[id]/versions/[version]/restore/route";
 import { POST as bringBack } from "@/app/api/rules/deleted/[id]/restore/route";
@@ -42,6 +46,46 @@ describe("who changed a rule", () => {
     expect((await call(apiToggle, { as: "nobody", headers, method: "PATCH", params: { id }, body: { enabled: false } })).status).toBe(200);
     expect((await call(apiRemove, { as: "nobody", headers, method: "DELETE", params: { id } })).status).toBe(200);
     expect(await log(id)).toEqual([["created", "API key “Zapier”"], ["turned_off", "API key “Zapier”"], ["deleted", "API key “Zapier”"]]);
+  });
+});
+
+describe("rules changed from other screens", () => {
+  const FILTER = { name: "Money", enabled: false, sendTime: "08:00", weekdays: [1], timezone: "UTC", sections: ["items"], sendWhenEmpty: false, ruleScope: "chosen" };
+
+  it("are recorded with the person who did it", async () => {
+    const id = await addRule(db, ACCOUNT, "Receipts");
+    await db.query("insert into notify_channels (id, mail_account_id, kind, name, secret_enc, secret_hint, status) values ('ch_1', $1, 'slack', 'Team', 'x', 'x', 'active')", [ACCOUNT]);
+    expect((await call(notifyRule, { method: "PUT", params: { id: "ch_1" }, body: { ruleId: id, on: true } })).status).toBe(200);
+    const digest = await call(createDigestRoute, { body: { ...FILTER, ruleIds: [id] } });
+    expect(digest.status, digest.text).toBe(200);
+    expect(await log(id)).toEqual([["created", "Not recorded who"], ["edited", OWNER], ["digest_added", OWNER]]);
+  });
+
+  it("offers the user's categories as choices, and carries a rename into the rule with the reason", async () => {
+    const list = await call(categoryChoices);
+    expect(list.json.choices).toContainEqual({ value: "Team", label: "Team" });
+    expect((await call(categoryChoices, { as: "nobody" })).status).toBe(401);
+    const id = await addRule(db, ACCOUNT, "By team", { conditions: { category: "Team" } });
+    const [{ id: category }] = await db.query("select id from sender_categories where mail_account_id = $1 and name = 'Team'", [ACCOUNT]);
+    expect((await call(patchCategory, { method: "PATCH", params: { id: category }, body: { name: "Colleagues" } })).status).toBe(200);
+    expect((await listRuleVersions(db, ACCOUNT, id))[0]).toMatchObject({ change: "edited", actor: { kind: "person", label: OWNER }, reason: "Category “Team” was renamed to “Colleagues”", rule: { conditions: { category: "Colleagues" } } });
+  });
+});
+
+describe("rules the app keeps", () => {
+  it("cannot be saved over, restored or put in a set, and the answer names their screen", async () => {
+    for (const [id, screen] of [[coldRuleId(ACCOUNT), "Cold email"], [blockRuleId(ACCOUNT), "Senders"]] as const) {
+      await addRule(db, ACCOUNT, screen, { id });
+      for (const result of [
+        await call(replace, { method: "PUT", params: { id }, body: VALID_RULE }),
+        await call(restoreVersion, { method: "POST", params: { id, version: "1" } }),
+        await call(createSet, { body: { name: "Holiday", ruleIds: [id] } }),
+      ]) {
+        expect(result.status).toBe(409);
+        expect(result.json.error).toContain(`${screen} screen`);
+      }
+      expect(await getRule(db, ACCOUNT, id)).toMatchObject({ name: screen });
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  assignByUser, ensureCategories, findCategory,
   createLabRun, createRuleSet, deleteRuleSet, explainEmail, getAccount, listRulesForMatching, listRuleSets, QUIET_MIN_EMAILS, ruleOrderReport, runUntilEmpty, setRuleSetEnabled,
   updateAccountSettings, updateRule, updateRuleSet, getRule, type Db,
 } from "@app/db";
@@ -100,8 +101,19 @@ describe("explaining an email", () => {
 
     const result = await explain(id);
     expect(result).toMatchObject({ unreadable: null, decision: { usedAi: true }, stored: [{ ruleId: ai, source: "model", reason: "It asks for payment" }] });
-    expect(result.steps.map((step) => [step.rule.id, step.outcome, step.changedSince])).toEqual([[fixed, "match", true], [category, "unknown", false], [ai, "ai", false]]);
+    expect(result.steps.map((step) => [step.rule.id, step.outcome, step.changedSince])).toEqual([[fixed, "match", true], [category, "no", false], [ai, "ai", false]]);
     expect(await explainEmail(db, { ...(await getAccount(db, ACCOUNT))!, id: "acct_other" }, id)).toBeNull();
+  });
+
+  it("knows the sender's category, even when the email is gone", async () => {
+    const rule = await addRule(db, { name: "By category", conditions: { category: "team" }, actions: [{ type: "star" }] });
+    const id = await deliver(db, { from: "a@shop.test", subject: "Hello", body: "x" });
+    await drain();
+    await ensureCategories(db, ACCOUNT);
+    const [sender] = await db.query("select id from senders where mail_account_id = $1 and email = 'a@shop.test'", [ACCOUNT]);
+    await assignByUser(db, ACCOUNT, [sender.id], (await findCategory(db, ACCOUNT, "Team"))!.id);
+    await db.query("delete from sandbox_messages where id = $1", [id]);
+    expect((await explain(id)).steps).toMatchObject([{ rule: { id: rule }, outcome: "match", checks: [{ field: "category", wanted: "team", found: "Team", ok: true }] }]);
   });
 
   it("still checks sender and subject when the email is gone, and names the set that keeps a rule off", async () => {

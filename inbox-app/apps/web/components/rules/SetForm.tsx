@@ -1,12 +1,14 @@
 "use client";
 
 import { cleanSchedule, describeSchedule, scheduleProblem, type RuleSetSchedule } from "@app/core";
+import type { ManagedRule } from "@app/db";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ManagedBadge } from "./ManagedNotice";
 import { Alert, Button, Card, Checkbox, Field, FormActions, Grid, Input, LinkButton, RadioGroup, Row, Stack, useApi, useConfirm, useToast } from "@/components/ui";
 
-export type SetRule = { id: string; name: string; enabled: boolean; /** Another set it is in now. */ otherSet: string | null };
+export type SetRule = { id: string; name: string; enabled: boolean; /** Another set it is in now. */ otherSet: string | null; /** Kept by the app: switched on its own screen, never by a set. */ managed: ManagedRule | null };
 export type EditedSet = { id: string; name: string; enabled: boolean; schedule: RuleSetSchedule | null; ruleIds: string[] };
 
 /** Monday first, by the day numbers the schedule stores (0 = Sunday). */
@@ -116,7 +118,7 @@ export function SetForm({ set, rules, timezone }: { set?: EditedSet; rules: SetR
         <Card title="Rules in this set" description="A rule can be in one set at a time. Its own switch still counts: a rule that is off stays off.">
           <Stack gap={2}>
             {rules.length === 0 && <span className="ui-muted">You have no rules yet. You can add them later.</span>}
-            {rules.map((rule) => (
+            {rules.filter((rule) => !rule.managed).map((rule) => (
               <Checkbox
                 key={rule.id}
                 label={rule.name}
@@ -124,6 +126,13 @@ export function SetForm({ set, rules, timezone }: { set?: EditedSet; rules: SetR
                 checked={chosen.includes(rule.id)}
                 onChange={(event) => setChosen((current) => (event.target.checked ? [...current, rule.id] : current.filter((id) => id !== rule.id)))}
               />
+            ))}
+            {rules.filter((rule) => rule.managed).map((rule) => (
+              <Row key={rule.id} gap={2}>
+                <span className="ui-muted">{rule.name}</span>
+                <ManagedBadge />
+                <span className="ui-muted">Switched on its own screen: <Link href={rule.managed!.href}>{rule.managed!.screen}</Link></span>
+              </Row>
             ))}
             {leaving.length > 0 && <Alert tone="warn">A rule you take out works on its own again, at once, if its switch is on.</Alert>}
           </Stack>

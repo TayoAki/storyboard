@@ -1,5 +1,6 @@
 import { createDigest, getDb, listDigestDefinitions, upcomingDigests } from "@app/db";
 import { NextResponse } from "next/server";
+import { rulesDb } from "@/app/api/rules/shared";
 import { digestSchema } from "@/components/digest/schema";
 import { devAccessDenied, requireAccount } from "@/lib/account";
 
@@ -20,6 +21,6 @@ export async function POST(request: Request) {
   const body = digestSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: body.error.issues[0]?.message ?? "Invalid settings" }, { status: 400 });
   const account = await requireAccount();
-  const result = await createDigest(getDb(), account.id, body.data);
+  const result = await createDigest(await rulesDb(), account.id, body.data);
   return result.ok ? NextResponse.json({ ok: true, id: result.digest.id, next: result.next }) : NextResponse.json({ error: result.reason }, { status: 409 });
 }

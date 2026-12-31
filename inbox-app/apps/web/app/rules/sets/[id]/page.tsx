@@ -1,4 +1,4 @@
-import { getDb, listRules, listRuleSets } from "@app/db";
+import { getDb, managedRule, listRules, listRuleSets } from "@app/db";
 import { notFound } from "next/navigation";
 import { SetForm } from "@/components/rules/SetForm";
 import { SetState } from "@/components/rules/SetState";
@@ -21,7 +21,7 @@ export default async function RuleSetPage({ params }: { params: Promise<{ id: st
       <PageHeader eyebrow="Rule set" title={set.name} description={<Row as="span" gap={2}><SetState set={set} /></Row>} actions={<LinkButton href="/rules/sets" icon="arrow-left">All sets</LinkButton>} />
       <SetForm
         set={{ id: set.id, name: set.name, enabled: set.enabled, schedule: set.schedule, ruleIds: set.rules.map((rule) => rule.id) }}
-        rules={rules.map((rule) => ({ id: rule.id, name: rule.name, enabled: rule.enabled, otherSet: otherSet(rule.id) }))}
+        rules={rules.map((rule) => ({ id: rule.id, name: rule.name, enabled: rule.enabled, otherSet: otherSet(rule.id), managed: managedRule(account.id, rule.id) }))}
         timezone={timezone}
       />
     </>

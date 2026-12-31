@@ -29,6 +29,17 @@ import * as retryJob from "@/app/api/failures/jobs/[id]/retry/route";
 import * as backfill from "@/app/api/lab/runs/[id]/backfill/route";
 import * as labRun from "@/app/api/lab/runs/[id]/route";
 import * as labRuns from "@/app/api/lab/runs/route";
+import * as channel from "@/app/api/channels/[id]/route";
+import * as channelLink from "@/app/api/channels/[id]/link/route";
+import * as channelRules from "@/app/api/channels/[id]/rules/route";
+import * as channelTest from "@/app/api/channels/[id]/test/route";
+import * as cancelNotification from "@/app/api/notifications/[id]/cancel/route";
+import * as restoreDraft from "@/app/api/replies/drafts/[id]/restore/route";
+import * as cancelCategoryRun from "@/app/api/categories/runs/[id]/cancel/route";
+import * as categoryRun from "@/app/api/categories/runs/[id]/route";
+import * as category from "@/app/api/categories/[id]/route";
+import * as coldAllowed from "@/app/api/cold-email/allowed/[id]/route";
+import * as coldResult from "@/app/api/cold-email/results/[id]/route";
 import * as cancelSend from "@/app/api/mail/compose/sends/[id]/cancel/route";
 import * as rescheduleSend from "@/app/api/mail/compose/sends/[id]/reschedule/route";
 import * as resolveSend from "@/app/api/mail/compose/sends/[id]/resolve/route";
@@ -89,6 +100,9 @@ async function fixtures() {
   const deletedRule = await addRule(db, ACCOUNT, "Private deleted rule");
   await db.query("delete from rules where id = $1", [deletedRule]);
   const waiting = await addAction(db, ACCOUNT);
+  await addRule(db, ACCOUNT, "Private rule for a channel", { id: "rule_for_channel" });
+  const channelOf = (kind: string, name: string) => put("notify_channels", { ...mine, kind, name, status: "active" });
+  const slack = await channelOf("slack", "Private Slack");
   const applied = await addAction(db, ACCOUNT, { status: "applied", inverse: { op: "unarchive", messageId: "m1" } });
   const failed = await addAction(db, ACCOUNT, { status: "failed" });
   const unknown = await addAction(db, ACCOUNT, { status: "unknown", type: "reply", tier: 2 });
@@ -121,7 +135,16 @@ async function fixtures() {
     scheduled: await send("queued", draftId),
     toCancel: await send("queued", "draft_other"), // rescheduling replaces a send, so cancelling gets its own
     unresolved: await send("unknown", "draft_third"),
+    channel: slack,
+    telegram: await channelOf("telegram", "Private Telegram"),
+    spareChannel: await channelOf("slack", "Private spare Slack"),
+    notification: await put("notifications", { ...mine, channel_id: slack, kind: "rule", content: JSON.stringify({ title: "Private news" }) }),
+    keptDraft: await put("ai_drafts", { ...mine, source: "rule", status: "deleted", subject: "Private subject", kept_body: "Private words", kept_to: ["dana@acme.test"], kept_until: soon() }),
     digest: await put("digest_definitions", { ...mine, name: "Private digest" }),
+    category: await put("sender_categories", { ...mine, name: "Private category" }),
+    categoryRun: await put("category_runs", { ...mine, scope: "selected", status: "running" }),
+    coldResult: await put("cold_email_checks", { ...mine, sender_email: "secret@supplier.test", subject: "Private pitch", verdict: "cold" }),
+    coldAllowed: await put("cold_email_allowed", { ...mine, email: "allowed@supplier.test", source: "added" }),
     savedReply: (await createSavedReply(db, ACCOUNT, { title: "Private reply", body: "Private words" })).id,
     archivedReply: await put("saved_replies", { ...mine, title: "Private old reply", archived_at: new Date() }),
     fact: (await createFact(db, ACCOUNT, { title: "Private fact", body: "Private price" })).id,
@@ -176,6 +199,14 @@ const ATTEMPTS: Attempt[] = [
   { name: "cancel a send", module: cancelSend, method: "POST", id: "toCancel" },
   { name: "settle a composed send", module: resolveSend, method: "POST", id: "unresolved", body: { outcome: "sent" } },
   { name: "draft save progress", module: draftSave, method: "GET", id: "save", param: "batchId" },
+  { name: "channel", module: channel, method: "GET", id: "channel" },
+  { name: "channel change", module: channel, method: "PATCH", id: "channel", body: { name: "Taken over" } },
+  { name: "channel test message", module: channelTest, method: "POST", id: "channel" },
+  { name: "channel link code", module: channelLink, method: "POST", id: "telegram", body: { action: "new_code" } },
+  { name: "channel in a rule", module: channelRules, method: "PUT", id: "channel", body: { ruleId: "rule_for_channel", on: true } },
+  { name: "remove a channel", module: channel, method: "DELETE", id: "spareChannel" },
+  { name: "cancel a notification", module: cancelNotification, method: "POST", id: "notification" },
+  { name: "put a deleted draft back", module: restoreDraft, method: "POST", id: "keptDraft" },
   { name: "digest settings", module: digest, method: "PUT", id: "digest", body: DIGEST },
   { name: "digest switch", module: digest, method: "PATCH", id: "digest", body: { enabled: true } },
   { name: "send a digest now", module: sendDigest, method: "POST", id: "digest" },
@@ -195,6 +226,14 @@ const ATTEMPTS: Attempt[] = [
   { name: "mail change", module: mailBatch, method: "GET", id: "batch" },
   { name: "undo a mail change", module: batchUndo, method: "POST", id: "batch" },
   { name: "pattern", module: pattern, method: "DELETE", id: "pattern" },
+  { name: "category", module: category, method: "GET", id: "category" },
+  { name: "category edit", module: category, method: "PATCH", id: "category", body: { name: "Taken over" } },
+  { name: "category run", module: categoryRun, method: "GET", id: "categoryRun" },
+  { name: "cancel a category run", module: cancelCategoryRun, method: "POST", id: "categoryRun" },
+  { name: "cold-email result", module: coldResult, method: "GET", id: "coldResult" },
+  { name: "correct a cold-email result", module: coldResult, method: "POST", id: "coldResult", body: { cold: false } },
+  { name: "judge a sender again", module: coldAllowed, method: "DELETE", id: "coldAllowed" },
+  { name: "delete the category", module: category, method: "DELETE", id: "category" },
   { name: "delete that conversation", module: thread, method: "DELETE", id: "chat" },
   { name: "delete the test run", module: labRun, method: "DELETE", id: "run" },
   { name: "delete the rule set", module: ruleSet, method: "DELETE", id: "ruleSet" },

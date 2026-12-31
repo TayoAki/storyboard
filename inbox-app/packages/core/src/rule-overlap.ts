@@ -108,6 +108,8 @@ export type PlacedRule = {
   setId?: string | null;
   /** The set can be off at times (switched off, or on a schedule), so this rule cannot be relied on to take mail. */
   setMayBeOff?: boolean;
+  /** Settled by a check of its own when the search reaches it (`message.ruleChecks`), so a fixed rule further down does not go first. */
+  ownCheck?: boolean;
 };
 
 export type OverlapFinding =
@@ -145,7 +147,7 @@ export function analyseRules(placed: PlacedRule[], patterns: SenderPattern[] = [
     const twin = active.slice(0, index).find((other) => sameMail(other.rule, entry.rule));
     const above = active.slice(0, index).filter(reliable);
     // A rule only the AI can decide is not asked about once a fixed match ends the search, even one further down.
-    const below = entry.facts.sure.length === 0 && !entry.rule.continueMatching ? active.slice(index + 1).filter(reliable) : [];
+    const below = entry.facts.sure.length === 0 && !entry.ownCheck && !entry.rule.continueMatching ? active.slice(index + 1).filter(reliable) : [];
     const by = takenBy(entry.facts, [...above, ...below].map((other) => other.facts));
     const blocked = Boolean(twin && by?.length === 1 && by[0] === twin.rule.id);
     if (twin) findings.push({ kind: "duplicate", ruleId: entry.rule.id, otherId: twin.rule.id, sameActions: sameActions(twin.rule, entry.rule), blocked });

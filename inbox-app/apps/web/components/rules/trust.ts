@@ -1,4 +1,4 @@
-import { actionSentence, cannotBeUndone } from "./actions";
+import { actionSentence, cannotBeUndone, fieldFor } from "./actions";
 import type { RuleLike } from "./summary";
 
 export type TrustLevel = "suggest" | "auto_reversible" | "auto_all";
@@ -37,6 +37,8 @@ export function explainTrust(rule: RuleLike): TrustExplanation[] {
   const sending = [...(lead ? ["Email the lead your template"] : []), ...outbound.map(actionSentence)];
   const unsure = usesAi && reversible.length ? ["Everything, when the AI picked this rule but was not confident"] : [];
 
+  const noUndo = actions.some((action) => fieldFor(action.type).noUndo);
+
   const autoSend = [
     ...(lead ? [`Email the lead your template, but only when the notification is from a trusted sender that passed the authenticity check, and fewer than ${cap} lead emails went out today`] : []),
     ...outbound.flatMap((action) => (SENDING[action.type] ? [`${actionSentence(action)}, ${SENDING[action.type]!.runs}`] : [])),
@@ -57,7 +59,7 @@ export function explainTrust(rule: RuleLike): TrustExplanation[] {
     {
       level: "auto_reversible",
       title: "Do what can be undone; ask before sending",
-      blurb: "Tidying happens on its own and every step has an Undo. Nothing is ever sent without you.",
+      blurb: `Tidying happens on its own and ${noUndo ? "can be undone, except that a notification to you cannot be taken back" : "every step has an Undo"}. No email is ever sent without you.`,
       runs: reversible,
       waits: [...sending, ...unsure],
     },

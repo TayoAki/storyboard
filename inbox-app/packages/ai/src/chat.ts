@@ -85,7 +85,7 @@ export async function chatReply(
       "Proposals, only when the user asked for a change in their own words:",
       '- {"type":"create_rule","rule":{...},"explanation":"one short paragraph","unsure":["..."]} for a new rule.',
       '- {"type":"set_rule_enabled","rule_ref":"R2","enabled":false} to turn an existing rule on or off.',
-      '- {"type":"adjust_rule","rule_ref":"R2","rule":{...the whole rule with the change applied...},"explanation":"what changes","unsure":[]} to change an existing rule.',
+      '- {"type":"adjust_rule","rule_ref":"R2","rule":{...the whole rule with the change applied...},"explanation":"what changes","unsure":[]} to change an existing rule, including giving it another name. Never answer a rename with a new rule.',
       RULE_FORMAT,
     ].join("\n"),
     user: [

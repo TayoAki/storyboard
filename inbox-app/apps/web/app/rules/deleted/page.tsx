@@ -1,4 +1,5 @@
 import { getDb, listDeletedRules } from "@app/db";
+import Link from "next/link";
 import { describeActor } from "@/components/rules/history";
 import { RestoreDeletedButton } from "@/components/rules/RestoreButtons";
 import { RuleSentence } from "@/components/rules/RuleSummary";
@@ -31,7 +32,7 @@ export default async function DeletedRulesPage() {
                     </div>
                   </div>
                   <div className="ui-muted"><RuleSentence rule={entry.rule} /></div>
-                  {entry.managed && <div className="ui-muted">This rule was removed because no sender is blocked. It returns by itself when you block one.</div>}
+                  {entry.managed && <div className="ui-muted">The app keeps this rule. It comes back from the <Link href={entry.managed.href}>{entry.managed.screen}</Link> screen when it is needed.</div>}
                 </Stack>
               </Grow>
               <Row gap={2}>

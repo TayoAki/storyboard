@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { devAccessDenied, requireAccount } from "@/lib/account";
 import { parseRule } from "@/lib/rule-schema";
-import { nameTaken, rulesDb } from "../shared";
+import { managedRefusal, nameTaken, rulesDb } from "../shared";
 
 type Ctx = { params: Promise<{ id: string }> };
 const notFound = () => NextResponse.json({ error: "That rule no longer exists." }, { status: 404 });
@@ -23,8 +23,11 @@ export async function PUT(request: Request, { params }: Ctx) {
   const parsed = parseRule(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error, issues: parsed.issues }, { status: 400 });
   const { id } = await params;
+  const account = await requireAccount();
+  const refused = managedRefusal(account.id, id);
+  if (refused) return refused;
   try {
-    const updated = await updateRule(await rulesDb(body), (await requireAccount()).id, id, parsed.rule);
+    const updated = await updateRule(await rulesDb(body), account.id, id, parsed.rule);
     return updated ? NextResponse.json({ ok: true, id }) : notFound();
   } catch (error: any) {
     if (error?.code === "23505") return nameTaken();

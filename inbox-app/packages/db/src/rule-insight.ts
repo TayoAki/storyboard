@@ -1,5 +1,8 @@
 import { analyseRules, explainRules, sharedMail, type CheckField, type Message, type OverlapFinding, type Rule, type RuleStep, type SharedMail } from "@app/core";
+import { senderCategoryName } from "./category-assign";
+import { coldRuleId } from "./cold-email";
 import type { Queryable } from "./db";
+import { managedRule, type ManagedRule } from "./managed-rules";
 import { mailReaderFor } from "./mail-reader";
 import { listPatterns, listRules, type MailAccount } from "./repo";
 import { listRulesForMatching, listRuleSets, type RuleSet } from "./rule-sets";
@@ -60,7 +63,7 @@ export async function ruleOrderReport(db: Queryable, accountId: string, limit = 
     rules: rules.map((rule) => ({ rule, set: setOf.get(rule.id) ?? null, matches: handled.filter((email) => email.ruleIds.includes(rule.id)).length, lastMatch: lastMatch.get(rule.id) ?? null })),
     // A set that is switched off now takes its rules out of the picture; one on a schedule leaves them in, but unreliable.
     findings: analyseRules(
-      rules.filter((rule) => setOf.get(rule.id)?.enabled !== false).map((rule) => ({ rule, setId: setOf.get(rule.id)?.id ?? null, setMayBeOff: Boolean(setOf.get(rule.id)?.schedule) })),
+      rules.filter((rule) => setOf.get(rule.id)?.enabled !== false).map((rule) => ({ rule, setId: setOf.get(rule.id)?.id ?? null, setMayBeOff: Boolean(setOf.get(rule.id)?.schedule), ownCheck: rule.id === coldRuleId(accountId) })),
       patterns,
     ),
     shared: sharedMail(handled, rules.filter((rule) => setOf.get(rule.id)?.enabled !== false), patterns),
@@ -76,7 +79,7 @@ export type EmailExplanation = {
   /** What matched when the email was handled. */
   stored: StoredMatch[];
   /** The rules as they are now, each checked against the email. */
-  steps: (RuleStep & { /** Changed after the email was handled. */ changedSince: boolean; /** The set that keeps it off right now. */ offBecauseOf: string | null })[];
+  steps: (RuleStep & { /** Changed after the email was handled. */ changedSince: boolean; /** The set that keeps it off right now. */ offBecauseOf: string | null; managed: ManagedRule | null })[];
   /** Null when the email was read. Otherwise why only its sender and subject could be checked. */
   unreadable: string | null;
   /** The email was sent by the account's owner; rules never look at those. */
@@ -108,13 +111,14 @@ export async function explainEmail(db: Queryable, account: MailAccount, messageI
       receivedAt: decision.created_at, isOutbound: false, authPass: false,
     };
   }
-  // Sender categories are added by the worker while it handles mail; the mailbox itself does not know them.
-  if (message.senderCategory === undefined) missing.push("category");
+  // The category is the app's own record, so it is known even when the email is gone.
+  const category = await senderCategoryName(db, account.id, message.from.email);
+  if (category) message = { ...message, senderCategory: category };
 
   const all = await listRules(db, account.id);
   const active = new Map((await listRulesForMatching(db, account.id)).map((rule) => [rule.id, rule]));
   const { sets } = await listRuleSets(db, account.id);
-  const changed = await db.query<{ rule_id: string }>("select distinct rule_id from rule_versions where mail_account_id = $1 and created_at > $2 and change <> 'existing'", [account.id, at]);
+  const changed = await db.query<{ rule_id: string }>("select distinct rule_id from rule_versions where mail_account_id = $1 and created_at > $2 and change not in ('existing', 'digest_added', 'digest_removed')", [account.id, at]);
   const changedIds = new Set(changed.map((row) => row.rule_id));
 
   return {
@@ -123,10 +127,10 @@ export async function explainEmail(db: Queryable, account: MailAccount, messageI
       ruleName: decision.rule_name, at, usedAi: Boolean(decision.model),
     },
     stored: stored.map((row) => ({ ruleId: row.rule_id, ruleName: row.rule_name, source: row.source, reason: row.reason, confidence: row.confidence })),
-    steps: explainRules(message, [...active.values()], await listPatterns(db, account.id), missing).map((step) => {
+    steps: explainRules(message, [...active.values()], await listPatterns(db, account.id), missing, [coldRuleId(account.id)]).map((step) => {
       const own = all.find((rule) => rule.id === step.rule.id)!;
       return {
-        ...step, rule: own, changedSince: changedIds.has(own.id),
+        ...step, rule: own, changedSince: changedIds.has(own.id), managed: managedRule(account.id, own.id),
         offBecauseOf: own.enabled && !step.rule.enabled ? (sets.find((set) => set.rules.some((rule) => rule.id === own.id))?.name ?? null) : null,
       };
     }),

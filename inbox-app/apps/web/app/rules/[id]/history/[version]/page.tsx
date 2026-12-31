@@ -1,6 +1,7 @@
-import { getDb, getRule, getRuleVersion, isManagedRule } from "@app/db";
+import { getDb, getRule, getRuleVersion, managedRule } from "@app/db";
 import { notFound } from "next/navigation";
 import { changeTitle, describeActor } from "@/components/rules/history";
+import { ManagedNotice } from "@/components/rules/ManagedNotice";
 import { RestoreVersionButton } from "@/components/rules/RestoreButtons";
 import { RuleSentence } from "@/components/rules/RuleSummary";
 import { ruleLines } from "@/components/rules/summary";
@@ -18,7 +19,7 @@ export default async function RuleVersionPage({ params }: { params: Promise<{ id
   const [found, rule] = await Promise.all([getRuleVersion(db, account.id, id, Number(version)), getRule(db, account.id, id)]);
   if (!found) notFound();
   const { version: entry, previous, latest } = found;
-  const managed = isManagedRule(account.id, id);
+  const managed = managedRule(account.id, id);
   const now = rule ? ruleLines(rule) : null;
   const then = ruleLines(entry.rule);
 
@@ -36,11 +37,14 @@ export default async function RuleVersionPage({ params }: { params: Promise<{ id
             <p style={{ margin: 0 }}>The rule was deleted. Below is how it was at that moment.</p>
           ) : entry.change === "moved" ? (
             <p style={{ margin: 0 }}>Only its place in the list changed{entry.place ? `: it became number ${entry.place}` : ""}. Every setting stayed the same.</p>
+          ) : entry.change === "digest_added" || entry.change === "digest_removed" ? (
+            <p style={{ margin: 0 }}>{changeTitle(entry)}. Every setting of the rule stayed the same.</p>
           ) : previous ? (
             <DiffView before={ruleLines(previous.rule)} after={then} beforeLabel={`Version ${previous.version}`} afterLabel={`Version ${entry.version}`} context={1} same="Every setting stayed the same." />
           ) : (
             <p style={{ margin: 0 }}>This is the first version on record, so there is nothing to compare it with.</p>
           )}
+          {entry.reason && <p style={{ margin: "var(--s-3) 0 0" }}>{entry.reason}.</p>}
         </Card>
 
         <Card title={entry.change === "deleted" ? "The rule before it was deleted" : "The rule in this version"}>
@@ -51,7 +55,7 @@ export default async function RuleVersionPage({ params }: { params: Promise<{ id
         </Card>
 
         {managed ? (
-          <Alert tone="info">This rule follows your list of blocked senders, so an old version of it cannot be brought back. Change the list on the Senders screen.</Alert>
+          <ManagedNotice managed={managed} />
         ) : now === null ? (
           <Alert tone="warn" title="This rule was deleted" actions={<LinkButton size="sm" href="/rules/deleted">Deleted rules</LinkButton>}>Bring the rule back first. After that you can go back to any version.</Alert>
         ) : now === then ? (

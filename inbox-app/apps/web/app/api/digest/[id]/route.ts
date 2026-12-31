@@ -1,6 +1,7 @@
 import { deleteDigest, getDb, getDigestDefinition, updateDigest, type SaveDigestResult } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { rulesDb } from "@/app/api/rules/shared";
 import { digestSchema } from "@/components/digest/schema";
 import { devAccessDenied, requireAccount } from "@/lib/account";
 
@@ -14,7 +15,7 @@ export async function PUT(request: Request, { params }: Ctx) {
   if (denied) return denied;
   const body = digestSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: body.error.issues[0]?.message ?? "Invalid settings" }, { status: 400 });
-  return answer(await updateDigest(getDb(), (await requireAccount()).id, (await params).id, body.data));
+  return answer(await updateDigest(await rulesDb(), (await requireAccount()).id, (await params).id, body.data));
 }
 
 /** Turn a digest on or off. */
@@ -26,7 +27,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const db = getDb();
   const account = await requireAccount();
   const current = await getDigestDefinition(db, account.id, (await params).id);
-  return current ? answer(await updateDigest(db, account.id, current.id, { ...current, enabled: body.data.enabled })) : missing();
+  return current ? answer(await updateDigest(await rulesDb(), account.id, current.id, { ...current, enabled: body.data.enabled })) : missing();
 }
 
 export async function DELETE(_request: Request, { params }: Ctx) {

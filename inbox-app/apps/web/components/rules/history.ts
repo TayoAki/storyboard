@@ -1,10 +1,10 @@
-import type { RuleActor, RuleVersion } from "@app/db";
+import type { ManagedRule, RuleActor, RuleVersion } from "@app/db";
 import type { IconName, Tone } from "@/components/ui";
 import { ruleLines } from "./summary";
 
 /** Words for rule history. No I/O. */
 
-export function changeTitle(entry: Pick<RuleVersion, "change" | "place" | "previousPlace" | "restoredVersion">): string {
+export function changeTitle(entry: Pick<RuleVersion, "change" | "place" | "previousPlace" | "restoredVersion" | "digest">): string {
   switch (entry.change) {
     case "existing": return "History starts here";
     case "created": return "Created";
@@ -13,6 +13,8 @@ export function changeTitle(entry: Pick<RuleVersion, "change" | "place" | "previ
     case "turned_off": return "Turned off";
     case "moved": return entry.previousPlace && entry.place ? `Moved from place ${entry.previousPlace} to ${entry.place} in the list` : "Moved in the list";
     case "deleted": return "Deleted";
+    case "digest_added": return `Now listed in the digest “${entry.digest ?? ""}”`;
+    case "digest_removed": return `No longer listed in the digest “${entry.digest ?? ""}”`;
     case "restored": return entry.restoredVersion ? `Version ${entry.restoredVersion} brought back` : "Brought back";
   }
 }
@@ -25,12 +27,14 @@ export const CHANGE_LOOK: Record<RuleVersion["change"], { icon: IconName; tone: 
   turned_off: { icon: "x-circle", tone: "neutral" },
   moved: { icon: "sort", tone: "neutral" },
   deleted: { icon: "trash", tone: "bad" },
+  digest_added: { icon: "mail", tone: "neutral" },
+  digest_removed: { icon: "mail", tone: "neutral" },
   restored: { icon: "undo", tone: "info" },
 };
 
-/** Who made a change. `managed` is the rule the app keeps in step with the blocked senders. */
-export function describeActor(actor: RuleActor | null, managed = false): string {
-  if (!actor) return managed ? "Through your blocked senders" : "Not recorded who";
+/** Who made a change. For a rule the app keeps, a change nobody signed came from its own screen. */
+export function describeActor(actor: RuleActor | null, managed: ManagedRule | null = null): string {
+  if (!actor) return managed ? `From the ${managed.screen} screen` : "Not recorded who";
   const who = actor.label || "someone";
   if (actor.kind === "assistant") return `The assistant, confirmed by ${who}`;
   return actor.kind === "api" ? `API key “${who}”` : who;

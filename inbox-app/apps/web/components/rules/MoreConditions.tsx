@@ -2,6 +2,7 @@
 
 import { Badge, Collapsible, Field, Grid, RadioGroup, Stack, TagInput } from "@/components/ui";
 import { isSenderPattern, SENDER_HELP } from "@/lib/rule-schema";
+import { CategoryField } from "./CategoryField";
 import type { RuleDraft } from "./draft";
 import type { SectionProps } from "./WhenSection";
 
@@ -33,9 +34,7 @@ export function MoreConditions({ draft, set, error }: SectionProps) {
             <Field label="Copied to (Cc)" optional hint="Someone in copy. Addresses or @domains." error={error("conditions.cc")}>
               <TagInput value={draft.cc} onChange={(cc) => set({ cc }, "conditions", "conditions.cc")} placeholder="team@yourcompany.com" validate={sender} />
             </Field>
-            <Field label="Sender’s category" optional hint="The name of a category you gave the sender, such as Customers." error={error("conditions.category")}>
-              <TagInput value={draft.category} onChange={(category) => set({ category }, "conditions", "conditions.category")} placeholder="Customers" />
-            </Field>
+            <CategoryField value={draft.category} onChange={(category) => set({ category }, "conditions", "conditions.category")} error={error("conditions.category")} />
           </Grid>
           <RadioGroup
             label="Kind of mail"

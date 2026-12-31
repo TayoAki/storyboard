@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Card, EmptyState, FilterBar, LinkButton, SearchInput, Select, Tabs, useApi, useToast } from "@/components/ui";
 import { ReplyRow } from "./ReplyRow";
-import { overdue, snoozed, tabOf, visibleItems, type ReplyFilter, type ReplyItem, type ReplySort, type ReplyTab } from "./types";
+import { due, overdue, snoozed, tabOf, visibleItems, type ReplyFilter, type ReplyItem, type ReplySort, type ReplyTab } from "./types";
 
 const SAMPLE_QUESTION = {
   from: "dana@acme.test",
@@ -40,6 +40,14 @@ export function ReplyBoard({ items, now: nowIso, overdueDays, sandbox }: Props) 
         : [{ value: "drafted" as const, label: `With a follow-up draft (${number((item) => !snoozed(item, now) && item.followUp?.status === "drafted")})` }]),
       { value: "snoozed", label: `Snoozed (${number((item) => snoozed(item, now))})` },
     ];
+    const dueRows = rows.filter((item) => due(item, now));
+    const rest = rows.filter((item) => !due(item, now));
+    const list = (part: ReplyItem[], label: string) => (
+      <ul aria-label={label} style={{ margin: 0, padding: 0 }}>
+        {part.map((item) => <ReplyRow key={item.id} item={item} now={now} overdueDays={overdueDays} sandbox={sandbox} />)}
+      </ul>
+    );
+    const heading = (text: string) => <h3 style={{ margin: 0, padding: "var(--s-3) var(--s-4)", borderTop: "1px solid var(--line)", fontSize: "var(--text-sm)" }}>{text}</h3>;
     const filtering = query.trim() !== "" || filter !== "all";
 
     return (
@@ -80,11 +88,11 @@ export function ReplyBoard({ items, now: nowIso, overdueDays, sandbox }: Props) 
             )}
           </div>
         ) : (
-          <ul aria-label={which === "mine" ? "Emails that need my reply" : "Emails waiting on them"} style={{ margin: 0, padding: 0 }}>
-            {rows.map((item) => (
-              <ReplyRow key={item.id} item={item} now={now} overdueDays={overdueDays} sandbox={sandbox} />
-            ))}
-          </ul>
+          <>
+            {dueRows.length > 0 && <>{heading(`Due (${dueRows.length})`)}{list(dueRows, "Due")}</>}
+            {dueRows.length > 0 && rest.length > 0 && heading(`Not due yet (${rest.length})`)}
+            {rest.length > 0 && list(rest, which === "mine" ? "Emails that need my reply" : "Emails waiting on them")}
+          </>
         )}
       </Card>
     );

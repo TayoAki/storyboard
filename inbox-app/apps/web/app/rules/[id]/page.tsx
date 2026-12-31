@@ -1,6 +1,7 @@
-import { getDb, getRule, listRulePatterns, listRules, listRuleSets, recentRuleDecisions, ruleStats, suggestPatterns } from "@app/db";
+import { getDb, getRule, listRulePatterns, listRules, listRuleSets, managedRule, recentRuleDecisions, ruleStats, suggestPatterns } from "@app/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ManagedBadge, ManagedNotice } from "@/components/rules/ManagedNotice";
 import { PatternsPanel } from "@/components/rules/PatternsPanel";
 import { RecentEmails } from "@/components/rules/RecentEmails";
 import { RuleBuilder } from "@/components/rules/RuleBuilder";
@@ -28,6 +29,7 @@ export default async function RulePage({ params, searchParams }: { params: Promi
   const counts = stats[rule.id] ?? { matches: 0, neededApproval: 0, undoneOrRejected: 0 };
   const set = sets.find((entry) => entry.rules.some((member) => member.id === rule.id));
   const place = rules.findIndex((entry) => entry.id === rule.id) + 1;
+  const managed = managedRule(account.id, rule.id);
   const sendsOnPattern = rule.trustLevel === "auto_all" && rule.actions.some((action) => action.type === "reply" || action.type === "forward");
 
   return (
@@ -37,7 +39,7 @@ export default async function RulePage({ params, searchParams }: { params: Promi
         title={rule.name}
         description={
           <>
-            {rule.enabled ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>} {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>} Checked {ordinal(place)} in the list.
+            {rule.enabled ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>} {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>} {managed && <ManagedBadge />} Checked {ordinal(place)} in the list.
             {set && <> In the set <Link href={`/rules/sets/${set.id}`}>{set.name}</Link>{set.state.on ? "" : ", which is off right now"}.</>}
           </>
         }
@@ -52,7 +54,12 @@ export default async function RulePage({ params, searchParams }: { params: Promi
         <RuleTabs
           initial={(await searchParams).tab}
           suggestionCount={suggestions.length}
-          edit={<RuleBuilder rule={rule} rules={rules.map(({ id, name, enabled }) => ({ id, name, enabled }))} />}
+          edit={managed ? (
+            <Stack gap={4}>
+              <ManagedNotice managed={managed} />
+              <Card title="What this rule does now"><RuleSentence rule={rule} /></Card>
+            </Stack>
+          ) : <RuleBuilder rule={rule} rules={rules.map(({ id, name, enabled }) => ({ id, name, enabled }))} />}
           emails={
             <Stack gap={4}>
               <Card title="What this rule does now"><RuleSentence rule={rule} /></Card>

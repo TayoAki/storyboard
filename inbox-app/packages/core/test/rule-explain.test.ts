@@ -21,6 +21,11 @@ describe("explaining a walk through the rules", () => {
     expect(brief(steps)).toEqual([["ai", "ai", "skipped_ai"], ["aiMore", "ai", "reached"], ["first", "match", "reached"], ["second", "match", "reached"]]);
   });
 
+  it("reaches a rule with its own check before a fixed rule further down", () => {
+    const steps = explainRules(email, [make("cold", 0, { instructions: "pitches" }), make("fixed", 1, receipts)], [], [], ["cold"]);
+    expect(brief(steps)).toEqual([["cold", "ai", "reached"], ["fixed", "match", "reached"]]);
+  });
+
   it("names the learned pattern or the exception that decided", () => {
     const steps = explainRules(
       email,

@@ -1,14 +1,16 @@
 import { restoreDeletedRule } from "@app/db";
 import { NextResponse } from "next/server";
 import { devAccessDenied, requireAccount } from "@/lib/account";
-import { MANAGED, rulesDb } from "../../../shared";
+import { managedRefusal, rulesDb } from "../../../shared";
 
 /** Bring back a deleted rule, at its old place and switched off. */
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const denied = devAccessDenied();
   if (denied) return denied;
-  const result = await restoreDeletedRule(await rulesDb(), (await requireAccount()).id, (await params).id);
+  const account = await requireAccount();
+  const { id } = await params;
+  const result = await restoreDeletedRule(await rulesDb(), account.id, id);
   if (result === "missing") return NextResponse.json({ error: "That deleted rule is not here. It may already have been brought back." }, { status: 404 });
-  if (result === "managed") return NextResponse.json({ error: MANAGED }, { status: 409 });
+  if (result === "managed") return managedRefusal(account.id, id)!;
   return NextResponse.json({ ok: true, ...result });
 }

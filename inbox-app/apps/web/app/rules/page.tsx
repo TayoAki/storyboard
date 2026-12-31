@@ -1,4 +1,4 @@
-import { getDb, listRules, listRuleSets, ruleStats, suggestPatterns } from "@app/db";
+import { getDb, managedRule, listRules, listRuleSets, ruleStats, suggestPatterns } from "@app/db";
 import { RulesList } from "@/components/rules/RulesList";
 import { RulesNav } from "@/components/rules/RulesNav";
 import { Alert, EmptyState, LinkButton, PageHeader, Stack } from "@/components/ui";
@@ -31,7 +31,7 @@ export default async function RulesPage() {
         {rules.length === 0 ? (
           <EmptyState icon="filter" title="No rules yet" description="A rule says which emails to look for and what to do with them." action={<LinkButton href="/rules/new" variant="primary" icon="plus">Create your first rule</LinkButton>} />
         ) : (
-          <RulesList rules={rules} stats={stats} sets={setOf} />
+          <RulesList rules={rules} stats={stats} sets={setOf} managed={Object.fromEntries(rules.flatMap((rule) => { const kept = managedRule(account.id, rule.id); return kept ? [[rule.id, kept]] : []; }))} />
         )}
       </Stack>
     </>

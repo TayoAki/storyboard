@@ -1,4 +1,4 @@
-import { getDb, getRule, isManagedRule, listRuleVersions } from "@app/db";
+import { getDb, getRule, managedRule, listRuleVersions } from "@app/db";
 import { notFound } from "next/navigation";
 import { CHANGE_LOOK, changedSettings, changeTitle, describeActor } from "@/components/rules/history";
 import { Alert, Badge, Card, DateTime, LinkButton, PageHeader, Row, Stack, Timeline, TimelineItem } from "@/components/ui";
@@ -17,7 +17,7 @@ export default async function RuleHistoryPage({ params, searchParams }: { params
   // One more than shown: the entry after the last one is what that one is compared with, and says whether there is another page.
   const [rule, versions] = await Promise.all([getRule(db, account.id, id), listRuleVersions(db, account.id, id, { limit: PAGE + 1, before })]);
   if (!versions.length) notFound();
-  const managed = isManagedRule(account.id, id);
+  const managed = managedRule(account.id, id);
   const shown = versions.slice(0, PAGE);
 
   return (
@@ -49,6 +49,7 @@ export default async function RuleHistoryPage({ params, searchParams }: { params
                     <Badge>Version {entry.version}</Badge>
                     {entry.change === "existing" ? <span>The rule as it was when the app began to keep history.</span> : <span>{describeActor(entry.actor, managed)}</span>}
                   </Row>
+                  {entry.reason && <div>{entry.reason}</div>}
                   {changed.length > 0 && <div>Changed: {changed.join(", ")}</div>}
                 </TimelineItem>
               );

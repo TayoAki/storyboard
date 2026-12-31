@@ -2,6 +2,7 @@
 
 import type { RuleDraft } from "@app/db";
 import { Checkbox, Collapsible, Field, Grid, Select, Stack, TagInput } from "@/components/ui";
+import { CategoryField } from "../rules/CategoryField";
 import { joinList, senderProblem, splitList } from "./rule-draft";
 
 /** Exceptions, the less common conditions and "also check the rules below" of a proposed rule. Open when any is in use, so nothing the assistant set is hidden. */
@@ -15,7 +16,7 @@ export function MoreSettings({ rule, onChange }: { rule: RuleDraft; onChange: (p
     else delete next[key];
     onChange({ conditions: next });
   };
-  const tags = (key: "notFrom" | "notSubject" | "cc" | "category", label: string, hint: string, addresses = false) => (
+  const tags = (key: "notFrom" | "notSubject" | "cc", label: string, hint: string, addresses = false) => (
     <Field label={label} optional hint={hint}>
       <TagInput value={splitList(conditions[key])} onChange={(items) => set(key, joinList(addresses ? items.map((item) => item.toLowerCase()) : items))} validate={addresses ? senderProblem : undefined} />
     </Field>
@@ -31,7 +32,7 @@ export function MoreSettings({ rule, onChange }: { rule: RuleDraft; onChange: (p
             </Grid>
             <Grid>
               {tags("cc", "Copied to (Cc)", "Addresses or @domains.", true)}
-              {tags("category", "Sender’s category", "A category you gave the sender.")}
+              <CategoryField value={splitList(conditions.category)} onChange={(names) => set("category", joinList(names))} />
             </Grid>
             <Field label="Kind of mail">
               <Select

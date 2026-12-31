@@ -1,4 +1,4 @@
-import { asRuleActor, getDb, type Db } from "@app/db";
+import { asRuleActor, getDb, managedRule, type Db } from "@app/db";
 import { NextResponse } from "next/server";
 import { currentUser, NotSignedInError } from "@/lib/account";
 
@@ -16,4 +16,8 @@ export async function rulesDb(body?: unknown): Promise<Db> {
 }
 
 export const nameTaken = () => NextResponse.json({ error: "A rule with that name already exists. Choose another name." }, { status: 409 });
-export const MANAGED = "This rule follows your list of blocked senders. Change that list on the Senders screen instead.";
+/** A 409 for a rule the app keeps (blocked senders, the cold-email filter), or null for any other rule. */
+export function managedRefusal(accountId: string, ruleIds: string | string[]): NextResponse | null {
+  const managed = [ruleIds].flat().map((id) => managedRule(accountId, id)).find(Boolean);
+  return managed ? NextResponse.json({ error: `The app keeps this rule for you. Change it on the ${managed.screen} screen instead.` }, { status: 409 }) : null;
+}

@@ -82,6 +82,11 @@ describe("findings for a list of rules", () => {
     expect(analyse([ai, wide], [pattern("ai", "from", "vip@shop.test")])).toEqual([]);
   });
 
+  it("does not say so of a rule with its own check, which goes first when it is higher up", () => {
+    const rules = [make("cold", { conditions: { from: "@shop.test" }, instructions: "pitches" }), wide].map((rule, position) => ({ rule: { ...rule, position }, ownCheck: rule.id === "cold" }));
+    expect(analyseRules(rules)).toEqual([]);
+  });
+
   it("does not rely on a rule whose set can be off, unless both are in that set", () => {
     const timed = { setId: "s", setMayBeOff: true };
     expect(analyse([wide, narrow], [], { wide: timed })).toEqual([]);

@@ -1,7 +1,8 @@
 import type { OverlapFinding, Rule } from "@app/core";
-import { getDb, QUIET_DAYS, QUIET_MIN_EMAILS, ruleOrderReport } from "@app/db";
+import { getDb, managedRule, QUIET_DAYS, QUIET_MIN_EMAILS, ruleOrderReport } from "@app/db";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ManagedBadge } from "@/components/rules/ManagedNotice";
 import { MoveAboveButton } from "@/components/rules/MoveRule";
 import { RulesNav } from "@/components/rules/RulesNav";
 import { and } from "@/components/rules/summary";
@@ -20,7 +21,12 @@ export default async function RuleOrderPage() {
   const order = rules.map((rule) => rule.id);
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
   const name = (id: string) => `“${byId.get(id)?.name ?? "a deleted rule"}”`;
-  const link = (id: string) => <Link href={`/rules/${id}`}>{name(id)}</Link>;
+  const link = (id: string) => <><Link href={`/rules/${id}`}>{name(id)}</Link>{managedRule(account.id, id) && <> <ManagedBadge /></>}</>;
+  /** Where a rule is changed: its own screen when the app keeps it. */
+  const edit = (id: string): Edit => {
+    const kept = managedRule(account.id, id);
+    return kept ? { href: kept.href, label: `Open ${kept.screen}` } : { href: `/rules/${id}`, label: `Edit ${name(id)}` };
+  };
   const pairs = report.shared.slice(0, PAIRS);
 
   return (
@@ -34,7 +40,7 @@ export default async function RuleOrderPage() {
           <Section title="What your rules say" description="Proven from fixed conditions and learned patterns alone. Rules that are off are left out.">
             <Stack gap={3}>
               {report.findings.length === 0 && <Alert tone="good" title="No rule is proven to block or repeat another">Overlaps that depend on the AI, or on conditions that only sometimes meet, cannot be proven this way. The emails below may still show some.</Alert>}
-              {report.findings.map((finding) => <Finding key={`${finding.kind}:${finding.ruleId}`} finding={finding} byId={byId} order={order} link={link} name={name} />)}
+              {report.findings.map((finding) => <Finding key={`${finding.kind}:${finding.ruleId}`} finding={finding} byId={byId} order={order} link={link} edit={edit} />)}
             </Stack>
           </Section>
 
@@ -81,7 +87,7 @@ export default async function RuleOrderPage() {
                           Matched none of the last {emails(report.handledRecently)}. {entry.lastMatch ? <>Its last match was <DateTime value={entry.lastMatch} dateOnly />.</> : "It has no match on record."} It may be waiting for rare mail, or its conditions may be too narrow.
                         </div>
                       </Grow>
-                      <LinkButton size="sm" href={`/rules/${entry.ruleId}`}>Look at the rule</LinkButton>
+                      <LinkButton size="sm" href={edit(entry.ruleId).href}>{edit(entry.ruleId).label}</LinkButton>
                     </Row>
                   </Card>
                 ))
@@ -94,7 +100,9 @@ export default async function RuleOrderPage() {
   );
 }
 
-function Finding({ finding, byId, order, link, name }: { finding: OverlapFinding; byId: Map<string, Rule>; order: string[]; link: (id: string) => ReactNode; name: (id: string) => string }) {
+type Edit = { href: string; label: string };
+
+function Finding({ finding, byId, order, link, edit }: { finding: OverlapFinding; byId: Map<string, Rule>; order: string[]; link: (id: string) => ReactNode; edit: (id: string) => Edit }) {
   const rule = byId.get(finding.ruleId)!;
   if (finding.kind === "duplicate") {
     return (
@@ -107,13 +115,14 @@ function Finding({ finding, byId, order, link, name }: { finding: OverlapFinding
               {finding.blocked && !finding.sameActions && " As it stands, the higher one gets every email and this one never acts."}
             </div>
           </Grow>
-          <LinkButton size="sm" href={`/rules/${finding.ruleId}`}>Edit {name(finding.ruleId)}</LinkButton>
+          <LinkButton size="sm" href={edit(finding.ruleId).href}>{edit(finding.ruleId).label}</LinkButton>
         </Row>
       </Card>
     );
   }
   const by = finding.byIds.map((id) => byId.get(id)!);
   const first = by.reduce((top, other) => (other.position < top.position ? other : top));
+  const target = edit(finding.side === "above" ? first.id : rule.id);
   const takers = and(by.map((other) => `“${other.name}”`));
   return (
     <Card>
@@ -133,7 +142,7 @@ function Finding({ finding, byId, order, link, name }: { finding: OverlapFinding
         </Grow>
         <Row gap={2}>
           {finding.side === "above" && <MoveAboveButton order={order} ruleId={rule.id} ruleName={rule.name} aboveId={first.id} aboveName={first.name} />}
-          <LinkButton size="sm" href={`/rules/${finding.side === "above" ? first.id : rule.id}`}>Edit {name(finding.side === "above" ? first.id : rule.id)}</LinkButton>
+          <LinkButton size="sm" href={target.href}>{target.label}</LinkButton>
         </Row>
       </Row>
     </Card>

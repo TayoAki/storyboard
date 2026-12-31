@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Badge, Card, DropdownMenu, Grow, IconButton, Row, Stack, Switch, useApi, useConfirm, useToast } from "@/components/ui";
+import { Badge, Card, DropdownMenu, Grow, IconButton, LinkButton, Row, Stack, Switch, useApi, useConfirm, useToast } from "@/components/ui";
+import type { ManagedRule } from "@app/db";
+import { ManagedBadge } from "./ManagedNotice";
 import { describeRule, type RuleLike } from "./summary";
 
 export type ListedRule = RuleLike & { id: string; name: string; enabled: boolean };
@@ -16,7 +18,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * down buttons: ordinary buttons, so they work with a keyboard, a screen
  * reader and a finger alike. The new order shows at once and is then saved.
  */
-export function RulesList({ rules, stats, sets }: { rules: ListedRule[]; stats: Record<string, Counts>; /** The set each rule is in, by rule id. */ sets: Record<string, { id: string; name: string; on: boolean }> }) {
+export function RulesList({ rules, stats, sets, managed }: { /** The rules the app keeps, by rule id: they are changed on their own screen. */ managed: Record<string, ManagedRule>;  rules: ListedRule[]; stats: Record<string, Counts>; /** The set each rule is in, by rule id. */ sets: Record<string, { id: string; name: string; on: boolean }> }) {
   const api = useApi();
   const router = useRouter();
   const toast = useToast();
@@ -94,6 +96,7 @@ export function RulesList({ rules, stats, sets }: { rules: ListedRule[]; stats: 
         {visible.map((rule, index) => {
           const text = describeRule(rule);
           const set = sets[rule.id];
+          const kept = managed[rule.id];
           const counts = stats[rule.id] ?? { matches: 0, neededApproval: 0, undoneOrRejected: 0 };
           return (
             <li key={rule.id}>
@@ -110,6 +113,7 @@ export function RulesList({ rules, stats, sets }: { rules: ListedRule[]; stats: 
                         <Row gap={2}>
                           <Link href={`/rules/${rule.id}`}><strong>{rule.name}</strong></Link>
                           {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>}
+                          {kept && <ManagedBadge />}
                           {!rule.enabled && <Badge>Off</Badge>}
                           {set && <Link href={`/rules/sets/${set.id}`}><Badge tone={set.on ? "info" : "neutral"}>{set.on ? `Set: ${set.name}` : `Set “${set.name}” is off now`}</Badge></Link>}
                           {text.also && <Badge>Also checks below</Badge>}
@@ -128,19 +132,22 @@ export function RulesList({ rules, stats, sets }: { rules: ListedRule[]; stats: 
                         </div>
                       </Grow>
                       <Row gap={2}>
-                        <Switch label={rule.enabled ? "On" : "Off"} aria-label={`Rule ${rule.name} is on`} checked={rule.enabled} disabled={api.busy} onChange={() => toggle(rule)} />
+                        {kept && <LinkButton size="sm" href={kept.href} iconEnd="arrow-right" aria-label={`Open ${kept.screen} for ${rule.name}`}>{kept.screen}</LinkButton>}
+                        {!kept && <Switch label={rule.enabled ? "On" : "Off"} aria-label={`Rule ${rule.name} is on`} checked={rule.enabled} disabled={api.busy} onChange={() => toggle(rule)} />}
                         <DropdownMenu
                           label={`Actions for ${rule.name}`}
                           placement="bottom-end"
                           trigger={<IconButton icon="more" label={`More actions for ${rule.name}`} />}
                           items={[
-                            { label: "Edit", icon: "edit", href: `/rules/${rule.id}` },
+                            { label: kept ? "View" : "Edit", icon: kept ? "eye" : "edit", href: `/rules/${rule.id}` },
                             { label: "Recent emails", icon: "mail", href: `/rules/${rule.id}?tab=emails` },
                             { label: "Learned patterns", icon: "zap", href: `/rules/${rule.id}?tab=patterns` },
                             { label: "History", icon: "clock", href: `/rules/${rule.id}/history` },
-                            { label: "Duplicate", icon: "copy", onSelect: () => duplicate(rule) },
-                            { type: "separator" },
-                            { label: "Delete", icon: "trash", danger: true, onSelect: () => remove(rule) },
+                            ...(kept ? [] : [
+                              { label: "Duplicate", icon: "copy" as const, onSelect: () => duplicate(rule) },
+                              { type: "separator" as const },
+                              { label: "Delete", icon: "trash" as const, danger: true, onSelect: () => remove(rule) },
+                            ]),
                           ]}
                         />
                       </Row>

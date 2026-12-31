@@ -3,7 +3,7 @@ import type { Conditions, Message, Rule, SenderPattern } from "./types";
 
 /** What a rule was checked against. `sender` is the trusted-sender list of a lead rule. */
 export type CheckField = keyof Conditions | "sender";
-export type RuleCheck = {
+export type ConditionCheck = {
   field: CheckField;
   /** What the rule asks for, as stored. */
   wanted: string;
@@ -23,7 +23,7 @@ export type RuleStep = {
   /** Why, when it is not plainly the conditions below. */
   by?: "exclusion" | "learned_never" | "learned_always";
   pattern?: SenderPattern;
-  checks: RuleCheck[];
+  checks: ConditionCheck[];
   /**
    * reached: the rule is looked at. stopped: an earlier rule's fixed match ended the search.
    * skipped_ai: only the AI could decide it, and a rule further down matched by fixed conditions first.
@@ -51,11 +51,11 @@ function found(field: CheckField, message: Message): string {
 const alone = (rule: Rule, conditions: Conditions, message: Message) =>
   evaluateRule({ ...rule, kind: "standard", leadSource: null, instructions: null, matchMode: "all", conditions }, message) === "match";
 
-function checksFor(rule: Rule, message: Message, unreadable: ReadonlySet<CheckField>): RuleCheck[] {
+function checksFor(rule: Rule, message: Message, unreadable: ReadonlySet<CheckField>): ConditionCheck[] {
   const { conditions } = rule;
-  const check = (field: CheckField, wanted: string, ok: () => boolean): RuleCheck =>
+  const check = (field: CheckField, wanted: string, ok: () => boolean): ConditionCheck =>
     unreadable.has(field) ? { field, wanted, found: "", ok: null } : { field, wanted, found: found(field, message), ok: ok() };
-  const checks: RuleCheck[] = [];
+  const checks: ConditionCheck[] = [];
   if (conditions.notFrom) checks.push(check("notFrom", conditions.notFrom, () => !isExcluded({ ...rule, conditions: { notFrom: conditions.notFrom } }, message)));
   if (conditions.notSubject) checks.push(check("notSubject", conditions.notSubject, () => !isExcluded({ ...rule, conditions: { notSubject: conditions.notSubject } }, message)));
   if (rule.kind === "lead_source" && rule.leadSource) {
@@ -71,8 +71,8 @@ function checksFor(rule: Rule, message: Message, unreadable: ReadonlySet<CheckFi
 }
 
 /** The rule's own logic over already-judged checks. Kept equal to `evaluateRule` by a test. */
-function combine(rule: Rule, checks: RuleCheck[], unknownAs: boolean): StaticResult {
-  const passes = (check: RuleCheck) => check.ok ?? unknownAs;
+function combine(rule: Rule, checks: ConditionCheck[], unknownAs: boolean): StaticResult {
+  const passes = (check: ConditionCheck) => check.ok ?? unknownAs;
   if (checks.some((check) => (check.field === "notFrom" || check.field === "notSubject") && !passes(check))) return "no";
   const picking = checks.filter((check) => check.field !== "notFrom" && check.field !== "notSubject").map(passes);
   const ai = Boolean(rule.instructions?.trim());
@@ -100,9 +100,10 @@ function judge(rule: Rule, message: Message, patterns: SenderPattern[], unreadab
  * Walk the rules in order for one email, as the planner would, without asking
  * a model: what each fixed check found, and where the search ended.
  * `unreadable` names what could not be loaded; a rule that depends on it is
- * "unknown" rather than guessed.
+ * "unknown" rather than guessed. `ownCheck` lists rules the app settles with a
+ * check of their own when the search reaches them.
  */
-export function explainRules(message: Message, rules: Rule[], patterns: SenderPattern[], unreadable: Iterable<CheckField> = []): RuleStep[] {
+export function explainRules(message: Message, rules: Rule[], patterns: SenderPattern[], unreadable: Iterable<CheckField> = [], ownCheck: string[] = []): RuleStep[] {
   const missing = new Set(unreadable);
   const steps: RuleStep[] = [...rules].sort((a, b) => a.position - b.position).map((rule) => ({ rule, ...judge(rule, message, patterns, missing), walk: "reached" as const }));
   const end = steps.findIndex((step) => step.outcome === "match" && !step.rule.continueMatching);
@@ -111,7 +112,7 @@ export function explainRules(message: Message, rules: Rule[], patterns: SenderPa
   return steps.map((step, index) => {
     if (step.outcome === "off") return step;
     if (index > end) return { ...step, walk: "stopped", endedBy };
-    if (index < end && step.outcome === "ai" && !step.rule.continueMatching) return { ...step, walk: "skipped_ai", endedBy };
+    if (index < end && step.outcome === "ai" && !step.rule.continueMatching && !ownCheck.includes(step.rule.id)) return { ...step, walk: "skipped_ai", endedBy };
     return step;
   });
 }

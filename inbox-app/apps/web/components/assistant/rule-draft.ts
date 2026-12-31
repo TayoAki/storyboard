@@ -39,7 +39,7 @@ export const sendsMail = (rule: RuleDraft): boolean => rule.kind === "lead_sourc
 
 function trustSentence(rule: RuleDraft): string {
   if (rule.trustLevel === "suggest") return "Every action waits for your approval.";
-  if (!sendsMail(rule)) return "It runs by itself, and each action can be undone.";
+  if (!sendsMail(rule)) return rule.actions.some((action) => fieldFor(action.type).noUndo) ? "It runs by itself. Everything but the notification can be undone." : "It runs by itself, and each action can be undone.";
   if (rule.trustLevel === "auto_all") return "It sends by itself when the safety checks pass; sent mail cannot be undone.";
   return "Anything it sends waits for your approval; the rest runs by itself and can be undone.";
 }

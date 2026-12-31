@@ -95,6 +95,8 @@ export const ruleSchema = z
       seen.add(key);
       if (action.type === "label" && !value) issue(["actions", index, "params", "label"], "Enter the label to add.");
       if (action.type === "label" && value.length > 60) issue(["actions", index, "params", "label"], "Keep a label under 60 characters.");
+      if (action.type === "set_category" && !value) issue(["actions", index, "params", "category"], "Choose the category to set.");
+      if (action.type === "notify" && !value) issue(["actions", index, "params", "channelId"], "Choose which channel to notify.");
       if (action.type === "move_folder" && !value) issue(["actions", index, "params", "folder"], "Enter the folder to move it to.");
       if (action.type === "move_folder" && value.length > 60) issue(["actions", index, "params", "folder"], "Keep a folder name under 60 characters.");
       if (action.cancelIf?.length && !action.delayMinutes) issue(["actions", index, "cancelIf"], "Only a delayed action can be cancelled by what you do.");

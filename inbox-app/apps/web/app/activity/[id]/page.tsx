@@ -59,6 +59,9 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
         actions={
           <>
             <StatusBadge status={decision.status} />
+            <LinkButton href={`/rules/explain/${encodeURIComponent(decision.message_id)}`} icon="help" size="sm">
+              Why this happened
+            </LinkButton>
             <LinkButton href="/" icon="arrow-left" size="sm">
               All activity
             </LinkButton>

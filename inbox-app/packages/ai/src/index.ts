@@ -4,4 +4,6 @@ export * from "./reply";
 export * from "./authoring";
 export * from "./chat";
 export * from "./rule-delay";
+export * from "./categorize";
+export * from "./cold-email";
 export * from "./style";

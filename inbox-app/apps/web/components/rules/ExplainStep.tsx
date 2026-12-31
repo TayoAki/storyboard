@@ -1,9 +1,10 @@
-import type { CheckField, RuleCheck } from "@app/core";
+import type { CheckField, ConditionCheck } from "@app/core";
 import type { EmailExplanation, StoredMatch } from "@app/db";
 import Link from "next/link";
 import { Badge, Card, Icon, Row, Stack, type Tone } from "@/components/ui";
 import { SOURCE_TEXT } from "@/lib/labels";
 import { splitList } from "@/lib/rule-schema";
+import { ManagedBadge } from "./ManagedNotice";
 import { or } from "./summary";
 
 type Step = EmailExplanation["steps"][number];
@@ -14,10 +15,10 @@ const FIELD: Record<CheckField, string> = {
 };
 const KIND: Record<string, string> = { bulk: "mailing list or automatic mail", personal: "not a mailing list or automatic mail" };
 
-function CheckLine({ check }: { check: RuleCheck }) {
+function CheckLine({ check }: { check: ConditionCheck }) {
   const wanted = check.field === "mailType" ? KIND[check.wanted] : or(splitList(check.wanted));
   const seen =
-    check.ok === null ? (check.field === "category" ? "the sender’s category cannot be looked up here" : "could not be read")
+    check.ok === null ? ("could not be read")
       : check.field === "body" ? (check.ok ? "found in the text" : "not found in the text")
       : `the email has ${check.field === "mailType" ? KIND[check.found] : check.found}`;
   return (
@@ -45,6 +46,7 @@ function verdict(step: Step, outbound: boolean): { tone: Tone; badge: string; te
         text: step.by === "exclusion" ? "One of its exceptions applies, and exceptions always win." : step.by === "learned_never" ? `A learned pattern says it never matches this (${pattern(step)}).` : "Its fixed conditions are not met.",
       };
     case "ai":
+      if (step.managed?.kind === "cold") return { tone: "info", badge: "Its own check", text: "The cold-email filter looks at who the sender is first, and asks the AI only about strangers. That check is not run again on this page." };
       return step.walk === "skipped_ai"
         ? { tone: "neutral", badge: "AI not asked", text: "Only the AI could decide this rule, and a rule further down matches by fixed conditions, which are used first." }
         : { tone: "info", badge: "The AI decides", text: "Fixed checks cannot settle this rule. The AI is not asked again on this page." };
@@ -75,6 +77,7 @@ export function ExplainStep({ step, index, stored, explanation }: { step: Step; 
           <span className="ui-muted">{index}.</span>
           <Link href={`/rules/${step.rule.id}`}><strong>{step.rule.name}</strong></Link>
           <Badge tone={now.tone}>{now.badge}</Badge>
+          {step.managed && <ManagedBadge />}
           {stored && <Badge tone="good" icon="check">Matched then</Badge>}
           {step.rule.continueMatching && <Badge>Also checks below</Badge>}
         </Row>

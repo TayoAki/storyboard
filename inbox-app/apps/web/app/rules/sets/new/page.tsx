@@ -1,4 +1,4 @@
-import { getDb, listRules, listRuleSets } from "@app/db";
+import { getDb, managedRule, listRules, listRuleSets } from "@app/db";
 import { SetForm } from "@/components/rules/SetForm";
 import { LinkButton, PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -14,7 +14,7 @@ export default async function NewRuleSetPage() {
   return (
     <>
       <PageHeader eyebrow="Rule sets" title="New rule set" description="Name the group, choose its rules, and say when they work." actions={<LinkButton href="/rules/sets" icon="arrow-left">All sets</LinkButton>} />
-      <SetForm rules={rules.map((rule) => ({ id: rule.id, name: rule.name, enabled: rule.enabled, otherSet: setOf(rule.id) }))} timezone={timezone} />
+      <SetForm rules={rules.map((rule) => ({ id: rule.id, name: rule.name, enabled: rule.enabled, otherSet: setOf(rule.id), managed: managedRule(account.id, rule.id) }))} timezone={timezone} />
     </>
   );
 }

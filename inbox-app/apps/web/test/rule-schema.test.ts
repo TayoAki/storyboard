@@ -87,6 +87,22 @@ describe("rule builder helpers", () => {
     expect(validateDraft({ ...draft, timing: { archive: { delayMinutes: 200_000, cancelIf: [] } } })["action.archive"]).toContain("90 days");
   });
 
+  it("keeps actions it has no control for when a rule is edited", () => {
+    const saved: SavedRule = {
+      name: "Team", enabled: true, kind: "standard", instructions: null, matchMode: "all", trustLevel: "auto_reversible", conditions: { from: "@team.test" },
+      actions: [{ type: "archive" }, { type: "notify", params: { channelId: "ch_1" }, delayMinutes: 30 }, { type: "add_to_digest" }],
+    };
+    const result = parseRule(payloadFromDraft(draftFromRule(saved)));
+    expect(result.ok && result.rule.actions).toEqual(expect.arrayContaining(saved.actions));
+    expect(result.ok && result.rule.actions).toHaveLength(3);
+  });
+
+  it("words the actions of other features, never showing an id", () => {
+    expect(describeRule({ conditions: { category: "Team" }, actions: [{ type: "notify", params: { channelId: "ch_1" }, delayMinutes: 30 }, { type: "set_category", params: { category: "Vendors" } }, { type: "add_to_digest" }, { type: "mark_spam" }] })).toMatchObject({
+      when: "is from a sender in your category “Team”", then: "notify you after 30 minutes; put the sender in the category “Vendors”; add it to your digest; mark it as spam",
+    });
+  });
+
   it("keeps an action it does not offer exactly as saved, delay included", () => {
     const extra = { type: "from_a_later_version", params: { x: "1" }, delayMinutes: 30 };
     const draft = draftFromRule({ name: "R", enabled: true, kind: "standard", conditions: { subject: "x" }, matchMode: "all", trustLevel: "suggest", actions: [{ type: "archive" }, extra] });
@@ -152,6 +168,8 @@ describe("rule builder helpers", () => {
     expect([...OFFERED].sort()).toEqual([...ACTION_TYPES].sort());
     // An action nobody has described yet still gets a readable name.
     expect(fieldFor("set_category")).toMatchObject({ label: expect.stringMatching(/category/i) });
+    expect(explainTrust({ actions: [{ type: "archive" }] })[1]!.blurb).toContain("every step has an Undo");
+    expect(explainTrust({ actions: [{ type: "notify" }] })[1]!.blurb).toContain("cannot be taken back");
     expect(delayNote({ actions: [{ type: "archive" }] })).toBeNull();
     expect(delayNote({ actions: [{ type: "archive", delayMinutes: 5, cancelIf: ["read"] }] })).toMatch(/starts its wait when you approve it.*does not run/);
   });
