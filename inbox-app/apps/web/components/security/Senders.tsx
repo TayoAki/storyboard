@@ -33,9 +33,7 @@ export function BlockedDomains({ domains, mayChange }: { domains: Domain[]; mayC
   const api = useApi();
   const toast = useToast();
   const columns: Column<Domain>[] = [
-    { key: "domain", header: "Domain", sortable: true, cell: (row) => <strong style={{ overflowWrap: "anywhere" }}>{row.domain}</strong> },
-    { key: "senders", header: "Senders seen", align: "right", sortable: true },
-    { key: "createdAt", header: "Blocked on", sortable: true, nowrap: true, cell: (row) => <DateTime value={row.createdAt} dateOnly /> },
+    { key: "domain", header: "Domain", sortable: true, cell: (row) => <div style={{ overflowWrap: "anywhere" }}><strong>{row.domain}</strong><div className="ui-muted">Since <DateTime value={row.createdAt} dateOnly /> · {row.senders === 1 ? "1 sender seen" : `${row.senders} senders seen`}</div></div> },
   ];
   return (
     <Card title="Blocked domains" description="New mail from anyone at these domains is labelled “Blocked domain” and archived. It is never deleted, and each email can be undone on Activity.">
@@ -63,9 +61,7 @@ export function TrustedSenders({ trusted, mayChange }: { trusted: Trusted[]; may
   const api = useApi();
   const toast = useToast();
   const columns: Column<Trusted>[] = [
-    { key: "email", header: "Address", sortable: true, cell: (row) => <strong style={{ overflowWrap: "anywhere" }}>{row.email}</strong> },
-    { key: "source", header: "Why it is here", cell: (row) => (row.source === "added" ? "Added by hand" : "You said it was not cold email") },
-    { key: "createdAt", header: "Since", sortable: true, nowrap: true, cell: (row) => <DateTime value={row.createdAt} dateOnly /> },
+    { key: "email", header: "Address", sortable: true, cell: (row) => <div style={{ overflowWrap: "anywhere" }}><strong>{row.email}</strong><div className="ui-muted">{row.source === "added" ? "Added by hand" : "Not cold email"} · <DateTime value={row.createdAt} dateOnly /></div></div> },
   ];
   return (
     <Card title="Trusted senders" description="The cold email filter leaves these addresses alone, and a blocked domain does not apply to them. Your other rules still do.">
