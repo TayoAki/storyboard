@@ -1,0 +1,23 @@
+.day { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); }
+.day:first-child { border-top: 0; }
+.dayName { font-weight: 600; }
+.row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--s-3); padding: 6px 0; align-items: baseline; }
+.row > div { min-width: 0; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px var(--s-2); align-items: center; margin-top: 4px; }
+
+.lines { list-style: none; margin: 0; padding: 0; }
+.lines > li { padding: var(--s-3) 0; border-top: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+.lines > li:first-child { border-top: 0; padding-top: 0; }
+.lines > li:last-child { padding-bottom: 0; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.done { color: var(--muted); text-decoration: line-through; }
+
+.quote { margin: 6px 0 4px; padding: 2px 0 2px var(--s-3); border-left: 3px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
+
+
+@media (max-width: 700px) {
+  .day { grid-template-columns: 1fr; gap: 0; }
+  .row { grid-template-columns: 88px minmax(0, 1fr); }
+}
+
+.nowrap { white-space: nowrap; }

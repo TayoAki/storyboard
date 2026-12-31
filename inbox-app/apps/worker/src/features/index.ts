@@ -20,4 +20,5 @@ import "./attachments";
 import "./calendar";
 import "./team";
 import "./reports";
+import "./meetings";
 export {};

@@ -108,6 +108,9 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
   on("POST", "/api/booking/emails/*", "send"),
   on("POST", "/api/booking/bookings/*", "act"), // moving and cancelling email the guest: the route asks for "send" too
+  // Meetings. A follow-up is saved as a draft; sending it is the mail screens' business.
+  on("WRITE", "/api/meetings/settings", "mailbox"), // whose mail a preparation may read
+  on("WRITE", "/api/meetings/**", "act"),
   // The team.
   on("POST", "/api/team/invitations/accept", "self"),
   on("POST", "/api/team/leave", "read"),
