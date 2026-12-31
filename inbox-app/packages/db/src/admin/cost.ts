@@ -13,7 +13,8 @@ const USE = `
   union all select p.mail_account_id, p.created_at, p.model, p.tokens_in, p.tokens_out, 'Drafting' from drafting_playground_runs p where p.model is not null
   union all select s.mail_account_id, s.created_at, s.model, s.tokens_in, s.tokens_out, 'Writing style' from style_learning_runs s where s.model is not null
   union all select c.mail_account_id, c.created_at, c.model, c.tokens_in, c.tokens_out, 'Categories' from category_runs c where c.model is not null
-  union all select e.mail_account_id, y.created_at, e.model, y.tokens_in, y.tokens_out, 'Evaluations' from eval_case_results y join eval_runs e on e.id = y.run_id`;
+  union all select e.mail_account_id, y.created_at, e.model, y.tokens_in, y.tokens_out, 'Evaluations' from eval_case_results y join eval_runs e on e.id = y.run_id
+  union all select g.mail_account_id, g.created_at, g.model, g.tokens_in, g.tokens_out, 'Translations' from mail_translations g where g.model is not null`;
 
 export type ServicePrice = { model: string; inputPerMillion: number; outputPerMillion: number };
 export type CostLine = { calls: number; tokensIn: number; tokensOut: number; /** US dollars. Null when no model in it has a price. */ cost: number | null; /** False when part of it has no price. */ complete: boolean };
