@@ -1,6 +1,6 @@
 # Voice control: the plan
 
-Written 2027-01-01. Nothing here is built yet. Sources: OpenWhispr at `9e05c67`, Inbox Zero at `1eff924`, and our own code.
+Written 2027-01-01. Nothing here is built yet. Sources: OpenWhispr at `9e05c67`, Inbox Zero at `1eff924`, our Timmy project at `95790df`, and our own code.
 
 ## 1. What it is
 
@@ -63,7 +63,22 @@ It is a desktop program (Electron, with native parts for each system), so it can
 | Hands-free rules: "uh-huh" does not interrupt, a stop word does, two words or more do | Phase 3 |
 | A test harness that plays recorded lines and changes nothing | Our tests |
 
-**Left out:** offline models, shortcuts that work in other programs, a wake word, meeting recording. Each needs an installed program. Someone who has OpenWhispr can already dictate into our app with it.
+**Left out:** its installed offline models, shortcuts that work in other programs, a wake word, meeting recording. Each needs an installed program. Someone who has OpenWhispr can already dictate into our app with it.
+
+### What we take from Timmy
+
+Timmy already has a tidy version of the talking part, built for the web after OpenWhispr's example. It is the better starting point for our microphone code.
+
+| From Timmy (`src/lib/dictation.ts`, `src/components/Dictation.tsx`) | For us |
+|---|---|
+| Hold to talk, or tap once to keep listening and tap again to finish; Escape cancels | The same, on `V` in mail and on a key combination while typing |
+| The bar says where the words will go ("Into: Reply") | The same, plus "Command" |
+| With no field selected, the words go to the assistant | Our steps 1 and 3 |
+| Names corrected after listening, by code, from the people in the workspace | A second safety net behind the hint, and the only one for the browser's recognition |
+| A private mode: a small speech model runs inside the browser and no recording leaves the device (a 40 to 80 MB download, once) | A choice in Settings, in phase 1. Its speed and accuracy are not measured yet |
+| Silence and known invented phrases are dropped; clear error messages with a way out | The same |
+
+Timmy does not tidy speech ("no wait, Friday") and has no direct spoken mail commands. Those are new.
 
 ## 6. Which service does the listening
 
@@ -78,7 +93,7 @@ Tried on 2027-01-01 through OpenRouter, the gateway the app is already set up fo
 
 **Start with gpt-4o-mini-transcribe.** A name left out of the hint came back wrong again, so the automatic name list is what makes this good. It cost about $0.002 per minute of speech. The choice is a setting.
 
-**Without an AI key** the browser's own recognition is used where there is one. Known commands then work fully; tidying and the assistant do not.
+**Without an AI key** the browser's own recognition is used where there is one, or the private mode from Timmy. Known commands then work fully; tidying and the assistant do not.
 
 ## 7. Build order
 
