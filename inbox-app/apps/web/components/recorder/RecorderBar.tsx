@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, IconButton, Spinner, useConfirm, useToast } from "@/components/ui";
-import { continueRecorder, discardRecorder, finishRecorder, keepGoing, listensHere, onRecorderLevel, pauseRecorder, recordedMs, resumeRecorder, useRecorder, wakeRecorder, type RecorderState } from "./recorder";
+import { continueRecorder, discardRecorder, finishRecorder, finishWithoutRest, keepGoing, listensHere, onRecorderLevel, pauseRecorder, recordedMs, resumeRecorder, useRecorder, wakeRecorder, type RecorderState } from "./recorder";
 import { RecordReminder } from "./RecordReminder";
 import "./recorder.css";
 
@@ -52,6 +52,11 @@ export function RecorderBar({ accountId }: { accountId: string }) {
   const discard = async () => {
     if (await confirm({ title: "Delete this recording?", message: "Everything that was written down from it is deleted. It cannot be undone.", confirmLabel: "Delete", danger: true })) await discardRecorder();
   };
+  // The rest cannot be written down just now. Waiting is fine, but nobody should have to.
+  const stuck = phase === "finishing" && tone === "warn" && left > 0;
+  const giveUp = async () => {
+    if (await confirm({ title: "Finish without the rest?", message: `${left} ${left === 1 ? "piece" : "pieces"} of the recording could not be written down and will be missing.`, confirmLabel: "Finish anyway", danger: true })) await finishWithoutRest();
+  };
   const goOn = () => continueRecorder().catch((error: Error) => toast.error("Could not go on recording", error.message));
   const says = phase === "opening" ? "Opening the sound…" : phase === "reading" ? "Reading the file…" : phase === "cut" ? "This recording was interrupted. What was said is safe."
     : phase === "finishing" ? `Writing down the rest${left ? `: ${left} ${left === 1 ? "piece" : "pieces"} left` : "…"}${listensHere() ? ". Keep this tab open." : ""}` : phase === "paused" ? "Paused" : "";
@@ -69,7 +74,8 @@ export function RecorderBar({ accountId }: { accountId: string }) {
             {phase === "paused" && <Button size="sm" onClick={resumeRecorder}>Go on</Button>}
             {phase === "cut" && <Button size="sm" onClick={goOn}>Go on recording</Button>}
             {(live || phase === "cut") && <Button size="sm" variant="primary" onClick={() => void finishRecorder()}>Finish</Button>}
-            {(live || phase === "cut") && <IconButton size="sm" icon="trash" label="Delete this recording" variant="ghost" onClick={discard} />}
+            {stuck && <Button size="sm" onClick={giveUp}>Finish without the rest</Button>}
+            {(live || phase === "cut" || stuck) && <IconButton size="sm" icon="trash" label="Delete this recording" variant="ghost" onClick={discard} />}
           </div>
           {note && <p className="rec-note" data-tone={tone}>{note}{about === "ended" && <> It finishes by itself in a moment. <button type="button" className="rec-link" onClick={keepGoing}>Keep recording</button></>}</p>}
         </div>

@@ -91,6 +91,9 @@ async function onePiece(piece: Waiting, language: string): Promise<Outcome> {
 
 let pumping = false;
 let again: ReturnType<typeof setTimeout> | undefined;
+/** Tries that failed in a row: each waits longer, up to a minute. */
+let failures = 0;
+const later = () => { again = setTimeout(() => void pump(), Math.min(60_000, 5_000 * 2 ** failures++)); };
 const mine = async () => (await waiting()).filter((piece) => piece.recordingId === kept?.id);
 async function pump(): Promise<void> {
   if (pumping || !kept) return;
@@ -112,7 +115,10 @@ async function pump(): Promise<void> {
   } finally {
     pumping = false;
   }
-  if (failed) again = setTimeout(() => void pump(), 5_000);
+  // Given up on in the meantime: then there is nothing left to wait for.
+  failed &&= (await mine()).length > 0;
+  if (!failed) failures = 0;
+  if (failed) later();
   else if (kept?.finishing && !(await mine()).length) await complete();
 }
 function take(track: Track, piece: Piece): void {
@@ -127,7 +133,7 @@ async function complete(): Promise<void> {
   if (!kept) return;
   const done = kept;
   const result = await apiRequest<{ empty: boolean }>(`/api/meetings/recordings/${done.id}/finish`, { body: { seconds: done.ms / 1_000 } });
-  if (!result.ok && !/not found/.test(result.error)) { say("net", "The recording could not be closed yet. It is tried again."); again = setTimeout(() => void pump(), 5_000); return; }
+  if (!result.ok && !/not found/.test(result.error)) { say("net", "The recording could not be closed yet. It is tried again."); later(); return; }
   save(null);
   letGo?.(); letGo = null;
   show(OFF);
@@ -206,6 +212,14 @@ export async function finishRecorder(): Promise<void> {
   show({ phase: "finishing", before: length, since: 0, note: "", tone: "ok", about: "" });
   closeSound();
   save({ ...kept, ms: Math.max(kept.ms, length), finishing: true });
+  await pump();
+}
+/** Gives up on what could not be written down, and closes with what there is. */
+export async function finishWithoutRest(): Promise<void> {
+  if (!kept?.finishing) return;
+  await forgetAll(kept.id);
+  failures = 0;
+  show({ left: 0 });
   await pump();
 }
 /** Stops and deletes everything that was recorded. */

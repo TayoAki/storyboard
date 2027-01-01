@@ -146,6 +146,7 @@ Choose “In the same room” and put the device in the middle. The app cannot t
 
 - **The page was closed.** What was said is safe. Open the app in the same browser and press “Go on recording” or “Finish”.
 - **No connection.** The recording goes on and is written down later.
+- **Something cannot be written down.** Leave the tab open and it is tried again, or press “Finish without the rest”.
 - **Nothing is heard from the call.** The sound was not shared. Finish, start again, and switch on “Also share tab audio”.
 
 ## What is kept
