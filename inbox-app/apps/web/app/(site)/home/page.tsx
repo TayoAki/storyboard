@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScenePlayer } from "@/components/film/ScenePlayer";
 import { RuleSentence } from "@/components/site/demos/RuleSentence";
 import { Band, Hero, Ledger, LinkIndex, Promises } from "@/components/site/parts";
 import { TryIt } from "@/components/site/TryIt";
@@ -14,6 +15,9 @@ export default function HomePage() {
       <Hero wide title={<>Email rules you can trust, and <span className="site-mark">undo</span>.</>} lead="Say what should happen to your email. The app does the tidying, asks before it sends, and tells you why it did each thing.">
         <TryIt />
       </Hero>
+      <div className="site-wrap" style={{ paddingBottom: "clamp(40px, 6vw, 72px)" }}>
+        <div className="site-film"><ScenePlayer scene="film" controls /></div>
+      </div>
       <div className="site-wrap" style={{ paddingBottom: "clamp(48px, 7vw, 88px)" }}>
         <RuleSentence />
       </div>

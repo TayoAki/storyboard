@@ -6,6 +6,7 @@ import type { BadgeKey } from "./nav-badges";
 export const NAV_GROUPS = [
   "Manage",
   "Clean up",
+  "Tools",
   "Mail",
   "People",
   "Calendar",
@@ -17,13 +18,14 @@ export const NAV_GROUPS = [
   "Developer",
 ] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
-/** The headings that are always open in the sidebar. The screens under the others wait behind "Tools". */
+/** The headings that are always open in the sidebar. The screens under "Tools" wait behind a button of that name. */
 export const MAIN_GROUPS = ["Manage", "Clean up"] as const satisfies readonly NavGroup[];
 
 // The sidebar has two sides. The Mail side is components/mail/MailSidebar.tsx; this list is the Assistant side.
-// Screens under a heading of MAIN_GROUPS are always there. The others are behind "Tools", below their heading. Keep the first two short.
+// Screens under a heading of MAIN_GROUPS are always there, and about eight more are behind "Tools". Keep both short: a new screen
+// starts as `sub: true`, found through search and the "All pages" tab of Settings, where it is listed under its heading.
 // `pinned: true` puts a screen at the bottom of the sidebar.
-// `sub: true` is for a screen that another one leads to: it is left out of the sidebar, and only the command palette lists it.
+// `sub: true` is for a screen that another one leads to: it is left out of the sidebar unless it is open or something there needs a look.
 // `icon` is a name from components/ui/Icon.tsx; a wrong name is a type error.
 // `badge` names a counter in lib/nav-badges.ts; its number shows beside the label and in the command palette.
 // `only: "dev"` hides the screen in production unless ENABLE_KIT=1; `only: "sandbox"` hides it unless the account is a sandbox account.
@@ -41,43 +43,43 @@ export const NAV: NavItem[] = [
   { href: "/senders", label: "Bulk unsubscribe", group: "Clean up", icon: "mail" },
   { href: "/cleanup", label: "Bulk archive", group: "Clean up", icon: "archive", badge: "cleanup" },
   { href: "/insights", label: "Analytics", group: "Clean up", icon: "chart" },
+  { href: "/calendar", label: "Calendar", group: "Tools", icon: "calendar" },
+  { href: "/meetings", label: "Meetings", group: "Tools", icon: "users", badge: "meetingActions" },
+  { href: "/tasks", label: "Tasks", group: "Tools", icon: "check", badge: "tasks" },
+  { href: "/people", label: "People", group: "Tools", icon: "user" },
+  { href: "/leads", label: "Leads", group: "Tools", icon: "star", badge: "sequences" },
+  { href: "/files", label: "Files", group: "Tools", icon: "upload" },
+  { href: "/drafting", label: "Drafting", group: "Tools", icon: "edit" },
+  { href: "/tools", label: "Connected tools", group: "Tools", icon: "external", badge: "tools" },
   { href: "/settings", label: "Settings", icon: "settings", pinned: true },
   { href: "/mail", label: "Inbox", group: "Mail", icon: "inbox", badge: "mail", sub: true },
   { href: "/activity", label: "Activity", group: "Automation", icon: "activity", sub: true, under: "/rules" },
-  { href: "/failures", label: "Failures", group: "Automation", icon: "alert", badge: "failures" },
-  { href: "/categories", label: "Categories", group: "Mail", icon: "tag", badge: "categorySuggestions" },
-  { href: "/cold-email", label: "Cold email", group: "Mail", icon: "shield" },
-  { href: "/digest", label: "Digests", group: "Mail", icon: "mail" },
+  { href: "/failures", label: "Failures", group: "Automation", icon: "alert", badge: "failures", sub: true },
+  { href: "/categories", label: "Categories", group: "Mail", icon: "tag", badge: "categorySuggestions", sub: true },
+  { href: "/cold-email", label: "Cold email", group: "Mail", icon: "shield", sub: true },
+  { href: "/digest", label: "Digests", group: "Mail", icon: "mail", sub: true },
   { href: "/mail/compose", label: "Write an email", group: "Mail", icon: "edit", sub: true },
   { href: "/mail/search", label: "Search mail", group: "Mail", icon: "search", sub: true },
   { href: "/mail/settings", label: "Mail settings", group: "Mail", icon: "settings", sub: true },
-  { href: "/mail/compose/outbox", label: "Outbox", group: "Mail", icon: "send", badge: "outbox" },
+  { href: "/mail/compose/outbox", label: "Outbox", group: "Mail", icon: "send", badge: "outbox", sub: true },
   { href: "/templates", label: "Rule templates", group: "Automation", icon: "star", sub: true, under: "/rules" },
   { href: "/lab", label: "Test rules", group: "Automation", icon: "eye", sub: true, under: "/rules" },
-  { href: "/drafting", label: "Drafting", group: "Automation", icon: "edit" },
-  { href: "/usage", label: "Usage", group: "Reports", icon: "key" },
-  { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home" },
-  { href: "/accounts", label: "Mailboxes", group: "Account", icon: "inbox" },
-  { href: "/notifications", label: "Notifications", group: "Account", icon: "bell" },
-  { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox" },
-  { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev" },
-  { href: "/scheduled", label: "Scheduled", group: "Automation", icon: "clock", badge: "scheduled" },
-  { href: "/learning", label: "Learning", group: "Automation", icon: "check-circle", badge: "learning" },
-  { href: "/files", label: "Files", group: "Automation", icon: "upload" },
-  { href: "/tools", label: "Connected tools", group: "Automation", icon: "external", badge: "tools" },
-  { href: "/developers", label: "API", group: "Developer", icon: "key" },
-  { href: "/team", label: "Team", group: "Team", icon: "users", badge: "mentions" },
-  { href: "/evals", label: "Evaluations", group: "Developer", icon: "chart", only: "dev" },
-  { href: "/people", label: "People", group: "People", icon: "user" },
-  { href: "/leads", label: "Leads", group: "People", icon: "star", badge: "sequences" },
-  { href: "/calendar", label: "Calendar", group: "Calendar", icon: "calendar" },
-  { href: "/calendar/booking", label: "Booking", group: "Calendar", icon: "clock", badge: "bookings" },
-  { href: "/meetings", label: "Meetings", group: "Calendar", icon: "users", badge: "meetingActions" },
-  { href: "/reports", label: "Email reports", group: "Reports", icon: "chart" },
-  { href: "/tasks", label: "Tasks", group: "Mail", icon: "check", badge: "tasks" },
-  { href: "/security/account", label: "Security", group: "Account", icon: "shield" },
-  { href: "/privacy-choices", label: "Privacy choices", group: "Account", icon: "eye" },
-  { href: "/billing", label: "Plan and billing", group: "Account", icon: "star", badge: "billing" },
+  { href: "/usage", label: "Usage", group: "Reports", icon: "key", sub: true },
+  { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home", sub: true },
+  { href: "/accounts", label: "Mailboxes", group: "Account", icon: "inbox", sub: true },
+  { href: "/notifications", label: "Notifications", group: "Account", icon: "bell", sub: true },
+  { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox", sub: true },
+  { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev", sub: true },
+  { href: "/scheduled", label: "Scheduled", group: "Automation", icon: "clock", badge: "scheduled", sub: true },
+  { href: "/learning", label: "Learning", group: "Automation", icon: "check-circle", badge: "learning", sub: true },
+  { href: "/developers", label: "API", group: "Developer", icon: "key", sub: true },
+  { href: "/team", label: "Team", group: "Team", icon: "users", badge: "mentions", sub: true },
+  { href: "/evals", label: "Evaluations", group: "Developer", icon: "chart", only: "dev", sub: true },
+  { href: "/calendar/booking", label: "Booking", group: "Calendar", icon: "clock", badge: "bookings", sub: true },
+  { href: "/reports", label: "Email reports", group: "Reports", icon: "chart", sub: true },
+  { href: "/security/account", label: "Security", group: "Account", icon: "shield", sub: true },
+  { href: "/privacy-choices", label: "Privacy choices", group: "Account", icon: "eye", sub: true },
+  { href: "/billing", label: "Plan and billing", group: "Account", icon: "star", badge: "billing", sub: true },
 ];
 
 /** Developer-only pages (the /kit reference) are served outside production, or anywhere with ENABLE_KIT=1. Server-side only. */

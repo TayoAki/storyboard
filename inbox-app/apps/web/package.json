@@ -6,21 +6,24 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
-    "start": "next start --port 3000"
+    "start": "next start --port 3000",
+    "film": "pnpm --package=@remotion/cli@4.0.553 --package=remotion@4.0.553 --package=react@19.3.1 --package=react-dom@19.3.1 dlx remotion render components/film/render.tsx film out/film.mp4"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^3.0.0",
     "@app/core": "workspace:*",
     "@app/db": "workspace:*",
     "@app/evals": "workspace:*",
     "@app/mail": "workspace:*",
-    "@ai-sdk/openai": "^3.0.0",
     "@copilotkit/core": "1.93.2",
     "@copilotkit/runtime": "1.93.2",
+    "@remotion/player": "4.0.553",
     "ai": "^6.0.0",
     "next": "16.5.3",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "remotion": "4.0.553",
     "zod": "^4.6.7"
   },
   "devDependencies": {

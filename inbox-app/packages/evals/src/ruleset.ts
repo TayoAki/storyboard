@@ -14,7 +14,7 @@ import type { RuleKey, RulesSuite } from "./types";
  *   seed data, so a lead who writes in directly can be found by the model.
  * - The lead template text is the seed's.
  */
-export const RULESET_VERSION = "standard-1";
+export const RULESET_VERSION = "standard-2";
 
 export const FORM_TOOL_SENDER = "notifications@forms.example";
 const SOCIAL_SENDERS = "@chirper.example, @linkup.example, @photogram.example, @threadit.example";
@@ -62,7 +62,8 @@ const DESCRIPTIONS: Record<string, string> = {
   receipts: "Receipts, paid invoices, order confirmations and payment confirmations for something I bought or paid for.",
   statements: "A bank or card statement is ready, or a bill or invoice is waiting for me to pay.",
   renewals: "A subscription is about to renew, a trial is about to end, or a payment of mine failed or a card was declined.",
-  newsletters: "Newsletters, promotions and marketing emails sent to a mailing list.",
+  marketing: "A shop or brand announces a sale, a discount or a limited offer.",
+  newsletters: "Newsletters and other emails sent to a mailing list.",
   social: "Automatic notifications from a social network: likes, follows, mentions, suggestions.",
   calendar: "Calendar invitations, and updates, acceptances, declines or cancellations of a meeting.",
   travel: "Travel bookings: tickets, itineraries, boarding passes, hotel and reservation confirmations.",

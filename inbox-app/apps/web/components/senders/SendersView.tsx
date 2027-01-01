@@ -12,7 +12,7 @@ import { SelectionBar } from "./SelectionBar";
 import { SenderDrawer } from "./SenderDrawer";
 import { SenderTable } from "./SenderTable";
 import type { BatchRow } from "./types";
-import { UnsubscribeDialog } from "./UnsubscribeLink";
+import { NeedsYou } from "./UnsubscribeLink";
 import { useSenderActions } from "./useSenderActions";
 import "./senders.css";
 
@@ -31,7 +31,6 @@ export function SendersView({ senders, categories, batches, period }: { senders:
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [point, setPoint] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [unsubscribing, setUnsubscribing] = useState<string[]>([]);
   const [allRuns, setAllRuns] = useState(false);
   const [archive, setArchive] = useKept<"on" | "off">("senders-archive-old", "on");
   const archiveOld = archive === "on";
@@ -92,11 +91,11 @@ export function SendersView({ senders, categories, batches, period }: { senders:
     k: () => move(-1),
     x: () => current && select(current.id, !selected.has(current.id)),
     o: () => current && setOpenId(current.id),
-    // The same link a click would follow, so the page opens as the person's own act.
-    u: () => ready && table.current?.querySelector<HTMLElement>(`[data-sender="${CSS.escape(current!.id)}"] a[data-do="unsubscribe"]`)?.click(),
+    // The same button a click would press, so a page that has to be opened opens as the person's own act.
+    u: () => ready && table.current?.querySelector<HTMLElement>(`[data-sender="${CSS.escape(current!.id)}"] [data-do="unsubscribe"]`)?.click(),
     s: () => ready && !current!.blocked && void stop([current!]),
     y: () => ready && current!.status !== "kept" && void actions.act([current!], "keep"),
-  }, { enabled: rows.length > 0 && !openId && unsubscribing.length === 0 });
+  }, { enabled: rows.length > 0 && !openId });
 
   const show = SHOW.find((item) => item.id === listing.show)!;
   const showItems: MenuItem[] = SHOW.flatMap((item): MenuItem[] => [
@@ -133,6 +132,7 @@ export function SendersView({ senders, categories, batches, period }: { senders:
         </span>
       </div>
 
+      <NeedsYou senders={senders} actions={actions} />
       <ArchiveRuns batches={batches} all={allRuns} onAll={setAllRuns} />
 
       <Card flush>
@@ -163,12 +163,11 @@ export function SendersView({ senders, categories, batches, period }: { senders:
       {chosen.length > 0 && (
         <SelectionBar
           senders={chosen} categories={categories} actions={actions} sorting={sorting} onClear={clear}
-          onUnsubscribe={() => setUnsubscribing(chosen.map((sender) => sender.id))} onStop={() => stop(chosen)}
+          onUnsubscribe={() => actions.unsubscribe(chosen, archiveOld)} onStop={() => stop(chosen)}
           onSort={async () => { const run = await sorting.sortWithAi(chosen); if (run) router.push(`/categories/run/${run}`); }}
         />
       )}
-      <SenderDrawer categories={categories} sender={openId ? (byId.get(openId) ?? null) : null} onClose={() => setOpenId(null)} actions={actions} onUnsubscribe={(sender) => setUnsubscribing([sender.id])} />
-      <UnsubscribeDialog senders={pick(unsubscribing)} actions={actions} archiveOld={archiveOld} onClose={(done) => { setUnsubscribing([]); if (done) clear(); }} />
+      <SenderDrawer categories={categories} sender={openId ? (byId.get(openId) ?? null) : null} onClose={() => setOpenId(null)} actions={actions} archiveOld={archiveOld} />
     </div>
   );
 }

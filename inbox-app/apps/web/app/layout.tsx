@@ -78,6 +78,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {!session ? <SignedOutFrame>{children}</SignedOutFrame> : (
         <AppShell
           nav={nav}
+          bare={["/onboarding"]}
           navGroups={NAV_GROUPS}
           mainGroups={MAIN_GROUPS}
           mailSide={account ? <Suspense><MailSidebar canWrite={session.mailbox?.role !== "viewer"} /></Suspense> : undefined}

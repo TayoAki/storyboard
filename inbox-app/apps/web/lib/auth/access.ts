@@ -46,6 +46,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/activity/live", "read"),
   on("POST", "/api/actions/*/undo", "act"),
   on("POST", "/api/decisions/*/undo-all", "act"),
+  on("POST", "/api/decisions/*/correct", "rules"),
   on("POST", "/api/mail/compose/send", "send"),
   on("POST", "/api/mail/compose/sends/*/cancel", "act"),
   on("POST", "/api/mail/compose/sends/*/*", "send"),
@@ -59,6 +60,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/mail/extras-sample", "mailbox"), // adds some of each of these
   on("WRITE", "/api/mail/**", "act"),
   on("WRITE", "/api/senders/rule", "rules"),
+  on("POST", "/api/senders/unsubscribe", "act"),
   on("WRITE", "/api/senders/**", "act"),
   on("POST", "/api/cleanup/presets", "rules"),
   on("WRITE", "/api/cleanup/presets/*", "rules"),

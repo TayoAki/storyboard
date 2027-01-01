@@ -24,7 +24,7 @@ export function StatusBadge({ status }: { status: string }) {
 /** "Rule “Receipts”, matched by a fixed condition" in plain words. */
 export function howDecided(d: { rule_name: string | null; source: string | null; confidence: number | null; origin?: string | null }): string {
   if (!d.rule_name) return "No rule";
-  return `Rule “${d.rule_name}”${d.source ? `, matched by ${matchedBy(d)}` : ""}`;
+  return `Rule “${d.rule_name}”${d.source ? `, ${d.source === "user" ? "chosen" : "matched"} by ${matchedBy(d)}` : ""}`;
 }
 
 export const actionText = (action: { type: string; params: Record<string, string> }) => describeAction(action.type, action.params ?? {});

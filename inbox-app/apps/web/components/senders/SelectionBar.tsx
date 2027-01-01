@@ -12,7 +12,7 @@ type Props = {
   actions: SenderActions;
   sorting: ReturnType<typeof useAssign>;
   onClear: () => void;
-  onUnsubscribe: () => void;
+  onUnsubscribe: () => Promise<boolean>;
   onStop: () => Promise<boolean>;
   onSort: () => void;
 };
@@ -22,7 +22,7 @@ export function SelectionBar({ senders, categories, actions, sorting, onClear, o
   const then = async (run: Promise<boolean>) => void ((await run) && onClear());
   const allKept = senders.every((sender) => sender.status === "kept");
   const canUnsubscribe = senders.every((sender) => sender.status !== "unsubscribed");
-  const anyLink = senders.some((sender) => sender.unsubscribeHost);
+  const anyWay = senders.some((sender) => sender.unsubscribeWay !== "none");
   const busy = actions.busy || sorting.busy;
   const more: MenuItem[] = [
     { label: "Stop seeing them", icon: "archive", onSelect: () => void then(onStop()) },
@@ -41,8 +41,8 @@ export function SelectionBar({ senders, categories, actions, sorting, onClear, o
       <IconButton icon="close" size="sm" label="Clear the selection" onClick={onClear} />
       <strong aria-live="polite">{senders.length.toLocaleString("en")} selected</strong>
       <i aria-hidden="true" />
-      {canUnsubscribe && (anyLink
-        ? <Button size="sm" variant="primary" onClick={onUnsubscribe}>Unsubscribe</Button>
+      {canUnsubscribe && (anyWay
+        ? <Button size="sm" variant="primary" loading={busy} onClick={() => void then(onUnsubscribe())}>Unsubscribe</Button>
         : <Button size="sm" variant="primary" loading={busy} onClick={() => void then(onStop())}>Stop</Button>)}
       <Button size="sm" variant="ghost" icon={allKept ? "undo" : "check"} loading={busy} onClick={() => void then(actions.act(senders, allKept ? "reset" : "keep"))}>{allKept ? "Move to review" : "Keep"}</Button>
       <Button size="sm" variant="ghost" icon="archive" loading={busy} onClick={() => void then(actions.archive(senders))}>Archive</Button>

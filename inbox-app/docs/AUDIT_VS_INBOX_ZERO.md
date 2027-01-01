@@ -41,6 +41,7 @@ Several rules on one email. Status labels in the mailbox. Delayed actions. Files
 ## What we have that I did not find in theirs
 
 - Undo for every reversible action, whole batches included.
+- "Wrong choice?" on every email: the app puts that email right and changes the rules, after showing what will change.
 - A review queue with the text editable before anything goes out, and a stated reason on every action.
 - A lead rule with trusted-sender, authentication, template, do-not-contact and daily-cap checks, and leads and follow-up sequences around it.
 - A dry run that is tested to change nothing, and a failures screen that never blindly repeats a send that may have gone out.
@@ -51,7 +52,7 @@ Several rules on one email. Status labels in the mailbox. Delayed actions. Files
 
 ## Left out on purpose
 
-Deleting email by rule, opening unsubscribe links on the server, and sending AI-written text without a person seeing it.
+Deleting email by rule, opening web pages from an email on the server (unsubscribing uses only the one-press request or the address a sender offers), and sending AI-written text without a person seeing it.
 
 ## What matters most now
 

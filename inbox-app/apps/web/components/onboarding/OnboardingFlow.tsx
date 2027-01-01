@@ -1,155 +1,137 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { ONBOARDING_STEPS, SETUP_ROLES, type OnboardingStep } from "@app/core";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, Button, Card, Grid, LinkButton, Row, Stack, apiRequest, useToast } from "@/components/ui";
-import { SampleStep, type SampleOption } from "./SampleStep";
-import { StarterStep } from "./StarterStep";
-import { TryStep } from "./TryStep";
-
-const STEPS = [{ id: "rules", title: "Choose" }, { id: "sample", title: "Try on your mail" }, { id: "done", title: "Done" }] as const;
-type StepId = (typeof STEPS)[number]["id"];
-type SavedStep = StepId | "welcome" | "mailbox";
+import { ScenePlayer } from "@/components/film/ScenePlayer";
+import { Alert, Button, Icon, IconButton, ThemeToggle, apiRequest, useApi, useToast, type IconName } from "@/components/ui";
+import { CategoriesStep, type Choices } from "./steps/CategoriesStep";
+import { Answer, Centred, Continue, Split } from "./steps/Frame";
+import { SortedStep } from "./steps/SortedStep";
+import { UnsubscribeStep, type Unread } from "./steps/UnsubscribeStep";
 
 export type OnboardingProps = {
-  account: { email: string; provider: string };
-  displayName: string | null;
-  progress: { step: SavedStep; sampleMessageId: string | null; completed: boolean };
-  ruleNames: string[];
-  sampleOptions: SampleOption[];
+  provider: string;
+  name: string | null;
+  progress: { step: OnboardingStep; role: string | null; completed: boolean };
+  choices: Choices;
+  unread: Unread[];
   /** The newest try-out over recent mail, so a reload shows it again. */
   runId: string | null;
 };
+/** The newest emails that are looked at on the last step. */
+const LOOK_AT = 50;
+const STEPS: OnboardingStep[] = ONBOARDING_STEPS.filter((step) => step !== "done");
 
-/** What the app does alone, asks about and never does: one fold away from the decision it matters for. */
-function Limits() {
-  return (
-    <details>
-      <summary style={{ cursor: "pointer" }}>What it does by itself, and what it asks first</summary>
-      <ul style={{ margin: "var(--s-3) 0 0", paddingLeft: "var(--s-5)", display: "grid", gap: "var(--s-2)" }}>
-        <li><strong>By itself:</strong> adds labels, archives, stars, marks as read, and leaves a reply in your drafts. Each is listed in Activity with the reason and an Undo button.</li>
-        <li><strong>Asks first:</strong> sending any email, anything the AI is not sure about, and everything a rule does if you set that rule to “always ask”.</li>
-        <li><strong>Never:</strong> deletes an email for good, or sends text the AI wrote without you approving it.</li>
-        <li>A rule can send by itself only if you wrote its text, fixed its recipient and switched that on for the rule. If the AI picked the rule it still asks, until you turn on auto mode in Settings.</li>
-      </ul>
-    </details>
-  );
-}
-
-/** Setup: choose starter rules, see them work on the mail that is there, done. */
+/** Setup, one screen at a time: what the app does, what you do, how your mail is organised, and then your own inbox, sorted. */
 export function OnboardingFlow(props: OnboardingProps) {
   const router = useRouter();
   const toast = useToast();
-  // "welcome" and "mailbox" were steps of their own once; both are part of the first one now.
-  const [step, setStep] = useState<StepId>(props.progress.step === "welcome" || props.progress.step === "mailbox" ? "rules" : props.progress.step);
+  const api = useApi();
+  const asked = useSearchParams().get("step") as OnboardingStep | null;
+  // The address names the step, so the browser's own Back goes one question back.
+  const saved = props.progress.step === "done" ? "welcome" : props.progress.step;
+  const step = asked && STEPS.includes(asked) ? asked : saved;
+  const [role, setRole] = useState(props.progress.role);
+  const [choices, setChoices] = useState(props.choices);
   const [runId, setRunId] = useState(props.runId);
-  const [messageId, setMessageId] = useState(props.progress.sampleMessageId);
   const [leaving, setLeaving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const index = STEPS.findIndex((entry) => entry.id === step);
-  const sandbox = props.account.provider === "sandbox";
 
-  /** Save progress. The step changes on screen at once; a failed save is reported but does not block the user. */
-  const save = useCallback(
-    async (patch: Record<string, unknown>) => {
-      const result = await apiRequest("/api/onboarding", { method: "PATCH", body: patch });
-      if (!result.ok) toast.error("Your place in the setup was not saved", result.error);
-      return result.ok;
-    },
-    [toast],
-  );
-  // Move focus to the step's heading so keyboard and screen-reader users land on the new content.
+  // Keyboard and screen-reader users land on the new question.
   const shown = useRef(step);
   useEffect(() => {
-    if (shown.current !== step) heading.current?.focus();
+    if (shown.current !== step) {
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    }
     shown.current = step;
   }, [step]);
-  const onSent = useCallback(
-    (id: string | null) => {
-      setMessageId(id);
-      void save({ sampleMessageId: id });
-    },
-    [save],
-  );
-  const finish = useCallback(() => {
-    setStep("done");
-    void save({ completed: true }).then(() => router.refresh());
-  }, [save, router]);
 
-  async function skipAll() {
+  const save = useCallback(async (patch: Record<string, unknown>) => {
+    const result = await apiRequest("/api/onboarding", { method: "PATCH", body: patch });
+    if (!result.ok) toast.error("Your place in the setup was not saved", result.error);
+    return result.ok;
+  }, [toast]);
+  const go = useCallback((next: OnboardingStep, patch: Record<string, unknown> = {}) => {
+    window.history.pushState(null, "", `/onboarding?step=${next}`);
+    void save({ step: next, ...patch });
+  }, [save]);
+  // Without a category for emails to answer there is nothing to write drafts for.
+  const steps = STEPS.filter((entry) => entry !== "replies" || choices.reply !== "none");
+  const at = steps.indexOf(step);
+  const next = () => go(steps[at + 1]!);
+
+  const look = useCallback(async () => {
+    const result = await apiRequest<{ id: string }>("/api/lab/runs", { body: { kind: "recent", limit: LOOK_AT } });
+    if (result.ok) setRunId(result.data.id);
+    else toast.error("Your mail could not be looked at", result.error);
+    return result.ok;
+  }, [toast]);
+  /** The last answer is in: look through the mail while the next screen is read. */
+  const answered = () => { setRunId(null); void look(); next(); };
+
+  async function answerDrafts(drafts: boolean) {
+    if ((await api.run("/api/onboarding/start", { body: { drafts }, refresh: false })).ok) answered();
+  }
+  async function leave(patch: Record<string, unknown>) {
     setLeaving(true);
-    if (await save({ skipped: true })) {
+    if (await save(patch)) {
       router.push("/");
       router.refresh();
     } else setLeaving(false);
   }
-  const title = (text: string) => <h2 ref={heading} tabIndex={-1} style={{ margin: 0, outline: "none" }}>{text}</h2>;
 
   return (
-    <Stack gap={5}>
-      <Row justify="between" gap={3}>
-        <ol aria-label="Setup steps" style={{ display: "flex", flexWrap: "wrap", gap: "var(--s-2)", listStyle: "none", margin: 0, padding: 0 }}>
-          {STEPS.map((entry, position) => (
-            <li key={entry.id} aria-current={position === index ? "step" : undefined}>
-              <Badge tone={position < index ? "good" : position === index ? "accent" : "neutral"} icon={position < index ? "check" : undefined}>{position + 1}. {entry.title}</Badge>
-            </li>
-          ))}
-        </ol>
-        {step !== "done" && !props.progress.completed && <Button variant="ghost" size="sm" loading={leaving} onClick={skipAll}>Skip setup</Button>}
-      </Row>
+    <div className="ob" data-step={step}>
+      <header className="ob-top">
+        {at > 0 ? <IconButton icon="arrow-left" label="Back" onClick={() => go(steps[at - 1]!)} /> : <span className="ui-brand"><span className="ui-brand-mark" aria-hidden="true"><Icon name="mail" size={16} /></span><span className="ui-brand-name">Inbox app</span></span>}
+        <div className="ob-progress-line" role="progressbar" aria-label="Setup" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={at + 1}><i style={{ width: `${((at + 1) / steps.length) * 100}%` }} /></div>
+        <Button variant="ghost" size="sm" loading={leaving} onClick={() => void leave(props.progress.completed ? {} : { skipped: true })}>{props.progress.completed ? "Close" : "Skip setup"}</Button>
+        <ThemeToggle />
+      </header>
 
-      {step === "rules" && (
-        <Card>
-          <Stack gap={4}>
-            {title(props.displayName ? `${props.displayName}, what should be handled for you?` : "What should be handled for you?")}
-            <p style={{ margin: 0 }}>These suit most inboxes. Untick what you do not want; you can change or remove any of them later. {sandbox ? `${props.account.email} is a practice mailbox inside this app: nothing it “sends” reaches anyone.` : `They will work on ${props.account.email}.`}</p>
-            <StarterStep
-              ruleNames={props.ruleNames}
-              onReady={(id) => {
-                setRunId(id);
-                setStep("sample");
-              }}
-            />
-            <Limits />
-          </Stack>
-        </Card>
-      )}
-
-      {step === "sample" && (
-        <Card>
-          <Stack gap={4}>
-            {title("This is what your rules would do")}
-            <TryStep runId={runId} sandbox={sandbox} onRun={setRunId} onFinish={finish} />
-            {sandbox && (
-              <details>
-                <summary style={{ cursor: "pointer" }}>Or send yourself one test email</summary>
-                <div style={{ marginTop: "var(--s-3)" }}><SampleStep options={props.sampleOptions} sandbox hasRules={props.ruleNames.length > 0} messageId={messageId} onSent={onSent} /></div>
-              </details>
-            )}
-            <Row><Button variant="ghost" size="sm" icon="arrow-left" onClick={() => { setStep("rules"); void save({ step: "rules" }); }}>Back to the rules</Button></Row>
-          </Stack>
-        </Card>
-      )}
-
-      {step === "done" && (
-        <Card>
-          <Stack gap={4}>
-            {title("You are set up")}
-            <p style={{ margin: 0 }}>
-              {props.ruleNames.length === 0
-                ? "You have no rules yet, so the app will leave every email alone until you add one."
-                : `${props.ruleNames.length} rule${props.ruleNames.length === 1 ? " is" : "s are"} on: ${props.ruleNames.join(", ")}. New email is handled as it arrives.`}
-            </p>
-            <Row><LinkButton href="/" variant="primary" size="lg" icon="home">Go to Today</LinkButton></Row>
-            <Grid min={220}>
-              <LinkButton href="/senders" icon="users" block>Unsubscribe from senders</LinkButton>
-              <LinkButton href="/rules/new" icon="plus" block>Describe a rule of your own</LinkButton>
-              <LinkButton href="/activity" icon="activity" block>See what was done, and undo</LinkButton>
-            </Grid>
-            <Row><Button variant="ghost" size="sm" icon="refresh" onClick={() => { setStep("rules"); void save({ completed: false, step: "rules" }).then(() => router.refresh()); }}>Go through the setup again</Button></Row>
-          </Stack>
-        </Card>
-      )}
-    </Stack>
+      <div key={step} className="ob-step">
+        {step === "welcome" && (
+          <Centred heading={heading} icon="mail" title={props.name ? `Welcome, ${props.name}` : "Welcome"} text="Your inbox is about to look after itself: sorted as mail arrives, answers drafted, clutter gone. Nothing is ever sent without you.">
+            <Continue onClick={next}>Show me how</Continue>
+          </Centred>
+        )}
+        {step === "sorted" && <Centred heading={heading} art={<ScenePlayer scene="sorted" />} title="Every email finds its place" text="Each one gets a label as it arrives, and the noise leaves your inbox by itself."><Continue onClick={next} /></Centred>}
+        {step === "chat" && <Centred heading={heading} art={<ScenePlayer scene="chat" />} title="Ask, and it is done" text="Tidy up, find something or change a rule by writing one sentence to the assistant."><Continue onClick={next} /></Centred>}
+        {step === "drafts" && <Centred heading={heading} art={<ScenePlayer scene="draft" />} title="The answer is already written" text="When somebody needs a reply, a draft in your words is waiting. You read it and press Send."><Continue onClick={next} /></Centred>}
+        {step === "unsubscribe" && <UnsubscribeStep heading={heading} senders={props.unread} onNext={next} />}
+        {step === "role" && (
+          <Centred wide heading={heading} icon="user" title="What do you do?" text="It decides which extra categories we suggest. Nothing else.">
+            <div className="ob-roles">
+              {SETUP_ROLES.map((entry) => <Answer key={entry.id} icon={entry.icon as IconName} chosen={role === entry.id} onClick={() => { setRole(entry.id); go(steps[at + 1]!, { role: entry.id }); }}>{entry.name}</Answer>)}
+            </div>
+            <Button variant="ghost" onClick={next}>Skip this question</Button>
+          </Centred>
+        )}
+        {step === "categories" && <CategoriesStep heading={heading} role={role} choices={choices} onChange={setChoices} onDone={choices.reply === "none" ? answered : next} />}
+        {step === "replies" && (
+          <Split heading={heading} icon="edit" title="Should we draft replies for you?" text="When an email needs an answer, one is written in your tone and kept in your drafts. It learns from how you write." side={<ScenePlayer scene="draft" />}>
+            <div className="ob-answers">
+              <Answer icon="check" disabled={api.busy} onClick={() => void answerDrafts(true)}>Yes, write drafts</Answer>
+              <Answer icon="close" disabled={api.busy} onClick={() => void answerDrafts(false)}>No, I write my own</Answer>
+            </div>
+            {api.error && <Alert tone="bad" title="Your answer was not saved">{api.error}</Alert>}
+          </Split>
+        )}
+        {step === "custom" && (
+          <Split heading={heading} icon="zap" title="Anything else? Just say it" text="The basics are set. Beyond them, a rule is one sentence, such as:" side={<ScenePlayer scene="rule" />}>
+            <ul className="ob-examples">
+              <li>Send receipts to my accountant and file them away</li>
+              <li>Star anything from my daughter’s school</li>
+              <li>Archive newsletters after a week</li>
+            </ul>
+            <p className="ob-calm"><Icon name="plus" size={16} />You write your own under Rules, or ask the assistant to.</p>
+            <Continue onClick={next} />
+          </Split>
+        )}
+        {step === "sample" && <SortedStep heading={heading} runId={runId} sandbox={props.provider === "sandbox"} onRun={look} onFinish={() => void leave({ completed: true })} />}
+      </div>
+    </div>
   );
 }

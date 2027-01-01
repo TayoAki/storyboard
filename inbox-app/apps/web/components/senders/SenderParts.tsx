@@ -4,15 +4,23 @@ import Link from "next/link";
 import { Badge, BarChart, Button, DateTime, DescriptionList, Row, Section, SimpleTable, type Tone } from "@/components/ui";
 import { STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
 import type { DetailData, SenderRow } from "./types";
-import { UnsubscribeLink } from "./UnsubscribeLink";
+import { UnsubscribeButton } from "./UnsubscribeLink";
 import type { SenderActions } from "./useSenderActions";
 
 /** The pieces shared by the drawer and a sender's own page. */
 
 const weekLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 
+/** What pressing "Unsubscribe" will do. */
+const HOW: Record<SenderRow["unsubscribeWay"], (host: string | null) => string> = {
+  one_click: (host) => `The app asks ${host} to take you off the list.`,
+  email: () => "The app writes to the address they give for it.",
+  page: (host) => `They have only a page, on ${host}. It opens in a new tab.`,
+  none: () => "They offer no way to unsubscribe.",
+};
+
 /** What the user can do about a sender. */
-export function SenderButtons({ sender, actions, onUnsubscribe }: { sender: SenderRow; actions: SenderActions; onUnsubscribe: () => void }) {
+export function SenderButtons({ sender, actions, archiveOld }: { sender: SenderRow; actions: SenderActions; archiveOld: boolean }) {
   const run = async (action: "keep" | "reset" | "block" | "unblock") => void (await actions.act([sender], action));
   return (
     <>
@@ -22,7 +30,7 @@ export function SenderButtons({ sender, actions, onUnsubscribe }: { sender: Send
         ) : (
           <Button size="sm" loading={actions.busy} onClick={() => run("reset")}>Undo keep</Button>
         )}
-        <Button size="sm" onClick={onUnsubscribe}>Unsubscribe</Button>
+        {sender.status !== "unsubscribed" && <UnsubscribeButton sender={sender} actions={actions} archiveOld={archiveOld} size="sm" variant="secondary" />}
         {sender.blocked ? (
           <Button size="sm" loading={actions.busy} onClick={() => run("unblock")}>See them again</Button>
         ) : (
@@ -30,7 +38,7 @@ export function SenderButtons({ sender, actions, onUnsubscribe }: { sender: Send
         )}
         <Button size="sm" loading={actions.busy} onClick={() => actions.archive([sender])}>Archive their emails</Button>
       </Row>
-      <UnsubscribeLink sender={sender} size="sm" onOpened={() => void actions.act([sender], "unsubscribe")} />
+      <div className="ui-muted">{sender.unsubscribeNote ?? HOW[sender.unsubscribeWay](sender.unsubscribeHost)}</div>
     </>
   );
 }

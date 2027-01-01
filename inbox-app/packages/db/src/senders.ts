@@ -1,4 +1,4 @@
-import { isBlockableAddress, senderDomain, suggestSender, unsubscribeHost, type CategoryColor, type CategorySource, type Suggestion } from "@app/core";
+import { isBlockableAddress, senderDomain, suggestSender, unsubscribeHost, unsubscribeWay, type CategoryColor, type CategorySource, type Suggestion, type UnsubscribeWay } from "@app/core";
 import type { Db, Queryable } from "./db";
 import { upsertRule } from "./repo";
 
@@ -34,6 +34,11 @@ export type Sender = {
   /** A link the user can open. Null when none was found or the stored one is not safe to show. */
   unsubscribeUrl: string | null;
   unsubscribeHost: string | null;
+  /** Whether the app can unsubscribe by itself, a person has to on a page, or there is no way to ask. */
+  unsubscribeWay: UnsubscribeWay;
+  /** Where the app's own attempt is. Null when it did not try. */
+  unsubscribeState: "asking" | "done" | "needs_you" | null;
+  unsubscribeNote: string | null;
   status: SenderStatus;
   blocked: boolean;
   /** Why this sender is worth a look, when it is. */
@@ -56,6 +61,10 @@ export async function recordSenderMessage(
     from: { name?: string | null; email: string };
     receivedAt: Date;
     unsubscribeUrl: string | null;
+    /** The link takes the one-press request (RFC 8058). */
+    oneClick?: boolean;
+    /** "mailto:…" from the List-Unsubscribe header. */
+    mailto?: string | null;
     matched: boolean;
     archived: boolean;
     neededApproval: boolean;
@@ -96,9 +105,11 @@ export async function recordSenderMessage(
          name = case when $3::timestamptz >= last_seen_at then coalesce($2, name) else coalesce(name, $2) end,
          first_seen_at = least(first_seen_at, $3), last_seen_at = greatest(last_seen_at, $3),
          unsubscribe_url = case when $4::text is not null and $3 >= coalesce(unsubscribe_seen_at, '-infinity') then $4 else unsubscribe_url end,
+         unsubscribe_one_click = case when $4::text is not null and $3 >= coalesce(unsubscribe_seen_at, '-infinity') then $5 else unsubscribe_one_click end,
+         unsubscribe_mailto = case when $6::text is not null and $3 >= last_seen_at then $6 else unsubscribe_mailto end,
          unsubscribe_seen_at = case when $4::text is not null then greatest(coalesce(unsubscribe_seen_at, '-infinity'), $3) else unsubscribe_seen_at end
        where id = $1`,
-      [sender!.id, name, input.receivedAt, link],
+      [sender!.id, name, input.receivedAt, link, Boolean(link && input.oneClick), input.mailto?.slice(0, 1000) || null],
     );
     return { counted: true };
   });
@@ -112,6 +123,8 @@ function toSender(row: any): Sender {
     total: row.message_count, recent: row.recent ?? 0, matched: row.matched ?? 0, archived: row.archived ?? 0,
     neededApproval: row.needed_approval ?? 0,
     unsubscribeUrl: host ? row.unsubscribe_url : null, unsubscribeHost: host,
+    unsubscribeWay: unsubscribeWay({ url: row.unsubscribe_url, oneClick: row.unsubscribe_one_click, mailto: row.unsubscribe_mailto }, row.own_email),
+    unsubscribeState: row.unsubscribe_state, unsubscribeNote: row.unsubscribe_note,
     status: row.status, blocked: row.blocked, suggestion: null,
     category: row.category_source
       ? { id: row.category_id, name: row.category_name, color: row.category_color, source: row.category_source, ruleName: row.category_rule, confidence: row.category_confidence, reason: row.category_reason, assignedAt: row.category_at }
@@ -127,10 +140,11 @@ function toSender(row: any): Sender {
 }
 
 const SENDER_SELECT = `
-  select s.*, m.recent, m.matched, m.archived, m.needed_approval, m.kept_by_rule,
+  select s.*, own.email as own_email, m.recent, m.matched, m.archived, m.needed_approval, m.kept_by_rule,
     ca.source as category_source, ca.category_id, ca.confidence as category_confidence, ca.reason as category_reason, ca.assigned_at as category_at,
     cc.name as category_name, cc.color as category_color, cr.name as category_rule
   from senders s
+  join mail_accounts own on own.id = s.mail_account_id
   left join sender_category_assignments ca on ca.sender_id = s.id
   left join sender_categories cc on cc.id = ca.category_id
   left join rules cr on cr.id = ca.rule_id
@@ -195,7 +209,7 @@ export class SenderLimitError extends Error {}
 /**
  * Apply one choice to many senders.
  * - keep: wanted. Stops being suggested, and is unblocked if it was blocked.
- * - unsubscribe: the user opened the unsubscribe page (the app never does).
+ * - unsubscribe: the user finished on the sender's page themselves (the app's own way is startUnsubscribe).
  * - reset: back to undecided.
  * - block / unblock: add to or remove from the account's "Unsubscribed senders" rule.
  */
@@ -222,9 +236,9 @@ export async function applySenderAction(db: Db, accountId: string, senderIds: st
     } else if (action === "unblock") {
       await tx.query("update senders set blocked = false, blocked_at = null where id = any($1)", [ids]);
     } else if (action === "keep") {
-      await tx.query("update senders set status = 'kept', status_changed_at = now(), blocked = false, blocked_at = null where id = any($1)", [ids]);
+      await tx.query("update senders set status = 'kept', status_changed_at = now(), unsubscribe_state = null, unsubscribe_note = null, unsubscribe_run = null, blocked = false, blocked_at = null where id = any($1)", [ids]);
     } else {
-      await tx.query("update senders set status = $2, status_changed_at = now() where id = any($1)", [ids, action === "unsubscribe" ? "unsubscribed" : "new"]);
+      await tx.query("update senders set status = $2, status_changed_at = now(), unsubscribe_state = $3, unsubscribe_note = null, unsubscribe_run = null where id = any($1)", [ids, action === "unsubscribe" ? "unsubscribed" : "new", action === "unsubscribe" ? "done" : null]);
     }
     if (action === "block" || action === "unblock" || (action === "keep" && senders.some((s) => s.blocked))) await writeBlockRule(tx, accountId);
     return { changed: ids.length, skipped };

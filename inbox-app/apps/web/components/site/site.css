@@ -189,3 +189,6 @@
 .site-deep .site-ledger > div { border-bottom-color: var(--site-deep-line); }
 .site-deep .site-ledger dd { color: var(--site-deep-muted); }
 .site-band.site-deep { border-top: 0; }
+
+/* The film on the home page. */
+.site-film { border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); }

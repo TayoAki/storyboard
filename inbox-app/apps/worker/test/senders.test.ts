@@ -299,7 +299,7 @@ describe("archive existing mail", () => {
   });
 });
 
-describe("the unsubscribe link is never requested by the server", () => {
+describe("nothing is asked of a sender until a person presses Unsubscribe", () => {
   it("makes no outbound connection while handling, listing and acting on a sender with a link", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const lookupSpy = vi.spyOn(dns, "lookup");

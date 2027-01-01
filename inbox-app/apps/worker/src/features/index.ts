@@ -3,6 +3,8 @@
 import "./dry-run";
 import "./reply-tracking";
 import "./senders";
+import "./unsubscribe";
+import "./corrections";
 import "./digest";
 import "./assistant";
 import "./mailbox";

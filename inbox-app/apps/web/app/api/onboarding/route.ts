@@ -1,3 +1,4 @@
+import { SETUP_ROLE_IDS } from "@app/core";
 import { getDb, getOnboarding, ONBOARDING_STEPS, saveOnboarding } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { devAccessDenied, requireAccount } from "@/lib/account";
 const patchSchema = z
   .object({
     step: z.enum(ONBOARDING_STEPS),
-    sampleMessageId: z.string().min(1).max(200).nullable(),
+    role: z.enum(SETUP_ROLE_IDS).nullable(),
     completed: z.boolean(),
     skipped: z.boolean(),
   })

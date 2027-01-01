@@ -2,6 +2,7 @@ import { getDb, getDecisionDetail, type DetailJob } from "@app/db";
 import { notFound } from "next/navigation";
 import { HelpLink } from "@/components/help/HelpLink";
 import { DecisionControls } from "@/components/activity/DecisionControls";
+import { WrongChoice } from "@/components/activity/WrongChoice";
 import { MatchedRules } from "@/components/activity/MatchedRules";
 import { StatusBadge } from "@/components/activity/shared";
 import { buildStory } from "@/components/activity/story";
@@ -61,6 +62,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
           <>
             <HelpLink article="activity-and-undo" />
             <StatusBadge status={decision.status} />
+            <WrongChoice decisionId={decision.id} />
             <LinkButton href={`/rules/explain/${encodeURIComponent(decision.message_id)}`} icon="help" size="sm">
               Why this happened
             </LinkButton>

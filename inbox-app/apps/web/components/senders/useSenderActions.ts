@@ -7,6 +7,7 @@ import { describeSenders } from "./types";
 type SenderRef = { id: string; email: string };
 
 type Action = "keep" | "unsubscribe" | "reset" | "block" | "unblock";
+type Started = { asked: string[]; needYou: string[]; stopped: string[]; skipped: { email: string; reason: string }[] };
 type ActionResult = { changed: number; skipped: { email: string; reason: string }[] };
 
 const DONE: Record<Action, (who: string) => string> = {
@@ -62,6 +63,53 @@ export function useSenderActions() {
     return true;
   }
 
+  /** Sets them back to undecided and takes the archiving back, which can only be reversed once it has finished. */
+  async function takeBack(senders: SenderRef[], stopped: string[], batchId: string | null) {
+    const ids = senders.map((sender) => sender.id);
+    await api.run("/api/senders/actions", { body: { ids, action: "reset" }, refresh: false });
+    if (stopped.length > 0) await api.run("/api/senders/actions", { body: { ids: stopped, action: "unblock" }, refresh: false });
+    let back = !batchId;
+    for (let attempt = 0; batchId && !back && attempt < 8; attempt++) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000));
+      back = (await apiRequest(`/api/senders/archive/${batchId}/undo`, { method: "POST" })).ok;
+    }
+    if (back) toast.success(`${describeSenders(senders)} set back to undecided`);
+    else toast.error("The older emails are still archived", "Put them back above the list.");
+    router.refresh();
+  }
+
+  const archived = async (senders: SenderRef[], wanted: boolean) => {
+    const batch = wanted ? await api.run<{ id: string; total: number }>("/api/senders/archive", { body: { ids: senders.map((sender) => sender.id) }, refresh: false }) : null;
+    return batch?.ok ? batch.data : null;
+  };
+  const beingArchived = (total: number) => (total > 0 ? `${total.toLocaleString("en")} older email${total === 1 ? " is" : "s are"} being archived.` : "");
+
+  /** One press for one sender or many: the app asks those it can, and says what became of the rest. One undo for all of it. */
+  async function unsubscribe(senders: SenderRef[], alsoArchive: boolean): Promise<boolean> {
+    if (senders.length === 0) return false;
+    const result = await api.run<Started>("/api/senders/unsubscribe", { body: { ids: senders.map((sender) => sender.id) }, refresh: false });
+    if (!result.ok) {
+      toast.error("That did not work", result.error);
+      return false;
+    }
+    const { asked, needYou, stopped, skipped } = result.data;
+    const batch = await archived(senders, alsoArchive);
+    const one = senders.length === 1;
+    const left = [
+      needYou.length > 0 && `${needYou.length} ${needYou.length === 1 ? "has" : "have"} only a page: finish above the list.`,
+      stopped.length - skipped.length > 0 && `${stopped.length - skipped.length} ${stopped.length - skipped.length === 1 ? "offers" : "offer"} no way out, so their new mail skips your inbox.`,
+      skipped.length > 0 && `${skipped.length} could not be stopped.`,
+      beingArchived(batch?.total ?? 0),
+    ].filter(Boolean).join(" ");
+    toast({
+      title: asked.length > 0 ? `Unsubscribing from ${one ? senders[0]!.email : `${asked.length} sender${asked.length === 1 ? "" : "s"}`}` : one ? `${senders[0]!.email} is done` : `${senders.length} senders are done`,
+      description: left || undefined, tone: "good",
+      action: { label: "Undo", onClick: () => void takeBack(senders, stopped, batch?.id ?? null) },
+    });
+    router.refresh();
+    return true;
+  }
+
   /**
    * After the person opened the sender's unsubscribe page themselves: mark it
    * done, and archive what the sender already sent if asked. One undo for both.
@@ -72,27 +120,12 @@ export function useSenderActions() {
       toast.error("It was not marked as unsubscribed", marked.error);
       return false;
     }
-    const batch = alsoArchive ? await api.run<{ id: string; total: number }>("/api/senders/archive", { body: { ids: [sender.id] }, refresh: false }) : null;
-    const total = batch?.ok ? batch.data.total : 0;
+    const batch = await archived([sender], alsoArchive);
     toast({
       title: `Marked ${sender.email} as unsubscribed`,
-      description: total > 0 ? `${total} older email${total === 1 ? " is" : "s are"} being archived. Finish on the page that opened.` : "Finish on the page that opened.",
+      description: `${beingArchived(batch?.total ?? 0)} Finish on the page that opened.`.trim(),
       tone: "good",
-      action: {
-        label: "Undo",
-        onClick: () => void (async () => {
-          await api.run("/api/senders/actions", { body: { ids: [sender.id], action: "reset" }, refresh: false });
-          // The archiving can only be reversed once it has finished.
-          let back = !batch?.ok;
-          for (let attempt = 0; batch?.ok && !back && attempt < 8; attempt++) {
-            if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000));
-            back = (await apiRequest(`/api/senders/archive/${batch.data.id}/undo`, { method: "POST" })).ok;
-          }
-          if (back) toast.success(`${sender.email} set back to undecided`);
-          else toast.error("The older emails are still archived", "Put them back above the list.");
-          router.refresh();
-        })(),
-      },
+      action: { label: "Undo", onClick: () => void takeBack([sender], [], batch?.id ?? null) },
     });
     router.refresh();
     return true;
@@ -105,7 +138,7 @@ export function useSenderActions() {
     return true;
   }
 
-  return { act, archive, stop, unsubscribed, busy: api.busy };
+  return { act, archive, stop, unsubscribe, unsubscribed, busy: api.busy };
 }
 
 export type SenderActions = ReturnType<typeof useSenderActions>;

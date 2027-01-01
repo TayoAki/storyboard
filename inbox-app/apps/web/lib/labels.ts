@@ -69,11 +69,11 @@ export const STATUS_TEXT: Record<string, string> = {
 export const SOURCE_TEXT: Record<string, string> = { static: "fixed condition", pattern: "learned pattern", model: "AI", thread: "same conversation" };
 
 /** The end of "matched by …" and "decided by …". */
-const HOW_TEXT: Record<string, string> = { static: "a fixed condition", pattern: "a learned pattern", model: "the AI", thread: "the same conversation" };
+const HOW_TEXT: Record<string, string> = { static: "a fixed condition", pattern: "a learned pattern", model: "the AI", thread: "the same conversation", user: "you" };
 type HowMatched = { source: string | null; confidence?: number | null; origin?: string | null };
 /** "the AI, 82% sure", "the same conversation, first chosen by the AI, 82% sure". */
 export function matchedBy({ source, confidence, origin }: HowMatched): string {
-  const sure = confidence != null && (source === "model" || (source === "thread" && origin !== "static" && origin !== "pattern")) ? `, ${Math.round(confidence * 100)}% sure` : "";
+  const sure = confidence != null && (source === "model" || (source === "thread" && origin !== "static" && origin !== "pattern" && origin !== "user")) ? `, ${Math.round(confidence * 100)}% sure` : "";
   const first = source === "thread" ? `, first chosen by ${HOW_TEXT[origin ?? "model"] ?? "the AI"}` : "";
   return `${HOW_TEXT[source ?? ""] ?? source ?? "nothing"}${first}${sure}`;
 }

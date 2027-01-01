@@ -9,7 +9,7 @@ import { SenderActivity, SenderButtons, SenderFacts } from "./SenderParts";
 import type { SenderActions } from "./useSenderActions";
 
 /** A quick look at one sender without leaving the list. Their own page (/senders/[id]) has the same and more. */
-export function SenderDrawer({ sender, categories, onClose, actions, onUnsubscribe }: { sender: SenderRow | null; categories: Choice[]; onClose: () => void; actions: SenderActions; onUnsubscribe: (sender: SenderRow) => void }) {
+export function SenderDrawer({ sender, categories, onClose, actions, archiveOld }: { sender: SenderRow | null; categories: Choice[]; onClose: () => void; actions: SenderActions; archiveOld: boolean }) {
   const [detail, setDetail] = useState<DetailData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -38,7 +38,7 @@ export function SenderDrawer({ sender, categories, onClose, actions, onUnsubscri
         <Stack gap={3}>
           <SenderBadges sender={sender} />
           {sender.suggestion && <div className="ui-muted">{sender.suggestion.reasons.join(" · ")}</div>}
-          <SenderButtons sender={sender} actions={actions} onUnsubscribe={() => onUnsubscribe(sender)} />
+          <SenderButtons sender={sender} actions={actions} archiveOld={archiveOld} />
           <CategoryPicker key={sender.id} sender={sender} categories={categories} />
           <Row><LinkButton size="sm" href={`/senders/${sender.id}`} iconEnd="arrow-right">Open their page</LinkButton></Row>
         </Stack>

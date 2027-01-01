@@ -2,6 +2,7 @@
 
 import { Badge, Collapsible, DateTime, LinkButton, RelativeTime, Row, Stack, type Tone } from "@/components/ui";
 import { describeAction, matchedBy, STATUS_TEXT, STATUS_TONE } from "@/lib/labels";
+import { WrongChoice } from "@/components/activity/WrongChoice";
 import type { Decision, DecisionAction, DecisionMatch, MailMessage } from "./types";
 
 const tone = (status: string): Tone => (STATUS_TONE[status] as Tone) || "neutral";
@@ -33,7 +34,7 @@ function summarize(decisions: Decision[]): string {
 }
 
 /** What the app's rules decided about the messages of the open conversation, with a link to each full story. */
-export function AppDecisions({ decisions, messages }: { decisions: Decision[]; messages: MailMessage[] }) {
+export function AppDecisions({ decisions, messages, canCorrect = false, onCorrected }: { decisions: Decision[]; messages: MailMessage[]; canCorrect?: boolean; onCorrected?: () => void }) {
   if (decisions.length === 0) return <p className="ui-muted" style={{ margin: 0 }}>The app’s rules have not looked at this conversation.</p>;
   const actions = decisions.flatMap((decision) => decision.actions);
   const urgent = actions.some((action) => URGENT.includes(action.status));
@@ -44,7 +45,9 @@ export function AppDecisions({ decisions, messages }: { decisions: Decision[]; m
       {scheduled > 0 && <Badge icon="clock">{scheduled} scheduled</Badge>}
     </Row>
   );
+  const latest = decisions.at(-1)!;
   return (
+    <div className="mail-did">
     <Collapsible title="What the app did" defaultOpen={urgent || scheduled > 0} meta={meta}>
       <Stack gap={3}>
         {decisions.map((decision) => {
@@ -70,7 +73,8 @@ export function AppDecisions({ decisions, messages }: { decisions: Decision[]; m
                   {decision.actions.map((action) => <ActionLine key={action.id} action={action} nameRule={decision.matches.length > 1} />)}
                 </ul>
               )}
-              <Row style={{ marginTop: "var(--s-2)" }}>
+              <Row gap={1} style={{ marginTop: "var(--s-2)" }}>
+                {canCorrect && decision !== latest && <WrongChoice decisionId={decision.id} onDone={onCorrected} />}
                 <LinkButton size="sm" variant="ghost" href={`/activity/${encodeURIComponent(decision.id)}`} iconEnd="arrow-right">
                   Full story{decision.actions.some((action) => action.status === "applied") ? " and undo" : ""}
                 </LinkButton>
@@ -80,5 +84,7 @@ export function AppDecisions({ decisions, messages }: { decisions: Decision[]; m
         })}
       </Stack>
     </Collapsible>
+    {canCorrect && <WrongChoice decisionId={latest.id} onDone={onCorrected} />}
+    </div>
   );
 }

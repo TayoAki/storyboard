@@ -7,6 +7,14 @@
 .bulk-suggest[aria-pressed="true"] { border-color: var(--warn); background: var(--warn-bg); }
 .bulk-end { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
 
+/* Senders only a person can finish with */
+.bulk-left { padding: var(--s-3) var(--s-4); border: 1px solid var(--warn); border-radius: var(--radius); background: var(--warn-bg); }
+.bulk-left h2 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--text-md); }
+.bulk-left h2 > svg { color: var(--warn); }
+.bulk-left ul { list-style: none; margin: 0; padding: 0; }
+.bulk-left li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding-block: var(--s-2); overflow-wrap: anywhere; }
+.bulk-left li + li { border-top: 1px solid var(--line); }
+
 /* The run that is going on */
 .bulk-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .bulk-run > svg { color: var(--accent); }

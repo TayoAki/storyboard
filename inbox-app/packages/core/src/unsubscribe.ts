@@ -3,8 +3,8 @@ import type { Message } from "./types";
 /**
  * Pure helpers for the senders screen: finding an unsubscribe link in an
  * email body, checking that a stored link is safe to show, and deciding which
- * senders are worth a look. No network: a link is only ever shown to the user,
- * never requested by the app.
+ * senders are worth a look. No network here; how the app unsubscribes by
+ * itself, without opening a page, is in unsubscribe-way.ts.
  */
 
 export type UnsubscribeLink = { url: string; host: string };

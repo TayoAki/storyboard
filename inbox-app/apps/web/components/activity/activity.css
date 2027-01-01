@@ -57,3 +57,8 @@
   .act-row-main { flex-basis: calc(100% - 16px - var(--s-3)); }
   .act-row-side { margin-left: calc(16px + var(--s-3)); }
 }
+
+/* "Wrong choice?" */
+.act-choices .ui-choices { max-height: min(320px, 42vh); overflow-y: auto; }
+.act-plan { display: flex; gap: var(--s-2); margin: 0; padding: var(--s-3); border-radius: var(--radius); background: var(--panel-2); overflow-wrap: anywhere; }
+.act-plan > svg { flex: none; margin-top: 3px; color: var(--accent); }

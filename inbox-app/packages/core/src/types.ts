@@ -201,7 +201,8 @@ export type SenderPattern = {
 };
 
 /** "thread": the rule already handled this conversation; `RuleMatch.origin` says how it was chosen in the first place. */
-export type DecisionSource = "static" | "pattern" | "model" | "thread";
+/** user: a person chose the rule for this email afterwards. */
+export type DecisionSource = "static" | "pattern" | "model" | "thread" | "user";
 
 export type Lead = {
   email: string;

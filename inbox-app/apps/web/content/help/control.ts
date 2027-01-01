@@ -35,10 +35,10 @@ Things wait until you decide. There is no time limit. An approved label or draft
   {
     slug: "activity-and-undo", title: "See what was done, and undo it", topic: "control",
     summary: "Activity lists every email the app looked at, with the reason. Most things have an Undo button.",
-    words: "undo revert reverse history log why archived restore back inbox mistake",
+    words: "undo revert reverse history log why archived restore back inbox mistake wrong rule correct fix",
     screens: [{ href: "/activity", label: "Activity" }],
     body: `
-[Today](/) is the first screen after you sign in: what waits for you, what is new and what was done. [Activity](/activity), under “More”, has the full record. For each email you see which rule matched, how it was decided, what was done and whether it worked.
+[Today](/) is the first screen after you sign in: what waits for you, what is new and what was done. [Activity](/activity) has the full record. For each email you see which rule matched, how it was decided, what was done and whether it worked.
 
 ## Undo
 
@@ -47,6 +47,14 @@ Things wait until you decide. There is no time limit. An approved label or draft
 - Tick “Only emails with something I can undo” to find them.
 
 There is no deadline. Undo works for as long as the app has the record of what it did.
+
+## Wrong choice?
+
+Press “Wrong choice?” under an email, or in [Activity](/activity), and pick the rule that fits, or “No rule”. The app takes back what the wrong rule did and does what the right one asks.
+
+Then choose how far it goes: every email from that sender, everyone at their company, or only this email. You see what changes in your rules before you press “Put it right”. An email the right rule wants to send waits for you in the [Review queue](/review).
+
+Changed your mind? Press “Wrong choice?” again.
 
 ## What cannot be undone
 

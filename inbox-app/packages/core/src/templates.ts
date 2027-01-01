@@ -83,6 +83,14 @@ export const RULE_TEMPLATES: RuleTemplate[] = [
     example: { from: "billing@cloudnotes.test", fromName: "Cloudnotes", subject: "Your plan renews on 14 January", body: "Your yearly plan will renew for $96.00 on 14 January. No action is needed to continue." },
   },
   {
+    id: "marketing", category: "Reading", icon: "tag", name: "Marketing",
+    description: "Sales, discounts and limited offers, kept apart from the newsletters you read.",
+    does: ["Adds the label “Marketing”.", "Archives the email."],
+    decidedBy: "fixed", matches: "The subject mentions a sale, a discount or an offer, and the text has the unsubscribe line of bulk mail. In English, German, Spanish and French.",
+    rule: { ...std, matchMode: "all", name: "Marketing", trustLevel: "auto_reversible", conditions: { subject: templateWords("marketing"), body: templateWords("newsletters") }, actions: [label("Marketing"), { type: "archive" }] },
+    example: { from: "offers@papertrail-shop.test", fromName: "Papertrail Shop", subject: "20% off everything until Sunday", body: "Our winter sale is on.\n\nUnsubscribe from these emails at any time." },
+  },
+  {
     id: "newsletters", category: "Reading", icon: "mail", name: "Newsletters",
     description: "Mailing-list email goes to one label to read when you choose, not as it arrives.",
     does: ["Adds the label “Newsletter”.", "Archives the email."],
@@ -279,6 +287,3 @@ export function buildTemplateRule(template: RuleTemplate, values: Record<string,
 
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, rule };
 }
-
-/** The starter rules ticked in advance during setup, in the order they are checked. None can send an email. */
-export const STARTER_IDS: readonly string[] = ["security", "receipts", "calendar", "newsletters", "customer-questions"];

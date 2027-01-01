@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_ACCOUNT_SETTINGS, deleteAccountData, discoverAccountTables, exportAccountData, getAccountSettings, getOnboarding,
-  loadEngineSettings, needsOnboarding, REDACTED, runUntilEmpty, sampleStatus, saveOnboarding, SettingsError, tokensUsedToday,
+  loadEngineSettings, needsOnboarding, REDACTED, runUntilEmpty, saveOnboarding, SettingsError, tokensUsedToday,
   updateAccountSettings, type Db,
 } from "@app/db";
 import { ACCOUNT, addRule, deliver, engineFor, fakePlanner, handlersFor, reset, setupDb } from "./harness";
@@ -58,7 +58,7 @@ async function seedAccount(account: string, tag: string) {
   );
   await db.query("insert into jobs (type, key, payload, status) values ('process-message', $1, $2, 'done')", [`msg:${account}:m_${tag}`, JSON.stringify({ accountId: account, messageId: `m_${tag}` })]);
   await updateAccountSettings(db, account, { displayName: `Name ${tag}`, confidenceThreshold: 0.8 });
-  await saveOnboarding(db, account, { step: "rules" });
+  await saveOnboarding(db, account, { step: "categories" });
   const [note] = await db.query("insert into feature_notes (mail_account_id, note) values ($1, $2) returning id", [account, `note ${tag}`]);
   await db.query("insert into feature_note_tags (note_id, tag) values ($1, $2)", [note.id, `tag ${tag}`]);
   await db.query("insert into feature_connections (mail_account_id, access_token_enc, scope) values ($1, 'super-secret', 'mail.read')", [account]);
@@ -199,7 +199,7 @@ describe("delete my data", () => {
     expect(after.account).toMatchObject({ id: ACCOUNT }); // the mailbox itself stays, so the user can start again
     for (const table of ALL_TABLES) expect(after.tables[table], table).toHaveLength(0);
     expect(await getAccountSettings(db, ACCOUNT)).toEqual(DEFAULT_ACCOUNT_SETTINGS);
-    expect(await getOnboarding(db, ACCOUNT)).toEqual({ step: "welcome", sampleMessageId: null, completedAt: null, skippedAt: null });
+    expect(await getOnboarding(db, ACCOUNT)).toEqual({ step: "welcome", role: null, completedAt: null, skippedAt: null });
     expect(await needsOnboarding(db, ACCOUNT)).toBe(true);
 
     const other = (await exportAccountData(db, OTHER))!;
@@ -228,16 +228,16 @@ describe("delete my data", () => {
 
 describe("onboarding progress", () => {
   it("starts at the welcome step and is needed while there are no rules", async () => {
-    expect(await getOnboarding(db, ACCOUNT)).toEqual({ step: "welcome", sampleMessageId: null, completedAt: null, skippedAt: null });
+    expect(await getOnboarding(db, ACCOUNT)).toEqual({ step: "welcome", role: null, completedAt: null, skippedAt: null });
     expect(await needsOnboarding(db, ACCOUNT)).toBe(true);
   });
 
-  it("persists the step and the sample email per account", async () => {
-    await saveOnboarding(db, ACCOUNT, { step: "rules" });
-    await saveOnboarding(db, ACCOUNT, { step: "sample", sampleMessageId: "sbx_1" });
-    expect(await getOnboarding(db, ACCOUNT)).toMatchObject({ step: "sample", sampleMessageId: "sbx_1", completedAt: null });
-    await saveOnboarding(db, ACCOUNT, { step: "mailbox" }); // going back keeps the sample
-    expect(await getOnboarding(db, ACCOUNT)).toMatchObject({ step: "mailbox", sampleMessageId: "sbx_1" });
+  it("persists the step and what the person does, per account", async () => {
+    await saveOnboarding(db, ACCOUNT, { step: "categories" });
+    await saveOnboarding(db, ACCOUNT, { step: "sample", role: "founder" });
+    expect(await getOnboarding(db, ACCOUNT)).toMatchObject({ step: "sample", role: "founder", completedAt: null });
+    await saveOnboarding(db, ACCOUNT, { step: "role" }); // going back keeps the answer
+    expect(await getOnboarding(db, ACCOUNT)).toMatchObject({ step: "role", role: "founder" });
     expect((await getOnboarding(db, OTHER)).step).toBe("welcome");
     await expect(saveOnboarding(db, ACCOUNT, { step: "nonsense" as any })).rejects.toThrow();
   });
@@ -257,42 +257,5 @@ describe("onboarding progress", () => {
 
     await addRule(db, { name: "Receipts", conditions: { subject: "receipt" }, actions: [{ type: "archive" }] });
     expect(await needsOnboarding(db, ACCOUNT)).toBe(false);
-  });
-});
-
-describe("sample email status", () => {
-  it("reports unknown for a message that was never delivered", async () => {
-    expect((await sampleStatus(db, ACCOUNT, "nope")).state).toBe("unknown");
-  });
-
-  it("waits briefly, then says no worker is running, then shows the result once a worker runs", async () => {
-    await addRule(db, { name: "Receipts", conditions: { subject: "receipt" }, actions: [{ type: "label", params: { label: "Receipts" } }, { type: "archive" }] });
-    const id = await deliver(db, { from: "shop@x.test", subject: "Your receipt", body: "Total 42" });
-    expect((await sampleStatus(db, ACCOUNT, id)).state).toBe("waiting");
-
-    await db.query("update jobs set created_at = now() - interval '30 seconds', run_at = now() - interval '30 seconds'");
-    const stuck = await sampleStatus(db, ACCOUNT, id);
-    expect(stuck.state).toBe("no_worker");
-    expect(stuck.waitedSeconds).toBeGreaterThanOrEqual(30);
-
-    // A worker that is alive but busy with another job is not "no worker".
-    await db.query("insert into jobs (type, key, status, locked_at) values ('other', 'busy-1', 'running', now())");
-    expect((await sampleStatus(db, ACCOUNT, id)).state).toBe("waiting");
-    await db.query("delete from jobs where key = 'busy-1'");
-
-    await runUntilEmpty(db, handlersFor(engineFor(db, fakePlanner())));
-    const done = await sampleStatus(db, ACCOUNT, id);
-    expect(done.state).toBe("done");
-    expect(done.decision).toMatchObject({ status: "applied", ruleName: "Receipts", source: "static" });
-    expect(done.decision!.actions.map((a) => [a.type, a.status])).toEqual([["label", "applied"], ["archive", "applied"]]);
-    expect((await sampleStatus(db, OTHER, id)).state).toBe("unknown"); // another account cannot read it
-  });
-
-  it("reports a retry and a final failure with the error", async () => {
-    const id = await deliver(db, { from: "shop@x.test", subject: "Hello", body: "Hi" });
-    await db.query("update jobs set attempts = 1, last_error = 'mailbox unreachable'");
-    expect(await sampleStatus(db, ACCOUNT, id)).toMatchObject({ state: "retrying", error: "mailbox unreachable" });
-    await db.query("update jobs set status = 'dead'");
-    expect(await sampleStatus(db, ACCOUNT, id)).toMatchObject({ state: "failed", error: "mailbox unreachable" });
   });
 });

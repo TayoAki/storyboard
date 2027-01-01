@@ -101,13 +101,13 @@ function RowActions({ sender, onOpen, onStop, archiveOld, actions }: Pick<Props,
       {isOpen(sender) ? (
         <>
           <Button size="sm" variant="ghost" icon="check" data-do="keep" onClick={() => act("keep")}>Keep</Button>
-          {sender.unsubscribeHost
+          {sender.unsubscribeWay !== "none"
             ? <UnsubscribeButton sender={sender} actions={actions} archiveOld={archiveOld} size="sm" variant="secondary" />
-            : <Tooltip content="There is no unsubscribe link. Their new emails will skip your inbox."><Button size="sm" data-do="stop" className="bulk-stop" onClick={() => onStop(sender)}>Stop</Button></Tooltip>}
+            : <Tooltip content="They offer no way to unsubscribe. Their new emails will skip your inbox."><Button size="sm" data-do="stop" className="bulk-stop" onClick={() => onStop(sender)}>Stop</Button></Tooltip>}
         </>
       ) : (
         <>
-          {sender.blocked ? <Badge tone="warn" icon="archive">Not shown</Badge> : sender.status === "kept" ? <Badge tone="good" icon="check">Kept</Badge> : <Badge tone="info">Unsubscribed</Badge>}
+          {sender.blocked ? <Badge tone="warn" icon="archive">Not shown</Badge> : sender.status === "kept" ? <Badge tone="good" icon="check">Kept</Badge> : sender.unsubscribeState === "asking" ? <Badge tone="info" icon="clock">Asking them</Badge> : sender.unsubscribeState === "needs_you" ? <Badge tone="warn">Needs you</Badge> : <Badge tone="info" icon="check">Unsubscribed</Badge>}
           <Button size="sm" variant="ghost" onClick={() => act(sender.blocked ? "unblock" : "reset")}>{sender.blocked ? "See them again" : "Move to review"}</Button>
         </>
       )}

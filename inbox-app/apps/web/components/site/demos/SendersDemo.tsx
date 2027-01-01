@@ -30,7 +30,7 @@ export function SendersDemo() {
                 <div>
                   <p className="site-subject">{row.name} {row.look && !off && <Badge tone="warn">Worth a look</Badge>} {off && <Badge>Not shown</Badge>}</p>
                   <p className="ui-muted">{row.look ? row.look.reasons.join(". ") : `${row.total} emails. ${row.keptByRule ? "Your rules keep them in the inbox" : "Too few to judge"}`}.</p>
-                  {row.link && <p className="ui-muted">Unsubscribe page: {row.link.host}. You open it yourself.</p>}
+                  {row.link && <p className="ui-muted">Can be unsubscribed from at {row.link.host}.</p>}
                 </div>
                 <Button size="sm" onClick={() => setStopped(off ? stopped.filter((name) => name !== row.name) : [...stopped, row.name])}>{off ? "See them again" : "Stop seeing them"}<span className="ui-sr-only">: {row.name}</span></Button>
               </div>

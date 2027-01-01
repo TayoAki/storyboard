@@ -3,6 +3,17 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "less-work", date: "2027-01-01", title: "Less work for you",
+    summary: "A setup that asks one thing at a time, and three things that took too many steps.",
+    added: [
+      { text: "A new setup: choose what happens to each kind of email while an inbox beside it shows the result, then have your own mail sorted", href: "/help/guided-setup" },
+      { text: "Short animated scenes that show what the app does, in the setup and on the home page" },
+      { text: "Unsubscribe in one press: the app asks the sender, and lists only those who need you", href: "/help/unsubscribe-and-stop-senders" },
+      { text: "“Wrong choice?” on every email: pick what should have happened, and the rules change with it", href: "/help/activity-and-undo" },
+      { text: "A shorter menu, with every other page one search away" },
+    ],
+  },
+  {
     id: "projects", date: "2027-01-01", title: "Projects that fill themselves",
     summary: "Everything about one piece of work in one place.",
     added: [

@@ -85,5 +85,13 @@ export function splitNav(items: ShellNavItem[], current: string | null, badges: 
   return { daily, surfaced, rest, hiddenCount: rest.filter((item) => !surfaced.includes(item)).reduce((sum, item) => sum + (badge(item)?.count ?? 0), 0) };
 }
 
+/** Screens left out of the sidebar that show there all the same: the open one, and those with something to look at. */
+export const surfacedSubs = (items: ShellNavItem[], current: string | null, badges: ShellBadges): ShellNavItem[] =>
+  items.filter((item) => {
+    if (!item.sub || item.under || sideOf(item.href) === "mail") return false;
+    const badge = item.badge ? badges[item.badge] : undefined;
+    return item.href === current || (badge !== undefined && badge.count > 0 && badge.tone !== "info");
+  });
+
 /** "7", "99+". */
 export const badgeText = (count: number): string => (count > 99 ? "99+" : String(count));

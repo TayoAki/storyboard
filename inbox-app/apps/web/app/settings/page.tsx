@@ -2,6 +2,7 @@ import { autoModeRules, autoModeSends, countAccountData, getAccountSettings, get
 import { HelpLink } from "@/components/help/HelpLink";
 import { AboutPanel } from "@/components/settings/AboutPanel";
 import { AccountPanel } from "@/components/settings/AccountPanel";
+import { AllPages } from "@/components/settings/AllPages";
 import { AutoModePanel } from "@/components/settings/AutoModePanel";
 import { AutomationPanel } from "@/components/settings/AutomationPanel";
 import { MailboxPanel } from "@/components/settings/MailboxPanel";
@@ -11,6 +12,7 @@ import { SettingsTabs } from "@/components/settings/SettingsTabs";
 import type { DeploymentView, SettingsView } from "@/components/settings/shared";
 import { PageHeader, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
+import { devPagesEnabled, NAV, visibleNav } from "@/lib/nav";
 import webPackage from "../../package.json";
 
 export const dynamic = "force-dynamic";
@@ -94,6 +96,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           { id: "model", label: "AI model", content: <ModelPanel key={version} settings={settings} deployment={deployment} /> },
           { id: "mailbox", label: "Mailbox connection", content: <MailboxPanel account={mailbox} deployment={deployment} sandboxMessages={counts.find((entry) => entry.table === "sandbox_messages")?.rows ?? 0} /> },
           { id: "privacy", label: "Data and privacy", content: <PrivacyPanel counts={counts.map(({ table, rows }) => ({ table, rows }))} provider={account.provider} /> },
+          { id: "pages", label: "All pages", content: <AllPages nav={visibleNav(NAV, { devPages: devPagesEnabled(), sandboxAccount: account.provider === "sandbox" })} /> },
           {
             id: "about", label: "About",
             content: (

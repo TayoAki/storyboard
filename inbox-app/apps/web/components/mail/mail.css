@@ -197,3 +197,8 @@ body[data-companion-open] .mail-tour { display: none; }
 }
 .mail-message-when { margin-left: auto; }
 @media (max-width: 760px) { .mail-message .mail-message-when { margin-left: 0; } }
+
+/* What the app did, with its "Wrong choice?" always in reach */
+.mail-did { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); }
+.mail-did > :first-child { flex: 1 1 280px; min-width: 0; }
+.mail-did > .ui-btn { margin-top: var(--s-1); }

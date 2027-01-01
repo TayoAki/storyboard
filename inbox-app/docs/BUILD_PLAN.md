@@ -516,12 +516,13 @@ Size: 369 pages (390 screen files with layouts and page states), 403 component f
 
 **Everyday use, from a walk through both apps** (2027-01-01). The study ran the other product and ours side by side on the same tasks and counted presses. We took over how it behaves, in our own words and design, and none of its code, text or look.
 
-- The sidebar shows seven places instead of 43. The rest sit behind "More", in the jump list (Ctrl or Cmd + K) and appear by themselves when something there fails.
+- The sidebar shows ten places and eight more under "Tools". Every other page is found with "Find any page" (Ctrl or Cmd + K) and on the "All pages" tab of Settings, and appears in the sidebar by itself when it is open or needs a look.
 - The first screen is Today: what waits for a decision, new mail, what was done. Activity keeps its own address; old links still work.
-- Setup is one decision. Six starter rules are ticked, a try-out on the 50 newest emails follows, and one press handles them. It also makes three inbox tabs.
+- Setup fills the window and asks one thing per screen: four short scenes, the senders never read, what the person does, a list for each category (label, label and archive, nothing) with a small inbox that follows it, and drafts yes or no. Then the 50 newest emails, sorted in one press. Categories, roles and the order of their rules are in `packages/core/src/setup-categories.ts`; `setUpCategories` turns answers into rules and can be run again. It also makes three inbox tabs.
 - Replies go from the list to the written answer in one press, with the email being answered shown above it.
 - "New rule" starts with a sentence; the form is a tab. After accepting, "Try it on recent mail".
-- Unsubscribing is one press or one key. The person's own click opens the page; the app still never does.
+- Unsubscribing is one press or one key. The worker sends the sender's one-press request (RFC 8058) or writes to the address in their header; a sender with only a page is left for the person, whose own click opens it (`packages/core/src/unsubscribe-way.ts`, `apps/worker/src/features/unsubscribe.ts`).
+- "Wrong choice?" on every email: pick the right rule or none. The worker takes back what was wrong and does what is right (`packages/db/src/corrections.ts`, `apps/worker/src/features/corrections.ts`).
 - Cold email: the filter is placed above the first rule the AI decides, mail it is sure about stays out of Replies, and addresses of lead rules are never judged.
 - The assistant can prepare a clean-up of a whole kind of mail. Its button opens the usual preview.
 

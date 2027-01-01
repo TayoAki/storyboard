@@ -3,7 +3,7 @@ import type { Article } from "./types";
 export const TIDY: Article[] = [
   {
     slug: "unsubscribe-and-stop-senders", title: "Stop email from a sender", topic: "tidy",
-    summary: "Open their unsubscribe page, or have their new email skip your inbox. Either can be reversed.",
+    summary: "One press and the app unsubscribes you, or their new email skips your inbox.",
     words: "unsubscribe block newsletter spam sender stop mute bulk archive marketing",
     screens: [{ href: "/senders", label: "Bulk unsubscribe" }],
     body: `
@@ -15,13 +15,15 @@ Keys work too: J and K move, X ticks, U unsubscribes, S stops, Y keeps and O ope
 
 ## Unsubscribe
 
-Press “Unsubscribe”. Their page opens in a new tab, where you finish. Here they are marked as done, and what they already sent is archived unless you switch off “Archive on unsubscribe”. “Undo” reverses both, but not what you did on their page.
+Press “Unsubscribe” and the app asks the sender to take you off the list. It starts after a few seconds, so “Undo” still stops it. What they already sent is archived unless you switch off “Archive on unsubscribe”.
 
-The app never opens the page by itself. An email could otherwise make it visit any page.
+Some senders only have a page for it. Then the page opens in a new tab, where you finish. When you unsubscribe from many at once, those are collected above the list with “Open their page”. A sender who refuses ends up there too, with the reason.
+
+The app only uses what a sender offers for this: a single request, or a short email from your address. It never opens their pages, because an email could otherwise make it visit anything.
 
 ## Stop
 
-Use “Stop” when there is no link, or “Stop seeing them” in the menu when they keep writing. New emails get the label “Unsubscribed” and go to the archive. Nothing is deleted. You can stop up to 500 senders. “See them again” reverses it.
+Use “Stop” when they offer no way to unsubscribe, or “Stop seeing them” in the menu when they keep writing. New emails get the label “Unsubscribed” and go to the archive. Nothing is deleted. You can stop up to 500 senders. “See them again” reverses it.
 
 ## Clear what is already there
 

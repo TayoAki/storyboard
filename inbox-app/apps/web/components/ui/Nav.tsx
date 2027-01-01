@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { cx } from "./cx";
 import { Tooltip } from "./Floating";
 import { Icon } from "./Icon";
-import { badgeText, currentHref, foldGroup, groupNav, splitNav, type ShellBadge, type ShellBadges, type ShellNavItem } from "./nav-model";
+import { badgeText, currentHref, foldGroup, groupNav, splitNav, surfacedSubs, sideOf, type ShellBadge, type ShellBadges, type ShellNavItem } from "./nav-model";
 
 /** The count beside a screen's name. Read aloud as "3 waiting for your approval". Renders nothing for zero. */
 export function NavCount({ badge, className }: { badge: ShellBadge | undefined; className?: string }) {
@@ -33,9 +33,11 @@ export type NavListProps = {
   onNavigate?: () => void;
   /** Headings that are always shown, open. */
   mainGroups?: readonly string[];
-  /** With `onToggleMore`: the screens under the other headings stay behind one "Tools" button until it is open. */
+  /** With `onToggleMore`: the other screens stay behind one "Tools" button until it is open. */
   more?: boolean;
   onToggleMore?: () => void;
+  /** Opens the search that lists every screen, offered below the Tools. */
+  onFind?: () => void;
 };
 
 /**
@@ -43,12 +45,14 @@ export type NavListProps = {
  * menu. Up/Down arrows, Home and End move between entries; Left/Right fold and
  * unfold a heading.
  */
-export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = [], onToggleGroup, rail = false, onNavigate, mainGroups, more = true, onToggleMore }: NavListProps) {
+export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = [], onToggleGroup, rail = false, onNavigate, mainGroups, more = true, onToggleMore, onFind }: NavListProps) {
   const root = useRef<HTMLDivElement>(null);
   const base = useId();
   const listed = items.filter((item) => !item.sub);
-  const current = currentHref(items.filter((item) => !item.sub || item.under), pathname);
+  // Screens left out of the list still count as the open one, except the mailbox's own, which have their side.
+  const current = currentHref(items.filter((item) => !item.sub || item.under || sideOf(item.href) === "assistant"), pathname);
   const split = splitNav(listed, current, badges, mainGroups);
+  const unlisted = onToggleMore ? surfacedSubs(items, current, badges) : [];
   const open = more || !onToggleMore;
 
   // Keep the current screen in view when the list is longer than the sidebar. Only the sidebar (or the phone
@@ -101,7 +105,7 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
       </li>
     );
   };
-  const groups = groupNav(onToggleMore ? split.rest : listed, groupOrder);
+  const groups = onToggleMore ? [] : groupNav(listed, groupOrder);
   const moreButton = onToggleMore && split.rest.length > 0 && (
     <button type="button" className="ui-nav-link ui-nav-more" aria-expanded={open} onClick={onToggleMore}>
       <Icon name={open ? "chevron-down" : "chevron-right"} />
@@ -128,12 +132,21 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
           <div className="ui-nav-group">
             <ul>
               <li>{rail && moreButton ? <Tooltip decorative placement="right" content="Tools">{moreButton}</Tooltip> : moreButton}</li>
-              {(open ? [] : split.surfaced).map(entry)}
+              {(open ? split.rest : split.surfaced).map(entry)}
+              {unlisted.map(entry)}
+              {open && onFind && (
+                <li>
+                  <button type="button" className="ui-nav-link ui-nav-more" aria-haspopup="dialog" onClick={onFind}>
+                    <Icon name="search" />
+                    <span className="ui-nav-label">Find any page</span>
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
         </>
       )}
-      {open && groups.map((group, position) => {
+      {groups.map((group, position) => {
         const folded = !rail && group.name !== null && collapsed.includes(group.name);
         const fold = folded ? foldGroup(group, current, badges) : null;
         const shown = fold ? fold.shown : group.items;

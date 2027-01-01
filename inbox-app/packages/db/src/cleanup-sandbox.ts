@@ -1,3 +1,4 @@
+import { oneClick } from "./sample-headers";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./db";
 import type { MailAccount } from "./repo";
@@ -110,7 +111,7 @@ export function buildOldMail(count: number, ownerEmail: string, opts: { seed?: n
         ...baseRow, id: id(0), threadId, kind: "inbound", fromName: sender.name, fromEmail: sender.email, subject: `${topic} (issue ${rng.int(12, 240)})`,
         body: `${topic}.\n\nIn this issue of ${sender.name}: a longer read, two short links and what is coming up next.\n\nYou are getting this because you signed up on our website. Unsubscribe any time: https://${sender.list}/unsubscribe`,
         isRead: rng.chance(0.45), labels: rng.chance(0.15) ? ["Newsletter"] : [], createdAt: at,
-        headers: { "List-Id": `${sender.name} <${sender.list}>`, "List-Unsubscribe": `<https://${sender.list}/unsubscribe?u=${number}>`, Precedence: "bulk" },
+        headers: { "List-Id": `${sender.name} <${sender.list}>`, "List-Unsubscribe": `<https://${sender.list}/unsubscribe?u=${number}>`, ...oneClick(sender.list), Precedence: "bulk" },
       });
     } else if (kind < 0.6) {
       const sender = rng.pick(NOTIFIERS);

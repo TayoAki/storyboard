@@ -32,7 +32,7 @@ You own only the paths named in your brief. Do not edit other files, with these 
 ## Adding a screen
 
 1. Create `apps/web/app/<name>/page.tsx` (a server component that starts with a `PageHeader`). Loading, error and not-found states are already covered by `app/loading.tsx`, `app/error.tsx` and `app/not-found.tsx`.
-2. Append one line to `NAV` in `apps/web/lib/nav.ts`, for example `{ href: "/cleanup", label: "Clean up", group: "Mail", icon: "archive" },`.
+2. Append one line to `NAV` in `apps/web/lib/nav.ts`, for example `{ href: "/cleanup", label: "Clean up", group: "Mail", icon: "archive", sub: true },`. Keep `sub: true` unless the screen belongs among the eight under "Tools": without it the sidebar grows.
    - `group` must be one of `NAV_GROUPS` in the same file (Mail, Automation, Reports, Account, Developer); leave it out for the few everyday screens at the top. `icon` must be a name from the kit's `ICON_NAMES`. Both are type-checked, so a typo fails `pnpm typecheck`.
    - Sub-pages (`/cleanup/123`) need no line: the parent stays highlighted.
 3. **A count beside the screen** (things waiting for the user): append one line to `COUNTERS` in `apps/web/lib/nav-badges.ts` with a key, the words read after the number, a tone, and a query that returns one integer column `n` for the account in `$1`; then add `badge: "<key>"` to your `NAV` line. The count then shows in the sidebar, the phone menu and the command palette, and refreshes on its own. A counter that throws is left out and logged; it cannot break a page, but add a test for your query (see `apps/web/test/routes-account.test.ts`, "nav badges").
@@ -93,3 +93,7 @@ Several engineers share four cores and 15 GB of memory.
 ## Report back
 
 State plainly: what you built (screens, routes, components, tables), what you verified and how, what is unfinished or stubbed, and any change you need in files you do not own.
+
+## Animated scenes
+
+The scenes in the setup and the film on the home page are Remotion components in `apps/web/components/film/`. They play live in the page (`ScenePlayer`), use the theme's colours, and stand still for anyone who asked for less movement. Every position comes from the frame number: no CSS transitions or timers inside a scene. `pnpm --filter @app/web film` renders the film to `apps/web/out/film.mp4`; it downloads the renderer when run, so the app itself ships only the player.

@@ -17,8 +17,7 @@ export function FirstRunNotice({ started }: { started: boolean }) {
         </LinkButton>
       }
     >
-      You have no rules, so the app is not doing anything with your email. The guided setup takes about three minutes: pick starter rules and watch one work on a test
-      email.
+      You have no rules, so the app is not doing anything with your email. The guided setup takes about two minutes and ends with your own mail, sorted.
     </Alert>
   );
 }

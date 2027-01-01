@@ -67,7 +67,7 @@ export const USE_CASES: UseCase[] = [
       { title: "Make a rule for mailing lists", text: "Under “More conditions”, choose “Only mailing lists and automatic mail”, then name the senders you mean.", screen: { href: "/rules/new?by=form", label: "New rule" } },
       { title: "Choose “Add it to your digest”", text: "The email leaves the inbox and waits for the next digest." },
       { title: "Set the digest for Friday", text: "Pick the day and time, and send yourself a test.", screen: { href: "/digest", label: "Digests" } },
-      { title: "Drop the ones you never open", text: "See who writes most and how much of it you read, with a link to their unsubscribe page.", screen: { href: "/senders", label: "Bulk unsubscribe" } },
+      { title: "Drop the ones you never open", text: "See who writes most and how much of it you read, and unsubscribe in one press.", screen: { href: "/senders", label: "Bulk unsubscribe" } },
     ],
     rule: { conditions: { from: "@fieldnotes.example, @gardenguild.example", mailType: "bulk" }, trustLevel: "auto_reversible", actions: [{ type: "add_to_digest", params: {} }] },
     watch: "Order confirmations are automatic mail too. Name the senders, or use the test lab to see what else the rule would catch.",

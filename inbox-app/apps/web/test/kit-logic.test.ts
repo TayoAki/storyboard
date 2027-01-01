@@ -5,7 +5,7 @@ import { ticks } from "@/components/ui/Charts";
 import { ICON_NAMES } from "@/components/ui/Icon";
 import { comboKeys, isTypingTarget, matchesCombo } from "@/components/ui/keys";
 import { clampPane, filterOptions, moveIndex, safeFilename, scrollToShow, toCodeText, tokenizeJson, windowRange } from "@/components/ui/list-logic";
-import { badgeText, currentHref, foldGroup, groupNav, parseNavPrefs, serializeNavPrefs, sideOf, splitNav, type ShellNavItem } from "@/components/ui/nav-model";
+import { badgeText, currentHref, foldGroup, groupNav, parseNavPrefs, serializeNavPrefs, sideOf, splitNav, surfacedSubs, type ShellNavItem } from "@/components/ui/nav-model";
 import { placeFloating } from "@/components/ui/place";
 import { addRecipients, formatRecipient, isEmail, parseRecipient, splitRecipients } from "@/components/ui/recipients";
 import { diffLines, diffStats, diffWords } from "@/components/ui/text-diff";
@@ -112,7 +112,15 @@ describe("lib/nav.ts", () => {
 
   it("keeps the everyday list short", () => {
     expect(NAV.filter((item) => MAIN_GROUPS.some((group) => group === item.group)).map((item) => item.label)).toEqual(["Today", "Chat", "Rules", "Review queue", "Replies", "Channels", "Projects", "Bulk unsubscribe", "Bulk archive", "Analytics"]);
+    expect(NAV.filter((item) => !item.sub && item.group === "Tools").map((item) => item.label)).toEqual(["Calendar", "Meetings", "Tasks", "People", "Leads", "Files", "Drafting", "Connected tools"]);
+    expect(NAV.filter((item) => !item.sub && !item.pinned)).toHaveLength(18);
     expect(NAV.filter((item) => item.pinned).map((item) => item.label)).toEqual(["Settings"]);
+  });
+
+  it("shows a page that is not listed when it is open or needs a look", () => {
+    const bad = { failures: { count: 2, label: "", tone: "bad" as const }, learning: { count: 3, label: "", tone: "info" as const } };
+    expect(surfacedSubs(NAV, null, {})).toEqual([]);
+    expect(surfacedSubs(NAV, "/digest", bad).map((item) => item.href)).toEqual(["/failures", "/digest"]);
   });
 
   it("marks the screen a part belongs to, and knows the two sides", () => {

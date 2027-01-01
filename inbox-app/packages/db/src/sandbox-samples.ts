@@ -1,3 +1,4 @@
+import { oneClick } from "./sample-headers";
 import { randomUUID } from "node:crypto";
 import type { SandboxMessage } from "@app/mail";
 import type { Db } from "./db";
@@ -117,7 +118,7 @@ export function buildSampleMail(owner: string, options: { threads?: number; seed
     const topic = pick(letter.topics);
     const body = `${letter.name}\n\n${pick(NEWSLETTER_PARAGRAPHS)}\n\n${pick(NEWSLETTER_PARAGRAPHS)}\n\nRead it on the web: https://${letter.domain}/issues/${100 + Math.floor(rand() * 200)}\n\nYou get this because you signed up at ${letter.domain}.\nUnsubscribe: https://${letter.domain}/unsubscribe?u=${Math.floor(rand() * 1e6)}`;
     const age = Math.pow(rand(), 1.6) * 80;
-    emit(index, [inbound({ name: letter.name, email: `hello@${letter.domain}` }, `${letter.name}: ${topic}`, body, { headers: { "List-Unsubscribe": `<https://${letter.domain}/unsubscribe>`, "List-Id": `<news.${letter.domain}>`, Precedence: "bulk" } })], {
+    emit(index, [inbound({ name: letter.name, email: `hello@${letter.domain}` }, `${letter.name}: ${topic}`, body, { headers: { "List-Unsubscribe": `<https://${letter.domain}/unsubscribe>`, ...oneClick(letter.domain), "List-Id": `<news.${letter.domain}>`, Precedence: "bulk" } })], {
       labels: ["Newsletter"], ageDays: age, archived: chance(0.5), unread: age < 10 ? chance(0.7) : chance(0.2),
     });
   };

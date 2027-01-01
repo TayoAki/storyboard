@@ -2,18 +2,25 @@ import type { Article } from "./types";
 
 export const START: Article[] = [
   {
-    slug: "guided-setup", title: "Set up in a minute", topic: "start",
-    summary: "Choose what to have handled, see it on the mail you already have, and press once to do it.",
-    words: "begin onboarding start first install tour",
+    slug: "guided-setup", title: "Set up in two minutes", topic: "start",
+    summary: "One question per screen: what you do, how your mail is organised, and whether to write drafts. Then your own mail, sorted.",
+    words: "begin onboarding start first install tour categories labels organise organize",
     screens: [{ href: "/onboarding", label: "Guided setup" }],
     body: `
-Adding a mailbox opens the setup. Later you find it under “More”, as **Guided setup**. You can skip it, or leave and carry on later.
+Adding a mailbox opens the setup. Later you find it in [Settings](/settings), under “All pages”. You can press “Skip setup” at any time, or leave and carry on later.
 
-1. **Choose.** Six starter rules are ticked. Untick what you do not want and press “Turn on”. They label, archive, star and write drafts. None can send.
-2. **Try on your mail.** The app checks your 50 newest emails and shows what would happen. Nothing has changed yet. Press the green button to have them handled, or start with new mail only.
-3. **Done.** Go to [Today](/).
+1. **What the app does.** A few short scenes. Press “Continue” to go past them.
+2. **Mail you never read.** If there are senders you hardly open, they are ticked. One press unsubscribes you from them, and “Not now” leaves them alone.
+3. **What you do.** This only decides which extra categories are suggested.
+4. **How your inbox is organised.** Each kind of email has a list beside it. “Label” adds a label, “Label & archive” also takes it out of the inbox, and “Do nothing” leaves it alone. On a wide window, the inbox at the right follows your choices.
+5. **Drafts.** Say yes, and an answer waits in your drafts when somebody needs one. Nothing is sent.
+6. **Your own mail.** The app checks your 50 newest emails and shows where each would go. Nothing has changed yet. Press the green button to have them sorted, or choose “Only new mail from now on”.
 
 The setup also adds tabs to your inbox for what needs a reply, newsletters and receipts.
+
+## Change your mind
+
+Open the setup again. It shows what each category does now, and your new answers replace the old ones. Anything else you changed on a rule stays as it is. Emails that were already sorted can be put back from [Activity](/activity).
 
 ## If nothing happens
 
@@ -138,6 +145,7 @@ Press “Remove” and type the address to confirm. Its rules, activity and sett
 - **AI model.** Which models choose rules and write drafts, and which service receives your email for it.
 - **Mailbox connection.** Whether the database and the mail worker are doing their job.
 - **Data and privacy.** What is stored, a download of it, and a way to delete it.
+- **All pages.** Every page of the app. The menu shows only the ones used most; “Find any page” under “Tools” searches the rest.
 
 Settings belong to the mailbox you are in. Changes apply to emails that arrive after you save.
 `,

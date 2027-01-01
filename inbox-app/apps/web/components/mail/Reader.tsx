@@ -145,7 +145,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
             <Button icon="arrow-right" onClick={() => onWrite({ kind: "forward", id: target.id })}>Forward</Button>
           </div>
         )}
-        <AppDecisions decisions={decisions} messages={thread.messages} />
+        <AppDecisions decisions={decisions} messages={thread.messages} canCorrect={act} onCorrected={onRetry} />
       </div>
     </div>
   );

@@ -13,6 +13,8 @@ export * from "./account-data";
 export * from "./onboarding";
 export * from "./setup";
 export * from "./senders";
+export * from "./unsubscribe";
+export * from "./corrections";
 export * from "./sender-archive";
 export * from "./mail-state";
 export * from "./mail-analytics";

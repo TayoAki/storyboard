@@ -2,7 +2,7 @@ import { SendersDemo } from "@/components/site/demos/SendersDemo";
 import { FeaturePage } from "@/components/site/parts";
 import { pageMeta } from "@/lib/site/config";
 
-export const generateMetadata = () => pageMeta({ title: "Senders", description: "Every sender with their volume, an unsubscribe page when there is one, and a way to stop seeing them.", path: "/features/senders" });
+export const generateMetadata = () => pageMeta({ title: "Senders", description: "Every sender with their volume, unsubscribing in one press, and a way to stop seeing them.", path: "/features/senders" });
 
 export default function SendersPage() {
   return (
@@ -15,7 +15,7 @@ export default function SendersPage() {
         <>
           <p>The list shows how many emails each sender wrote and how much of it you read. One press picks the ones you get a lot from and hardly open.</p>
           <h3>Unsubscribe</h3>
-          <p>When an email names a page for unsubscribing, the app shows you the link and which site it goes to. You open it yourself. The app never opens links from email.</p>
+          <p>One press, and the app asks the sender to take you off their list. Some have only a page for it: that one opens for you to finish. Do many at once and the app lists the few that need you.</p>
           <h3>Stop seeing them</h3>
           <p>New emails from that sender get a label and go straight to the archive, whether or not they let you unsubscribe. You can change your mind at any time.</p>
           <h3>Categories</h3>

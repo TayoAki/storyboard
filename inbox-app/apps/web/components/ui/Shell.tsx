@@ -1,5 +1,6 @@
 "use client";
 
+import { OPEN_PALETTE } from "@/components/page-commands";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -120,6 +121,8 @@ export type AppShellProps = {
   navPrefs?: NavPrefs;
   /** Slot: bottom of the sidebar and of the phone menu. Default: the account chip. For an account switcher and sign-out. */
   accountMenu?: ReactNode;
+  /** Addresses that fill the window by themselves, without the sidebar and the bars (the guided setup). */
+  bare?: readonly string[];
   /** Slot: buttons at the right of the top bar (phones: beside the menu button; desktop: a slim bar above the page). */
   topbarActions?: ReactNode;
   children: ReactNode;
@@ -153,7 +156,7 @@ function useGoKeys(go: (href: string) => void) {
  * rail), a top bar with a slide-in menu on phones. Also provides toasts,
  * confirmations and the nav counters to the app.
  */
-export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, account, brand = "Inbox app", badges: initialBadges = {}, badgesUrl, navPrefs = DEFAULT_NAV_PREFS, accountMenu, topbarActions, children }: AppShellProps) {
+export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, account, brand = "Inbox app", badges: initialBadges = {}, badgesUrl, navPrefs = DEFAULT_NAV_PREFS, accountMenu, topbarActions, bare, children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
   const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
@@ -212,7 +215,7 @@ export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, a
   const links = (rail: boolean, onNavigate?: () => void) => (
     <>
       {!rail && assistantTop}
-      <NavList items={listed} groupOrder={navGroups} mainGroups={mainGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={rail} more={prefs.more} onToggleMore={toggleMore} onNavigate={onNavigate} />
+      <NavList items={listed} groupOrder={navGroups} mainGroups={mainGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={rail} more={prefs.more} onToggleMore={toggleMore} onNavigate={onNavigate} onFind={() => { onNavigate?.(); setTimeout(() => window.dispatchEvent(new Event(OPEN_PALETTE)), 0); }} />
       {pinned.length > 0 && <div className="ui-nav-pinned"><NavList items={pinned} pathname={pathname} badges={badges} rail={rail} onNavigate={onNavigate} /></div>}
     </>
   );
@@ -225,6 +228,15 @@ export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, a
       <span className="ui-brand-name ui-rail-hide">{brand}</span>
     </Link>
   );
+  if (bare?.includes(pathname)) {
+    return (
+      <ToastProvider>
+        <ConfirmProvider>
+          <ShellContext.Provider value={state}><main id="main" tabIndex={-1}>{children}</main></ShellContext.Provider>
+        </ConfirmProvider>
+      </ToastProvider>
+    );
+  }
   return (
     <ToastProvider>
       <ConfirmProvider>

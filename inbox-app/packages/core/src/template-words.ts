@@ -31,6 +31,12 @@ const WORDS = {
     es: ["darse de baja", "darte de baja", "date de baja", "cancelar la suscripción", "cancelar suscripción", "cancelar tu suscripción", "ver en el navegador", "ver este correo en", "gestionar tus preferencias", "preferencias de correo"],
     fr: ["se désabonner", "se désinscrire", "vous désabonner", "vous désinscrire", "désabonnement", "désinscription", "voir dans le navigateur", "version en ligne", "afficher dans votre navigateur", "gérer vos préférences", "préférences d'e-mail"],
   },
+  marketing: {
+    en: ["% off", "flash sale", "sale ends", "sale is on", "big sale", "special offer", "limited time", "last chance", "promo code", "discount code", "exclusive offer", "free shipping", "deal of the", "black friday", "cyber monday"],
+    de: ["% rabatt", "% auf alles", "sonderangebot", "nur für kurze zeit", "letzte chance", "rabattcode", "gutscheincode", "schlussverkauf", "exklusives angebot", "versandkostenfrei", "kostenloser versand"],
+    es: ["% de descuento", "% dto", "oferta especial", "oferta exclusiva", "ofertas exclusivas", "por tiempo limitado", "última oportunidad", "últimas horas", "código de descuento", "código promocional", "envío gratis", "rebajas"],
+    fr: ["% de réduction", "% sur tout", "offre spéciale", "offre exclusive", "durée limitée", "dernière chance", "derniers jours", "code promo", "livraison gratuite", "livraison offerte", "ventes privées", "soldes"],
+  },
   calendar: {
     en: ["invitation:", "updated invitation", "accepted:", "declined:", "tentatively accepted:", "canceled event", "cancelled event", "canceled:", "cancelled:", "new event:"],
     de: ["einladung:", "aktualisierte einladung", "zugesagt:", "abgelehnt:", "abgesagt:", "abgesagter termin", "mit vorbehalt:", "terminabsage", "besprechungsanfrage"],

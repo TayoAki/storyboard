@@ -9,8 +9,8 @@ import { onMessage, registerHandler } from "../hooks";
  *
  * The unsubscribe link comes from the email's List-Unsubscribe header when it
  * has a safe https link there, otherwise from the body text, and is only
- * stored. Nothing here, or anywhere in the app, requests it: the user opens
- * it themselves. A "mailto:" unsubscribe address is never used.
+ * stored: an arriving email never makes the app contact anyone. Asking a
+ * sender happens in unsubscribe.ts, after a person pressed the button.
  */
 onMessage("senders", async ({ engine, account, message, decisionId, plan, reprocessed }) => {
   if (message.isOutbound) return;
@@ -22,12 +22,16 @@ onMessage("senders", async ({ engine, account, message, decisionId, plan, reproc
     archived = actions.some((action) => action.type === "archive" && ["pending", "executing", "applied"].includes(action.status));
     neededApproval = actions.some((action) => action.status === "awaiting_approval");
   }
+  const link = findMessageUnsubscribeLink(message);
+  const offer = message.headers?.listUnsubscribe;
   await recordSenderMessage(engine.db, {
     accountId: account.id,
     messageId: message.id,
     from: message.from,
     receivedAt: message.receivedAt,
-    unsubscribeUrl: findMessageUnsubscribeLink(message)?.url ?? null,
+    unsubscribeUrl: link?.url ?? null,
+    oneClick: link?.source === "header" && offer?.oneClick === true,
+    mailto: offer?.mailto ?? null,
     matched: Boolean(plan?.matched),
     archived,
     neededApproval,

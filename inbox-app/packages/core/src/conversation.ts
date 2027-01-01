@@ -118,7 +118,7 @@ export function threadSubject(subject: string): string {
 /** How a match was first made. One that continues a conversation counts as what it continues; when that is not known, as the AI's. */
 export function originOf(match: { source: DecisionSource; origin?: MatchOrigin | null }): MatchOrigin {
   if (match.source !== "thread") return match.source;
-  return match.origin === "static" || match.origin === "pattern" ? match.origin : "model";
+  return match.origin === "static" || match.origin === "pattern" || match.origin === "user" ? match.origin : "model";
 }
 
 const time = (record: ConversationRecord) => (record.receivedAt ?? record.recordedAt).getTime();

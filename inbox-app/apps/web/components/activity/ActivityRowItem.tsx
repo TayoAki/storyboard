@@ -3,6 +3,7 @@
 import type { ActivityRow } from "@app/db";
 import { useEffect, useState } from "react";
 import { apiRequest, Badge, Button, DateTime, Grow, Icon, LinkButton, Row, useToast } from "@/components/ui";
+import { WrongChoice } from "./WrongChoice";
 import { MatchedRules } from "./MatchedRules";
 import { actionList, actionText, howMatched, plural, StatusBadge, statusText } from "./shared";
 import { undoAllMessage, type UndoAllResponse } from "./undo";
@@ -106,6 +107,7 @@ export function ActivityRowItem({ row, open, onToggle, onChanged, timeOnly }: Pr
                 See what failed
               </LinkButton>
             )}
+            <WrongChoice decisionId={row.id} onDone={onChanged} />
             <LinkButton size="sm" variant="ghost" href={`/activity/${row.id}`} iconEnd="arrow-right">
               Full story
             </LinkButton>

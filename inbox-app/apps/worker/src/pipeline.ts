@@ -80,7 +80,7 @@ type DecisionValues = {
   ruleId: string | null; ruleName: string | null; source: string | null; reason: string; confidence: number | null;
   model: string | null; tokensIn: number; tokensOut: number; status: string; heldBack?: HeldBack[];
 };
-type NewAction = {
+export type NewAction = {
   type: keyof typeof TIER; params: Record<string, string>; verdict: string; reason: string;
   ruleId: string; ruleName: string; delayMinutes: number; cancelIf: CancelCondition[];
   filled?: FilledField[];
@@ -105,8 +105,8 @@ async function overLimit(tx: Queryable, accountId: string, message: Message, dec
   return null;
 }
 
-/** Policy's verdict as stored: "ask" is remembered in `asked` and `ask_reason` for good, whatever a person decides later. */
-async function insertActions(tx: Queryable, accountId: string, message: Message, decisionId: string, actions: NewAction[]): Promise<void> {
+/** `from`: the place of the first one, after those the decision has already. Policy's verdict as stored: "ask" is remembered in `asked` and `ask_reason` for good, whatever a person decides later. */
+export async function insertActions(tx: Queryable, accountId: string, message: Message, decisionId: string, actions: NewAction[], from = 0): Promise<void> {
   // Taken before the lock on new names, whatever the order of the actions, so two emails cannot wait for each other.
   if (actions.some((action) => action.onceOnly && action.verdict !== "skip")) await tx.query("select pg_advisory_xact_lock(hashtext('answers:' || $1 || ':' || $2))", [accountId, message.threadId]);
   if (actions.some((action) => action.autoCap)) await tx.query("select pg_advisory_xact_lock(hashtext('auto-mode:' || $1))", [accountId]);
@@ -124,14 +124,14 @@ async function insertActions(tx: Queryable, accountId: string, message: Message,
     await tx.query(
       `insert into actions_log (id, decision_id, position, type, tier, params, status, policy_reason, asked, ask_reason, rule_id, rule_name, delay_minutes, cancel_if, run_at, filled, auto_mode)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
-      [id, decisionId, position, action.type, TIER[action.type], JSON.stringify(action.params), status, action.reason, asked, asked ? action.reason : null,
+      [id, decisionId, from + position, action.type, TIER[action.type], JSON.stringify(action.params), status, action.reason, asked, asked ? action.reason : null,
         action.ruleId, action.ruleName, action.delayMinutes, action.cancelIf, runAt, action.filled?.length ? JSON.stringify(action.filled) : null, action.autoCap !== undefined],
     );
     if (runAt) await enqueueScheduled(tx, id, runAt);
   }
 }
 
-async function insertMatches(tx: Queryable, decisionId: string, matches: RuleMatch[]): Promise<void> {
+export async function insertMatches(tx: Queryable, decisionId: string, matches: RuleMatch[]): Promise<void> {
   for (const [position, match] of matches.entries()) {
     await tx.query(
       "insert into decision_rules (decision_id, position, rule_id, rule_name, source, reason, confidence, origin) values ($1,$2,$3,$4,$5,$6,$7,$8)",
@@ -240,24 +240,8 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
       return;
     }
 
-    const ctx: PolicyContext = {
-      confidenceThreshold: forAccount.confidenceThreshold,
-      leadsSentToday: Number((await db.query("select count(*)::int as n from leads_contacted where mail_account_id = $1 and contacted_at >= date_trunc('day', now())", [account.id]))[0].n),
-      leadAlreadyContacted: plan.lead
-        ? (await db.query("select 1 from leads_contacted where mail_account_id = $1 and email = $2", [account.id, plan.lead.email])).length > 0
-        : false,
-      auto: forAccount.auto,
-    };
     const matches = plan.matches ?? [plan];
-    const matched = plan;
-    const actions: NewAction[] = plan.actions.map((action) => {
-      const { rule } = matches.find((match) => match.rule.id === action.ruleId) ?? matched;
-      return {
-        type: action.type, params: action.params, ...decideVerdict(action, matched, message, ctx, forAccount.auto?.dailyCap),
-        ruleId: rule.id, ruleName: rule.name, delayMinutes: action.delayMinutes ?? 0, cancelIf: action.cancelIf ?? [], filled: action.filled,
-        onceOnly: rule.answerEveryTime === false && (action.type === "reply" || action.type === "draft_reply"),
-      };
-    });
+    const actions = await decideActions(db, account.id, message, plan, forAccount);
     const written = await writeDecision(
       db, message, account.id,
       { ruleId: plan.rule.id, ruleName: plan.rule.name, source: plan.source, reason: plan.reason, confidence: plan.confidence, ...usage, status: "planned", heldBack: plan.heldBack },
@@ -277,6 +261,29 @@ export async function processMessage(engine: Engine, payload: ProcessMessagePayl
   } finally {
     await refreshDecisionStatus(db, decisionId);
   }
+}
+
+/** What policy makes of each action of a plan: run it, ask first, or leave it. */
+export async function decideActions(
+  db: Db, accountId: string, message: Message, plan: Extract<Plan, { matched: true }>, forAccount: Pick<Awaited<ReturnType<typeof accountEngine>>, "confidenceThreshold" | "auto">,
+): Promise<NewAction[]> {
+  const ctx: PolicyContext = {
+    confidenceThreshold: forAccount.confidenceThreshold,
+    leadsSentToday: Number((await db.query("select count(*)::int as n from leads_contacted where mail_account_id = $1 and contacted_at >= date_trunc('day', now())", [accountId]))[0].n),
+    leadAlreadyContacted: plan.lead
+      ? (await db.query("select 1 from leads_contacted where mail_account_id = $1 and email = $2", [accountId, plan.lead.email])).length > 0
+      : false,
+    auto: forAccount.auto,
+  };
+  const matches = plan.matches ?? [plan];
+  return plan.actions.map((action) => {
+    const { rule } = matches.find((match) => match.rule.id === action.ruleId) ?? plan;
+    return {
+      type: action.type, params: action.params, ...decideVerdict(action, plan, message, ctx, forAccount.auto?.dailyCap),
+      ruleId: rule.id, ruleName: rule.name, delayMinutes: action.delayMinutes ?? 0, cancelIf: action.cancelIf ?? [], filled: action.filled,
+      onceOnly: rule.answerEveryTime === false && (action.type === "reply" || action.type === "draft_reply"),
+    };
+  });
 }
 
 function decideVerdict(action: PlannedAction, plan: Extract<Plan, { matched: true }>, message: Message, ctx: PolicyContext, cap?: number): Pick<NewAction, "verdict" | "reason" | "autoCap"> {

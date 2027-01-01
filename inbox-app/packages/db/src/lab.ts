@@ -34,7 +34,7 @@ export type LabAction = {
 };
 
 export type LabMatch = { ruleId: string; ruleName: string; source: LabSource; reason: string; confidence: number; /** For "thread": how the match it continues was made. */ origin?: MatchOrigin };
-export type LabSource = "static" | "pattern" | "model" | "thread";
+export type LabSource = "static" | "pattern" | "model" | "thread" | "user";
 
 export type LabCustomEmail = { from: string; fromName?: string; subject: string; body?: string; authPass: boolean };
 
