@@ -2,6 +2,7 @@
 
 import { richHtml } from "@app/core";
 import { useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type ReactNode, type Ref } from "react";
+import { MicButton } from "@/components/voice/MicButton";
 import { Button, Dialog, Field, IconButton, Input, Tooltip, useDisclosure, type IconName } from "@/components/ui";
 
 export type RichFieldHandle = { focusStart: () => void; /** Puts text where the cursor is. */ insert: (text: string) => void };
@@ -139,6 +140,7 @@ export function RichField({ value, onChange, label, rows, maxLength, disabled, t
         <IconButton size="sm" icon="link" label="Link" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={askLink} />
         <IconButton size="sm" icon="list" label="Bulleted list" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => run("insertUnorderedList")} />
         {tool("numbers", "Numbered list", "", () => run("insertOrderedList"), <span>1.</span>)}
+        <MicButton box={box} disabled={disabled} />
         {tools}
         {over && <span className="ui-compose-over" role="alert">{(value.length - maxLength).toLocaleString("en")} characters too long</span>}
       </div>

@@ -27,6 +27,9 @@ const WEB_FORBIDDEN = /\b(ComposioGmailProvider|SandboxMailProvider)\b/;
 // The one exception to "AI runs in the worker": the assistant beside the screens streams its answer to an open page.
 const MODEL_LIBRARY = /(?:from|import)\s*\(?\s*["'](?:ai|@ai-sdk\/[a-z-]+|@copilotkit\/runtime[a-z0-9/-]*)["']/;
 const MODEL_DOOR = "apps/web/lib/companion/runtime.ts";
+// The second door: words from a recording, and the short texts around talking, while a person waits.
+const VOICE_DOOR = "apps/web/lib/voice/model.ts";
+const MODEL_ADDRESS = /chat\/completions|audio\/transcriptions|\bcreateOpenAI\b/;
 const CORE_FORBIDDEN = /from\s+["'](node:(fs|net|http|https|child_process)|pg|next\/.*)["']|\bfetch\(/;
 
 function* files(dir) {
@@ -51,6 +54,7 @@ for (const [workspace, allowed] of Object.entries(ALLOWED)) {
     if (workspace === "apps/web" && WEB_FORBIDDEN.test(source)) problems.push(`${where}: the web app must not construct a mail provider`);
     if (workspace === "apps/web" && WEB_RELATIVE_FORBIDDEN.test(source)) problems.push(`${where}: the web app (and its tests) must not import the worker or the AI layer, by any path`);
     if (workspace === "apps/web" && !where.includes("/test/") && MODEL_LIBRARY.test(source) && where !== MODEL_DOOR) problems.push(`${where}: only ${MODEL_DOOR} may talk to a model from the web app`);
+    if (workspace === "apps/web" && !where.includes("/test/") && MODEL_ADDRESS.test(source) && where !== MODEL_DOOR && where !== VOICE_DOOR) problems.push(`${where}: only ${MODEL_DOOR} and ${VOICE_DOOR} may call a model from the web app`);
     if (source.split("\n").length > 400) problems.push(`${where}: over 400 lines`);
   }
 }

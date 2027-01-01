@@ -12,7 +12,7 @@ export type Writing = { kind: "reply" | "replyAll" | "forward" | "draft"; id: st
 const NAMES: Record<Writing["kind"], string> = { reply: "Reply", replyAll: "Reply to all", forward: "Forward", draft: "Draft" };
 
 /** An answer written where the conversation is read. The same editor as on the writing page, with the less used parts folded away. */
-export function InlineComposer({ writing, threadId, onDone }: { writing: Writing; threadId: string; /** Sent, saved, discarded or closed. */ onDone: (sentAndDone?: boolean) => void }) {
+export function InlineComposer({ writing, threadId, onDone }: { writing: Writing; threadId: string; /** Sent, saved, discarded or closed. */ onDone: (sentAndDone?: boolean, sent?: boolean) => void }) {
   const [start, setStart] = useState<{ initial: ComposerInitial; warning: ComposeWarning | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLElement>(null);
@@ -41,7 +41,7 @@ export function InlineComposer({ writing, threadId, onDone }: { writing: Writing
         <Stack gap={3}>
           {start.warning && <Alert tone="warn" title={start.warning.title} actions={start.warning.outbox ? <LinkButton size="sm" href={OUTBOX_URL}>Open the outbox</LinkButton> : undefined}>{start.warning.text}</Alert>}
           {kind !== "forward" && <ReplyingWarning threadId={threadId} />}
-          <Composer initial={start.initial} onLeave={onDone} />
+          <Composer initial={start.initial} threadId={threadId} onLeave={onDone} />
         </Stack>
       )}
     </section>

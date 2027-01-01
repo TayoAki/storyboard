@@ -3,6 +3,17 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "voice", date: "2027-01-01", title: "Talk to your inbox",
+    summary: "Hold a button, say what should happen, and it happens.",
+    added: [
+      { text: "Commands by voice: archive, snooze until Monday at nine, label, next, undo, and two in one sentence", href: "/help/voice" },
+      { text: "Answers by voice: say “tell them Friday works” and read the finished reply before it goes" },
+      { text: "Dictation in every text box, without the ums, and with the names of your people spelled right" },
+      { text: "Your inbox read aloud, one email at a time, while you say what to do with each", href: "/mail/focus" },
+      { text: "Your choice of who listens: the connected AI, your browser, or only your own computer", href: "/mail/settings/voice" },
+    ],
+  },
+  {
     id: "less-work", date: "2027-01-01", title: "Less work for you",
     summary: "A setup that asks one thing at a time, and three things that took too many steps.",
     added: [

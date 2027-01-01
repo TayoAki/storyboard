@@ -15,7 +15,7 @@
 .companion-said { align-self: flex-end; max-width: 88%; padding: var(--s-2) var(--s-3); border-radius: 14px 14px 4px 14px; background: var(--panel-2); white-space: pre-wrap; }
 .companion-answer { display: grid; gap: var(--s-2); }
 .companion-answer ul { padding-left: var(--s-5); }
-.companion-working, .companion-heard { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); font-size: 14px; }
+.companion-working { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); font-size: 14px; }
 .companion-error { margin: 0; color: var(--bad); font-size: 14px; }
 .companion-card { flex: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font-size: 14px; }
 .companion-card > header { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-3) 0; }

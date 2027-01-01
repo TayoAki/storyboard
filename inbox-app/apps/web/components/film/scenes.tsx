@@ -1,5 +1,6 @@
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { Icon } from "../ui/Icon";
+import { VoiceScene } from "./VoiceScene";
 import { Chip, Cursor, Face, FilmButton, ramp, typed, useIn, Window } from "./parts";
 
 const MAIL = [
@@ -160,6 +161,7 @@ export function RuleScene() {
 export const SCENES = {
   sorted: { component: SortedScene, frames: 175, says: "Emails arrive, each gets a label, and two that are noise leave the inbox by themselves." },
   chat: { component: ChatScene, frames: 190, says: "Somebody asks the assistant to clear out last week’s newsletters. It finds 34 and archives them after a press." },
+  voice: { component: VoiceScene, frames: 190, says: "Somebody says: tell her Friday works. The answer is written, and after a yes it is sent." },
   draft: { component: DraftScene, frames: 200, says: "A customer asks to move a delivery. An answer is already written and waits for Send." },
   unsubscribe: { component: UnsubscribeScene, frames: 165, says: "Four senders that are never read are ticked and stopped with one press." },
   rule: { component: RuleScene, frames: 175, says: "A sentence about receipts turns into a rule that forwards, labels and files them, and asks before forwarding." },

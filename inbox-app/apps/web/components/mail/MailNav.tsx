@@ -12,6 +12,7 @@ const FIND = [
 const SETUP = [
   { href: "/mail/settings", label: "Reading" },
   { href: "/mail/settings/shortcuts", label: "Shortcuts" },
+  { href: "/mail/settings/voice", label: "Voice" },
   { href: "/mail/tabs", label: "Inbox tabs" },
   { href: "/mail/signatures", label: "Signatures" },
   { href: "/mail/identities", label: "Send as" },

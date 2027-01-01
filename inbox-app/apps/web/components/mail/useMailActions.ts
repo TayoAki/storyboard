@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { apiRequest, useShell, useToast } from "@/components/ui";
 import { describeChange } from "./list-state";
-import type { Batch, MailAction, ThreadRow } from "./types";
+import { senderNames, type Batch, type MailAction, type ThreadRow } from "./types";
 import type { ThreadList } from "./useThreadList";
 
 const CHUNK = 500;
@@ -162,6 +162,25 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
     after(ids);
   }, [after, toast]);
 
+  /** Snoozes until a moment that was named, without the dialog. Undo brings them back now. The batch is for `snoozed`. */
+  const snoozeUntil = useCallback(async (targets: Target[], until: string): Promise<{ batchId: string; undo: Promise<() => void> } | null> => {
+    const result = await apiRequest<{ batchId: string; ids: string[]; until: string }>("/api/mail/snoozes", { body: { until, threads: targets.map((row) => ({ threadId: row.threadId, subject: row.subject, who: row.participants ? senderNames(row.participants) : undefined })) } });
+    if (!result.ok) {
+      toast.error("Could not snooze", result.error);
+      return null;
+    }
+    const listKey = latest.current.list.listKey();
+    const undoIt = Promise.resolve(() => void (async () => {
+      const back = await Promise.all(result.data.ids.map((id) => apiRequest(`/api/mail/snoozes/${encodeURIComponent(id)}`, { method: "DELETE" })));
+      if (back.some((entry) => !entry.ok)) return void toast.error("Could not undo", "Look under Snoozed.");
+      latest.current.list.restore(targets.filter((row): row is ThreadRow => row.subject !== undefined), listKey);
+      toast.success("Undone", "Back in the inbox.");
+      after(targets.map((row) => row.threadId));
+    })());
+    last.current = undoIt;
+    return { batchId: result.data.batchId, undo: undoIt };
+  }, [after, toast]);
+
   /** Undo a batch from the recent changes panel, where the rows it touched are not known. */
   const undoBatch = useCallback(async (batch: Batch) => {
     const undone = await undo([batch.id], (batch.items ?? []).map((item) => ({ threadId: item.target.id })), batch.label ?? "The change was put back.");
@@ -170,7 +189,7 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
     return undone;
   }, [undo]);
 
-  return { run, snoozed, undoBatch, undoLast, progress };
+  return { run, snoozed, snoozeUntil, undoBatch, undoLast, progress };
 }
 
 export type MailActions = ReturnType<typeof useMailActions>;

@@ -14,7 +14,9 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { COMPOSE, threadHref, type MailAction, type ThreadData } from "./types";
 import { useMailActions, type ActionList } from "./useMailActions";
-import { useMailKeys } from "./useMailKeys";
+import { useMailKeys, type MailKeyHandlers } from "./useMailKeys";
+import { useMailVoice } from "./useMailVoice";
+import { receivedFrom, snoozedUntil } from "./voice-words";
 import { useAutoRead, useThread } from "./useThread";
 
 /** There is no list on this page, so there is nothing to show at once or put back in one. */
@@ -62,7 +64,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     else toast.error("Nothing to reply to", "This conversation only has an unsent draft.");
   };
 
-  useMailKeys({
+  const keys: MailKeyHandlers = {
     move: nothing, open: nothing, select: nothing,
     archive: () => state?.hasReceived && act({ op: state.inInbox ? "archive" : "unarchive" }),
     star: () => state && act({ op: state.starred ? "unstar" : "star" }),
@@ -79,6 +81,19 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     undo: () => void actions.undoLast(),
     block: extras.block, comment: extras.comment, translate: extras.translate, copy: () => void extras.copy(),
     back: () => !writing && !document.querySelector('[role="menu"]') && back(),
+  };
+  useMailKeys(keys);
+  const nowhere = () => "There is only this conversation here. Say “go back” for the list.";
+  useMailVoice(keys, {
+    about: () => thread.data && { threadId, subject: thread.data.thread.subject, people: receivedFrom(thread.data).map((person) => person.name ?? person.email) },
+    change: (action) => (state ? (act(action), 1) : null),
+    snooze: async (until) => {
+      const made = await actions.snoozeUntil([{ threadId, subject: thread.data?.thread.subject }], until);
+      if (made) { void actions.snoozed(made.batchId, targets); back(); }
+      return made ? snoozedUntil(until) : "";
+    },
+    answer: () => compose("reply"),
+    own: { next: nowhere, previous: nowhere, select: nowhere, open: () => {} },
   });
 
   return (

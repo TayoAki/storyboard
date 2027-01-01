@@ -2,7 +2,7 @@
 
 import { describeCleanupAction, formatDay } from "@app/core";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { CompanionCard, MailChange } from "@/lib/companion/cards";
 import { Badge, Button, Icon, apiRequest, useShell, type IconName } from "@/components/ui";
 import type { Batch } from "@/components/mail/types";
@@ -28,6 +28,8 @@ const CHANGE: Record<MailChange, { title: (n: string, label?: string) => string;
 };
 const conversations = (n: number) => (n === 1 ? "1 conversation" : `${n} conversations`);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** What a spoken yes may accept: changes that can be undone, a draft, a preview. Rules and the web browser need a press. */
+const BY_VOICE = new Set<CompanionCard["kind"]>(["mail", "task", "email", "cleanup"]);
 type Result = { ok: true; outcome: Outcome } | { ok: false; error: string };
 
 /** Ask for a state until it is settled. The worker does the work, so an answer can take a few seconds. */
@@ -125,8 +127,9 @@ export function CompanionCardView({ card, outcome, runId, onNote }: { card: Comp
   }
 
   const view = look(card);
+  const id = useId();
   return (
-    <section className="companion-card" aria-label={view.title} data-settled={outcome ? true : undefined}>
+    <section className="companion-card" aria-label={view.title} data-settled={outcome ? true : undefined} data-card={id} data-spoken={BY_VOICE.has(card.kind) && !(card.kind === "email" && card.strangers.length > 0) ? "yes" : undefined}>
       <header><Icon name={view.icon} size={16} /><strong>{view.title}</strong></header>
       <div className="companion-card-body">{view.body}</div>
       {error && <p className="companion-error" role="alert">{error}</p>}
@@ -138,8 +141,8 @@ export function CompanionCardView({ card, outcome, runId, onNote }: { card: Comp
         </footer>
       ) : (
         <footer>
-          <Button size="sm" variant="primary" loading={busy} onClick={press}>{view.button}</Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onNote({ outcome: { status: "dismissed", text: "You said no." } })}>No thanks</Button>
+          <Button size="sm" variant="primary" data-accept loading={busy} onClick={press}>{view.button}</Button>
+          <Button size="sm" variant="ghost" data-decline disabled={busy} onClick={() => onNote({ outcome: { status: "dismissed", text: "You said no." } })}>No thanks</Button>
         </footer>
       )}
     </section>

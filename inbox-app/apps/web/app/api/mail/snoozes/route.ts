@@ -25,5 +25,5 @@ export async function POST(request: Request) {
   const until = isSnoozeChoice(choice) ? snoozeUntil(choice, new Date(), (await getAccountSettings(db, account.id)).timezone) : moment ? new Date(moment) : null;
   if (!until) return refuse(400, "Choose a day and a time.");
   const result = await snoozeThreads(db, { accountId: account.id, until, threads });
-  return result.ok ? NextResponse.json({ ok: true, batchId: result.batchId, count: result.count, until: until.toISOString() }) : refuse(400, result.error);
+  return result.ok ? NextResponse.json({ ok: true, batchId: result.batchId, count: result.count, ids: result.ids, until: until.toISOString() }) : refuse(400, result.error);
 }

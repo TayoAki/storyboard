@@ -99,6 +99,7 @@ export function OnboardingFlow(props: OnboardingProps) {
         )}
         {step === "sorted" && <Centred heading={heading} art={<ScenePlayer scene="sorted" />} title="Every email finds its place" text="Each one gets a label as it arrives, and the noise leaves your inbox by itself."><Continue onClick={next} /></Centred>}
         {step === "chat" && <Centred heading={heading} art={<ScenePlayer scene="chat" />} title="Ask, and it is done" text="Tidy up, find something or change a rule by writing one sentence to the assistant."><Continue onClick={next} /></Centred>}
+        {step === "voice" && <Centred heading={heading} art={<ScenePlayer scene="voice" />} title="Or just say it" text="Hold a button and talk: put an email away, answer it, or have your whole inbox read to you."><Continue onClick={next} /></Centred>}
         {step === "drafts" && <Centred heading={heading} art={<ScenePlayer scene="draft" />} title="The answer is already written" text="When somebody needs a reply, a draft in your words is waiting. You read it and press Send."><Continue onClick={next} /></Centred>}
         {step === "unsubscribe" && <UnsubscribeStep heading={heading} senders={props.unread} onNext={next} />}
         {step === "role" && (

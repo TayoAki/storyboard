@@ -12,7 +12,9 @@ import { lookAtPage, seenElement } from "./page-look";
 import { dismissPointer, pointAt } from "./Pointer";
 import { reachable, startersFor, WORKING } from "./words";
 import { RichText } from "./RichText";
-import { hush, speak, useListening } from "./voice";
+import { MicButton } from "@/components/voice/MicButton";
+import { ASK_ASSISTANT, takeQuestion, useVoice } from "@/components/voice/registry";
+import { hush, say } from "@/components/voice/speech";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SPEAK = "companion-speak";
@@ -65,8 +67,7 @@ export default function Companion({ accountId, name, nav, onClose }: { accountId
   ], [nav, router]);
 
   const context = () => JSON.stringify({ address: pathname + (query.size ? `?${query}` : ""), title: document.querySelector("h1")?.textContent?.slice(0, 120), screens: nav.map((item) => `${item.label}: ${item.href}`) });
-  const chat = useConversation({ storageKey: `companion:${accountId}`, tools, context: typeof document === "undefined" ? "" : context(), onAnswer: (answer) => aloud && speak(answer) });
-  const voice = useListening((heard) => void chat.send(heard));
+  const chat = useConversation({ storageKey: `companion:${accountId}`, tools, context: typeof document === "undefined" ? "" : context(), onAnswer: (answer) => void (aloud && say(answer, 700)) });
 
   useEffect(() => {
     const box = log.current;
@@ -79,6 +80,26 @@ export default function Companion({ accountId, name, nav, onClose }: { accountId
     setText("");
     void chat.send(value);
   };
+  // Asked aloud, from any screen: taken as soon as the conversation is ready.
+  const asking = useRef(send);
+  asking.current = send;
+  const free = chat.ready && !chat.busy;
+  useEffect(() => {
+    if (!free) return;
+    const take = () => { const question = takeQuestion(); if (question) asking.current(question); };
+    take();
+    window.addEventListener(ASK_ASSISTANT, take);
+    return () => window.removeEventListener(ASK_ASSISTANT, take);
+  }, [free]);
+  useVoice("assistant", {
+    waiting: () => {
+      const open = [...(log.current?.querySelectorAll<HTMLElement>(".companion-card:not([data-settled])") ?? [])];
+      const card = open.length === 1 ? open[0]! : null;
+      return card && { id: card.dataset.card ?? "", safe: card.dataset.spoken === "yes", title: card.querySelector("h3, strong")?.textContent ?? "Done" };
+    },
+    accept: () => log.current?.querySelector<HTMLButtonElement>(".companion-card:not([data-settled]) [data-accept]")?.click(),
+    decline: () => log.current?.querySelector<HTMLButtonElement>(".companion-card:not([data-settled]) [data-decline]")?.click(),
+  });
   const last = chat.messages.at(-1);
   const working = chat.busy ? WORKING[last?.toolCalls?.at(-1)?.function.name ?? ""] ?? "Thinking" : null;
 
@@ -103,21 +124,13 @@ export default function Companion({ accountId, name, nav, onClose }: { accountId
       </div>
 
       <form className="companion-form" onSubmit={(event) => { event.preventDefault(); send(text); }}>
-        {voice.problem && <p className="companion-error" role="alert">{voice.problem}</p>}
-        {voice.listening && <p className="companion-heard" aria-live="off">{voice.heard || "Listening. Let go to send."}</p>}
         <div>
           <textarea
             ref={input} rows={2} value={text} maxLength={4000} aria-label="Message to the assistant" placeholder="Ask me anything"
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text); } }}
           />
-          {voice.supported && (
-            <IconButton
-              icon="mic" label="Hold to talk" variant={voice.listening ? "primary" : "ghost"} disabled={chat.busy}
-              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); voice.start(); }} onPointerUp={voice.stop} onPointerCancel={voice.stop}
-              onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); if (!event.repeat) voice.start(); } }} onKeyUp={voice.stop} onBlur={voice.stop} onContextMenu={(event) => event.preventDefault()}
-            />
-          )}
+          <MicButton box={input} disabled={chat.busy} onWords={send} />
           {chat.busy ? <IconButton icon="stop" label="Stop" onClick={chat.stop} /> : <IconButton type="submit" icon="send" variant="primary" label="Send" disabled={!text.trim()} />}
         </div>
       </form>

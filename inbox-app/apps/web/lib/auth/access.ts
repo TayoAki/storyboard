@@ -96,6 +96,7 @@ export const ROUTES: Entry[] = [
   on("PATCH", "/api/assistant/proposals/*", "rules"),
   on("WRITE", "/api/assistant/**", "act"),
   on("ANY", "/api/copilotkit/**", "act"), // the assistant beside the screens: looks up and suggests, on the mailbox's AI budget
+  on("ANY", "/api/voice/**", "act"), // talking: words from a recording, and short texts; on the mailbox's AI budget
   on("WRITE", "/api/browser/**", "act"), // the AI's web browser: each route also checks that the task is one's own
   // Texts and facts.
   on("POST", "/api/drafting/snippets/*/used", "act"),

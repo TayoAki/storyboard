@@ -8,7 +8,8 @@ import { JumpButton } from "@/components/JumpButton";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { SiteFrame } from "@/components/site/SiteFrame";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
-import { getDb, listMailboxes, setupSteps } from "@app/db";
+import { VoiceControl } from "@/components/voice/VoiceControl";
+import { getDb, getMailPreferences, listMailboxes, setupSteps } from "@app/db";
 import { ServiceNotices } from "@/components/admin/ServiceNotices";
 import { ViewerBanner } from "@/components/team/ViewerBanner";
 import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
@@ -67,6 +68,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const mailboxes = session ? await listMailboxes(getDb(), session.user.id).catch(() => []) : [];
   const [badges, cookieStore] = await Promise.all([account ? navBadges(account.id).catch(() => ({})) : {}, cookies()]);
   const setUp = account && session?.mailbox?.role !== "viewer" ? await setupSteps(getDb(), account.id).then(setupCount).catch(() => SETUP.length) : SETUP.length;
+  const mayAct = account !== null && session?.mailbox?.role !== "viewer";
+  const talks = mayAct && (await getMailPreferences(getDb(), session!.user.id).then((own) => own.voiceOn).catch(() => false));
   const nav = visibleNav(NAV, { devPages: devPagesEnabled(), sandboxAccount: account?.provider === "sandbox" });
   return (
     // The theme script sets data-theme on <html> before React loads, hence suppressHydrationWarning.
@@ -84,7 +87,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           mailSide={account ? <Suspense><MailSidebar canWrite={session.mailbox?.role !== "viewer"} /></Suspense> : undefined}
           assistantTop={setUp < SETUP.length ? <SetupCard done={setUp} total={SETUP.length} /> : undefined}
           navPrefs={parseNavPrefs(cookieStore.get(NAV_PREFS_COOKIE)?.value)}
-          topbarActions={<><JumpButton />{account && session.mailbox?.role !== "viewer" && companionReady() && <CompanionLauncher accountId={account.id} name={firstName(session.user)} nav={nav} />}</>}
+          topbarActions={<><JumpButton />{talks && <VoiceControl nav={nav} assistant={companionReady()} />}{mayAct && companionReady() && <CompanionLauncher accountId={account.id} name={firstName(session.user)} nav={nav} />}</>}
           badges={badges}
           badgesUrl={account ? "/api/nav/badges" : undefined}
           account={account ? { email: account.email, provider: account.provider } : null}

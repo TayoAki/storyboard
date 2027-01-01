@@ -1,0 +1,26 @@
+/* The bar that shows what is heard, in the middle at the bottom. Toasts keep the left. */
+.voice-bar {
+  position: fixed; left: 50%; bottom: calc(var(--s-5) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: var(--z-toast);
+  display: flex; align-items: center; gap: var(--s-3); box-sizing: border-box; width: max-content; min-width: 300px; max-width: min(640px, calc(100vw - 2 * var(--s-3)));
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lg);
+  animation: voice-in 160ms ease-out;
+}
+.voice-bar[data-phase="listening"] { border-color: var(--accent); }
+.voice-bar[data-tone="bad"] > svg { color: var(--bad); }
+.voice-bar[data-tone="ok"] > svg, .voice-bar[data-tone="ask"] > svg { color: var(--accent); }
+.voice-bar > svg, .voice-bar > button, .voice-meter { flex: none; }
+.voice-words { flex: 1; min-width: 0; }
+.voice-words p { margin: 0; overflow-wrap: anywhere; max-height: 6.2em; overflow: auto; line-height: 1.5; }
+.voice-into { display: block; font-size: var(--text-sm); color: var(--muted); }
+.voice-meter { --level: 0; display: inline-flex; align-items: center; gap: 3px; height: 26px; }
+.voice-meter i { width: 4px; height: calc(5px + 21px * var(--level) * var(--share)); border-radius: 2px; background: var(--accent); transition: height 80ms linear; }
+.voice-examples h3 { margin: 0; font-size: var(--text-md); }
+.voice-examples p { margin: 0 0 var(--s-2); font-size: var(--text-sm); }
+.voice-examples ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+[data-voice-launcher] { touch-action: none; }
+@media (min-width: 900px) { .voice-bar { left: calc(50% + var(--sidebar-w) / 2); } }
+@media (max-width: 600px) { .voice-bar { left: var(--s-3); right: var(--s-3); width: auto; max-width: none; min-width: 0; transform: none; flex-wrap: wrap; animation-name: voice-up; } .voice-words { flex-basis: 60%; } }
+@media (min-width: 1100px) { body[data-companion-open] .voice-bar { left: calc((100vw - 380px + var(--sidebar-w)) / 2); } }
+@keyframes voice-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+@keyframes voice-up { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .voice-bar { animation: none; } .voice-meter i { transition: none; } }

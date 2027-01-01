@@ -22,7 +22,8 @@ import { UndoSetting } from "./UndoSetting";
 import { useAutosave } from "./useAutosave";
 import { useDraftFiles } from "./useDraftFiles";
 import { useLeaveGuard } from "./useLeaveGuard";
-import { withSignature } from "./signature";
+import { ownPart, withOwnPart, withSignature } from "./signature";
+import { useVoice } from "@/components/voice/registry";
 import { WriteAs } from "./WriteAs";
 
 const asRecipients = (list: string[]): Recipient[] => list.map((email) => ({ email }));
@@ -35,7 +36,7 @@ type Plan = { sendAt: Date | null; /** Archive the conversation once it has gone
  * it saves a draft through the worker as you type, and "Send" asks the worker
  * to send exactly that draft after the undo time.
  */
-export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** Given when the editor sits inside the conversation: it stays there, shows less, and this closes it. */ onLeave?: (sentAndDone?: boolean) => void }) {
+export function Composer({ initial, onLeave, threadId = null }: { initial: ComposerInitial; /** The conversation it stands in, for a spoken answer. */ threadId?: string | null; /** Given when the editor sits inside the conversation: it stays there, shows less, and this closes it. */ onLeave?: (sentAndDone?: boolean, sent?: boolean) => void }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -76,7 +77,7 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
 
   const inline = onLeave !== undefined;
   const [details, setDetails] = useState(!inline);
-  const leave = (sent = false) => (onLeave ? onLeave(sent && archiveAfter.current) : router.push(initial.returnTo));
+  const leave = (sent = false) => (onLeave ? onLeave(sent && archiveAfter.current, sent) : router.push(initial.returnTo));
 
   // The draft's id arrives through the autosave hook's state, a render after the save resolves.
   const draftIdRef = useRef(autosave.draftId);
@@ -95,7 +96,7 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
   });
 
   /** Runs the checks, then saves and queues the send. `acknowledged` is set once the person pressed "Send anyway". */
-  async function send(plan: Plan, acknowledged: string[] | null = null) {
+  async function send(plan: Plan, acknowledged: string[] | null = null): Promise<string | void> {
     if (locked) return;
     // Take in an address still being typed, then read the newest text.
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -133,6 +134,7 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
       return leave(true);
     }
     setPending({ sendId: reply.data.sendId, deadline: Date.now() + reply.data.undoSeconds * 1000, undoSeconds: reply.data.undoSeconds });
+    return reply.data.sendId;
   }
 
   function settled(result: SendJson) {
@@ -200,9 +202,21 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
   }
   useHotkeys({ "mod+enter": () => maySend && void send({ sendAt: null }), "mod+shift+enter": () => maySend && void send({ sendAt: null, done: inline }), "mod+shift+l": () => maySend && setScheduling(true), escape }, { allowInInputs: true, enabled: !locked });
 
+  const undone = () => { setPending(null); autosave.unlock(); toast.success("Send undone", "Your draft is open again."); };
+  useVoice("writing", {
+    threadId, to: () => latest.current.to, own: () => ownPart(latest.current.body), setOwn: (text) => setBody((current) => withOwnPart(current, text)),
+    send: async () => (maySend ? ((await send({ sendAt: null })) ?? null) : null),
+    stopSending: pending ? async () => {
+      const { ok } = await requestJson(`/api/mail/compose/sends/${encodeURIComponent(pending.sendId)}/cancel`, { method: "POST" });
+      if (ok) undone();
+      return ok;
+    } : undefined,
+    save: () => void saveAndClose(), discard: () => void discard(),
+  }, !gone);
+
   if (pending) {
     return (
-      <SendPanel pending={pending} content={content} sandbox={sandbox} onSettled={settled} onUndone={() => { setPending(null); autosave.unlock(); toast.success("Send undone", "Your draft is open again."); }} />
+      <SendPanel pending={pending} content={content} sandbox={sandbox} onSettled={settled} onUndone={undone} />
     );
   }
 
@@ -215,7 +229,7 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
         </Alert>
       )}
       <Card>
-        <form onSubmit={(event) => event.preventDefault()} aria-label="Email">
+        <form onSubmit={(event) => event.preventDefault()} aria-label="Email" data-voice-writing>
           <Stack gap={inline ? 3 : 4}>
             {details && <WriteAs initial={initial} identityId={identityId === undefined ? initial.identityId : identityId} signatureId={signatureId} disabled={locked} onIdentity={chooseIdentity} onSignature={chooseSignature} />}
             <div ref={toField}>

@@ -101,6 +101,48 @@ They are meant to be the same labels in both places, so a change here should sho
     related: ["actions", "status-labels", "sender-categories"],
   },
   {
+    slug: "voice", title: "Talk to the app", topic: "mail",
+    summary: "Say what should happen to an email, talk instead of typing, or have your inbox read to you.",
+    words: "voice speech microphone dictate dictation talk speak hands free read aloud listen command",
+    screens: [{ href: "/mail/settings/voice", label: "Voice" }, { href: "/mail", label: "Mail" }],
+    related: ["keyboard-shortcuts", "reply-drafts"],
+    body: `
+Hold the microphone button at the top, say it, and let go. Or press it once, talk, and press again. On the mail screens you can hold the key **v** instead. **Escape** cancels.
+
+## Do something with an email
+
+It is about the email that is open, or else the highlighted one. Say “Archive this”, “Snooze it until Monday at nine”, “Star this” or “Undo that”. Two at once work too: “Archive this and open the next one”.
+
+Press “What can I say?” in the bar at the bottom for the list. Anything else you say goes to the assistant.
+
+If only half of a sentence is understood, nothing is done.
+
+## Answer an email
+
+Say “Tell them Friday works”. The reply is written in your tone and put in the box under the email. Say “Make it shorter” or “Add that parking is free” to change it.
+
+Say “Send it”, and the app asks who it goes to. Only after your yes does it leave, and the time to undo it starts as usual.
+
+## Talk instead of typing
+
+Every box for an email has a microphone. In any other text box hold **Ctrl**, **Shift** and **Space**. Your words go where the cursor is, without the ums, and with your corrections followed: “Thursday, no wait, Friday” becomes Friday.
+
+## Have your inbox read to you
+
+Press “Read to me” under [Focus](/mail/focus), or say “Read my inbox”. Each email is told in a sentence or two. Then say archive, later, skip, what to answer, or “read it all”. Say “undo everything” to take back the whole round.
+
+## What voice never does
+
+- Delete mail, or switch rules. Blocking a sender still asks for a press.
+- Send after one sentence.
+- Listen while the app is talking, or while you are not pressing anything, except in the pauses when your inbox is read to you.
+
+## Who listens
+
+Choose under [Voice](/mail/settings/voice): the connected AI, your browser, or this computer only. Recordings are not kept. Add names that are often misheard on the same page.
+`,
+  },
+  {
     slug: "keyboard-shortcuts", title: "Keyboard shortcuts", topic: "mail",
     summary: "Move, open, archive and answer without the mouse. Press ? on the mail screen for the full list.",
     words: "keys hotkeys keyboard fast j k command palette",
@@ -125,6 +167,7 @@ They are meant to be the same labels in both places, so a change here should sho
 - **.**: every action for this email
 - **r**, **a**, **f**: reply, reply all, forward
 - **c**: new email
+- **v**: hold it and talk, see [Voice](/help/voice)
 - **?**: this list
 
 You can choose other keys, or turn them off, under [Shortcuts](/mail/settings/shortcuts). That changes them for you only.

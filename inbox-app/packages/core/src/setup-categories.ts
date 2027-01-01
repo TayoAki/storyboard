@@ -6,7 +6,7 @@ import type { RuleAction } from "./types";
  */
 
 /** The screens of the setup, in the order they are shown. */
-export const ONBOARDING_STEPS = ["welcome", "sorted", "chat", "drafts", "unsubscribe", "role", "categories", "replies", "custom", "sample", "done"] as const;
+export const ONBOARDING_STEPS = ["welcome", "sorted", "chat", "voice", "drafts", "unsubscribe", "role", "categories", "replies", "custom", "sample", "done"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** What happens to the emails of a category. "none": the app leaves them alone. */

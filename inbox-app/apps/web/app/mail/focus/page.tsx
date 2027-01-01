@@ -16,13 +16,13 @@ export default async function FocusPage({ searchParams }: { searchParams: Promis
   if (!account) return null;
   const db = getDb();
   const [preferences, tabs, params] = await Promise.all([myPreferences(), listMailTabs(db, account.id), searchParams]);
-  const asked = oneEach(params).of;
+  const { of: asked, aloud } = oneEach(params);
   const of = asked === "all" || tabs.some((tab) => tab.id === asked) ? asked! : "unread";
   const { page, failed } = await tryPage(() => (of === "all" || of === "unread" ? listMailThreads(db, account, { view: "inbox", unreadOnly: of === "unread", limit: ROUND }) : listTabThreads(db, account, of, { limit: ROUND })));
   const address = of === "unread" ? "/mail/focus" : `/mail/focus?of=${encodeURIComponent(of)}`;
   return (
     <MailPrefsProvider value={preferences}>
-      <PageHeader eyebrow="Mail" title="Focus" description={`One conversation at a time, up to ${ROUND} in a round. Keeping one marks it read.`} />
+      <PageHeader eyebrow="Mail" title="Focus" description={`One conversation at a time, up to ${ROUND} in a round. Keeping one marks it read. Or have them read to you, and say what to do.`} />
       <FindNav />
       <Row gap={2} style={{ marginBottom: "var(--s-4)" }}>
         <span className="ui-muted">Go through</span>
@@ -30,7 +30,7 @@ export default async function FocusPage({ searchParams }: { searchParams: Promis
           <LinkButton key={entry.id} size="sm" variant={entry.id === of ? "secondary" : "ghost"} aria-current={entry.id === of ? "page" : undefined} href={entry.id === "unread" ? "/mail/focus" : `/mail/focus?of=${encodeURIComponent(entry.id)}`}>{entry.name}</LinkButton>
         ))}
       </Row>
-      {failed || !page ? <ErrorState title="Your mail could not be loaded" message="The mailbox could not be read just now." action={<LinkButton href={address}>Try again</LinkButton>} /> : <FocusScreen key={of} rows={page.threads} more={page.nextCursor !== null} returnTo={address} />}
+      {failed || !page ? <ErrorState title="Your mail could not be loaded" message="The mailbox could not be read just now." action={<LinkButton href={address}>Try again</LinkButton>} /> : <FocusScreen key={of} own={account.email} rows={page.threads} more={page.nextCursor !== null} returnTo={address} aloud={aloud === "1"} />}
     </MailPrefsProvider>
   );
 }

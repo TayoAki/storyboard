@@ -1,6 +1,6 @@
 # Voice control: the plan
 
-Written 2027-01-01. Nothing here is built yet. Sources: OpenWhispr at `9e05c67`, Inbox Zero at `1eff924`, our Timmy project at `95790df`, and our own code.
+Written 2027-01-01, built the same day. Sources: OpenWhispr at `9e05c67`, Inbox Zero at `1eff924`, our Timmy project at `95790df`, and our own code.
 
 ## 1. What it is
 

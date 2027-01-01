@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ASK_ASSISTANT } from "@/components/voice/registry";
 import { Button, useHotkeys, type ShellNavItem } from "@/components/ui";
 import { Pointer } from "./Pointer";
 import "./companion.css";
@@ -25,6 +26,14 @@ export function CompanionLauncher({ accountId, name, nav }: { accountId: string;
     sessionStorage.setItem(OPEN, next ? "1" : "0");
     if (!next) document.querySelector<HTMLElement>("[data-companion-launcher]")?.focus();
   };
+  const openIt = useRef(set);
+  openIt.current = set;
+  useEffect(() => {
+    // Asked aloud: it opens, and takes the question once it is there.
+    const open = () => openIt.current(true);
+    window.addEventListener(ASK_ASSISTANT, open);
+    return () => window.removeEventListener(ASK_ASSISTANT, open);
+  }, []);
   useHotkeys({ "mod+j": (event) => { event.preventDefault(); set(!open); } }, { allowInInputs: true });
   return (
     <>

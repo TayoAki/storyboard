@@ -9,6 +9,7 @@ import { applyToRow, threadState } from "./list-state";
 import { refreshOverview } from "./mail-overview";
 import { MailTour } from "./MailTour";
 import { Reader, replyWriting } from "./Reader";
+import { receivedFrom, snoozedUntil } from "./voice-words";
 import { RecentChanges } from "./RecentChanges";
 import { useMailRights } from "./Rights";
 import { SampleMailButton, useSampleFill } from "./SampleMailButton";
@@ -20,7 +21,8 @@ import { ThreadListPane } from "./ThreadListPane";
 import type { Density } from "./ThreadRowView";
 import { COMPOSE, filtersFromParams, filtersKey, listTitle, mailHref, senderNames, type MailAction, type MailFilters, type ThreadData, type ThreadRow } from "./types";
 import { useMailActions } from "./useMailActions";
-import { useMailKeys } from "./useMailKeys";
+import { useMailKeys, type MailKeyHandlers } from "./useMailKeys";
+import { useMailVoice } from "./useMailVoice";
 import { usePaneHeight } from "./usePaneHeight";
 import { useAutoRead, useThread } from "./useThread";
 import { replyTarget, useThreadExtras } from "./useThreadExtras";
@@ -199,7 +201,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     setSplitWanted(next);
     window.localStorage.setItem("mail-layout", next ? "split" : "list");
   };
-  useMailKeys({
+  const keys: MailKeyHandlers = {
     move: (by) => {
       const next = rows[Math.min(rows.length - 1, Math.max(0, activeIndex + by))];
       if (!next) return;
@@ -241,6 +243,20 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
       else if (selection.size > 0) setSelection(new Set());
       else if (filters.q) go({ ...filters, q: undefined });
     },
+  };
+  useMailKeys(keys);
+  const spoken = () => (threadId ? (openRow ?? (thread.data?.thread.threadId === threadId ? { threadId, subject: thread.data.thread.subject, participants: receivedFrom(thread.data) } : { threadId })) : activeRow) as Target | null;
+  useMailVoice(keys, {
+    about: () => { const row = spoken(); return row && { threadId: row.threadId, subject: row.subject, people: (row.participants ?? []).map((person) => person.name ?? person.email) }; },
+    change: (action) => { const chosen = targets(); if (chosen.length > 0) act(action, chosen); return chosen.length || null; },
+    snooze: async (until) => {
+      const chosen = targets();
+      const made = await actions.snoozeUntil(chosen, until);
+      if (made) act({ op: "archive" }, chosen, made.batchId);
+      return made ? snoozedUntil(until) : "";
+    },
+    answer: () => void composeFor("reply"),
+    own: { next: () => { keys.move(1); if (rows.length <= 1 || activeIndex === rows.length - 1) return "That was the last one here."; } },
   });
 
   const labelCurrent = useMemo(() => {

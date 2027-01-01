@@ -1,4 +1,4 @@
-import { getDb, getMailPreferences, saveMailPreferences, TRANSLATE_LANGUAGES } from "@app/db";
+import { getDb, getMailPreferences, saveMailPreferences, TRANSLATE_LANGUAGES, VOICE_WORD_LIMITS } from "@app/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { refuse } from "@/components/compose/server";
@@ -15,6 +15,10 @@ const schema = z.object({
   translateTo: z.enum(TRANSLATE_LANGUAGES).optional(),
   shortcutsOn: z.boolean().optional(),
   shortcuts: z.record(z.string().max(30), z.string().max(12)).optional(),
+  voiceOn: z.boolean().optional(),
+  voiceEngine: z.enum(["best", "browser", "device"]).optional(),
+  voiceAloud: z.boolean().optional(),
+  voiceWords: z.array(z.string().trim().min(1).max(VOICE_WORD_LIMITS.chars)).max(VOICE_WORD_LIMITS.words).transform((words) => [...new Set(words)]).optional(),
 }).strict();
 
 export async function GET() {

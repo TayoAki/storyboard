@@ -67,3 +67,4 @@ export * from "./browse";
 export * from "./rich-text";
 export * from "./project-files";
 export * from "./setup-categories";
+export * from "./voice";

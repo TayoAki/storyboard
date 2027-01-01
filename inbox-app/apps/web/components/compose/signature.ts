@@ -14,6 +14,20 @@ function originalAt(lines: string[]): number {
   return at === -1 ? lines.length : at;
 }
 
+const ownLines = (lines: string[]) => {
+  const original = originalAt(lines);
+  const mark = lines.slice(0, original).lastIndexOf(SIGNATURE_MARK);
+  return mark === -1 ? original : mark;
+};
+/** What the person wrote: above the signature and the quoted original. */
+export const ownPart = (body: string): string => { const lines = body.split("\n"); return lines.slice(0, ownLines(lines)).join("\n").trim(); };
+/** Another text in its place. The signature and the quoted original stay as they are. */
+export function withOwnPart(body: string, text: string): string {
+  const lines = body.split("\n");
+  const rest = lines.slice(ownLines(lines)).join("\n");
+  return rest ? `${text.trim()}\n\n${rest}` : text.trim();
+}
+
 /** The text with this signature in place of the one that is there. Null takes it out. */
 export function withSignature(body: string, signature: string | null): string {
   const lines = body.split("\n");

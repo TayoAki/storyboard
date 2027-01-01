@@ -42,7 +42,7 @@ const toSnooze = (row: any): Snooze => ({
 const wake = (db: Queryable, accountId: string, id: string, at: Date) => enqueue(db, { type: SNOOZE_JOB, key: `${SNOOZE_JOB}:${id}:${at.getTime()}`, payload: { accountId, snoozeId: id }, runAt: at });
 
 export type SnoozeInput = { accountId: string; until: Date; threads: { threadId: string; subject?: string; who?: string }[]; now?: Date };
-export type SnoozeResult = { ok: true; batchId: string; count: number } | { ok: false; error: string };
+export type SnoozeResult = { ok: true; batchId: string; count: number; /** Of the snoozes, in the order of the conversations. */ ids: string[] } | { ok: false; error: string };
 
 /** Take conversations out of the inbox until a time. One that is already snoozed gets the new time. */
 export async function snoozeThreads(db: Db, input: SnoozeInput): Promise<SnoozeResult> {
@@ -57,6 +57,7 @@ export async function snoozeThreads(db: Db, input: SnoozeInput): Promise<SnoozeR
       const ops: MailboxOp[] = threads.map(({ threadId }) => ({ op: "archive", threadId }));
       const batch = await requestMailboxOps(joinTx(tx), { accountId, ops, label: `${SNOOZED_CAPTION} ${threads.length === 1 ? "1 conversation" : `${threads.length} conversations`}` });
       if (!batch.ok) throw new Refused("refused", batch.error);
+      const ids: string[] = [];
       for (const thread of threads) {
         const [row] = await tx.query<{ id: string }>(
           `insert into mail_snoozes (id, mail_account_id, thread_id, subject, who, until, snooze_batch_id) values ($1, $2, $3, $4, $5, $6, $7)
@@ -64,8 +65,9 @@ export async function snoozeThreads(db: Db, input: SnoozeInput): Promise<SnoozeR
           [`snz_${randomUUID()}`, accountId, thread.threadId, (thread.subject ?? "").slice(0, 300), (thread.who ?? "").slice(0, 200), until, batch.batchId],
         );
         await wake(tx, accountId, row!.id, until);
+        ids.push(row!.id);
       }
-      return { ok: true as const, batchId: batch.batchId, count: threads.length };
+      return { ok: true as const, batchId: batch.batchId, count: threads.length, ids };
     });
   } catch (error) {
     if (error instanceof Refused) return { ok: false, error: error.message };
