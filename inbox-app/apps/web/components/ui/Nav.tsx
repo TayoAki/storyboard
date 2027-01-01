@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { cx } from "./cx";
 import { Tooltip } from "./Floating";
 import { Icon } from "./Icon";
-import { badgeText, currentHref, foldGroup, groupNav, type ShellBadge, type ShellBadges, type ShellNavItem } from "./nav-model";
+import { badgeText, currentHref, foldGroup, groupNav, splitNav, type ShellBadge, type ShellBadges, type ShellNavItem } from "./nav-model";
 
 /** The count beside a screen's name. Read aloud as "3 waiting for your approval". Renders nothing for zero. */
 export function NavCount({ badge, className }: { badge: ShellBadge | undefined; className?: string }) {
@@ -31,6 +31,9 @@ export type NavListProps = {
   /** Icon-only: labels become tooltips, headings become dividers, nothing is folded. */
   rail?: boolean;
   onNavigate?: () => void;
+  /** With `onToggleMore`: the screens under a heading stay behind one "More" button until it is open. */
+  more?: boolean;
+  onToggleMore?: () => void;
 };
 
 /**
@@ -38,10 +41,13 @@ export type NavListProps = {
  * menu. Up/Down arrows, Home and End move between entries; Left/Right fold and
  * unfold a heading.
  */
-export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = [], onToggleGroup, rail = false, onNavigate }: NavListProps) {
+export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = [], onToggleGroup, rail = false, onNavigate, more = true, onToggleMore }: NavListProps) {
   const root = useRef<HTMLDivElement>(null);
   const base = useId();
-  const current = currentHref(items, pathname);
+  const listed = items.filter((item) => !item.sub);
+  const current = currentHref(listed, pathname);
+  const split = splitNav(listed, current, badges);
+  const open = more || !onToggleMore;
 
   // Keep the current screen in view when the list is longer than the sidebar. Only the sidebar (or the phone
   // menu) scrolls, never the page: scrollIntoView would also move the page when the list sits in the content.
@@ -53,7 +59,7 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
     const at = link.getBoundingClientRect();
     if (at.top < box.top) scroller.scrollTop -= box.top - at.top + 8;
     else if (at.bottom > box.bottom) scroller.scrollTop += at.bottom - box.bottom + 8;
-  }, [current, rail, collapsed.length]);
+  }, [current, rail, collapsed.length, open]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
@@ -72,9 +78,52 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
     if (to !== null) stops[to]?.focus();
   };
 
+  const entry = (item: ShellNavItem) => {
+    const badge = item.badge ? badges[item.badge] : undefined;
+    const link = (
+      <Link href={item.href} className="ui-nav-link" aria-current={item.href === current ? "page" : undefined} onClick={onNavigate}>
+        <Icon name={item.icon ?? "dot"} />
+        <span className="ui-nav-label">{item.label}</span>
+        <NavCount badge={badge} />
+      </Link>
+    );
+    return (
+      <li key={item.href}>
+        {rail ? (
+          <Tooltip decorative placement="right" content={badge && badge.count > 0 ? `${item.label} · ${badgeText(badge.count)} ${badge.label}` : item.label}>
+            {link}
+          </Tooltip>
+        ) : (
+          link
+        )}
+      </li>
+    );
+  };
+  const groups = groupNav(onToggleMore ? split.rest : listed, groupOrder);
+  const moreButton = onToggleMore && split.rest.length > 0 && (
+    <button type="button" className="ui-nav-link ui-nav-more" aria-expanded={open} onClick={onToggleMore}>
+      <Icon name={open ? "chevron-up" : "chevron-down"} />
+      <span className="ui-nav-label">{open ? "Less" : "More"}</span>
+      {!open && split.hiddenCount > 0 && (
+        <span className="ui-nav-count">
+          {badgeText(split.hiddenCount)}
+          <span className="ui-sr-only"> to look at on the other screens</span>
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <div ref={root} className={cx("ui-nav", rail && "ui-nav-rail")} onKeyDown={onKeyDown}>
-      {groupNav(items, groupOrder).map((group, position) => {
+      {onToggleMore && (
+        <div className="ui-nav-group">
+          <ul>
+            {[...split.daily, ...(open ? [] : split.surfaced)].map(entry)}
+            <li>{rail && moreButton ? <Tooltip decorative placement="right" content={open ? "Less" : "More"}>{moreButton}</Tooltip> : moreButton}</li>
+          </ul>
+        </div>
+      )}
+      {open && groups.map((group, position) => {
         const folded = !rail && group.name !== null && collapsed.includes(group.name);
         const fold = folded ? foldGroup(group, current, badges) : null;
         const shown = fold ? fold.shown : group.items;
@@ -102,27 +151,7 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
                 </h3>
               ))}
             <ul id={listId}>
-              {shown.map((item) => {
-                const badge = item.badge ? badges[item.badge] : undefined;
-                const link = (
-                  <Link href={item.href} className="ui-nav-link" aria-current={item.href === current ? "page" : undefined} onClick={onNavigate}>
-                    <Icon name={item.icon ?? "dot"} />
-                    <span className="ui-nav-label">{item.label}</span>
-                    <NavCount badge={badge} />
-                  </Link>
-                );
-                return (
-                  <li key={item.href}>
-                    {rail ? (
-                      <Tooltip decorative placement="right" content={badge && badge.count > 0 ? `${item.label} · ${badgeText(badge.count)} ${badge.label}` : item.label}>
-                        {link}
-                      </Tooltip>
-                    ) : (
-                      link
-                    )}
-                  </li>
-                );
-              })}
+              {shown.map(entry)}
             </ul>
           </div>
         );

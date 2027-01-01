@@ -84,11 +84,9 @@ export function SendersTable({ senders, categories, selected, onSelect, onOpen, 
     },
     { key: "category", header: "Category", sortable: true, nowrap: true, cell: (sender) => (sender.category?.name ? <CategoryTag name={sender.category.name} color={sender.category.color} /> : <span className="ui-muted">None</span>) },
     { key: "recent", header: "Last 30 days", sortable: true, align: "right" },
-    { key: "total", header: "All emails", sortable: true, align: "right" },
-    { key: "archived", header: "Archived", sortable: true, align: "right", cell: (sender) => (sender.total ? `${sender.archived} of ${sender.total}` : "0") },
+    { key: "archived", header: "Archived", sortable: true, align: "right", nowrap: true, cell: (sender) => (sender.total ? `${sender.archived} of ${sender.total}` : "0") },
     { key: "lastSeenAt", header: "Latest", sortable: true, nowrap: true, cell: (sender) => <RelativeTime value={sender.lastSeenAt} /> },
     { key: "status", header: "Status", sortable: true, nowrap: true, cell: (sender) => <SenderBadges sender={sender} /> },
-    { key: "link", header: "Unsubscribe link", sortable: true, nowrap: true, cell: (sender) => (sender.unsubscribeHost ? sender.unsubscribeHost : <span className="ui-muted">None found</span>) },
   ];
 
   const domainColumns: Column<DomainRow>[] = [

@@ -1,4 +1,4 @@
-import { readSearch, type SearchFields } from "@app/core";
+import { describeCleanupCriteria, parseCleanupCriteria, readSearch, type CleanupCondition, type SearchFields } from "@app/core";
 import { gatherMailFacts, getMailThread, listLeads, listMailThreads, listReviewItems, listRules, listTasks, searchMail, type Db, type MailAccount, type MailThreadPage } from "@app/db";
 import { z } from "zod";
 import { addressesIn, fenced, givesOrders, ORDERS, OUTSIDE } from "./outside";
@@ -101,7 +101,7 @@ export function companionTools(db: Db, account: MailAccount, options: { browser:
       return { total, leads: leads.slice(0, 25).map((lead) => ({ title: lead.title, contact: lead.contactName, email: lead.email, company: lead.companyName, stage: lead.stageName, nextStep: lead.nextStep, nextStepOn: lead.nextStepOn })) };
     }),
 
-    tool("suggest_mail_change", "Offer to archive, label, star or mark conversations. Shows a card; the person presses the button.", z.object({
+    tool("suggest_mail_change", "Offer to archive, label, star or mark a few conversations that you name. For all or every email of a kind, use suggest_cleanup. Shows a card; the person presses the button.", z.object({
       action: z.enum(MAIL_CHANGES), conversations: z.array(CONVERSATION).min(1).max(25), label: z.string().trim().min(1).max(100).optional().describe("Needed for add_label and remove_label"),
     }), async ({ action, conversations, label }) => {
       if (action.endsWith("_label") && !label) return refuse("Which label? Say it in `label`.");
@@ -112,6 +112,21 @@ export function companionTools(db: Db, account: MailAccount, options: { browser:
       const threads = found.flatMap(({ id, detail }) => (detail ? [{ id, subject: detail.subject || "(no subject)", from: person(detail.messages.find((message) => message.from.email.toLowerCase() !== account.email.toLowerCase())?.from ?? detail.messages[0]?.from) }] : []));
       if (!threads.length) return refuse("None of these conversations was found. Use thread ids from find_mail.");
       return card({ kind: "mail", action, ...(action.endsWith("_label") ? { label } : {}), threads });
+    }),
+    tool("suggest_cleanup", "Offer to archive, label or mark as read ALL mail of a kind at once: all newsletters, everything from one sender, all old automatic mail. Shows a card; its button opens a full preview of what would be touched, and the person starts it there. No need to look the emails up first. Starred mail and mail the person answered is always left alone.", z.object({
+      newsletters: z.boolean().optional().describe("Mailing-list mail"), automatic: z.boolean().optional().describe("Alerts, receipts and other automatic mail"), from: z.string().max(254).optional().describe("An address, or @domain.com"), label: z.string().max(100).optional().describe("Mail that has this label"),
+      unread: z.boolean().optional().describe("Only unread mail"), olderThanDays: z.number().int().min(1).max(3650).optional().describe("Leave out for mail of any age"),
+      action: z.enum(["archive", "mark_read", "archive_and_label"]), newLabel: z.string().trim().min(1).max(100).optional().describe("Needed for archive_and_label"),
+    }), async ({ newsletters, automatic, from, label, unread, olderThanDays, action, newLabel }) => {
+      if (action === "archive_and_label" && !newLabel) return refuse("Which label should it get? Say it in `newLabel`.");
+      const conditions: CleanupCondition[] = [
+        ...(newsletters ? [{ kind: "bulk" as const }] : []), ...(automatic ? [{ kind: "automated" as const }] : []), ...(from ? [{ kind: "from" as const, value: from }] : []), ...(label ? [{ kind: "label" as const, label, has: true }] : []),
+        ...(unread ? [{ kind: "read" as const, state: "unread" as const }] : []), ...(olderThanDays ? [{ kind: "older_than" as const, amount: olderThanDays, unit: "days" as const }] : []),
+      ];
+      if (!conditions.length) return refuse("Which mail? Give at least one of newsletters, automatic, from, label, unread or olderThanDays.");
+      const criteria = parseCleanupCriteria({ scope: "inbox", mode: "all", conditions, excludeStarred: true, excludeReplied: true, safetyDays: 1 });
+      if (!criteria.ok) return refuse(criteria.error);
+      return card({ kind: "cleanup", criteria: criteria.value, action: action === "archive_and_label" ? { kind: "archive_label", label: newLabel! } : { kind: action }, about: describeCleanupCriteria(criteria.value) });
     }),
     tool("suggest_task", "Offer to add a task, about an email or not. Shows a card.", z.object({
       title: z.string().trim().min(1).max(200), notes: z.string().max(2000).optional(), dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD"), priority: z.enum(["low", "normal", "high"]).optional(),

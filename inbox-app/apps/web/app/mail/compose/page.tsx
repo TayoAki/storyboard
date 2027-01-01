@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { may, refusal } from "@app/core";
+import type { Message } from "@app/core";
 import { getComposeSettings, getDb, listIdentities, listOutbox, listSignatures, mailReaderFor } from "@app/db";
 import type { MailReader } from "@app/mail";
 import type { ReactNode } from "react";
 import { ReplyingWarning } from "@/components/team/Presence";
 import { HelpLink } from "@/components/help/HelpLink";
+import { Answering } from "@/components/compose/Answering";
 import { Composer } from "@/components/compose/Composer";
 import { forwardPrefill, parseToParam, replyPrefill, safeReturnTo, type ComposeMode } from "@/components/compose/prefill";
 import { conversationDomains } from "@/components/compose/server";
@@ -66,6 +68,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
   let description: string;
   let warning: ReactNode = null;
   let threadId: string | null = null;
+  let answering: Message | null = null;
 
   if (draftId) {
     const draft = await reader.getDraft(draftId).catch(() => null);
@@ -87,7 +90,11 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       );
     }
     const domains = await conversationDomains(reader, draft.threadId, account.email);
-    if (domains) threadId = draft.threadId;
+    if (domains) {
+      threadId = draft.threadId;
+      // A draft the app wrote does not quote the email it answers, so that is shown beside it.
+      if (!/^>/m.test(draft.body)) answering = (await reader.getThread(draft.threadId).catch(() => null))?.messages.findLast((message) => !message.isOutbound) ?? null;
+    }
     const from = draft.from && identities.find((entry) => entry.email === draft.from!.email && entry.name === (draft.from!.name ?? ""));
     initial = { ...base, identityId: from?.id ?? null, draftId, to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, threaded: domains !== undefined, threadDomains: domains };
     description = domains ? "A reply you started. It saves as you type." : "An email you started. It saves as you type.";
@@ -117,6 +124,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
       <Stack gap={4}>
         {warning}
         {threadId && <ReplyingWarning threadId={threadId} />}
+        {answering && <Answering message={answering} />}
         <Composer key={`${mode}:${draftId ?? source?.id ?? "new"}`} initial={initial} />
       </Stack>
     </>

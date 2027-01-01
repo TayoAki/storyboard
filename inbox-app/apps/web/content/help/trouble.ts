@@ -33,7 +33,7 @@ Undo the action in [Activity](/). If it is about one sender, add an “always ma
     slug: "email-not-handled", title: "Nothing happens to new email", topic: "trouble",
     summary: "Check that the mail worker is running, that the mailbox is connected, and that a rule covers the email.",
     words: "stuck slow not processed worker stopped connection waiting delay broken",
-    screens: [{ href: "/settings?tab=mailbox", label: "Mailbox connection" }, { href: "/", label: "Activity" }],
+    screens: [{ href: "/settings?tab=mailbox", label: "Mailbox connection" }, { href: "/activity", label: "Activity" }],
     body: `
 ## Is the email in Activity?
 

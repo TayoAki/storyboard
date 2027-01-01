@@ -3,6 +3,7 @@ import { HelpLink } from "@/components/help/HelpLink";
 import { CustomTestForm } from "@/components/lab/CustomTestForm";
 import { RecentRunForm } from "@/components/lab/RecentRunForm";
 import { RunHistory } from "@/components/lab/RunHistory";
+import { RulesNav } from "@/components/rules/RulesNav";
 import { Card, PageHeader, Section, Stack, Tabs } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import { loadRuns } from "./_data";
@@ -18,6 +19,7 @@ export default async function LabPage() {
   return (
     <>
       <PageHeader title="Test lab" description="See what your rules would do before they do it. A dry run never changes your mailbox and never sends anything." actions={<HelpLink article="test-your-rules" />} />
+      <RulesNav current="/lab" />
       <Stack gap={6}>
         <Card>
           <Tabs

@@ -1,0 +1,5 @@
+.senders-look { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.senders-look li { border-radius: var(--radius); scroll-margin: 80px; }
+.senders-look li[data-current] { box-shadow: 0 0 0 2px var(--accent); }
+.senders-look .senders-name { padding: 0; min-height: 0; font-weight: 600; margin-right: var(--s-2); }
+@media (max-width: 640px) { .senders-keys { display: none; } }

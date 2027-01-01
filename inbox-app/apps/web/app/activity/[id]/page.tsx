@@ -67,7 +67,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ id: s
             <LinkButton href={`/rules/conversations/${encodeURIComponent(decision.thread_id)}`} icon="reply" size="sm">
               Whole conversation
             </LinkButton>
-            <LinkButton href="/" icon="arrow-left" size="sm">
+            <LinkButton href="/activity" icon="arrow-left" size="sm">
               All activity
             </LinkButton>
           </>

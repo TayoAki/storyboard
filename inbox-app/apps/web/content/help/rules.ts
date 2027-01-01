@@ -5,7 +5,7 @@ export const RULES: Article[] = [
     slug: "create-a-rule", title: "Create a rule", topic: "rules",
     summary: "Say which emails it is for, what to do with them, and how much it may do without you.",
     words: "new add make build automation filter",
-    screens: [{ href: "/rules/new", label: "New rule" }, { href: "/rules", label: "Rules" }],
+    screens: [{ href: "/rules/new?by=form", label: "New rule" }, { href: "/rules", label: "Rules" }],
     body: `
 1. Open [Rules](/rules) and press “New rule”.
 2. Give it a name you will recognise in the activity list.
@@ -33,7 +33,7 @@ Run it on recent email in the [test lab](/help/test-your-rules). Nothing changes
     slug: "conditions", title: "Choose which emails a rule is for", topic: "rules",
     summary: "Go by sender, words, category or kind of mail. Describe the emails to the AI only when that is not enough.",
     words: "match from subject contains when except exclude mailing list instructions cc filter",
-    screens: [{ href: "/rules/new", label: "New rule" }],
+    screens: [{ href: "/rules/new?by=form", label: "New rule" }],
     body: `
 ## Fixed conditions
 
@@ -66,7 +66,7 @@ If you use both, you choose how they combine:
     slug: "actions", title: "What a rule can do", topic: "rules",
     summary: "Label, file, mark, draft, reply, forward, notify, make a task, or save for a digest. Each can run at once or after a wait.",
     words: "archive label star forward reply spam folder then action move delete task",
-    screens: [{ href: "/rules/new", label: "New rule" }],
+    screens: [{ href: "/rules/new?by=form", label: "New rule" }],
     body: `
 ## Can be undone
 
@@ -197,7 +197,7 @@ A rule for new website enquiries always treats each notification on its own.
     slug: "ai-written-parts", title: "Let the AI fill in a label or a note", topic: "rules",
     summary: "One rule can file email by client or project. The AI writes that part for each email, within your limits.",
     words: "placeholder variable dynamic label client name project braces field fill",
-    screens: [{ href: "/rules/fields", label: "Written by the AI" }, { href: "/rules/new", label: "New rule" }],
+    screens: [{ href: "/rules/fields", label: "Written by the AI" }, { href: "/rules/new?by=form", label: "New rule" }],
     body: `
 A label such as “Clients/{{the client’s company name}}” gives each client a label of their own. The AI writes the part in {{ }}.
 

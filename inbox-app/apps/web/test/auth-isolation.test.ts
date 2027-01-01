@@ -241,7 +241,7 @@ describe("several mailboxes for one person", () => {
 describe("where switching mailbox lands", () => {
   it("keeps the screen, but never a detail page of the old mailbox or a screen the new one does not have", () => {
     const cases: [string, string, string][] = [
-      ["/rules", "sandbox", "/rules"], ["/rules/rule_1", "composio", "/rules"], ["/mail/compose/outbox", "composio", "/mail/compose/outbox"], ["/activity/dec_1", "sandbox", "/"],
+      ["/rules", "sandbox", "/rules"], ["/rules/rule_1", "composio", "/rules"], ["/mail/compose/outbox", "composio", "/mail/compose/outbox"], ["/activity/dec_1", "sandbox", "/activity"],
       ["/developers/keys/key_1", "sandbox", "/developers"], ["/sandbox", "sandbox", "/sandbox"], ["/sandbox", "composio", "/"], ["/", "sandbox", "/"],
     ];
     for (const [from, provider, to] of cases) expect(screenAfterSwitch(from, provider), from).toBe(to);

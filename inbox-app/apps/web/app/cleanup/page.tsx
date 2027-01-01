@@ -31,7 +31,7 @@ export default async function CleanupPage() {
       <PageHeader
         title="Clean up"
         description="Get old mail out of the way in bulk. You always see a preview first, nothing is ever deleted, and one click puts everything back."
-        actions={<><HelpLink article="clean-up-old-mail" /><LinkButton href="/cleanup/new" variant="primary" icon="plus">New cleanup</LinkButton></>}
+        actions={<><HelpLink article="clean-up-old-mail" /><LinkButton href="/senders" icon="users">Unsubscribe</LinkButton><LinkButton href="/cleanup/new" variant="primary" icon="plus">New cleanup</LinkButton></>}
       />
       <CleanupNav current="/cleanup" />
       <Stack gap={6}>

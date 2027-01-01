@@ -279,3 +279,6 @@ export function buildTemplateRule(template: RuleTemplate, values: Record<string,
 
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, rule };
 }
+
+/** The starter rules ticked in advance during setup, in the order they are checked. None can send an email. */
+export const STARTER_IDS: readonly string[] = ["security", "receipts", "calendar", "newsletters", "customer-questions"];

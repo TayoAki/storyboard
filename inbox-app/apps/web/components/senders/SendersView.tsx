@@ -20,12 +20,13 @@ export function SendersView({ senders, categories }: { senders: SenderRow[]; cat
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [unsubscribing, setUnsubscribing] = useState<string[]>([]);
-  const [tab, setTab] = useState("all");
 
   const byId = useMemo(() => new Map(senders.map((sender) => [sender.id, sender])), [senders]);
   const pick = (ids: Iterable<string>) => [...ids].map((id) => byId.get(id)).filter((sender): sender is SenderRow => Boolean(sender));
   const chosen = pick(selected);
   const suggested = useMemo(() => senders.filter((sender) => sender.suggestion).sort((a, b) => b.suggestion!.score - a.suggestion!.score), [senders]);
+  // Opens on what there is to decide, when there is something.
+  const [tab, setTab] = useState(suggested.length > 0 ? "suggested" : "all");
 
   const select = (ids: string[], on: boolean) =>
     setSelected((current) => {
@@ -51,14 +52,14 @@ export function SendersView({ senders, categories }: { senders: SenderRow[]; cat
         onChange={setTab}
         items={[
           {
+            id: "suggested",
+            label: <>Worth a look {suggested.length > 0 && <Badge tone="accent">{suggested.length}</Badge>}</>,
+            content: <Suggestions senders={suggested} actions={actions} onOpen={(sender) => setOpenId(sender.id)} />,
+          },
+          {
             id: "all",
             label: "All senders",
             content: <SendersTable senders={senders} categories={categories} selected={selected} onSelect={select} onOpen={(sender) => setOpenId(sender.id)} onUnsubscribe={(list) => setUnsubscribing(list.map((s) => s.id))} actions={actions} />,
-          },
-          {
-            id: "suggested",
-            label: <>Worth a look {suggested.length > 0 && <Badge tone="accent">{suggested.length}</Badge>}</>,
-            content: <Suggestions senders={suggested} actions={actions} onUnsubscribe={(sender) => setUnsubscribing([sender.id])} onOpen={(sender) => setOpenId(sender.id)} />,
           },
         ]}
       />

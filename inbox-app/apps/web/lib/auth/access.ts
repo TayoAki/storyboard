@@ -69,6 +69,7 @@ export const ROUTES: Entry[] = [
   on("DELETE", "/api/replies/labels", "rules"),
   on("POST", "/api/replies/**", "act"),
   on("POST", "/api/ingest/sandbox/**", "act"),
+  on("POST", "/api/onboarding/start", "rules"),
   on("WRITE", "/api/onboarding/**", "act"),
   // Waiting and delayed actions.
   on("POST", "/api/approvals/**", "approve"),

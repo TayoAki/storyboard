@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   addColdAllowed, applySenderAction, assignByUser, coldRuleId, coldStats, correctColdCheck, createLabRun, createSandboxStore, ensureCategories, findCategory, getColdFilter, listColdAllowed,
-  listColdChecks, listRules, placeColdFilter, removeColdAllowed, runUntilEmpty, setColdFilter, updateAccountSettings, type Db,
+  listColdChecks, listOpenReplyThreads, listRules, placeColdFilter, removeColdAllowed, runUntilEmpty, setColdFilter, updateAccountSettings, type Db,
 } from "@app/db";
 import type { MailProvider } from "@app/mail";
 import { setColdModel, type ColdModel } from "../src/features/cold-email";
+import { setReplyModel } from "../src/features/reply-tracking";
 import { ACCOUNT, actionsFor, addRule, decisionFor, deliver, engineFor, fakePlanner, handlersFor, mailbox, OWNER, reset, setupDb } from "./harness";
 
 let db: Db;
@@ -87,6 +88,49 @@ describe("modes", () => {
     expect((await getColdFilter(db, ACCOUNT)).mode).toBeNull();
     await setColdFilter(db, ACCOUNT, { on: true });
     expect((await listRules(db, ACCOUNT))[1]!.actions).toHaveLength(3);
+  });
+});
+
+describe("its place among the rules, and the list of replies", () => {
+  const QUESTIONS = { name: "Questions", instructions: "Asks me something", actions: [{ type: "label" as const, params: { label: "Needs reply" } }] };
+  const expecting = async () => ({ expectsReply: true, reason: "They ask something", urgency: "normal" as const });
+  beforeEach(() => setReplyModel({ expectsReply: expecting, draftFollowUp: async () => ({ body: "x" }) }));
+  afterAll(() => setReplyModel(null));
+
+  it("goes above the first rule the AI decides, and below rules with fixed conditions", async () => {
+    await addRule(db, { name: "Fixed", conditions: { subject: "invoice" }, actions: [{ type: "star" }] });
+    await addRule(db, QUESTIONS);
+    await addRule(db, { ...QUESTIONS, name: "More questions" });
+    await on("label");
+    expect((await listRules(db, ACCOUNT)).map((rule) => rule.name)).toEqual(["Fixed", "Cold email", "Questions", "More questions"]);
+    const id = await mail();
+    await drain();
+    expect(await mailbox(db, id)).toMatchObject({ labels: ["Cold email"] });
+    expect(await listOpenReplyThreads(db, ACCOUNT)).toEqual([]);
+  });
+
+  it("leaves an unsure one on the list of replies, and puts back what the user says is not cold", async () => {
+    await on("label");
+    setColdModel(judge(true, 0.55));
+    await mail("kim@other.test");
+    await drain();
+    expect((await listOpenReplyThreads(db, ACCOUNT)).map((thread) => thread.contact_email)).toEqual(["kim@other.test"]);
+    setColdModel(judge(true));
+    await mail();
+    await drain();
+    expect(await listOpenReplyThreads(db, ACCOUNT)).toHaveLength(1);
+    const check = (await listColdChecks(db, ACCOUNT)).checks.find((entry) => entry.email === PITCH)!;
+    await correctColdCheck(db, ACCOUNT, check.id, false);
+    await drain();
+    expect((await listOpenReplyThreads(db, ACCOUNT)).map((thread) => [thread.contact_email, thread.state])).toContainEqual([PITCH, "needs_reply"]);
+  });
+
+  it("never judges an address a lead rule trusts", async () => {
+    await addRule(db, { name: "Leads", kind: "lead_source", leadSource: { trustedSenders: ["forms@site.test", "@crm.test"], template: { subject: "Hi", body: "Hello" }, dailyCap: 5 }, conditions: { subject: "zzz" }, actions: [{ type: "star" }] } as never);
+    await on("archive");
+    for (const from of ["forms@site.test", "ann@crm.test"]) await mail(from);
+    await drain();
+    expect(asked).toEqual([]);
   });
 });
 

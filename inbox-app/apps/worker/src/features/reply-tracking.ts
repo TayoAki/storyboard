@@ -1,9 +1,9 @@
 import { aiConfigFromEnv, draftFollowUp, expectsReply } from "@app/ai";
 import { isAutoReply, isValidEmail, type Message, type ModelUsage } from "@app/core";
 import {
-  applyReplyMessage, automatedSenderReason, bulkHandledReason, closesConversation, daysWaiting, enqueueReplyClassify,
-  getAccount, getFollowUp, getReplySettings, getReplyThread, getReplyThreadById, isAutomatedAddress, isNeverTracked, REPLY_JOBS,
-  type Job, type ReplyEvent, type ReplyVerdict,
+  applyReplyMessage, automatedSenderReason, bulkHandledReason, closesConversation, coldHandledReason, coldRuleId, daysWaiting, enqueueReplyClassify,
+  getAccount, getAccountSettings, getFollowUp, getReplySettings, getReplyThread, getReplyThreadById, isAutomatedAddress, isNeverTracked, REPLY_JOBS,
+  type Job, type MailAccount, type ReplyEvent, type ReplyVerdict,
 } from "@app/db";
 import { onMessage, registerHandler, type MessageContext } from "../hooks";
 import type { Engine } from "../pipeline";
@@ -63,7 +63,7 @@ async function trackMessage({ engine, account, message, plan }: MessageContext):
   const contact = { email: message.from.email, name: message.from.name ?? null };
   const skip = isNeverTracked(message.from.email, settings.neverTrack)
     ? "You chose not to track this sender"
-    : (bulkHandledReason(plan) ?? automatedSenderReason(message));
+    : (bulkHandledReason(plan) ?? coldHandledReason(plan, coldRuleId(account.id), (await getAccountSettings(db, account.id)).confidenceThreshold) ?? automatedSenderReason(message));
   if (skip) {
     // An out-of-office note or other automatic reply is not an answer, so it must not end a "waiting on them" wait.
     await applyReplyMessage(db, { ...base, direction: "inbound", contact, event: { kind: "inbound_skipped", at: message.receivedAt, reason: skip, autoReply: isAutoReply(message) } });
@@ -84,6 +84,22 @@ async function trackMessage({ engine, account, message, plan }: MessageContext):
   }
   const { thread } = await applyReplyMessage(db, { ...base, direction: "inbound", contact, event });
   if (retry && event.kind === "inbound_unjudged" && thread?.state === "unclassified") await enqueueReplyClassify(db, account.id, message.threadId, message.id);
+}
+
+/**
+ * The user said an email is not cold: it may need an answer after all. Only a
+ * conversation that was left out because of the filter is looked at again.
+ */
+export async function trackAfterCold(engine: Engine, account: MailAccount, messageId: string, threadId: string): Promise<void> {
+  if (await getReplyThread(engine.db, account.id, threadId)) return;
+  const message = await engine.providerFor(account).getMessage(messageId);
+  const settings = await getReplySettings(engine.db, account.id);
+  if (isNeverTracked(message.from.email, settings.neverTrack)) return;
+  const { thread } = await applyReplyMessage(engine.db, {
+    accountId: account.id, threadId, messageId, messageAt: message.receivedAt, subject: message.subject, direction: "inbound",
+    contact: { email: message.from.email, name: message.from.name ?? null }, event: { kind: "inbound_unjudged", at: message.receivedAt },
+  });
+  if (thread?.state === "unclassified") await enqueueReplyClassify(engine.db, account.id, threadId, messageId);
 }
 
 /** Retry for a thread recorded as "not classified". Throws on a model failure so the queue backs off and tries again. */

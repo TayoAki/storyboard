@@ -1,6 +1,7 @@
 "use client";
 
 import type { RuleDraft, RuleProposal } from "@app/db";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Button, Card, ErrorState, Field, FormActions, LinkButton, Row, Skeleton, Spinner, Stack, Textarea, apiRequest, useApi, useConfirm, useToast } from "@/components/ui";
 import { ProposalEditor } from "./ProposalEditor";
@@ -33,6 +34,8 @@ type DraftStatus = { status: "working" | "ready" | "failed"; proposal: RulePropo
 export function DescribeRule({ state, onChange }: { state: DescribeState; onChange: (state: DescribeState) => void }) {
   const api = useApi();
   const toast = useToast();
+  const router = useRouter();
+  const trial = useApi();
   const confirm = useConfirm();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -65,6 +68,13 @@ export function DescribeRule({ state, onChange }: { state: DescribeState; onChan
     onChange({ text: "", step: "created", created: { id: result.data.id, name: state.rule.name } });
   }
 
+  /** A dry run of the new rule alone: shows what it would do with the mail that is there, and can then do it. */
+  async function tryIt(ruleId: string) {
+    const result = await trial.run<{ id: string }>("/api/lab/runs", { body: { kind: "recent", limit: 50, ruleId }, refresh: false });
+    if (result.ok) router.push(`/lab/runs/${result.data.id}`);
+    else toast.error("The rule could not be tried", result.error);
+  }
+
   async function discard() {
     if (!(await confirm({ title: "Discard this draft?", message: "Nothing has been created. Your description stays in the box.", confirmLabel: "Discard", danger: true }))) return;
     if (state.draftId) void apiRequest(`/api/assistant/drafts/${state.draftId}`, { method: "PATCH", body: { outcome: "discarded" } });
@@ -87,14 +97,14 @@ export function DescribeRule({ state, onChange }: { state: DescribeState; onChan
             <Field label="Describe the rule" hint="Say which emails, and what should happen to them. You will see the rule before anything is created.">
               <Textarea rows={3} value={state.text} maxLength={4000} disabled={busy} onChange={(event) => onChange({ ...state, text: event.target.value })} placeholder="Label receipts and archive them" />
             </Field>
-            <Row gap={2} role="group" aria-label="Examples">
+            {state.step !== "ready" && <Row gap={2} role="group" aria-label="Examples">
               <span className="ui-muted">Try:</span>
               {EXAMPLES.map((example) => (
                 <Button key={example} size="sm" disabled={busy} style={{ textAlign: "left" }} onClick={() => onChange({ ...state, text: example })}>
                   {example}
                 </Button>
               ))}
-            </Row>
+            </Row>}
             <FormActions>
               <Button type="submit" variant={state.step === "ready" ? "secondary" : "primary"} icon="zap" loading={busy || (api.busy && state.step !== "ready")} disabled={state.text.trim().length < 3}>
                 {state.step === "ready" ? "Draft again from scratch" : "Draft the rule"}
@@ -128,13 +138,13 @@ export function DescribeRule({ state, onChange }: { state: DescribeState; onChan
       )}
 
       {state.step === "created" && state.created && (
-        <Alert tone="good" title={`Rule “${state.created.name}” created`} actions={<LinkButton size="sm" href="/rules" iconEnd="arrow-right">See your rules</LinkButton>}>
+        <Alert tone="good" title={`Rule “${state.created.name}” created`} actions={<><Button size="sm" variant="primary" icon="eye" loading={trial.busy} onClick={() => tryIt(state.created!.id)}>Try it on recent mail</Button><LinkButton size="sm" href="/rules" iconEnd="arrow-right">See your rules</LinkButton></>}>
           It applies to new emails from now on. Describe another rule above whenever you like.
         </Alert>
       )}
 
       {state.step === "ready" && state.proposal && state.rule && (
-        <Card title="Proposed rule" description="Nothing is created until you accept. Change anything below first.">
+        <Card title="Proposed rule" description="Nothing is created until you accept.">
           <Stack gap={5}>
             {state.proposal.explanation && <p style={{ margin: 0 }}>{state.proposal.explanation}</p>}
             {state.proposal.unsure.length > 0 && (
@@ -144,7 +154,7 @@ export function DescribeRule({ state, onChange }: { state: DescribeState; onChan
                 </ul>
               </Alert>
             )}
-            <ProposalEditor value={state.rule} onChange={(rule) => onChange({ ...state, rule })} nameError={nameError} />
+            <ProposalEditor value={state.rule} onChange={(rule) => onChange({ ...state, rule })} nameError={nameError} folded key={state.draftId} />
             {todo.length > 0 && (
               <Alert tone="info" title="Still needed">
                 <ul style={{ margin: 0, paddingLeft: "var(--s-4)" }}>

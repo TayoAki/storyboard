@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { threadHref } from "@/components/mail/types";
 import { useState } from "react";
 import {
-  Avatar, Badge, Button, CodeBlock, DateTime, DropdownMenu, Grow, IconButton, RelativeTime, Row, Spinner, Stack, useApi, useToast, type MenuItem,
+  Avatar, Badge, Button, CodeBlock, DateTime, DropdownMenu, Grow, IconButton, LinkButton, RelativeTime, Row, Spinner, Stack, useApi, useToast, type MenuItem,
 } from "@/components/ui";
 import { SimulateDialog } from "./SimulateDialog";
 import { SnoozeDialog } from "./SnoozeDialog";
@@ -61,7 +62,7 @@ export function ReplyRow({ item, now, overdueDays, sandbox }: { item: ReplyItem;
               <strong>{who}</strong>
               {item.contactName && <span className="ui-muted">{item.contactEmail}</span>}
             </Row>
-            <div><Link href={`/replies/${item.id}`}>{item.subject || "(no subject)"}</Link></div>
+            <div><Link href={threadHref(item.threadId)}>{item.subject || "(no subject)"}</Link></div>
             <div className="ui-muted">
               {item.state === "unclassified" && "This email could not be checked, so it is listed here to be safe. "}
               {item.state === "needs_reply" && item.reason && `${item.reason} · `}
@@ -71,18 +72,20 @@ export function ReplyRow({ item, now, overdueDays, sandbox }: { item: ReplyItem;
             <Row gap={1} style={{ marginTop: "var(--s-2)" }}>
               {overdue(item, now, overdueDays) && <Badge tone="bad" icon="clock">Overdue</Badge>}
               {!waiting && item.state !== "unclassified" && URGENCY_TEXT[item.urgency] && <Badge tone={item.urgency === "high" ? "warn" : "neutral"}>{URGENCY_TEXT[item.urgency]}</Badge>}
+              {!waiting && item.hasDraft && <Badge tone="good" icon="edit">Answer written for you</Badge>}
               {item.state === "unclassified" && <Badge tone="info" icon="help">Not checked</Badge>}
               {isSnoozed && <Badge icon="clock">Snoozed until <DateTime value={item.snoozedUntil!} /></Badge>}
             </Row>
           </Grow>
           <Row gap={2}>
             {item.state === "unclassified" && <Button size="sm" icon="refresh" disabled={api.busy} onClick={() => act({ action: "recheck" }, "Checking again")}>Check again</Button>}
+            {!waiting && <LinkButton size="sm" variant="primary" icon={item.hasDraft ? "edit" : "reply"} href={`/replies/${item.id}/answer`}>{item.hasDraft ? "Review draft" : "Reply"}</LinkButton>}
             {waiting && !draft && (
               <Button size="sm" variant="primary" icon="edit" disabled={api.busy} onClick={followUp}>
                 Draft a follow-up
               </Button>
             )}
-            <Button size="sm" variant={waiting ? "secondary" : "primary"} icon="check" disabled={api.busy} onClick={() => act({ action: "done" }, "Marked done", true)}>
+            <Button size="sm" icon="check" disabled={api.busy} onClick={() => act({ action: "done" }, "Marked done", true)}>
               Mark done
             </Button>
             {isSnoozed ? (

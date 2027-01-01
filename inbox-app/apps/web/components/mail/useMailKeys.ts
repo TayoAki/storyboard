@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePageCommands } from "@/components/page-commands";
 import { useHotkeys } from "@/components/ui";
 import { useMailPrefs } from "./MailPrefs";
 import { useMailRights } from "./Rights";
-import { resolveKeys } from "./shortcuts";
+import { resolveKeys, SHORTCUTS } from "./shortcuts";
 
 export type MailKeyHandlers = {
   move: (by: 1 | -1) => void;
@@ -25,7 +26,8 @@ export type MailKeyHandlers = {
   back: () => void;
 };
 
-const LOOKING = new Set(["open", "search", "help"]);
+const MOVING = new Set<string>(["next", "previous", "open", "select", "help"]);
+const LOOKING = new Set<string>(["open", "search", "help"]);
 
 /**
  * The mail screen's shortcuts. They never fire while the user types in a text
@@ -43,6 +45,12 @@ export function useMailKeys(handlers: MailKeyHandlers) {
   // Someone who may only look has the keys that look.
   const run = Object.fromEntries(Object.entries(rest).filter(([name]) => act || LOOKING.has(name)).map(([name, key]) => [key, () => latest.current[name as Exclude<keyof MailKeyHandlers, "move">]()]));
   useHotkeys({ [next]: () => latest.current.move(1), [previous]: () => latest.current.move(-1), ...run }, { enabled: shortcutsOn });
+  // The same actions in the command palette, above the screens, and this screen's own list for "?".
+  usePageCommands({
+    title: "This conversation",
+    help: () => latest.current.help(),
+    commands: SHORTCUTS.filter(({ id }) => !MOVING.has(id) && (act || LOOKING.has(id))).map(({ id, label }) => ({ id, label, hint: shortcutsOn ? rest[id as keyof typeof rest] : undefined, run: () => latest.current[id as Exclude<keyof MailKeyHandlers, "move">]() })),
+  });
   useHotkeys({ Escape: () => latest.current.back() });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

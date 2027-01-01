@@ -51,14 +51,15 @@ export default async function SendersPage() {
           />
         ) : (
           <>
+            {/* The list comes first: what appears above it would move a button from under somebody's finger. */}
+            <SendersView senders={senders} categories={categories} />
+            <ArchiveBatches batches={batches} />
             <Grid min={180}>
               <StatCard label="Senders" value={senders.length.toLocaleString("en")} hint={`${recent.toLocaleString("en")} emails in the last 30 days`} />
               <StatCard label="Worth a look" value={suggested} hint="Frequent and mostly archived" />
               <StatCard label="Unsubscribed" value={unsubscribed} hint="Marked by you" />
               <StatCard label="Not shown" value={rule.blocked} hint={`New emails archived · up to ${MAX_BLOCKED_SENDERS}`} />
             </Grid>
-            <ArchiveBatches batches={batches} />
-            <SendersView senders={senders} categories={categories} />
           </>
         )}
       </Stack>

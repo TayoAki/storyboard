@@ -2,22 +2,22 @@ import type { Article } from "./types";
 
 export const START: Article[] = [
   {
-    slug: "guided-setup", title: "Set up in five steps", topic: "start",
-    summary: "The guided setup explains the limits, adds a few starter rules and tries one on a test email.",
+    slug: "guided-setup", title: "Set up in a minute", topic: "start",
+    summary: "Choose what to have handled, see it on the mail you already have, and press once to do it.",
     words: "begin onboarding start first install tour",
     screens: [{ href: "/onboarding", label: "Guided setup" }],
     body: `
-Open **Guided setup** under Account. You can skip it, go back, or leave and carry on later.
+Adding a mailbox opens the setup. Later you find it under “More”, as **Guided setup**. You can skip it, or leave and carry on later.
 
-1. **How it works.** What the app does without asking, what it asks about, and what it never does.
-2. **Your mailbox.** Most people start with the practice mailbox. Nothing it sends leaves the app.
-3. **Starter rules.** Add two or three that fit your inbox. You can change them later.
-4. **Try it.** Send a test email and watch what your rules do with it.
-5. **Done.** Links to the screens you will use most.
+1. **Choose.** Six starter rules are ticked. Untick what you do not want and press “Turn on”. They label, archive, star and write drafts. None can send.
+2. **Try on your mail.** The app checks your 50 newest emails and shows what would happen. Nothing has changed yet. Press the green button to have them handled, or start with new mail only.
+3. **Done.** Go to [Today](/).
 
-## If the test email just sits there
+The setup also adds tabs to your inbox for what needs a reply, newsletters and receipts.
 
-A separate program, the mail worker, handles email. When the setup says “The mail worker is not running”, ask whoever runs the installation to start it. See [Nothing happens to new email](/help/email-not-handled).
+## If nothing happens
+
+A separate program, the mail worker, handles email. When the setup says it is still waiting to start, ask whoever runs the installation to start it. See [Nothing happens to new email](/help/email-not-handled).
 `,
     related: ["practice-mailbox", "create-a-rule", "rule-templates"],
   },

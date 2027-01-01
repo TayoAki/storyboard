@@ -163,12 +163,13 @@ function eventReason(event: ReplyEvent, reason: string | null): string | null {
   return null;
 }
 
-export type ReplyListItem = ReplyThread & { followup: Pick<ReplyFollowUp, "id" | "status" | "body" | "error" | "created_at"> | null };
+export type ReplyListItem = ReplyThread & { /** A rule wrote an answer, which is in Drafts unless it was sent or deleted there. */ has_draft: boolean; followup: Pick<ReplyFollowUp, "id" | "status" | "body" | "error" | "created_at"> | null };
 
 /** Every thread that is open: needs a reply, is waiting on someone, or could not be classified. */
 export async function listOpenReplyThreads(db: Queryable, accountId: string, limit = 500): Promise<ReplyListItem[]> {
   const rows = await db.query(
-    `select t.*, f.id as f_id, f.status as f_status, f.body as f_body, f.error as f_error, f.created_at as f_created_at
+    `select t.*, f.id as f_id, f.status as f_status, f.body as f_body, f.error as f_error, f.created_at as f_created_at,
+       exists (select 1 from decisions d join actions_log a on a.decision_id = d.id where d.mail_account_id = $1 and d.thread_id = t.thread_id and a.type = 'draft_reply' and a.status = 'applied' and a.applied_at >= t.since) as has_draft
      from reply_threads t
      left join lateral (
        select * from reply_followups where reply_thread_id = t.id and status not in ('undone','superseded') and created_at >= t.since order by created_at desc limit 1
@@ -178,7 +179,7 @@ export async function listOpenReplyThreads(db: Queryable, accountId: string, lim
     [accountId, limit],
   );
   return rows.map(({ f_id, f_status, f_body, f_error, f_created_at, ...thread }) => ({
-    ...(thread as ReplyThread),
+    ...(thread as ReplyThread & { has_draft: boolean }),
     followup: f_id ? { id: f_id, status: f_status, body: f_body, error: f_error, created_at: f_created_at } : null,
   }));
 }

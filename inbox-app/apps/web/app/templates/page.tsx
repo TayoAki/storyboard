@@ -2,6 +2,7 @@ import { RULE_TEMPLATES } from "@app/core";
 import { getDb, listRules } from "@app/db";
 import { HelpLink } from "@/components/help/HelpLink";
 import { TemplateGallery } from "@/components/onboarding/templates/TemplateGallery";
+import { RulesNav } from "@/components/rules/RulesNav";
 import { Alert, LinkButton, PageHeader, Stack } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 
@@ -21,6 +22,7 @@ export default async function TemplatesPage() {
           <><HelpLink article="rule-templates" /><LinkButton href="/rules" iconEnd="arrow-right">Your rules ({rules.length})</LinkButton></>
         }
       />
+      <RulesNav current="/templates" />
       <Stack gap={5}>
         <Alert tone="info" title="What a template can and cannot do">
           Every template only labels, stars, archives, marks as read or writes a draft: all of that can be undone from Activity. The one exception is “Website leads”, which

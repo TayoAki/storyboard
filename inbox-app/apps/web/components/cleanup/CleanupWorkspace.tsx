@@ -2,7 +2,7 @@
 
 import { CLEANUP_SCAN_CAP, parseCleanupCriteria, type CleanupAction, type CleanupCriteria } from "@app/core";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, apiRequest, Button, Card, Dialog, Field, Input, LinkButton, ProgressBar, Row, Section, Stack, useApi, useDisclosure, useToast } from "@/components/ui";
 import { actionComplete } from "./ActionPicker";
 import { CriteriaBuilder } from "./CriteriaBuilder";
@@ -47,6 +47,14 @@ export function CleanupWorkspace({ starters, labels, initialCriteria, initialAct
 
   const checked = useMemo(() => parseCleanupCriteria(criteria), [criteria]);
   const stale = scan !== null && (!checked.ok || !same(checked.value, scan.criteria));
+
+  // Opened with a preview, from a saved cleanup or by the assistant: that is what the person came to see.
+  const results = useRef<HTMLDivElement>(null);
+  const arrived = useRef(Boolean(initialScan));
+  useEffect(() => {
+    if (arrived.current) results.current?.scrollIntoView({ block: "start" });
+    arrived.current = false;
+  }, []);
 
   // Follow a running preview.
   const scanId = scan?.id;
@@ -134,6 +142,7 @@ export function CleanupWorkspace({ starters, labels, initialCriteria, initialAct
       </Section>
 
       {scan && (
+        <div ref={results} style={{ scrollMarginTop: 64 }}>
         <Section title="2. Preview" description="What this cleanup would change, as of the moment it was previewed.">
           <Stack gap={4}>
             {active && (
@@ -153,6 +162,7 @@ export function CleanupWorkspace({ starters, labels, initialCriteria, initialAct
             {scan.status === "done" && <PreviewResults scan={scan} breakdown={breakdown} />}
           </Stack>
         </Section>
+        </div>
       )}
 
       {scan?.status === "done" && scan.matched > 0 && (

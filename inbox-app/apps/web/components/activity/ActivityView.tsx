@@ -136,7 +136,7 @@ function ActivityList({ initial, total, filters, counts: initialCounts, query }:
 
       {feed.rows.length === 0 &&
         (filtered ? (
-          <EmptyState icon="filter" title="Nothing matches these filters" description="Try a wider date range or fewer filters. New emails that match will appear here on their own." action={<Link href="/">Clear filters</Link>} />
+          <EmptyState icon="filter" title="Nothing matches these filters" description="Try a wider date range or fewer filters. New emails that match will appear here on their own." action={<Link href="/activity">Clear filters</Link>} />
         ) : (
           <EmptyState title="Nothing yet" description="Every email the app looks at will be listed here, with what it did and why. Send a test email from the Sandbox inbox to see it work." action={<LinkButton href="/sandbox">Open the Sandbox inbox</LinkButton>} />
         ))}

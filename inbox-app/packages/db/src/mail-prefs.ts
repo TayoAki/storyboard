@@ -12,7 +12,7 @@ export type MailPreferences = {
   /** Only the keys the user changed, by action. Checked by the screen's own list (components/mail/shortcuts.ts). */
   shortcuts: Record<string, string>;
 };
-export const DEFAULT_MAIL_PREFERENCES: MailPreferences = { bodyFormat: "plain", pictures: "ask", textSize: 100, markRead: "opened", afterDone: "list", translateTo: "English", shortcutsOn: true, shortcuts: {} };
+export const DEFAULT_MAIL_PREFERENCES: MailPreferences = { bodyFormat: "plain", pictures: "ask", textSize: 100, markRead: "opened", afterDone: "next", translateTo: "English", shortcutsOn: true, shortcuts: {} };
 
 export async function getMailPreferences(db: Queryable, userId: string): Promise<MailPreferences> {
   const [row] = await db.query("select * from mail_preferences where user_id = $1", [userId]);

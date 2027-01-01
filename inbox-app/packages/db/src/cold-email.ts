@@ -3,7 +3,7 @@ import { coldAccuracy, type RuleAction, type TrustLevel } from "@app/core";
 import type { Db, Queryable } from "./db";
 import { enqueue } from "./queue";
 import { rowToRule, upsertRule } from "./repo";
-import { reorderRules } from "./rule-admin";
+import { reorderRules, writeRuleOrder } from "./rule-admin";
 
 /**
  * The cold-email filter. It is one ordinary rule with a fixed id: its place in
@@ -53,9 +53,10 @@ export async function getColdFilter(db: Queryable, accountId: string): Promise<C
 }
 
 /**
- * Turn the filter on or off, or choose what it does. A new rule joins the
- * bottom of the list, so it only looks at mail the user's own rules left
- * over. Later changes keep its place, name, wording and conditions.
+ * Turn the filter on or off, or choose what it does. A new rule goes above the
+ * first rule the AI decides: a pitch often looks like a question to answer, and
+ * the first match wins. Rules with fixed conditions stay above it. Later
+ * changes keep its place, name, wording and conditions.
  */
 export async function setColdFilter(db: Db, accountId: string, input: { on: boolean; mode?: ColdMode }): Promise<void> {
   const id = coldRuleId(accountId);
@@ -68,6 +69,9 @@ export async function setColdFilter(db: Db, accountId: string, input: { on: bool
       let name = COLD_RULE_NAME;
       for (let n = 2; taken.has(name); n++) name = `${COLD_RULE_NAME} (${n})`;
       await upsertRule(tx, accountId, { id, name, enabled: true, kind: "standard", instructions: COLD_INSTRUCTIONS, conditions: {}, matchMode: "all", leadSource: null, ...modeRule(input.mode ?? "label", COLD_LABEL) });
+      const rules = (await tx.query("select * from rules where mail_account_id = $1 and id <> $2 order by position, created_at", [accountId, id])).map(rowToRule);
+      const before = rules.findIndex((rule) => rule.kind === "standard" && Boolean(rule.instructions?.trim()));
+      if (before >= 0) await writeRuleOrder(tx, accountId, [...rules.slice(0, before), { id }, ...rules.slice(before)].map((rule) => rule.id));
       return;
     }
     const rule = rowToRule(row);
@@ -88,7 +92,7 @@ export async function placeColdFilter(db: Db, accountId: string, place: "first" 
 
 // ---- facts for the check ----------------------------------------------------
 
-export type ColdRecords = { allowed: boolean; kept: boolean; category: string | null; writtenTo: string | null };
+export type ColdRecords = { allowed: boolean; kept: boolean; category: string | null; writtenTo: string | null; sendsLeads: boolean };
 
 /** What the app's own records say about a sender. `domain` is set only for a company domain, and widens "written to" to colleagues. */
 export async function coldRecords(db: Queryable, accountId: string, email: string, domain: string | null): Promise<ColdRecords> {
@@ -100,10 +104,12 @@ export async function coldRecords(db: Queryable, accountId: string, email: strin
        (select w.email from (
           select lower(contact_email) as email from reply_threads where mail_account_id = $1 and last_outbound_message_id is not null
           union all select email from leads_contacted where mail_account_id = $1) w
-        where w.email = $2 or ($3::text is not null and split_part(w.email, '@', 2) = $3) order by w.email = $2 desc limit 1) as written_to`,
+        where w.email = $2 or ($3::text is not null and split_part(w.email, '@', 2) = $3) order by w.email = $2 desc limit 1) as written_to,
+       exists (select 1 from rules r, jsonb_array_elements_text(coalesce(r.lead_source->'trustedSenders', '[]')) t(entry)
+          where r.mail_account_id = $1 and r.enabled and r.kind = 'lead_source' and (lower(t.entry) = $2 or (t.entry like '@%' and right($2, length(t.entry)) = lower(t.entry)))) as sends_leads`,
     [accountId, email, domain],
   );
-  return { allowed: row.allowed, kept: Boolean(row.kept), category: row.category, writtenTo: row.written_to };
+  return { allowed: row.allowed, kept: Boolean(row.kept), category: row.category, writtenTo: row.written_to, sendsLeads: row.sends_leads };
 }
 
 export type EarlierVerdict = { kind: "marked" } | { kind: "judged"; confidence: number; reasons: string[]; coldKind: string | null };
@@ -263,4 +269,14 @@ export async function coldStats(db: Queryable, accountId: string): Promise<ColdS
   );
   const tally = { cold: row.cold, notCold: row.not_cold, wronglyCold: row.wrongly_cold, missed: row.missed };
   return { ...tally, fixed: row.fixed, accuracy: coldAccuracy(tally) };
+}
+
+/** The newest email of each recent conversation the filter took from a sender, for looking at again once the user has said it is not cold. */
+export async function coldConversations(db: Queryable, accountId: string, email: string): Promise<{ messageId: string; threadId: string }[]> {
+  const rows = await db.query(
+    `select distinct on (d.thread_id) d.thread_id, d.message_id from cold_email_checks c join decisions d on d.mail_account_id = c.mail_account_id and d.message_id = c.message_id
+     where c.mail_account_id = $1 and c.sender_email = $2 and c.verdict = 'cold' and c.created_at > now() - interval '30 days' order by d.thread_id, d.created_at desc limit 20`,
+    [accountId, email],
+  );
+  return rows.map((row) => ({ messageId: row.message_id, threadId: row.thread_id }));
 }

@@ -47,6 +47,14 @@ export function bulkHandledReason(plan: Plan | null): string | null {
   return null;
 }
 
+/** True when the cold-email filter took the email as outreach and was sure enough to act on its own. One it asks about stays on the list. */
+export function coldHandledReason(plan: Plan | null, coldRuleId: string, confidenceThreshold: number): string | null {
+  if (!plan?.matched) return null;
+  const cold = (plan.matches ?? [plan]).find((match) => match.rule.id === coldRuleId);
+  if (!cold || cold.rule.trustLevel === "suggest" || (cold.source === "model" && cold.confidence < confidenceThreshold)) return null;
+  return "Judged to be cold outreach";
+}
+
 /** `entries` hold full addresses or "@domain" suffixes. */
 export function isNeverTracked(email: string, entries: string[]): boolean {
   const address = email.trim().toLowerCase();

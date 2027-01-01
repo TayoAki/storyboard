@@ -1,6 +1,10 @@
 /** What the reply screens need about one conversation. Dates are ISO strings so the object can cross to the browser. */
 export type ReplyItem = {
   id: string;
+  /** The conversation's id in the mailbox. */
+  threadId: string;
+  /** One of the rules wrote an answer that is waiting in Drafts. */
+  hasDraft: boolean;
   state: "needs_reply" | "waiting" | "unclassified";
   contactEmail: string;
   contactName: string | null;

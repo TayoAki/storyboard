@@ -22,7 +22,7 @@ export default async function FailuresPage() {
       <PageHeader
         title="Failures"
         description={total > 0 ? `${plural(total, "thing")} did not finish. Each one says what was being attempted, what went wrong, and what is safe to do next.` : "Anything that did not finish, with what went wrong and what is safe to do next."}
-        actions={<><HelpLink article="when-something-fails" /><LinkButton href="/?status=failed" size="sm">Failed emails in Activity</LinkButton></>}
+        actions={<><HelpLink article="when-something-fails" /><LinkButton href="/activity?status=failed" size="sm">Failed emails in Activity</LinkButton></>}
       />
       {total === 0 ? (
         <EmptyState

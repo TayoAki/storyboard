@@ -1,7 +1,8 @@
 import { RULE_TEMPLATES } from "@app/core";
-import { getAccountSettings, getDb, getOnboarding, listRules } from "@app/db";
+import { getAccountSettings, getDb, getOnboarding, listLabRuns, listRules } from "@app/db";
 import { HelpLink } from "@/components/help/HelpLink";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
+import "@/components/onboarding/onboarding.css";
 import type { SampleOption } from "@/components/onboarding/SampleStep";
 import { PageHeader } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
@@ -12,7 +13,7 @@ export default async function OnboardingPage() {
   const account = await currentAccount();
   if (!account) return null;
   const db = getDb();
-  const [progress, rules, settings] = await Promise.all([getOnboarding(db, account.id), listRules(db, account.id), getAccountSettings(db, account.id)]);
+  const [progress, rules, settings, runs] = await Promise.all([getOnboarding(db, account.id), listRules(db, account.id), getAccountSettings(db, account.id), listLabRuns(db, account.id, 5)]);
 
   // Test emails for the rules the user has. With none, offer the receipt example so the step still shows what "no match" looks like.
   const byName = new Map(rules.filter((rule) => rule.enabled).map((rule) => [rule.name.toLowerCase(), rule]));
@@ -34,13 +35,14 @@ export default async function OnboardingPage() {
 
   return (
     <>
-      <PageHeader title="Set up" description="Five short steps. You can go back, skip ahead, or leave and pick up where you stopped." actions={<HelpLink article="guided-setup" />} />
+      <PageHeader title="Set up" description="Choose what to have handled, see it on your own mail, and you are done." actions={<HelpLink article="guided-setup" />} />
       <OnboardingFlow
         account={{ email: account.email, provider: account.provider }}
         displayName={settings.displayName}
         progress={{ step: progress.step, sampleMessageId: progress.sampleMessageId, completed: Boolean(progress.completedAt) }}
         ruleNames={rules.map((rule) => rule.name)}
         sampleOptions={sampleOptions}
+        runId={runs.find((run) => run.kind === "recent" && run.ruleScope === "all")?.id ?? null}
       />
     </>
   );

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as readRun, DELETE as stopRun } from "@/app/api/browser/runs/[id]/route";
 import { GET as listRuns, POST as startRun } from "@/app/api/browser/runs/route";
 import { GET as picture, POST as decide } from "@/app/api/browser/steps/[id]/route";
+import { POST as startScan } from "@/app/api/cleanup/scans/route";
 import { GET as info, POST as ask } from "@/app/api/copilotkit/[...slug]/route";
 import { companionTools } from "@/lib/companion/tools";
 import { ACCOUNT, call, callProxy, jobsOfType, OTHER_USER, reset, setupDb, USER } from "./helpers";
@@ -64,10 +65,20 @@ describe("what the assistant can do", () => {
     const conversation = { threadId: "t1", subject: "Order 118" };
     const inputs: Record<string, object> = {
       find_mail: { words: "order" }, read_mail: { threadId: "t1" }, what_happened: { question: "order" }, suggest_mail_change: { action: "archive", conversations: [conversation] },
-      suggest_task: { title: "Call", conversation }, suggest_email: { to: ["bob@b.test"], body: "Hi" }, suggest_rule: { request: "Label receipts" }, suggest_rule_switch: { ruleId: "x", enabled: true }, suggest_browsing: { goal: "Opening hours" },
+      suggest_cleanup: { newsletters: true, action: "archive" }, suggest_task: { title: "Call", conversation }, suggest_email: { to: ["bob@b.test"], body: "Hi" }, suggest_rule: { request: "Label receipts" }, suggest_rule_switch: { ruleId: "x", enabled: true }, suggest_browsing: { goal: "Opening hours" },
     };
     for (const tool of list) await use(tool.name, inputs[tool.name] ?? {});
     expect(await count()).toEqual(before);
+  });
+
+  it("offers a clean-up of a whole kind of mail, with starred, answered and new mail left alone", async () => {
+    const { run: use } = await tools();
+    const made = await use("suggest_cleanup", { newsletters: true, from: "@shop.test", olderThanDays: 30, action: "archive_and_label", newLabel: "Old" });
+    expect(made.card).toMatchObject({ kind: "cleanup", action: { kind: "archive_label", label: "Old" }, criteria: { scope: "inbox", mode: "all", excludeStarred: true, excludeReplied: true, safetyDays: 1, conditions: [{ kind: "bulk" }, { kind: "from", value: "@shop.test" }, { kind: "older_than", amount: 30, unit: "days" }] } });
+    expect(made.card.about).toMatch(/inbox/);
+    // What the card holds is what the preview's own address takes.
+    expect((await call(startScan, { body: { criteria: made.card.criteria, action: made.card.action } })).status).toBe(200);
+    for (const input of [{ action: "archive" }, { newsletters: true, action: "archive_and_label" }, { from: "nobody", action: "archive" }]) expect(await use("suggest_cleanup", input)).toMatchObject({ error: expect.any(String) });
   });
 
   it("fills a card from the mailbox and refuses an id that belongs to another email", async () => {

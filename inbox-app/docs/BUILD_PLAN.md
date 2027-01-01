@@ -514,6 +514,17 @@ Size: 369 pages (390 screen files with layouts and page states), 403 component f
 
 **A web browser for the AI.** The assistant can offer to look something up on the web. After the person presses Start, the worker opens a browser on a machine made for that one task and throws it away afterwards: a Render sandbox, or a local Chromium in development. Each step shows its picture. Typing, and pressing anything that is not plainly harmless, asks first; passwords and card numbers are never typed; private network addresses are refused; the model that reads the pages sees the goal and the pages, nothing of the mailbox. The local browser is tested and tried. **The Render part is tested against a stand-in written from Render's SDK and has never run live**: that needs a Render key.
 
+**Everyday use, from a walk through both apps** (2027-01-01). The study ran the other product and ours side by side on the same tasks and counted presses. We took over how it behaves, in our own words and design, and none of its code, text or look.
+
+- The sidebar shows seven places instead of 43. The rest sit behind "More", in the jump list (Ctrl or Cmd + K) and appear by themselves when something there fails.
+- The first screen is Today: what waits for a decision, new mail, what was done. Activity keeps its own address; old links still work.
+- Setup is one decision. Six starter rules are ticked, a try-out on the 50 newest emails follows, and one press handles them. It also makes three inbox tabs.
+- Replies go from the list to the written answer in one press, with the email being answered shown above it.
+- "New rule" starts with a sentence; the form is a tab. After accepting, "Try it on recent mail".
+- Unsubscribing is one press or one key. The person's own click opens the page; the app still never does.
+- Cold email: the filter is placed above the first rule the AI decides, mail it is sure about stays out of Replies, and addresses of lead rules are never judged.
+- The assistant can prepare a clean-up of a whole kind of mail. Its button opens the usual preview.
+
 **Known gaps:** removing a mailbox does not unregister its Telegram webhook; pictures embedded inside an email show as placeholders; sending from another address works in the test mailbox only; two mailboxes are not checked against each other for bookings; calendar invitations are not emailed; an approver's role is not checked again when a delayed tool call runs; there is no way back in when both the phone and the recovery codes are lost; blocking a domain does not block its subdomains; meeting action items have no reminders and do not become tasks; a plan change that needs the bank's extra confirmation is refused; the app makes no refunds; tasks have no retention setting; people without rights still see some review buttons, which the server refuses.
 
 **Next, in order:** one real Gmail account through Composio, end to end; Google sign-in; Stripe with a test key; a real calendar; then Outlook. Hosting and a container image come before anyone else uses it.

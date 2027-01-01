@@ -5,7 +5,7 @@ import { ticks } from "@/components/ui/Charts";
 import { ICON_NAMES } from "@/components/ui/Icon";
 import { comboKeys, isTypingTarget, matchesCombo } from "@/components/ui/keys";
 import { clampPane, filterOptions, moveIndex, safeFilename, scrollToShow, toCodeText, tokenizeJson, windowRange } from "@/components/ui/list-logic";
-import { badgeText, currentHref, foldGroup, groupNav, parseNavPrefs, serializeNavPrefs, type ShellNavItem } from "@/components/ui/nav-model";
+import { badgeText, currentHref, foldGroup, groupNav, parseNavPrefs, serializeNavPrefs, splitNav, type ShellNavItem } from "@/components/ui/nav-model";
 import { placeFloating } from "@/components/ui/place";
 import { addRecipients, formatRecipient, isEmail, parseRecipient, splitRecipients } from "@/components/ui/recipients";
 import { diffLines, diffStats, diffWords } from "@/components/ui/text-diff";
@@ -82,11 +82,20 @@ describe("navigation model", () => {
     expect(badgeText(120)).toBe("99+");
   });
 
+  it("keeps the other screens behind More, except the open one and those where something went wrong", () => {
+    const badges = { usage: { count: 2, label: "", tone: "bad" as const }, insights: { count: 5, label: "", tone: "info" as const } };
+    const split = splitNav(items, "/x", badges);
+    expect(split.daily.map((item) => item.href)).toEqual(["/", "/replies"]);
+    expect(split.surfaced.map((item) => item.href)).toEqual(["/usage", "/x"]);
+    expect(split.hiddenCount).toBe(5);
+    expect(splitNav(items, "/", {}).surfaced).toEqual([]);
+  });
+
   it("round-trips the saved sidebar choices and survives a bad cookie", () => {
-    const prefs = { collapsed: ["Reports", "Developer"], rail: true };
+    const prefs = { collapsed: ["Reports", "Developer"], rail: true, more: true };
     expect(parseNavPrefs(serializeNavPrefs(prefs))).toEqual(prefs);
-    for (const bad of [undefined, "", "%7Bnot json", "42", encodeURIComponent('{"c":"Reports","r":"yes"}')]) expect(parseNavPrefs(bad)).toEqual({ collapsed: [], rail: false });
-    expect(parseNavPrefs(encodeURIComponent('{"c":["A","A",5],"r":0}'))).toEqual({ collapsed: ["A"], rail: false });
+    for (const bad of [undefined, "", "%7Bnot json", "42", encodeURIComponent('{"c":"Reports","r":"yes"}')]) expect(parseNavPrefs(bad)).toEqual({ collapsed: [], rail: false, more: false });
+    expect(parseNavPrefs(encodeURIComponent('{"c":["A","A",5],"r":0}'))).toEqual({ collapsed: ["A"], rail: false, more: false });
   });
 });
 
@@ -99,6 +108,10 @@ describe("lib/nav.ts", () => {
       if (item.icon) expect(ICON_NAMES).toContain(item.icon);
       if (item.badge) expect(Object.keys(COUNTERS)).toContain(item.badge);
     }
+  });
+
+  it("keeps the everyday list short", () => {
+    expect(NAV.filter((item) => !item.group).map((item) => item.label)).toEqual(["Today", "Inbox", "Replies", "Review queue", "Rules", "Clean up", "Settings"]);
   });
 
   it("hides the kit in production unless enabled, and the sandbox for real mailboxes", () => {

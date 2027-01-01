@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay } from "@app/core";
+import { describeCleanupAction, formatDay } from "@app/core";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import type { CompanionCard, MailChange } from "@/lib/companion/cards";
@@ -66,6 +66,10 @@ async function carryOut(card: CompanionCard): Promise<Result> {
     const asked = await apiRequest<{ id: string }>("/api/assistant/drafts", { body: { request: card.request } });
     return asked.ok ? { ok: true, outcome: { status: "done", text: "The rule is being written. Look it over before you accept it.", href: `/assistant?draft=${encodeURIComponent(asked.data.id)}`, link: "Open it" } } : asked;
   }
+  if (card.kind === "cleanup") {
+    const asked = await apiRequest<{ scanId: string }>("/api/cleanup/scans", { body: { criteria: card.criteria, action: card.action } });
+    return asked.ok ? { ok: true, outcome: { status: "done", text: "Here is the preview. Nothing changes until you start it there.", href: `/cleanup/new?scan=${encodeURIComponent(asked.data.scanId)}`, link: "Open the preview" } } : asked;
+  }
   if (card.kind === "email") {
     const { threadId, inReplyToMessageId, to, cc, subject, body } = card;
     const saved = await apiRequest<{ batchId: string }>("/api/mail/drafts", { body: { composerId: `companion-${crypto.randomUUID()}`, revision: 1, threadId, inReplyToMessageId, to, cc, subject, body } });
@@ -111,7 +115,7 @@ export function CompanionCardView({ card, outcome, runId, onNote }: { card: Comp
       const result = await carryOut(card);
       if (result.ok) {
         onNote({ outcome: result.outcome });
-        if (result.outcome.href && (card.kind === "email" || card.kind === "rule")) router.push(result.outcome.href);
+        if (result.outcome.href && (card.kind === "email" || card.kind === "rule" || card.kind === "cleanup")) router.push(result.outcome.href);
         else router.refresh();
         refreshBadges();
       } else setError(result.error);
@@ -151,6 +155,8 @@ function look(card: CompanionCard): { title: string; icon: IconName; button: str
         body: <ul>{card.threads.map((thread) => <li key={thread.id}><strong>{thread.subject}</strong><span>{thread.from}</span></li>)}</ul>,
       };
     }
+    case "cleanup":
+      return { title: describeCleanupAction(card.action), icon: "archive", button: "Show what it finds", body: <><p>{card.about}</p><p className="ui-muted">You see every email first, and can undo it all afterwards.</p></> };
     case "task":
       return {
         title: "Add a task", icon: "check-circle", button: "Add task",

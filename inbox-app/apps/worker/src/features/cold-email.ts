@@ -1,13 +1,14 @@
 import { aiConfigFromEnv, judgeColdEmail, type ColdJudgement } from "@app/ai";
 import { coldExclusion, isPublicMailDomain, senderDomain, type Message, type RuleCheck } from "@app/core";
 import {
-  COLD_INSTRUCTIONS, COLD_REVERT_JOB, cancelScheduledAction, coldActionsToRevert, coldRecords, coldRuleId, earlierColdVerdict, getAccount, isAutomatedAddress,
+  COLD_INSTRUCTIONS, COLD_REVERT_JOB, cancelScheduledAction, coldActionsToRevert, coldConversations, coldRecords, coldRuleId, earlierColdVerdict, getAccount, isAutomatedAddress,
   loadEngineSettings, recordColdCheck, rejectAction, type MailAccount, type NewColdCheck,
 } from "@app/db";
 import { readOnly, type MailReader } from "@app/mail";
 import { undoAction } from "../execute";
 import { onMessage, registerHandler, registerMessageEnricher } from "../hooks";
 import type { Engine } from "../pipeline";
+import { trackAfterCold } from "./reply-tracking";
 
 /**
  * The cold-email filter. The rule is an ordinary one; this gives it its own
@@ -120,7 +121,8 @@ onMessage("cold-email", async ({ engine, account, message, decisionId, plan }) =
  */
 registerHandler(COLD_REVERT_JOB, async (engine, job) => {
   const { accountId, email } = job.payload as { accountId: string; email: string };
-  if (!(await getAccount(engine.db, accountId))) return;
+  const account = await getAccount(engine.db, accountId);
+  if (!account) return;
   const problems: string[] = [];
   for (const action of await coldActionsToRevert(engine.db, accountId, email)) {
     try {
@@ -128,6 +130,13 @@ registerHandler(COLD_REVERT_JOB, async (engine, job) => {
       else if (action.status === "scheduled") await cancelScheduledAction(engine.db, action.id);
       else if (action.status === "applied" && action.undoable) await undoAction(engine, { actionId: action.id });
       else if (action.status === "pending" || action.status === "executing") problems.push("An action was still running");
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  for (const { messageId, threadId } of await coldConversations(engine.db, accountId, email)) {
+    try {
+      await trackAfterCold(engine, account, messageId, threadId);
     } catch (error) {
       problems.push(error instanceof Error ? error.message : String(error));
     }

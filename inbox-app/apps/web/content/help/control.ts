@@ -36,9 +36,9 @@ Things wait until you decide. There is no time limit. An approved label or draft
     slug: "activity-and-undo", title: "See what was done, and undo it", topic: "control",
     summary: "Activity lists every email the app looked at, with the reason. Most things have an Undo button.",
     words: "undo revert reverse history log why archived restore back inbox mistake",
-    screens: [{ href: "/", label: "Activity" }],
+    screens: [{ href: "/activity", label: "Activity" }],
     body: `
-[Activity](/) is the first screen after you sign in. For each email you see which rule matched, how it was decided, what was done and whether it worked.
+[Today](/) is the first screen after you sign in: what waits for you, what is new and what was done. [Activity](/activity), under “More”, has the full record. For each email you see which rule matched, how it was decided, what was done and whether it worked.
 
 ## Undo
 

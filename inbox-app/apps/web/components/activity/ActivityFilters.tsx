@@ -37,7 +37,7 @@ export function ActivityFilters({ filters: applied, rules }: { filters: Filters;
     const query = filtersToQuery(next);
     sent.current.last = query;
     sent.current.all.add(query);
-    router.replace(query ? `/?${query}` : "/", { scroll: false });
+    router.replace(query ? `/activity?${query}` : "/activity", { scroll: false });
   };
   const apply = (patch: Partial<Filters>) => {
     const next = { ...latest.current, ...patch };

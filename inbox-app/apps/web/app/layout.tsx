@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 import { CompanionLauncher } from "@/components/companion/CompanionLauncher";
 import { CommandPalette } from "@/components/CommandPalette";
+import { JumpButton } from "@/components/JumpButton";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { SiteFrame } from "@/components/site/SiteFrame";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
@@ -39,7 +40,7 @@ export const dynamic = "force-dynamic";
 /*
  * Shell slots (see components/ui/README.md, "Shell"):
  *   accountMenu   — bottom of the sidebar and of the phone menu: the mailbox switcher, with sign-out.
- *   topbarActions — right side of the top bar: the assistant, for people who may change things, once an AI key is set.
+ *   topbarActions — right side of the top bar: the command palette, and the assistant for people who may change things, once an AI key is set.
  * Pass a component to <AppShell accountMenu={...} topbarActions={...}> to fill one.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -74,7 +75,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           nav={nav}
           navGroups={NAV_GROUPS}
           navPrefs={parseNavPrefs(cookieStore.get(NAV_PREFS_COOKIE)?.value)}
-          topbarActions={account && session.mailbox?.role !== "viewer" && companionReady() ? <CompanionLauncher accountId={account.id} nav={nav} /> : undefined}
+          topbarActions={<><JumpButton />{account && session.mailbox?.role !== "viewer" && companionReady() && <CompanionLauncher accountId={account.id} nav={nav} />}</>}
           badges={badges}
           badgesUrl={account ? "/api/nav/badges" : undefined}
           account={account ? { email: account.email, provider: account.provider } : null}

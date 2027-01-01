@@ -2,6 +2,8 @@ import { LinkButton, Row } from "@/components/ui";
 
 const PAGES = [
   { href: "/rules", label: "All rules" },
+  { href: "/templates", label: "Ready-made" },
+  { href: "/lab", label: "Test" },
   { href: "/rules/sets", label: "Rule sets" },
   { href: "/rules/order", label: "Order and overlap" },
   { href: "/rules/explain", label: "Explain an email" },

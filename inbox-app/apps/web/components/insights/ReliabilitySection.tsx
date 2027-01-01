@@ -28,7 +28,7 @@ export function ReliabilitySection({ health, period }: { health: Reliability; pe
           cover the period.
         </p>
         {health.deadNow > 0 && (
-          <Alert tone="bad" title={`${count(health.deadNow)} job${health.deadNow === 1 ? "" : "s"} gave up after all retries`} actions={<LinkButton href="/" size="sm">Open Activity</LinkButton>}>
+          <Alert tone="bad" title={`${count(health.deadNow)} job${health.deadNow === 1 ? "" : "s"} gave up after all retries`} actions={<LinkButton href="/activity" size="sm">Open Activity</LinkButton>}>
             Nothing was lost: each one can be retried from the Activity screen.
           </Alert>
         )}

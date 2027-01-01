@@ -8,7 +8,7 @@ export default function NotFound() {
       description="There is nothing at this address. It may have been moved or deleted."
       action={
         <LinkButton variant="primary" href="/">
-          Go to Activity
+          Go to Today
         </LinkButton>
       }
     />

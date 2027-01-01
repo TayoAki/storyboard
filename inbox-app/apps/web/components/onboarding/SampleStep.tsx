@@ -94,7 +94,7 @@ function Result({ decision }: { decision: NonNullable<Status["decision"]> }) {
               Approve it in the review queue
             </LinkButton>
           )}
-          <LinkButton href="/" size="sm" icon="activity">
+          <LinkButton href="/activity" size="sm" icon="activity">
             See it in Activity
           </LinkButton>
           <LinkButton href="/sandbox" size="sm" icon="flask">

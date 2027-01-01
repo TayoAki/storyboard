@@ -16,6 +16,8 @@ export default async function RepliesPage() {
 
   const items: ReplyItem[] = threads.map((thread) => ({
     id: thread.id,
+    threadId: thread.thread_id,
+    hasDraft: thread.has_draft,
     state: thread.state as ReplyItem["state"],
     contactEmail: thread.contact_email,
     contactName: thread.contact_name,

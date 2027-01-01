@@ -23,7 +23,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
           <Button variant="primary" icon="refresh" onClick={() => retry()}>
             Try again
           </Button>
-          <LinkButton href="/">Go to Activity</LinkButton>
+          <LinkButton href="/">Go to Today</LinkButton>
         </>
       }
     />

@@ -15,6 +15,8 @@ export type ColdFacts = {
   writtenTo: string | null;
   /** A no-reply style address, where nobody reads an answer. */
   automatedAddress: boolean;
+  /** One of the user's lead rules trusts this address: mail from it reports leads. */
+  sendsLeads?: boolean;
 };
 
 export type ColdExclusion = { code: "allowed" | "colleague" | "list" | "automatic" | "kept" | "category" | "written"; reason: string };
@@ -54,6 +56,7 @@ export function coldExclusionFromMessage(message: Message, ownerEmail: string): 
  */
 export function coldExclusion(message: Message, facts: ColdFacts): ColdExclusion | null {
   if (facts.allowed) return { code: "allowed", reason: "You said mail from this sender is not cold" };
+  if (facts.sendsLeads) return { code: "allowed", reason: "One of your lead rules trusts this address" };
   const own = coldExclusionFromMessage(message, facts.ownerEmail);
   if (own) return own;
   if (facts.kept) return { code: "kept", reason: "You chose to keep this sender" };

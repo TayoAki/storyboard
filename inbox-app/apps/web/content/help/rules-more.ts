@@ -73,13 +73,14 @@ Most templates look for words in the subject, in English, Spanish, German and Fr
     slug: "describe-a-rule", title: "Describe a rule in your own words", topic: "rules",
     summary: "Write one sentence and get a rule to check. Nothing is created until you accept it.",
     words: "assistant plain english ai chat ask natural language propose",
-    screens: [{ href: "/assistant", label: "Assistant" }],
+    screens: [{ href: "/rules/new", label: "New rule" }, { href: "/assistant", label: "Assistant" }],
     body: `
-1. Open the [Assistant](/assistant) and stay on “Describe a rule”.
+1. Open [New rule](/rules/new), or “Describe a rule” in the [Assistant](/assistant).
 2. Say which emails and what should happen, such as “Star anything from my accountant”.
 3. Press “Draft the rule”.
-4. Read the proposal, above all the parts it was unsure about. Correct them, or say what to change.
-5. Accept it, or throw it away.
+4. Read the proposal, above all the parts it was unsure about. “Edit details” shows every field.
+5. Accept it, say what should be different, or throw it away.
+6. Press “Try it on recent mail” to see what it would have caught.
 
 Name real addresses when you mean one sender. If you leave one out, the assistant asks you to add it.
 
@@ -190,7 +191,7 @@ Changing or deleting a rule does not touch emails it already handled. To reverse
     slug: "answer-website-leads", title: "Reply to website enquiries automatically", topic: "rules",
     summary: "When your form tool reports a new enquiry, the app can email that person your own text, within strict limits.",
     words: "lead form contact enquiry inquiry customer auto reply response template daily cap",
-    screens: [{ href: "/rules/new", label: "New rule" }, { href: "/templates", label: "Rule templates" }],
+    screens: [{ href: "/rules/new?by=form", label: "New rule" }, { href: "/templates", label: "Rule templates" }],
     body: `
 Your form tool must send you an email for each enquiry, with the person’s address in it.
 

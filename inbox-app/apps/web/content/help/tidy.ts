@@ -7,13 +7,13 @@ export const TIDY: Article[] = [
     words: "unsubscribe block newsletter spam sender stop mute bulk archive marketing",
     screens: [{ href: "/senders", label: "Senders" }],
     body: `
-[Senders](/senders) lists everyone whose email the app has handled. “Worth a look” marks those who write often and whose email mostly gets archived.
+[Senders](/senders) lists everyone whose email the app has handled. It opens on “Worth a look”: those who write often and whose email mostly gets archived. Decide one after the other with the buttons, or with the keys shown above the list.
 
 ## Unsubscribe
 
-If their email names an unsubscribe page, the link is shown with the site it goes to. Open it yourself, finish there, then choose “Mark as unsubscribed”.
+Press “Unsubscribe”. Their page opens in a new tab, where you finish. Here they are marked as done, and what they already sent is archived unless you untick that. “Undo” reverses both, but not what you did on their page.
 
-The app never opens the link for you. An email could otherwise make it visit any page.
+The app never opens the page by itself. An email could otherwise make it visit any page.
 
 ## “Stop seeing them”
 
@@ -21,7 +21,7 @@ Use this when there is no link, or they keep writing. New emails get the label �
 
 ## Clear what is already there
 
-“Archive their emails” takes everything from that sender that this app has handled out of your inbox. The run appears at the top of the screen with one Undo.
+“Archive their emails” takes everything from that sender that this app has handled out of your inbox. The run appears under the list with one Undo.
 `,
     related: ["sender-categories", "clean-up-old-mail", "digests"],
   },
@@ -57,7 +57,7 @@ A sender’s name, address and up to five recent subjects. Never the emails them
     words: "cold outreach sales pitch spam stranger filter blocker unsolicited",
     screens: [{ href: "/cold-email", label: "Cold email" }, { href: "/cold-email/allowed", label: "Never judged" }],
     body: `
-The filter is off until you switch on “Look for cold emails” on the [Cold email](/cold-email) screen.
+The filter is off until you turn it on, in the setup or with “Look for cold emails” on the [Cold email](/cold-email) screen. Email it is sure about does not appear under Replies.
 
 ## Choose what happens
 
@@ -67,7 +67,7 @@ The filter is off until you switch on “Look for cold emails” on the [Cold em
 
 ## Who is never judged
 
-People you have written to, others at a company you have written to, senders you kept or put in a category, your own colleagues, mailing lists and automatic mail. No AI is used for them.
+People you have written to, others at a company you have written to, senders you kept or put in a category, the senders of your lead rules, your own colleagues, mailing lists and automatic mail. No AI is used for them.
 
 ## Correct it
 

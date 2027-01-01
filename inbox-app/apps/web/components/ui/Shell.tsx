@@ -163,6 +163,7 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
     }
   };
   const toggleGroup = (name: string) => savePrefs({ ...prefs, collapsed: prefs.collapsed.includes(name) ? prefs.collapsed.filter((entry) => entry !== name) : [...prefs.collapsed, name] });
+  const toggleMore = () => savePrefs({ ...prefs, more: !prefs.more });
 
   const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges }), [badges, prefs.rail, refreshBadges]);
   const slot = accountMenu ?? <AccountChip account={account} />;
@@ -195,7 +196,7 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
                 />
               </div>
               <nav className="ui-sidebar-nav" aria-label="Main">
-                <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={prefs.rail} />
+                <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={prefs.rail} more={prefs.more} onToggleMore={toggleMore} />
               </nav>
               <div className="ui-sidebar-foot">
                 <div className="ui-sidebar-account">{slot}</div>
@@ -216,7 +217,7 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
           </div>
           <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} side="left" title={brand} className="ui-nav-drawer">
             <nav aria-label="Main">
-              <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} onNavigate={() => setMenuOpen(false)} />
+              <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} more={prefs.more} onToggleMore={toggleMore} onNavigate={() => setMenuOpen(false)} />
             </nav>
             <ShellContext.Provider value={{ ...state, rail: false }}>
               <div className="ui-nav-drawer-foot">{slot}</div>

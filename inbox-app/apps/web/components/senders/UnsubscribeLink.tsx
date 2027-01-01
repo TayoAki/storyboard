@@ -1,7 +1,8 @@
 "use client";
 
 import { unsubscribeHost } from "@app/core";
-import { Button, Dialog, Grow, LinkButton, Row, Stack } from "@/components/ui";
+import { useState } from "react";
+import { Button, Checkbox, Dialog, Grow, LinkButton, Row, Stack } from "@/components/ui";
 import { displayName, type SenderRow } from "./types";
 import type { SenderActions } from "./useSenderActions";
 
@@ -26,9 +27,28 @@ export function UnsubscribeLink({ sender, onOpened, size }: { sender: Pick<Sende
   );
 }
 
+/**
+ * Unsubscribing in one press: the person's own click opens the sender's page
+ * in a new tab, and the sender is marked done here.
+ */
+export function UnsubscribeButton({ sender, actions, archiveOld, onDone, size }: { sender: SenderRow; actions: SenderActions; archiveOld: boolean; onDone?: () => void; size?: "sm" | "md" }) {
+  const host = unsubscribeHost(sender.unsubscribeUrl);
+  if (!host || !sender.unsubscribeUrl) return null;
+  return (
+    <LinkButton
+      href={sender.unsubscribeUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" variant="primary" iconEnd="external" size={size} title={`Opens ${host} in a new tab`}
+      onClick={() => void actions.unsubscribed(sender, archiveOld).then((ok) => ok && onDone?.())}
+    >
+      Unsubscribe
+    </LinkButton>
+  );
+}
+
 /** Unsubscribe from one sender or several: open each link yourself, then mark them done. */
 export function UnsubscribeDialog({ senders, onClose, actions }: { senders: SenderRow[]; onClose: () => void; actions: SenderActions }) {
   const open = senders.length > 0;
+  const [archiveOld, setArchiveOld] = useState(true);
+  const only = senders.length === 1 && unsubscribeHost(senders[0]!.unsubscribeUrl) ? senders[0]! : null;
   const withLink = senders.filter((sender) => unsubscribeHost(sender.unsubscribeUrl));
   const finish = async (alsoBlock: boolean) => {
     const ok = await actions.act(senders, "unsubscribe");
@@ -41,20 +61,22 @@ export function UnsubscribeDialog({ senders, onClose, actions }: { senders: Send
       onClose={onClose}
       size="lg"
       title={senders.length === 1 ? `Unsubscribe from ${displayName(senders[0]!)}` : `Unsubscribe from ${senders.length} senders`}
-      description="Open each link yourself. This app never opens them for you, so an email can never make it visit a page."
+      description={only ? `Opens ${unsubscribeHost(only.unsubscribeUrl)} in a new tab, where you finish it, and marks the sender as done here.` : "Open each link yourself. This app never opens them for you, so an email can never make it visit a page."}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
+          {only ? <UnsubscribeButton sender={only} actions={actions} archiveOld={archiveOld} onDone={onClose} /> : <>
           <Button loading={actions.busy} onClick={() => finish(true)}>
             Mark unsubscribed and stop seeing them
           </Button>
           <Button variant="primary" loading={actions.busy} onClick={() => finish(false)} data-autofocus>
             Mark as unsubscribed
           </Button>
+          </>}
         </>
       }
     >
-      <Stack gap={3}>
+      {only ? <Checkbox label="Also archive what they already sent" checked={archiveOld} onChange={(event) => setArchiveOld(event.target.checked)} /> : <Stack gap={3}>
         {senders.map((sender) => (
           <Row key={sender.id} align="start" gap={3}>
             <Grow style={{ flexBasis: 200 }}>
@@ -69,7 +91,7 @@ export function UnsubscribeDialog({ senders, onClose, actions }: { senders: Send
             Some of these senders have no link. “Stop seeing them” archives their new emails from now on, with or without one.
           </p>
         )}
-      </Stack>
+      </Stack>}
     </Dialog>
   );
 }

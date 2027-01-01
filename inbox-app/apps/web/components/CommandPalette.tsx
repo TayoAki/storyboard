@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Dialog, Icon, Input, Kbd, NavCount, Stack, useHotkeys, useShell, type IconName, type ShellBadge, type ShellNavItem } from "@/components/ui";
+import { currentPageCommands, OPEN_PALETTE } from "./page-commands";
 import "@/components/activity/activity.css";
 
-type Command = { id: string; group: string; label: string; icon: IconName; keywords?: string; badge?: ShellBadge; run: () => void };
+type Command = { id: string; group: string; label: string; icon: IconName; keywords?: string; badge?: ShellBadge; hint?: string; run: () => void };
 
 function setTheme(choice: "light" | "dark" | "system") {
   try {
@@ -49,8 +50,9 @@ const SHORTCUTS: { title: string; keys: [string[], string][] }[] = [
 
 /**
  * Ctrl/Cmd+K opens a list of every screen and common actions; "?" shows the
- * keyboard shortcuts. A small button in the corner opens the same list, so it
- * works without a keyboard.
+ * keyboard shortcuts. The button in the top bar (JumpButton) opens the same list, so
+ * it works without a keyboard. A screen adds its own actions with
+ * usePageCommands; they come first.
  */
 export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
   const router = useRouter();
@@ -78,7 +80,14 @@ export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
     },
     { allowInInputs: true, allowInDialogs: true },
   );
-  useHotkeys({ "?": () => setHelp(true) });
+  useHotkeys({ "?": () => (currentPageCommands()?.help ?? (() => setHelp(true)))() });
+  const showNow = useRef(show);
+  showNow.current = show;
+  useEffect(() => {
+    const onOpen = () => showNow.current();
+    window.addEventListener(OPEN_PALETTE, onOpen);
+    return () => window.removeEventListener(OPEN_PALETTE, onOpen);
+  }, []);
 
   // Fresh numbers each time the list opens.
   useEffect(() => {
@@ -89,36 +98,42 @@ export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
     const go = (href: string) => () => router.push(href);
     const today = () => {
       const day = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      router.push(`/?from=${day}&to=${day}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
+      router.push(`/activity?from=${day}&to=${day}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
     };
-    const result: Command[] = nav.map((item) => ({
+    // What can be done right here comes first.
+    const here = open ? currentPageCommands() : null;
+    const result: Command[] = (here?.commands ?? []).map((command) => ({ id: `here:${command.id}`, group: here!.title, label: command.label, icon: "zap" as const, hint: command.hint, keywords: "here mail email", run: command.run }));
+    const screens: Command[] = nav.map((item) => ({
       id: `nav:${item.href}`, group: "Go to", label: item.label, icon: item.icon ?? "dot", keywords: `${item.group ?? ""} open go`,
       badge: item.badge ? badges[item.badge] : undefined,
       run: go(item.href),
     }));
+    result.push(...screens);
     const text = query.trim();
     if (text) {
-      result.unshift({ id: "search", group: "Search", label: `Search activity for “${text}”`, icon: "search", keywords: text, run: go(`/?q=${encodeURIComponent(text)}`) });
+      result.unshift({ id: "search", group: "Search", label: `Search activity for “${text}”`, icon: "search", keywords: text, run: go(`/activity?q=${encodeURIComponent(text)}`) });
     }
     result.push(
       { id: "act:today", group: "Activity", label: "Show today's activity", icon: "calendar", keywords: "filter date", run: today },
-      { id: "act:undo", group: "Activity", label: "Show emails with something I can undo", icon: "undo", keywords: "filter reverse undoable", run: go("/?undoable=1") },
-      { id: "act:failed", group: "Activity", label: "Show emails where something failed", icon: "x-circle", keywords: "filter errors", run: go("/?status=failed") },
-      { id: "act:waiting", group: "Activity", label: "Show emails waiting for approval", icon: "clock", keywords: "filter pending review", run: go("/?status=awaiting_approval") },
-      { id: "act:ai", group: "Activity", label: "Show emails the AI decided", icon: "zap", keywords: "filter model", run: go("/?source=model") },
-      { id: "act:nomatch", group: "Activity", label: "Show emails no rule matched", icon: "filter", keywords: "filter unmatched", run: go("/?status=no_match") },
-      { id: "help", group: "Help", label: "Keyboard shortcuts", icon: "help", keywords: "keys hotkeys", run: () => setHelp(true) },
+      { id: "act:undo", group: "Activity", label: "Show emails with something I can undo", icon: "undo", keywords: "filter reverse undoable", run: go("/activity?undoable=1") },
+      { id: "act:failed", group: "Activity", label: "Show emails where something failed", icon: "x-circle", keywords: "filter errors", run: go("/activity?status=failed") },
+      { id: "act:waiting", group: "Activity", label: "Show emails waiting for approval", icon: "clock", keywords: "filter pending review", run: go("/activity?status=awaiting_approval") },
+      { id: "act:ai", group: "Activity", label: "Show emails the AI decided", icon: "zap", keywords: "filter model", run: go("/activity?source=model") },
+      { id: "act:nomatch", group: "Activity", label: "Show emails no rule matched", icon: "filter", keywords: "filter unmatched", run: go("/activity?status=no_match") },
+      { id: "help", group: "Help", label: "Keyboard shortcuts", icon: "help", keywords: "keys hotkeys", run: () => (currentPageCommands()?.help ?? (() => setHelp(true)))() },
       { id: "theme:light", group: "Appearance", label: "Use the light theme", icon: "sun", keywords: "colour color mode", run: () => setTheme("light") },
       { id: "theme:dark", group: "Appearance", label: "Use the dark theme", icon: "moon", keywords: "colour color mode night", run: () => setTheme("dark") },
       { id: "theme:system", group: "Appearance", label: "Match the system theme", icon: "settings", keywords: "colour color mode auto", run: () => setTheme("system") },
     );
     if (!text) return result;
     const words = text.toLowerCase().split(/\s+/);
+    // Names where each word typed starts a word come first ("arch": Archive before Search); the free-text search is last.
+    const place = (command: Command) => (command.id === "search" ? 2 : words.every((word) => ` ${command.label.toLowerCase()}`.includes(` ${word}`)) ? 0 : 1);
     return result.filter((command) => {
       const haystack = `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase();
       return command.id === "search" || words.every((word) => haystack.includes(word));
-    }).sort((a, b) => Number(a.id === "search") - Number(b.id === "search")); // real matches first, free-text search last
-  }, [nav, badges, query, router]);
+    }).sort((a, b) => place(a) - place(b));
+  }, [nav, badges, query, router, open]);
 
   const active = Math.min(index, commands.length - 1);
   const optionId = (position: number) => `${listId}-${position}`;
@@ -129,7 +144,8 @@ export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
   const run = (command: Command | undefined) => {
     if (!command) return;
     setOpen(false);
-    command.run();
+    // After this dialog has gone: an action here may open one of its own, or move the focus.
+    setTimeout(command.run, 0);
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -145,13 +161,6 @@ export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
 
   return (
     <>
-      <button type="button" className="act-fab" aria-haspopup="dialog" aria-label="Jump to a screen or action" title="Jump to a screen or action (Ctrl K)" onClick={show}>
-        <Icon name="search" size={16} />
-        <span className="act-fab-text">
-          Jump to <Kbd>Ctrl</Kbd> <Kbd>K</Kbd>
-        </span>
-      </button>
-
       <Dialog open={open} onClose={() => setOpen(false)} title="Jump to" description="Type to filter, then press Enter. Arrow keys move.">
         <Input
           data-autofocus
@@ -185,6 +194,7 @@ export function CommandPalette({ nav }: { nav: ShellNavItem[] }) {
               >
                 <Icon name={command.icon} size={16} />
                 <span>{command.label}</span>
+                {command.hint && <Kbd>{command.hint.replace("shift+", "⇧")}</Kbd>}
                 <NavCount badge={command.badge} />
               </div>
             </li>

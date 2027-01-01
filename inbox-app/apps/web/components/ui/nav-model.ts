@@ -2,14 +2,14 @@ import type { IconName } from "./Icon";
 
 /** Pure navigation helpers shared by the sidebar, the phone menu and the layout. No React, so they can be unit-tested. */
 
-export type ShellNavItem = { href: string; label: string; group?: string; icon?: IconName; badge?: string };
+export type ShellNavItem = { href: string; label: string; group?: string; icon?: IconName; badge?: string; /** Reached from another screen: not in the sidebar, only in the command palette. */ sub?: true };
 export type ShellBadge = { count: number; label: string; tone: "warn" | "bad" | "info" };
 export type ShellBadges = Partial<Record<string, ShellBadge>>;
-/** What the user chose for the sidebar: which groups are folded, and whether it is the narrow icon rail. */
-export type NavPrefs = { collapsed: string[]; rail: boolean };
+/** What the user chose for the sidebar: which groups are folded, whether it is the narrow icon rail, and whether the screens under "More" are shown. */
+export type NavPrefs = { collapsed: string[]; rail: boolean; more: boolean };
 
 export const NAV_PREFS_COOKIE = "ui-nav";
-export const DEFAULT_NAV_PREFS: NavPrefs = { collapsed: [], rail: false };
+export const DEFAULT_NAV_PREFS: NavPrefs = { collapsed: [], rail: false, more: false };
 
 /** Reads the cookie value written by serializeNavPrefs. Anything unreadable gives the defaults. */
 export function parseNavPrefs(value: string | undefined | null): NavPrefs {
@@ -17,16 +17,16 @@ export function parseNavPrefs(value: string | undefined | null): NavPrefs {
   try {
     const raw: unknown = JSON.parse(decodeURIComponent(value));
     if (!raw || typeof raw !== "object") return DEFAULT_NAV_PREFS;
-    const { c, r } = raw as { c?: unknown; r?: unknown };
+    const { c, r, m } = raw as { c?: unknown; r?: unknown; m?: unknown };
     const collapsed = Array.isArray(c) ? [...new Set(c.filter((name): name is string => typeof name === "string" && name.length <= 60))].slice(0, 30) : [];
-    return { collapsed, rail: r === 1 || r === true };
+    return { collapsed, rail: r === 1 || r === true, more: m === 1 };
   } catch {
     return DEFAULT_NAV_PREFS;
   }
 }
 
 export function serializeNavPrefs(prefs: NavPrefs): string {
-  return encodeURIComponent(JSON.stringify({ c: prefs.collapsed, r: prefs.rail ? 1 : 0 }));
+  return encodeURIComponent(JSON.stringify({ c: prefs.collapsed, r: prefs.rail ? 1 : 0, ...(prefs.more ? { m: 1 } : {}) }));
 }
 
 /** True when `href` is the screen at `pathname`, or one of its sub-pages. */
@@ -67,6 +67,18 @@ export function foldGroup(group: NavGroupModel, current: string | null, badges: 
   const shown = group.items.filter((item) => item.href === current);
   const hiddenCount = group.items.filter((item) => item.href !== current).reduce((sum, item) => sum + (item.badge ? (badges[item.badge]?.count ?? 0) : 0), 0);
   return { shown, hiddenCount };
+}
+
+/**
+ * The sidebar with "More" closed: the everyday screens, and of the others only
+ * the one that is open and those where something went wrong.
+ */
+export function splitNav(items: ShellNavItem[], current: string | null, badges: ShellBadges): { daily: ShellNavItem[]; surfaced: ShellNavItem[]; rest: ShellNavItem[]; hiddenCount: number } {
+  const daily = items.filter((item) => !item.group);
+  const rest = items.filter((item) => item.group);
+  const badge = (item: ShellNavItem) => (item.badge ? badges[item.badge] : undefined);
+  const surfaced = rest.filter((item) => item.href === current || (badge(item)?.tone === "bad" && badge(item)!.count > 0));
+  return { daily, surfaced, rest, hiddenCount: rest.filter((item) => !surfaced.includes(item)).reduce((sum, item) => sum + (badge(item)?.count ?? 0), 0) };
 }
 
 /** "7", "99+". */

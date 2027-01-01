@@ -13,8 +13,8 @@ export function AddSandboxMailbox({ suggestion }: { suggestion: string }) {
     const result = await api.run("/api/accounts", { body: { email: String(new FormData(form).get("email") ?? "") }, refresh: false });
     if (!result.ok) return;
     toast.success("Test mailbox added");
-    // The new mailbox is now the one in use: load afresh so every screen shows it.
-    window.location.assign("/accounts");
+    // The new mailbox is now the one in use: load afresh, and go straight to its setup.
+    window.location.assign("/onboarding");
   }
   return (
     <Card title="Test mailbox" description="A practice mailbox stored inside this app. Deliver test emails to it and watch your rules work. Nothing it sends leaves the app." fill>

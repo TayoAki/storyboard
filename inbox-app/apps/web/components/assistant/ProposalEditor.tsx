@@ -1,10 +1,11 @@
 "use client";
 
 import type { RuleDraft } from "@app/db";
-import { Checkbox, Field, Grid, Input, NumberInput, Select, Stack, TagInput, Textarea } from "@/components/ui";
+import { useState } from "react";
+import { Button, Checkbox, Field, Grid, Input, NumberInput, Select, Stack, TagInput, Textarea } from "@/components/ui";
 import { ActionsEditor } from "./ActionsEditor";
 import { MoreSettings } from "./MoreSettings";
-import { EMPTY_LEAD, TRUST_CHOICES, joinList, sendsMail, senderProblem, splitList, summarize } from "./rule-draft";
+import { EMPTY_LEAD, TRUST_CHOICES, joinList, problems, sendsMail, senderProblem, splitList, summarize } from "./rule-draft";
 
 const heading = { fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", margin: 0 } as const;
 
@@ -13,7 +14,11 @@ const heading = { fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase
  * editable. The sentence follows the fields as they change, so what the user
  * reads is what will be saved.
  */
-export function ProposalEditor({ value: rule, onChange, nameError, existing = false }: { value: RuleDraft; onChange: (rule: RuleDraft) => void; nameError?: string | null; /** The rule already exists and is being changed, not created. */ existing?: boolean }) {
+export function ProposalEditor({ value: rule, onChange, nameError, existing = false, folded = false }: { value: RuleDraft; onChange: (rule: RuleDraft) => void; nameError?: string | null; /** The rule already exists and is being changed, not created. */ existing?: boolean; /** Show only the sentence until "Edit details" is pressed. Opens by itself when something must be filled in. */ folded?: boolean }) {
+  const [open, setOpen] = useState(!folded);
+  // Opened by what is missing, it stays open once that is filled in.
+  const mustOpen = Boolean(nameError) || problems(rule).length > 0;
+  if (mustOpen && !open) setOpen(true);
   const set = (patch: Partial<RuleDraft>) => onChange({ ...rule, ...patch });
   const setCondition = (key: keyof RuleDraft["conditions"], items: string[]) => {
     const conditions = { ...rule.conditions };
@@ -28,9 +33,11 @@ export function ProposalEditor({ value: rule, onChange, nameError, existing = fa
   return (
     <Stack gap={5}>
       <p style={{ margin: 0, padding: "var(--s-3) var(--s-4)", background: "var(--panel-2)", borderRadius: "var(--radius, 8px)", lineHeight: 1.5 }} aria-live="polite" data-testid="rule-summary">
+        {folded && <strong>{rule.name}<br /></strong>}
         {summarize(rule)}
       </p>
-
+      {!open && <div><Button size="sm" icon="edit" aria-expanded={false} onClick={() => setOpen(true)}>Edit details</Button></div>}
+      {open && <>
       <Grid>
         <Field label="Rule name" required error={nameError}>
           <Input value={rule.name} onChange={(event) => set({ name: event.target.value })} maxLength={80} />
@@ -123,6 +130,7 @@ export function ProposalEditor({ value: rule, onChange, nameError, existing = fa
         </Field>
         <Checkbox label={existing ? "The rule is on" : "Turn the rule on as soon as it is created"} checked={rule.enabled} onChange={(event) => set({ enabled: event.target.checked })} />
       </Stack>
+      </>}
     </Stack>
   );
 }

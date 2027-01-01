@@ -20,7 +20,7 @@ export const USE_CASES: UseCase[] = [
     line: "The first reply goes out at once. The real answer can wait until you are back.",
     situation: "Someone fills in the form on your website at ten in the morning. You see it at six. By then they have written to two others.",
     steps: [
-      { title: "Tell the app which address your form sends from", text: "Open the last notification you received and copy the sender’s address.", screen: { href: "/rules/new", label: "New rule" } },
+      { title: "Tell the app which address your form sends from", text: "Open the last notification you received and copy the sender’s address.", screen: { href: "/rules/new?by=form", label: "New rule" } },
       { title: "Write one reply that suits everyone", text: "Thank them, say when you will answer, and ask the one question you always ask. Use {{first_name}} where their name goes." },
       { title: "Set a daily limit", text: "Pick a number a little above your busiest day. Anything past it waits for your approval." },
       { title: "Try it on the practice mailbox", text: "Send yourself the “Lead from form tool” example and read what goes out.", screen: { href: "/sandbox", label: "Sandbox inbox" } },
@@ -35,7 +35,7 @@ export const USE_CASES: UseCase[] = [
     line: "Bills are labelled and forwarded. You approve each one until you trust the rule.",
     situation: "Bills arrive from a dozen suppliers. Once a month you search for them, forward them one by one, and miss two.",
     steps: [
-      { title: "List the suppliers", text: "Use their addresses, or @company.com for everyone at a company.", screen: { href: "/rules/new", label: "New rule" } },
+      { title: "List the suppliers", text: "Use their addresses, or @company.com for everyone at a company.", screen: { href: "/rules/new?by=form", label: "New rule" } },
       { title: "Add “Forward it” with your bookkeeper’s address", text: "You type the address once. The AI cannot change it." },
       { title: "Begin with “Ask me first”", text: "Each forward waits in the review queue. After a week or two, let the rule send by itself if you like.", screen: { href: "/review", label: "Review queue" } },
     ],
@@ -64,7 +64,7 @@ export const USE_CASES: UseCase[] = [
     line: "They skip the inbox and arrive as one list on the day you choose.",
     situation: "You like some of them. You do not like them at nine on a Tuesday, between two customers.",
     steps: [
-      { title: "Make a rule for mailing lists", text: "Under “More conditions”, choose “Only mailing lists and automatic mail”, then name the senders you mean.", screen: { href: "/rules/new", label: "New rule" } },
+      { title: "Make a rule for mailing lists", text: "Under “More conditions”, choose “Only mailing lists and automatic mail”, then name the senders you mean.", screen: { href: "/rules/new?by=form", label: "New rule" } },
       { title: "Choose “Add it to your digest”", text: "The email leaves the inbox and waits for the next digest." },
       { title: "Set the digest for Friday", text: "Pick the day and time, and send yourself a test.", screen: { href: "/digest", label: "Digests" } },
       { title: "Drop the ones you never open", text: "The Senders screen shows who writes most and links to their unsubscribe page.", screen: { href: "/senders", label: "Senders" } },
