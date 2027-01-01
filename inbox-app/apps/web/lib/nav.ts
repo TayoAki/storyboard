@@ -35,6 +35,7 @@ export type NavItem = { href: string; label: string; group?: NavGroup; icon?: Ic
 export const NAV: NavItem[] = [
   { href: "/", label: "Today", group: "Manage", icon: "home" },
   { href: "/assistant", label: "Chat", group: "Manage", icon: "chat" },
+  { href: "/apps", label: "Apps", group: "Manage", icon: "external", badge: "tools" },
   { href: "/rules", label: "Rules", group: "Manage", icon: "zap" },
   { href: "/review", label: "Review queue", group: "Manage", icon: "check-circle", badge: "review" },
   { href: "/replies", label: "Replies", group: "Manage", icon: "reply", badge: "replies" },
@@ -50,7 +51,7 @@ export const NAV: NavItem[] = [
   { href: "/leads", label: "Leads", group: "Tools", icon: "star", badge: "sequences" },
   { href: "/files", label: "Files", group: "Tools", icon: "upload" },
   { href: "/drafting", label: "Drafting", group: "Tools", icon: "edit" },
-  { href: "/tools", label: "Connected tools", group: "Tools", icon: "external", badge: "tools" },
+  { href: "/tools", label: "Connected tools", group: "Tools", icon: "external", sub: true, under: "/apps" },
   { href: "/settings", label: "Settings", icon: "settings", pinned: true },
   { href: "/mail", label: "Inbox", group: "Mail", icon: "inbox", badge: "mail", sub: true },
   { href: "/activity", label: "Activity", group: "Automation", icon: "activity", sub: true, under: "/rules" },

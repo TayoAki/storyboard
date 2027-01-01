@@ -206,6 +206,8 @@ export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, a
     }
   };
   const toggleGroup = (name: string) => savePrefs({ ...prefs, collapsed: prefs.collapsed.includes(name) ? prefs.collapsed.filter((entry) => entry !== name) : [...prefs.collapsed, name] });
+  const toggleRail = () => savePrefs({ ...prefs, rail: !prefs.rail });
+  useHotkeys({ "mod+b": toggleRail });
   const toggleMore = () => savePrefs({ ...prefs, more: !prefs.more });
 
   const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges, closeMenu: () => setMenuOpen(false) }), [badges, prefs.rail, refreshBadges]);
@@ -252,9 +254,8 @@ export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, a
                   className="ui-rail-toggle"
                   size="sm"
                   icon="sidebar"
-                  label={prefs.rail ? "Show names" : "Show icons only"}
-                  aria-pressed={prefs.rail}
-                  onClick={() => savePrefs({ ...prefs, rail: !prefs.rail })}
+                  label={prefs.rail ? "Expand the sidebar (Ctrl+B)" : "Collapse the sidebar (Ctrl+B)"}
+                  onClick={toggleRail}
                 />
               </div>
               <nav className="ui-sidebar-nav" aria-label={side === "mail" ? "Mailbox" : "Main"}>

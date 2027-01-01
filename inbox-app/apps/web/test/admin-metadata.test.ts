@@ -115,7 +115,7 @@ const Frame = ({ children }: { children: ReactNode }) => createElement(AppRouter
 
 const PARAMS: Record<string, Record<string, string>> = {
   "queue/jobs/[id]": { id: "1004" }, "queue/[type]": { type: mark("jobs", "type") }, "people/[id]": { id: USER }, "mailboxes/[id]": { id: ACCOUNT }, "flags/[key]": { key: "service-announcements" },
-  "announcements/[id]": { id: mark("admin_announcements", "id") }, "incidents/[id]": { id: mark("admin_incidents", "id") },
+  "announcements/[id]": { id: mark("admin_announcements", "id") }, "incidents/[id]": { id: mark("admin_incidents", "id") }, "apps/[slug]": { slug: mark("app_catalog", "slug") },
 };
 
 describe("the admin area over a database full of marked text", () => {

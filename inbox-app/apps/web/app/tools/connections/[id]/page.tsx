@@ -1,6 +1,6 @@
 import { canEncrypt, getConnection, getDb, listDefinitions, listToolCalls } from "@app/db";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/Buttons";
 import { AllowTool } from "@/components/tools/AllowTool";
 import { CallsTable } from "@/components/tools/CallsTable";
@@ -19,6 +19,7 @@ export default async function ConnectionPage({ params }: { params: Promise<{ id:
   const db = getDb();
   const connection = await getConnection(db, account.id, (await params).id);
   if (!connection) notFound();
+  if (connection.app) redirect(`/apps/${connection.app}?account=${connection.id}`);
   const [tools, recent] = await Promise.all([listDefinitions(db, account.id, connection.id), listToolCalls(db, account.id, { connectionId: connection.id, limit: 5 })]);
   return (
     <>

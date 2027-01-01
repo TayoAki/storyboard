@@ -117,6 +117,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/security/sample", "mailbox"),
   on("ANY", "/api/security/**", "self"),
   // Connected tools: what leaves for another service is sending; which services there are is the mailbox's own business.
+  on("WRITE", "/api/apps/**", "mailbox"), // which apps are connected, and what the assistant may look up in them
   on("POST", "/api/tools/definitions/*/try", "send"),
   on("POST", "/api/tools/calls/*/decide", "send"),
   on("POST", "/api/tools/prepare", "act"),

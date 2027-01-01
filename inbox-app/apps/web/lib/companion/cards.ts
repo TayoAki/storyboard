@@ -14,10 +14,13 @@ export type CompanionCard =
   | { kind: "rule"; request: string }
   | { kind: "switch"; ruleId: string; ruleName: string; enabled: boolean }
   | { kind: "cleanup"; criteria: CleanupCriteria; action: CleanupAction; /** The criteria in words. */ about: string }
+  /** One action in a connected app. Written down already, as it would be sent: the press approves that text by its digest. */
+  | { kind: "app"; callId: string; digest: string; connectionName: string; app: string; action: string; reads: boolean; argumentsText: string }
+  | { kind: "connect"; slug: string; name: string; about: string; logo: string | null }
   | { kind: "browse"; goal: string };
 
 /** The tools whose answers may hold a card. An answer of any other tool is never shown as one. */
-export const CARD_TOOLS = ["suggest_mail_change", "suggest_cleanup", "suggest_task", "suggest_email", "suggest_rule", "suggest_rule_switch", "suggest_browsing"] as const;
+export const CARD_TOOLS = ["suggest_mail_change", "suggest_cleanup", "suggest_task", "suggest_email", "suggest_rule", "suggest_rule_switch", "suggest_browsing", "suggest_app_action", "suggest_app"] as const;
 
 /** The card in a tool's answer, or null when it holds none (it refused, or is still running). */
 export function cardFrom(toolName: string, content: unknown): CompanionCard | null {

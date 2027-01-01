@@ -2,11 +2,14 @@
 
 import { CopilotKitCore, type FrontendTool } from "@copilotkit/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiRequest } from "@/components/ui";
+import { cardFrom } from "@/lib/companion/cards";
 
 /**
  * The conversation with the assistant, on CopilotKit's core (its own screens
- * are not used). It lives in this tab only: kept in sessionStorage for reloads,
- * gone when the tab closes, never stored on the server.
+ * are not used). This tab keeps it in sessionStorage for reloads, and the server
+ * keeps it among the person's own chats, without what was looked up in mail or
+ * in apps.
  */
 export type Turn = { id: string; role: string; content?: unknown; toolCalls?: { id: string; function: { name: string; arguments: string } }[]; toolCallId?: string };
 type Agent = NonNullable<ReturnType<CopilotKitCore["getAgent"]>>;
@@ -22,6 +25,12 @@ export function recent(messages: Turn[], keep = KEEP): Turn[] {
 export function whole(messages: Turn[]): Turn[] {
   const answered = new Set(messages.filter((message) => message.role === "tool").map((message) => message.toolCallId));
   return messages.filter((message) => !message.toolCalls?.length || message.toolCalls.every((call) => answered.has(call.id)));
+}
+
+/** What is stored of a conversation: what was said, and the cards. Mail and other things that were looked up are not copied. */
+export function forKeeping(messages: Turn[]): Turn[] {
+  const names = new Map(messages.flatMap((message) => message.toolCalls ?? []).map((call) => [call.id, call.function.name]));
+  return whole(messages).map((message) => (message.role === "tool" && !cardFrom(names.get(message.toolCallId ?? "") ?? "", message.content) ? { ...message, content: JSON.stringify({ note: "This was looked up earlier and is no longer here. Look again if it is needed." }) } : message));
 }
 
 const readable = (error: unknown) => {
@@ -40,9 +49,19 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
   const core = useRef<CopilotKitCore | null>(null);
   const agent = useRef<Agent | null>(null);
   const latest = useRef(options);
+  const chatId = useRef("");
+  const idKey = `${options.storageKey}:chat`;
+  const nameChat = useCallback((id: string) => { chatId.current = id; try { sessionStorage.setItem(idKey, id); } catch { /* it gets a new name after a reload */ } }, [idKey]);
   latest.current = options;
 
+  const keep = useCallback(() => {
+    const said = forKeeping((agent.current?.messages ?? []) as Turn[]);
+    // Not being able to keep it is no reason to disturb the conversation.
+    if (said.some((message) => message.role === "user")) void apiRequest(`/api/assistant/chats/${chatId.current}`, { method: "PUT", body: { messages: said } });
+  }, []);
+
   useEffect(() => {
+    nameChat(sessionStorage.getItem(idKey) || crypto.randomUUID());
     const kit = new CopilotKitCore({
       runtimeUrl: "/api/copilotkit", runtimeTransport: "rest", credentials: "same-origin", defaultWebMCPTools: false,
       // Each tool is looked up when it is used, so it always sees the newest page and state.
@@ -81,7 +100,7 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
       if (agent.current) kit.stopAgent({ agent: agent.current });
       agent.current = core.current = null;
     };
-  }, []);
+  }, [idKey, nameChat]);
 
   useEffect(() => {
     if (!ready) return;
@@ -118,21 +137,33 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
       kit.removeContext(note);
       setMessages([...(current.messages as Turn[])]);
       setBusy(false);
+      keep();
     }
-  }, []);
+  }, [keep]);
   const stop = useCallback(() => agent.current && core.current?.stopAgent({ agent: agent.current }), []);
   const clear = useCallback(() => {
     stop();
     agent.current?.setMessages([]);
     setMessages([]);
     setError(null);
-  }, [stop]);
+    nameChat(crypto.randomUUID());
+  }, [stop, nameChat]);
+  const open = useCallback(async (id: string) => {
+    stop();
+    const found = await apiRequest<{ messages: Turn[] }>(`/api/assistant/chats/${encodeURIComponent(id)}`, { method: "GET" });
+    if (!found.ok) return setError(found.error);
+    nameChat(id);
+    agent.current?.setMessages(whole(found.data.messages) as never);
+    setMessages([...((agent.current?.messages ?? []) as Turn[])]);
+    setError(null);
+  }, [stop, nameChat]);
   /** Write what became of a card into the tool's own answer, so that the assistant knows and a reload shows it. */
   const note = useCallback((toolCallId: string, change: Record<string, unknown>) => {
     const current = agent.current;
     if (!current) return;
     current.setMessages((current.messages as Turn[]).map((message) => (message.role === "tool" && message.toolCallId === toolCallId ? { ...message, content: JSON.stringify({ ...JSON.parse(String(message.content)), note: undefined, ...change }) } : message)) as never);
     setMessages([...(current.messages as Turn[])]);
-  }, []);
-  return { messages, busy, error, ready, send, stop, clear, note, dismissError: () => setError(null) };
+    keep();
+  }, [keep]);
+  return { messages, busy, error, ready, send, stop, clear, open, note, chatId, dismissError: () => setError(null) };
 }

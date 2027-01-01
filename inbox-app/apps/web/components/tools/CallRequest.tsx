@@ -12,7 +12,7 @@ export function CallRequest({ call }: { call: Pick<ToolCall, "connectionName" | 
     <Stack gap={3}>
       <DescriptionList
         items={[
-          { term: "Server", detail: <><strong>{call.connectionName}</strong><div style={{ overflowWrap: "anywhere" }}>{call.url}</div></> },
+          call.url.startsWith("composio://") ? { term: "App", detail: <strong>{call.connectionName}</strong> } : { term: "Server", detail: <><strong>{call.connectionName}</strong><div style={{ overflowWrap: "anywhere" }}>{call.url}</div></> },
           { term: "Tool", detail: <code>{call.toolName}</code> },
           ...(call.aiFields.length ? [{ term: "Written by the AI", detail: <>{call.aiFields.map((name) => <Badge key={name} tone="info" icon="zap">{name}</Badge>)}</> }] : []),
         ]}

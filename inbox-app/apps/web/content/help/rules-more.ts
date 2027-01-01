@@ -3,6 +3,32 @@ import type { Article } from "./types";
 /** The rest of the "Rules" topic: waiting, sets, templates, testing and learning. */
 export const MORE_RULES: Article[] = [
   {
+    slug: "connect-apps", title: "Connect the apps you work with", topic: "rules",
+    summary: "Connect Slack, a CRM, sheets, a calendar or any other app in the list. The assistant and your rules can then use it.",
+    words: "integration integrations apps connect composio slack hubspot notion salesforce sheets crm oauth key",
+    screens: [{ href: "/apps", label: "Apps" }, { href: "/tools/calls", label: "Calls" }],
+    body: `
+Open [Apps](/apps), search for the service, and press “Connect”. Most ask you to sign in on their own page. Some want a key from their settings. A few need nothing. Your password and your keys go to Composio, the service that makes the connection, and never to this app.
+
+Some services only let in apps that are registered with them. Those say “Needs setting up”. Whoever runs this app can do that once for everyone.
+
+## Use it with the assistant
+
+Ask in your own words, for example to post something to the sales channel, or whether a person is in your CRM. When something would be changed, you get a card with every value that would be sent. Nothing happens until you press its button.
+
+The assistant may look things up without asking each time where “Let the assistant look things up here” is on. You find it on the app’s page. Everything it looked up is in the [list of calls](/tools/calls).
+
+## Use it in a rule
+
+On the app’s page, open one of the things it can do and make a step from it. Then choose that step in a rule. Each time the rule fits, the call waits for your approval.
+
+## Stop
+
+“Pause” keeps the sign-in but uses nothing. “Disconnect” gives the access back to the service and deletes the steps made with it.
+`,
+    related: ["connections-and-keys", "delayed-actions"],
+  },
+  {
     slug: "delayed-actions", title: "Actions that wait", topic: "rules",
     summary: "See everything your rules will do later, and cancel it, move it or run it now.",
     words: "scheduled delay later calendar cancel postpone wait after days",
@@ -86,7 +112,7 @@ Name real addresses when you mean one sender. If you leave one out, the assistan
 
 ## Ask about what happened
 
-[Chat](/assistant) answers questions, such as why an email was archived. It sees your rules and a short record of recent email: sender, subject, what was done and why. It never sees the text of those emails. It can suggest changes to rules, and each one is a card you confirm.
+[Chat](/assistant) answers questions, such as why an email was archived. It can look things up in your mail and in the apps you connected, and suggest changes. Each change is a card, and nothing happens until you press its button. Your chats are kept under “Earlier chats”, and only you can see them.
 
 ## Limits
 

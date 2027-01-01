@@ -20,6 +20,7 @@ import "./drafting";
 import "./learning";
 import "./attachments";
 import "./tools";
+import "./apps";
 import "./webhooks";
 import "./people";
 import "./sequences";

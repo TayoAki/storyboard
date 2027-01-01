@@ -3,6 +3,7 @@ export const WORKING: Record<string, string> = {
   find_mail: "Looking through your mail", read_mail: "Reading the conversation", what_happened: "Looking up what was done", waiting_for_approval: "Looking at the review queue", list_rules: "Looking at your rules",
   list_tasks: "Looking at your tasks", list_leads: "Looking at your leads", look_at_page: "Looking at this screen", point_at: "Showing you", go_to: "Opening the screen",
   suggest_mail_change: "Preparing a card", suggest_cleanup: "Preparing a card", suggest_task: "Preparing a card", suggest_email: "Writing", suggest_rule: "Preparing a card", suggest_rule_switch: "Preparing a card", suggest_browsing: "Preparing a card",
+  list_apps: "Looking at your apps", find_app_actions: "Finding the right app", look_up_in_app: "Looking it up in your app", suggest_app_action: "Preparing a card", suggest_app: "Preparing a card",
 };
 
 const STARTERS: [RegExp, string[]][] = [

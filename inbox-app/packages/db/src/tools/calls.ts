@@ -25,7 +25,7 @@ export type ToolCall = {
   email: { from: string; subject: string; ruleName: string | null; runAt: Date | null } | null;
 };
 /** Calls that may leave in one day, for the whole mailbox. */
-export const CALLS_PER_DAY = 200;
+export const CALLS_PER_DAY = 500;
 export const MAX_WAITING_TRIES = 20;
 
 // A call whose worker died while sending is settled by its action, or by its own job.

@@ -22,6 +22,8 @@
  */
 
 const BASE = "https://backend.composio.dev/api/v3.1";
+/** How our own Gmail sign-in settings are called there. */
+const CONFIG_NAME = "inbox-app gmail";
 export const NEW_MAIL_TRIGGER = "GMAIL_NEW_GMAIL_MESSAGE";
 
 type Env = Record<string, string | undefined>;
@@ -65,13 +67,13 @@ export function composioConnector(options: { apiKey: string; authConfigId?: stri
     return json;
   }
 
-  /** The Gmail auth config to connect through: the configured one, else an enabled one in the project, else a new one on Composio-managed auth. */
+  /** The Gmail auth config to connect through: the configured one, else the one made here before, else a new one on Composio-managed auth. Never another product's in the same project. */
   async function gmailAuthConfig(): Promise<string> {
     if (authConfigId) return authConfigId;
     const listed = await api("GET", "/auth_configs?toolkit_slug=gmail&limit=50");
-    const usable = (listed.items ?? []).find((item: any) => item?.id && item.status !== "DISABLED" && item.toolkit?.slug === "gmail");
+    const usable = (listed.items ?? []).find((item: any) => item?.id && item.name === CONFIG_NAME && item.status !== "DISABLED" && item.toolkit?.slug === "gmail");
     if (usable) return (authConfigId = String(usable.id));
-    const made = await api("POST", "/auth_configs", { toolkit: { slug: "gmail" }, auth_config: { type: "use_composio_managed_auth" } });
+    const made = await api("POST", "/auth_configs", { toolkit: { slug: "gmail" }, auth_config: { type: "use_composio_managed_auth", name: CONFIG_NAME } });
     if (!made.auth_config?.id) throw new ConnectorError("Composio did not return an auth config id", 502);
     return (authConfigId = String(made.auth_config.id));
   }

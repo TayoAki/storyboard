@@ -64,3 +64,13 @@
 @media (prefers-reduced-motion: reduce) {
   .companion, .companion-pointer[data-arrived] svg { animation: none; }
 }
+
+/* On the Chat screen the same panel fills the screen's own place. */
+.companion-place { min-height: calc(100dvh - 130px); }
+body:has(.companion-place) .companion[data-loading] { display: none; }
+.companion[data-page] { right: auto; bottom: auto; z-index: 1; border: 0; border-radius: 0; background: var(--bg); box-shadow: none; animation: none; }
+.companion[data-page] .companion-head { border-bottom: 0; }
+.companion[data-page] .companion-head strong { visibility: hidden; }
+.companion[data-page] :is(.companion-log, .companion-form, .companion-starters) { width: 100%; max-width: 760px; margin-inline: auto; }
+.companion[data-page] .companion-form { border-top: 0; }
+.companion[data-page] .companion-empty h2 { font-size: 2.25rem; }

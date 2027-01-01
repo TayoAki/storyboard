@@ -3,7 +3,7 @@ import { ALREADY_ANSWERED, decideAction, isAutoReply, NEW_NAMES_PER_DAY, originO
 import {
   autoModeSends, type EngineSettings,
   claimNewName, createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, notingMailState, refreshDecisionStatus, REPROCESSABLE, ruleAnsweredThread, SENT_BY_OWNER,
-  type Db, type Handlers, type Job, type MailAccount, type Queryable,
+  type AppsClient, type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type MailProvider } from "@app/mail";
 import "./features";
@@ -24,6 +24,8 @@ export type Engine = {
   /** Deployment default; an account's saved setting takes precedence. */
   confidenceThreshold: number;
   providerFor(account: MailAccount): MailProvider;
+  /** Apps through Composio. Left out: as this server's settings say. */
+  apps?: AppsClient | null;
 };
 
 /** Thrown in place of a model call once an account has used its daily token budget. */

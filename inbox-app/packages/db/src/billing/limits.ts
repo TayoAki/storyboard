@@ -1,4 +1,4 @@
-import { limitUses, LIMIT_WORDS, usageLevel, type LimitKey, type LimitUse } from "@app/core";
+import { LIMIT_KEYS, limitUses, LIMIT_WORDS, usageLevel, type LimitKey, type LimitUse } from "@app/core";
 import type { Queryable } from "../db";
 import { billingSetup } from "./config";
 import { mailboxPlan, type MailboxPlan } from "./store";
@@ -14,12 +14,12 @@ const COUNT: Record<LimitKey, string> = {
   aiEmailsPerMonth: "select count(*)::int as n from decisions where mail_account_id = $1 and model is not null and created_at >= date_trunc('month', now() at time zone 'UTC') at time zone 'UTC'",
   apiKeys: "select count(*)::int as n from api_keys where mail_account_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())",
   webhooks: "select count(*)::int as n from webhooks where mail_account_id = $1",
+  apps: "select count(*)::int as n from tool_connections where mail_account_id = $1 and app is not null",
 };
 const used = async (db: Queryable, mailboxId: string, key: LimitKey) => (await db.query<{ n: number }>(COUNT[key], [mailboxId]))[0]!.n;
 
 export async function planUsage(db: Queryable, mailboxId: string): Promise<Record<LimitKey, number>> {
-  const [people, aiEmailsPerMonth, apiKeys, webhooks] = await Promise.all([used(db, mailboxId, "people"), used(db, mailboxId, "aiEmailsPerMonth"), used(db, mailboxId, "apiKeys"), used(db, mailboxId, "webhooks")]);
-  return { people, aiEmailsPerMonth, apiKeys, webhooks };
+  return Object.fromEntries(await Promise.all(LIMIT_KEYS.map(async (key) => [key, await used(db, mailboxId, key)]))) as Record<LimitKey, number>;
 }
 
 export async function planStatus(db: Queryable, mailboxId: string, now = new Date()): Promise<MailboxPlan & { uses: LimitUse[] }> {

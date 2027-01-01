@@ -13,12 +13,12 @@ export const metadata = { title: "Tool connections · Inbox app" };
 export default async function ConnectionsPage() {
   const account = await currentAccount();
   if (!account) return null;
-  const connections = await listConnections(getDb(), account.id);
+  const connections = (await listConnections(getDb(), account.id)).filter((entry) => !entry.app);
   const add = <LinkButton href="/tools/connections/new" variant="primary" icon="plus">Connect a tool</LinkButton>;
   return (
     <>
       {connections.some((entry) => entry.status === "checking") && <AutoRefresh seconds={3} />}
-      <PageHeader title="Connections" description="Services that offer their tools through the Model Context Protocol (MCP)." actions={connections.length > 0 && connections.length < MAX_CONNECTIONS && add} />
+      <PageHeader title="Connections" description="Tool servers that you add by their address (MCP). Most services are easier to connect under Apps." actions={connections.length > 0 && connections.length < MAX_CONNECTIONS && add} />
       <ToolsNav />
       <RoleNote need="mailbox" />
       {connections.length === 0 ? (

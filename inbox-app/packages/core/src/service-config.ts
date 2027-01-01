@@ -30,9 +30,9 @@ const CHECKS: Check[] = [
   { name: "LLM_API_KEY", affects: "Everything the AI does: rules in plain English, drafts, the assistant.", needed: () => true },
   { name: "LLM_BASE_URL", affects: "Which AI service is called.", needed: () => false, off: "Not set. The built-in address is used.", problem: (value) => (isUrl(value, ["http:", "https:"]) ? null : "It is not a web address.") },
   { name: "CONFIDENCE_THRESHOLD", affects: "How sure the AI must be before a reversible action runs by itself.", needed: () => false, off: "Not set. The built-in 0.7 is used.", problem: (value) => (Number(value) >= 0 && Number(value) <= 1 ? null : "It must be a number from 0 to 1.") },
-  { name: "COMPOSIO_API_KEY", affects: "Reading and changing real mailboxes.", needed: (env) => env.MAIL_PROVIDER === "composio" },
+  { name: "COMPOSIO_API_KEY", affects: "Connecting Gmail, and every app on the Apps screen.", needed: (env) => env.MAIL_PROVIDER === "composio" },
   { name: "COMPOSIO_WEBHOOK_SECRET", affects: "Being told about new mail. Without it, notices of new mail are refused.", needed: (env) => env.MAIL_PROVIDER === "composio" || set(env, "COMPOSIO_API_KEY") },
-  { name: "APP_ENCRYPTION_KEY", affects: "Slack and Telegram channels.", needed: () => false, off: "Not set. Channels cannot be saved.", problem: (value) => (is32Bytes(value) ? null : "It is not 32 bytes in base64 or hex.") },
+  { name: "APP_ENCRYPTION_KEY", affects: "Slack and Telegram channels, and keys of tool servers.", needed: () => false, off: "Not set. Channels cannot be saved.", problem: (value) => (is32Bytes(value) ? null : "It is not 32 bytes in base64 or hex.") },
   { name: "SITE_CONTACT_EMAIL", affects: "The address on the public contact page.", needed: () => false, off: "Not set. The page says there is no address yet." },
   { name: "SITE_PLANS_JSON", affects: "The public pricing page.", needed: () => false, off: "Not set. The page shows no prices.", problem: (value) => { try { return Array.isArray(JSON.parse(value)) ? null : "It is not a JSON list."; } catch { return "It is not valid JSON."; } } },
 ];

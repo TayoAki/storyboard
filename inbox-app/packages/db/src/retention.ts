@@ -58,6 +58,11 @@ const KINDS = [
       where m.thread_id = r.id and (m.status = 'working' or p.status = 'open'))`,
   },
   {
+    id: "chats", title: "Chats", table: "assistant_chats",
+    what: "What people asked the assistant, its answers and the cards it showed.", keeps: "What was done from a chat stays: emails, tasks, rules and the list of app calls.",
+    from: "assistant_chats r", at: "r.updated_at", where: "r.mail_account_id = $1",
+  },
+  {
     id: "browsing", title: "Web browsing", table: "browser_runs",
     what: "Tasks you gave the AI’s web browser, the pages it opened and what it found.", keeps: "Pictures of pages are removed after a week in any case. A task still under way stays.",
     from: "browser_runs r", at: "r.created_at", where: "r.mail_account_id = $1 and r.status in ('done', 'failed', 'stopped') and r.session is null",

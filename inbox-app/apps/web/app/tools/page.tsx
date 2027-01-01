@@ -23,7 +23,7 @@ export default async function ToolsPage() {
   const empty = connections.length === 0 && webhooks.length === 0;
   return (
     <>
-      <PageHeader title="Connected tools" description="Use other services in your rules, tell your own programs what happens, and let other AI tools look in here." actions={account.provider === "sandbox" && <SampleButton filled={samples} />} />
+      <PageHeader title="Connected tools" description="The steps your rules use, what was sent, and links to your own programs and other AI tools." actions={account.provider === "sandbox" && <SampleButton filled={samples} />} />
       <ToolsNav waiting={count} />
       <Stack gap={5}>
         {problems > 0 && (
@@ -51,7 +51,7 @@ export default async function ToolsPage() {
         )}
         <Card title="What keeps this safe" footer={<LinkButton size="sm" href="/tools/safety">How it works, and what it cannot do</LinkButton>}>
           <ul style={{ margin: 0, paddingLeft: "var(--s-5)", display: "grid", gap: "var(--s-2)" }}>
-            <li>No tool is ever used without you: you see the server, the tool and every value first, and that is what is sent.</li>
+            <li>Nothing is changed anywhere without you: you see the service, the tool and every value first, and that is what is sent. Looking things up in an app runs by itself only where you let the assistant do so.</li>
             <li>Only public https addresses are called. Redirects are not followed.</li>
             <li>What a tool says about itself, and what it answers, is shown to you as text. It decides nothing.</li>
           </ul>

@@ -1,6 +1,6 @@
 import { buildArguments, checkAiValue, toolFields, valueFromEmail, type FieldRequest, type Message, type ModelUsage, type StepValues } from "@app/core";
 import {
-  callDigest, callTool, connectionRow, discover, getDefinition, getStep, insertCall, memberMay, saveDiscovery, targetOf, TOOL_JOBS, whyNot, type CallOutcome, type CallRow, type Db, type MailAccount,
+  appsFromEnv, callDigest, callTool, connectionRow, discover, enqueue, getDefinition, getStep, insertCall, memberMay, saveDiscovery, targetOf, TOOL_JOBS, whyNot, type CallOutcome, type CallRow, type Db, type MailAccount,
 } from "@app/db";
 import { onMessage, registerAction, registerHandler } from "../hooks";
 import { accountEngine, type Engine } from "../pipeline";
@@ -20,15 +20,22 @@ import { accountEngine, type Engine } from "../pipeline";
 const LOOK_AGAIN_MS = 24 * 3_600_000;
 
 registerHandler(TOOL_JOBS.check, async (engine, job) => {
-  await checkConnection(engine.db, String(job.payload.accountId), String(job.payload.connectionId));
+  await checkConnection(engine, String(job.payload.accountId), String(job.payload.connectionId));
 });
 
-export async function checkConnection(db: Db, accountId: string, id: string): Promise<void> {
+/** An app is run through Composio, a tool server by itself. */
+const appsOf = (engine: Reach) => (engine.apps === undefined ? appsFromEnv() : engine.apps);
+const NO_APPS = "Apps are not set up on this server (COMPOSIO_API_KEY is missing).";
+type Reach = Pick<Engine, "db" | "apps">;
+
+export async function checkConnection(engine: Reach, accountId: string, id: string): Promise<void> {
+  const { db } = engine;
   const row = await connectionRow(db, accountId, id);
   if (!row || row.sample) return;
   let found: Awaited<ReturnType<typeof discover>>;
   try {
-    found = await discover(targetOf(row));
+    const apps = row.app ? appsOf(engine) : null;
+    found = !row.app ? await discover(targetOf(row)) : apps ? await apps.discover({ connectionId: row.id, app: row.app, appAccountId: row.app_account_id }) : { ok: false, error: NO_APPS };
   } catch (error) {
     // The saved key cannot be read. Its message says so and holds nothing secret.
     found = { ok: false, error: error instanceof Error ? error.message : "The server could not be checked." };
@@ -120,7 +127,7 @@ registerAction("call_tool", {
   async run({ engine, account, actionId }) {
     const [call] = await engine.db.query<CallRow>("select * from tool_calls where action_id = $1 and mail_account_id = $2", [actionId, account.id]);
     if (!call) throw new Error("What to send was never worked out, so nothing was sent.");
-    const done = await sendCall(engine.db, call);
+    const done = await sendCall(engine, call);
     if (done.outcome === "done") return { result: { callId: call.id } };
     const what = done.outcome === "unknown" ? "The tool may or may not have run" : done.outcome === "tool_error" ? "The tool ran and reported a problem" : "The tool did not run";
     throw new Error(`${what}. ${done.error ?? ""} The call is under Connected tools, Calls.`.replace("  ", " "));
@@ -134,7 +141,7 @@ registerHandler(TOOL_JOBS.call, async (engine, job) => {
   if (call.status === "sending") return void (await finish(engine.db, call.id, { outcome: "unknown", text: null, error: "The app stopped while it was sending. It was not sent again, because the tool may already have run.", httpStatus: null, ms: 0 }));
   if (call.status !== "approved") return;
   if (userId && !(await memberMay(engine.db, userId, accountId, "send"))) return void (await finish(engine.db, call.id, { outcome: "failed", text: null, error: "It was not sent: the person who approved it can no longer send from this mailbox.", httpStatus: null, ms: 0 }));
-  await sendCall(engine.db, call);
+  await sendCall(engine, call);
 });
 
 /**
@@ -142,7 +149,8 @@ registerHandler(TOOL_JOBS.call, async (engine, job) => {
  * is checked again, and the digest is worked out anew from the very fields
  * that are about to be sent.
  */
-export async function sendCall(db: Db, call: CallRow): Promise<CallOutcome> {
+export async function sendCall(engine: Reach, call: CallRow): Promise<CallOutcome> {
+  const { db } = engine;
   const refuse = async (error: string): Promise<CallOutcome> => {
     const outcome: CallOutcome = { outcome: "failed", text: null, error, httpStatus: null, ms: 0 };
     await finish(db, call.id, outcome);
@@ -153,11 +161,15 @@ export async function sendCall(db: Db, call: CallRow): Promise<CallOutcome> {
   if (!same || call.sample) return refuse("This is not what was approved, so nothing was sent.");
   let connection = call.connection_id ? await connectionRow(db, call.mail_account_id, call.connection_id) : null;
   if (connection && connection.status !== "paused" && (!connection.last_ok_at || Date.now() - connection.last_ok_at.getTime() > LOOK_AGAIN_MS)) {
-    await checkConnection(db, call.mail_account_id, connection.id);
+    // An app's list is long and Composio's own: it is looked at again beside this call, not before it.
+    if (connection.app) await enqueue(db, { type: TOOL_JOBS.check, key: `${TOOL_JOBS.check}:${connection.id}:${new Date().toISOString().slice(0, 13)}`, payload: { accountId: call.mail_account_id, connectionId: connection.id }, maxAttempts: 2 });
+    else await checkConnection(engine, call.mail_account_id, connection.id);
     connection = await connectionRow(db, call.mail_account_id, connection.id);
   }
   const problem = await whyNot(db, call);
   if (problem || !connection?.protocol) return refuse(problem ?? "The server has not been checked yet.");
+  const apps = connection.app ? appsOf(engine) : null;
+  if (connection.app && !apps) return refuse(NO_APPS);
   let target: ReturnType<typeof targetOf>;
   try {
     target = targetOf(connection);
@@ -167,8 +179,10 @@ export async function sendCall(db: Db, call: CallRow): Promise<CallOutcome> {
   // Claimed first. A person may ask for one that failed to be sent again; the caller has made sure nobody else is sending it.
   const [mine] = await db.query("update tool_calls set status = 'sending', attempts = attempts + 1, error = null where id = $1 and status in ('approved', 'failed', 'tool_error', 'unknown', 'sending') and approved_digest = $2 returning id", [call.id, call.digest]);
   if (!mine) return { outcome: "failed", text: null, error: "It was no longer waiting to be sent.", httpStatus: null, ms: 0 };
-  const [tool] = await db.query<{ input_schema: unknown }>("select input_schema from tool_definitions where id = $1", [call.tool_id]);
-  const outcome = await callTool(target, connection.protocol, { name: call.tool_name, argumentsText: call.arguments_text, schema: tool?.input_schema });
+  const [tool] = await db.query<{ input_schema: unknown; version: string | null }>("select input_schema, version from tool_definitions where id = $1", [call.tool_id]);
+  const outcome = apps
+    ? await apps.run({ connectionId: connection.id, app: connection.app!, appAccountId: connection.app_account_id }, { name: call.tool_name, argumentsText: call.arguments_text, version: tool?.version ?? null })
+    : await callTool(target, connection.protocol, { name: call.tool_name, argumentsText: call.arguments_text, schema: tool?.input_schema });
   await finish(db, call.id, outcome);
   return outcome;
 }

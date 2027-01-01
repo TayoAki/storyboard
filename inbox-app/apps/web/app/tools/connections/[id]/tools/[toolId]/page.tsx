@@ -30,7 +30,7 @@ export default async function ToolPage({ params }: { params: Promise<{ id: strin
   const { fields, skipped } = toolFields(tool.inputSchema);
   return (
     <>
-      <PageHeader eyebrow={<Link href={`/tools/connections/${connection.id}`}>{connection.name}</Link>} title={tool.name} actions={<><SampleBadge sample={connection.sample} /><ToolBadge state={tool.state} /><AllowTool tool={tool} connectionName={connection.name} /></>} />
+      <PageHeader eyebrow={<Link href={`/tools/connections/${connection.id}`}>{connection.name}</Link>} title={connection.app ? tool.title ?? tool.name : tool.name} actions={<><SampleBadge sample={connection.sample} /><ToolBadge state={tool.state} /><AllowTool tool={tool} connectionName={connection.name} app={connection.app !== null} /></>} />
       <RoleNote need="send" />
       <Stack gap={5}>
         {tool.state === "changed" && tool.allowedDefinition && (
@@ -39,12 +39,12 @@ export default async function ToolPage({ params }: { params: Promise<{ id: strin
           </Card>
         )}
         {tool.state === "gone" && <Alert tone="warn" title="The server no longer lists this tool">Steps that use it cannot send anything.</Alert>}
-        <Card title="What the server says about it">
+        <Card title={connection.app ? "What it does" : "What the server says about it"}>
           <Stack gap={3}>
-            {tool.title && <strong>{tool.title}</strong>}
+            {tool.title && !connection.app && <strong>{tool.title}</strong>}
             {tool.description ? <TheirWords>{tool.description}</TheirWords> : <span className="ui-muted">Nothing.</span>}
-            {claims.length > 0 && <Row gap={2}><span className="ui-muted">It claims that it</span>{claims.map((claim) => <Badge key={claim}>{claim}</Badge>)}</Row>}
-            {tool.allowedAt && <span className="ui-muted">You allowed it on <DateTime value={tool.allowedAt} dateOnly />.</span>}
+            {claims.length > 0 && !connection.app && <Row gap={2}><span className="ui-muted">It claims that it</span>{claims.map((claim) => <Badge key={claim}>{claim}</Badge>)}</Row>}
+            {tool.allowedAt && !connection.app && <span className="ui-muted">You allowed it on <DateTime value={tool.allowedAt} dateOnly />.</span>}
             <Collapsible title="The values it takes, as the server wrote them"><CodeView value={tool.inputSchema} language="json" /></Collapsible>
           </Stack>
         </Card>

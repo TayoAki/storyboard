@@ -1,6 +1,7 @@
 import { describeCleanupCriteria, parseCleanupCriteria, readSearch, type CleanupCondition, type SearchFields } from "@app/core";
 import { gatherMailFacts, getMailThread, listLeads, listMailThreads, listReviewItems, listRules, listTasks, searchMail, type Db, type MailAccount, type MailThreadPage } from "@app/db";
 import { z } from "zod";
+import { appTools, type AppUse } from "./app-tools";
 import { addressesIn, fenced, givesOrders, ORDERS, OUTSIDE } from "./outside";
 import { replyPrefill } from "@/components/compose/prefill";
 import type { CompanionCard, MailChange } from "./cards";
@@ -8,7 +9,7 @@ import type { CompanionCard, MailChange } from "./cards";
 /**
  * Everything the assistant beside the screens can do on the server: look
  * things up, and prepare a card. NO tool here changes anything, and none may be
- * added that does. Whatever text an email holds, the worst it can bring about
+ * added that does (app-tools.ts looks things up in other apps, where allowed). Whatever text an email holds, the worst it can bring about
  * is a card the person does not press.
  *
  * Kept free of CopilotKit, so it can be tested and moved without it.
@@ -37,15 +38,17 @@ const day = (at: Date | string) => new Date(at).toISOString().slice(0, 16).repla
 
 const MAIL_CHANGES = ["archive", "unarchive", "mark_read", "mark_unread", "star", "unstar", "add_label", "remove_label"] as const satisfies readonly MailChange[];
 
-export function companionTools(db: Db, account: MailAccount, options: { browser: boolean; /** What the person typed in this conversation: an address in it is theirs to use. */ said: string }): CompanionTool[] {
+export function companionTools(db: Db, account: MailAccount, options: { browser: boolean; /** Left out: no apps on this server. */ apps?: AppUse; /** What the person typed in this conversation: an address in it is theirs to use. */ said: string }): CompanionTool[] {
   const thread = async (id: string) => (await getMailThread(db, account, id).catch(() => null))?.thread ?? null;
   const search = (raw: Record<string, unknown>, limit = LIST) => searchMail(db, account, readSearch(raw).fields, { limit });
   /** Whether the mailbox knows this address. Models like to make them up. */
   const familiar = async (address: string) => options.said.toLowerCase().includes(address.toLowerCase()) || (await search({ from: address, view: "all" }, 1)).threads.length > 0 || (await search({ to: address, view: "all" }, 1)).threads.length > 0;
   // Who is behind, or named in, an email that gives orders to an assistant. Filled while this answer is being made.
   const suspect = new Set<string>();
+  let tricked = false;
   const warn = (text: string, ...from: string[]) => {
     if (!givesOrders(text)) return {};
+    tricked = true;
     for (const address of [...addressesIn(text), ...from.map((entry) => entry.toLowerCase())]) if (address !== account.email.toLowerCase()) suspect.add(address);
     return { warning: ORDERS };
   };
@@ -168,6 +171,7 @@ export function companionTools(db: Db, account: MailAccount, options: { browser:
       return card({ kind: "switch", ruleId, ruleName: rule.name, enabled });
     }),
   ];
+  if (options.apps) tools.push(...appTools(db, account.id, options.apps, { tool, card, refuse, warn, tricked: () => tricked }));
   if (options.browser) {
     tools.push(tool("suggest_browsing", "Offer to look something up or do something on the public web with a real browser: current facts, opening hours, prices, a company's site, filling in a public form. Shows a card; the person starts it and watches. The browser knows nothing of the mailbox or this conversation, so the goal must say everything it needs, and nothing private that the person did not ask to share.", z.object({ goal: z.string().trim().min(3).max(1500) }), async ({ goal }) => card({ kind: "browse", goal })));
   }

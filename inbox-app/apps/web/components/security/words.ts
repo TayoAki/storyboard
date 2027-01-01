@@ -26,6 +26,7 @@ function accountWords(kind: string, detail: Record<string, unknown>): Words {
     case "two_step_off": return { title: "You turned two-step sign-in off", tone: "warn", icon: "shield" };
     case "recovery_codes_renewed": return { title: "You made new recovery codes", tone: "info", icon: "key" };
     case "confirmed": return { title: "You confirmed that it was you", detail: detail.with === "recovery" ? "With a recovery code" : "With a code from your app", tone: "neutral", icon: "check" };
+    case "app_connected": return { title: "You connected an app", tone: "info", icon: "link" };
     case "mailbox_added": case "mailbox_connected": return { title: "You added a mailbox", tone: "info", icon: "inbox" };
     case "mailbox_removed": return { title: "You removed a mailbox and its records", tone: "warn", icon: "trash" };
     case "mailbox_access_revoked": return { title: `You withdrew the app’s access to ${box}`, detail: detail.confirmed ? undefined : "The mail provider had not confirmed it.", tone: "warn", icon: "link" };

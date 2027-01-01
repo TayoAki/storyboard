@@ -33,7 +33,7 @@ function fakeComposio(answers: Answers = {}) {
     const method = init?.method ?? "GET";
     sent.push({ method, url, headers: Object.fromEntries(new Headers(init?.headers)), body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const path = url.slice(BASE.length);
-    if (method === "GET" && path.startsWith("/auth_configs")) return reply("configs", { items: [{ id: "ac_gmail", status: "ENABLED", toolkit: { slug: "gmail" } }] });
+    if (method === "GET" && path.startsWith("/auth_configs")) return reply("configs", { items: [{ id: "ac_other_product", name: "Somebody else’s", status: "ENABLED", toolkit: { slug: "gmail" } }, { id: "ac_gmail", name: "inbox-app gmail", status: "ENABLED", toolkit: { slug: "gmail" } }] });
     if (method === "POST" && path === "/auth_configs") return reply("createConfig", { toolkit: { slug: "gmail" }, auth_config: { id: "ac_new", is_composio_managed: true } }, 201);
     if (method === "POST" && path === "/connected_accounts/link") return reply("link", { link_token: "lt", redirect_url: "https://connect.composio.dev/link/lt", expires_at: "2027-01-01T00:00:00Z", connected_account_id: "ca_123" }, 201);
     if (method === "GET" && path.startsWith("/connected_accounts/")) return reply("account", { id: "ca_123", status: "ACTIVE", toolkit: { slug: "gmail" }, status_reason: null });
@@ -68,7 +68,7 @@ describe("the Composio module (stubbed HTTP)", () => {
 
     const empty = fakeComposio({ configs: { json: { items: [{ id: "ac_off", status: "DISABLED", toolkit: { slug: "gmail" } }, { id: "ac_slack", status: "ENABLED", toolkit: { slug: "slack" } }] } } });
     await empty.connector.createLink({ userId: "u", callbackUrl: "https://a/b" });
-    expect(empty.sent[1]).toMatchObject({ method: "POST", url: `${BASE}/auth_configs`, body: { toolkit: { slug: "gmail" }, auth_config: { type: "use_composio_managed_auth" } } });
+    expect(empty.sent[1]).toMatchObject({ method: "POST", url: `${BASE}/auth_configs`, body: { toolkit: { slug: "gmail" }, auth_config: { type: "use_composio_managed_auth", name: "inbox-app gmail" } } });
     expect(empty.sent[2]!.body.auth_config_id).toBe("ac_new");
   });
 

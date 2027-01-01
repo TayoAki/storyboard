@@ -14,7 +14,7 @@ export function CallsTable({ calls, caption, empty }: { calls: ToolCall[]; capti
         cells: [
           <Wrap key="t"><Link href={`/tools/calls/${call.id}`}>{call.toolName}</Link><div className="ui-muted">{call.connectionName}</div></Wrap>,
           <span key="s"><CallBadge status={call.status} /> <SampleBadge sample={call.sample} /></span>,
-          <Wrap key="b">{call.email ? <>{call.email.ruleName ? `Rule “${call.email.ruleName}”` : "A rule"}<div className="ui-muted">{subjectText(call.email.subject)}</div></> : "By hand"}</Wrap>,
+          <Wrap key="b">{call.email ? <>{call.email.ruleName ? `Rule “${call.email.ruleName}”` : "A rule"}<div className="ui-muted">{subjectText(call.email.subject)}</div></> : call.approvedBy?.endsWith("by letting the assistant look things up") ? "The assistant" : "By hand"}</Wrap>,
           <When key="w" at={call.createdAt} />,
           <span key="d" style={{ whiteSpace: "nowrap" }}>{took(call.durationMs)}</span>,
         ],

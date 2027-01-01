@@ -43,7 +43,7 @@ export default function SecurityPage() {
           rows={[
             { term: "Slack and Telegram", detail: "The addresses and bot tokens you save are encrypted before they are stored, and left out of exports." },
             { term: "API keys", detail: "A key is shown once. Only a fingerprint is kept. Each key does only what you ticked, and never more than the person who made it may do." },
-            { term: "Connected tools", detail: "You can let rules use other services. Each call waits until a person has read exactly what would be sent, and to whom. The app calls only public https addresses, and follows no redirects. It cannot tell what the other service does with what you approve." },
+            { term: "Connected apps and tools", detail: "You can let rules and the assistant use other services. Whatever changes something waits until a person has read exactly what would be sent, and to whom. Looking things up runs by itself only in apps where you have switched that on. Apps are reached through Composio, which keeps your sign-in to them. The app calls only public https addresses, and follows no redirects. It cannot tell what the other service does with what you approve." },
             { term: "Webhooks", detail: "The app can tell your own program that something happened. Such messages are signed and carry ids, states and names of rules, never the text, subject or sender of an email." },
             { term: "Outside calendars", detail: "If you connect one, the app asks only to read. The key it gets is encrypted before it is stored." },
             { term: "Booking links", detail: "The links in a guest’s email hold a long random code. Each does one thing, and only a fingerprint of it is kept." },

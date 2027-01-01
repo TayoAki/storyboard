@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { connectionRow, createApiKey, createConnection, createWebhook, getToolCall, insertCall, listDefinitions, saveDiscovery, saveStep, setToolAllowed, type Db } from "@app/db";
+import * as appConnection from "@/app/api/apps/connections/[id]/route";
+import * as toolCallRead from "@/app/api/tools/calls/[id]/route";
 import * as toolCallDecide from "@/app/api/tools/calls/[id]/decide/route";
 import * as toolCheck from "@/app/api/tools/connections/[id]/check/route";
 import * as toolConnection from "@/app/api/tools/connections/[id]/route";
@@ -37,7 +39,9 @@ export async function toolFixtures(db: Db, accountId: string, label = "Private")
   const delivery = `whd_${label}`;
   await db.query("insert into webhook_deliveries (id, webhook_id, mail_account_id, event, payload, status, attempts, finished_at) values ($1,$2,$3,'action.done',$4,'failed',6, now())", [delivery, webhook, accountId, JSON.stringify({ type: "action.done", data: { ruleName: label } })]);
   TOOL_CALL.digest = (await getToolCall(db, accountId, ruleCall))!.digest;
-  return { toolConnection: connection, spareToolConnection: spareConnection, toolAllowed: allowed.id, toolOther: other.id, toolStep: step, spareToolStep: spareStep, toolAction: actionId, toolCall: ruleCall, toolKey: (await createApiKey(db, accountId, { name: `${label} tool key`, scopes: ["read"] })).key.id, handToolCall: handCall, webhook, spareWebhook, webhookDelivery: delivery };
+  const appConnection = `tcn_app_${label}`;
+  await db.query("insert into tool_connections (id, mail_account_id, name, url, app) values ($1,$2,$3,'composio://hackernews/open','hackernews')", [appConnection, accountId, `${label} news`]);
+  return { appConnection, toolConnection: connection, spareToolConnection: spareConnection, toolAllowed: allowed.id, toolOther: other.id, toolStep: step, spareToolStep: spareStep, toolAction: actionId, toolCall: ruleCall, toolKey: (await createApiKey(db, accountId, { name: `${label} tool key`, scopes: ["read"] })).key.id, handToolCall: handCall, webhook, spareWebhook, webhookDelivery: delivery };
 }
 
 type ToolAttempt = { name: string; module: object; method: string; id: keyof Awaited<ReturnType<typeof toolFixtures>>; body?: unknown };
@@ -52,6 +56,8 @@ export const TOOL_ATTEMPTS: ToolAttempt[] = [
   { name: "try a tool", module: toolTry, method: "POST", id: "toolAllowed", body: { values: { title: "Taken over" } } },
   { name: "tool step edit", module: toolStep, method: "PUT", id: "toolStep", body: { name: "Taken over", values: { title: { source: "sender" } } } },
   { name: "tool step delete", module: toolStep, method: "DELETE", id: "spareToolStep" },
+  { name: "read a tool call", module: toolCallRead, method: "GET", id: "toolCall" },
+  { name: "what the assistant may look up in an app", module: appConnection, method: "PATCH", id: "appConnection", body: { lookups: true } },
   { name: "decide a tool call", module: toolCallDecide, method: "POST", id: "toolCall", body: TOOL_CALL },
   { name: "tool connection delete", module: toolConnection, method: "DELETE", id: "spareToolConnection" },
   { name: "let a key propose", module: toolKey, method: "PATCH", id: "toolKey", body: { mayPropose: true } },

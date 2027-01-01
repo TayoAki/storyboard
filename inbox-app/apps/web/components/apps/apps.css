@@ -1,0 +1,25 @@
+.app-logo { display: grid; flex: none; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: #333; font-weight: 600; }
+.app-logo img { display: block; width: 68%; height: 68%; object-fit: contain; }
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.app-tile { position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: var(--s-3); height: 100%; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); transition: border-color .15s, box-shadow .15s; }
+.app-tile:hover { border-color: var(--field-line); box-shadow: var(--shadow-sm); }
+.app-tile header { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.app-tile header > div { min-width: 0; }
+.app-tile header a { color: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+/* The whole tile opens the app. Its button stays on top. */
+.app-tile header a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.app-tile header a:focus-visible { outline: none; }
+.app-tile:focus-within:has(header a:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.app-tile small { color: var(--muted); font-size: var(--text-sm); }
+.app-tile p { display: -webkit-box; overflow: hidden; margin: 0; color: var(--muted); font-size: var(--text-sm); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.app-tile footer { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); pointer-events: none; }
+.app-tile footer > * { pointer-events: auto; }
+.app-search { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.app-search > :first-child { flex: 1 1 260px; }
+.app-search > select, .app-search > .ui-select { flex: 0 1 220px; }
+.app-title { display: inline-flex; align-items: center; gap: var(--s-3); }
+.companion-card dl { display: grid; gap: var(--s-2); margin: 0; }
+.companion-card dt { color: var(--muted); font-size: 13px; }
+.companion-card dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.companion-card details pre { max-height: 220px; overflow: auto; margin: var(--s-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.companion-card .app-line { display: flex; align-items: center; gap: var(--s-2); margin: 0; }

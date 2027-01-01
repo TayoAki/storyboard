@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  addComment, BILLING_ENDINGS_JOB, cancelClosure, changeTask, connectSandboxCalendar, countStopped, createApiKey, createSession, createTask, EMPTY_TASK, enqueue, findPublicPage, findSession, getClosure, getTask, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
+  addComment, APP_JOBS, BILLING_ENDINGS_JOB, cancelClosure, changeTask, connectSandboxCalendar, countStopped, createApiKey, createSession, createTask, EMPTY_TASK, enqueue, findPublicPage, findSession, getClosure, getTask, memberAccess, planClosure, pruneSecurityLog, requestClosure, requestSendDraft, runClosure, runUntilEmpty, SECURITY_LOG_MONTHS, SECURITY_TICK, sweepClosing, transferOwnership, verifyApiKey, withActor, type Db,
 } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { composioDisconnect, setDisconnect } from "../src/features/security";
@@ -224,7 +224,8 @@ describe("the deletion", () => {
     expect(await requestClosure(db, USER)).toMatchObject({ ok: true });
     await overdue();
     expect(await runClosure(db, USER, nothing)).toBe("deleted");
-    await db.query("delete from jobs where type = any($1)", [[SECURITY_TICK, BILLING_ENDINGS_JOB]]);
+    // Giving the access to their apps back comes after: it names only the connection, which is gone here, and the account at Composio.
+    await db.query("delete from jobs where type = any($1)", [[SECURITY_TICK, BILLING_ENDINGS_JOB, APP_JOBS.disconnect]]);
     expect(await findText(db, texts)).toEqual({});
     // Its own rows aside: mail_accounts, mailbox_members and users had one for this person before the filling.
     // Two are meant to stay until Stripe confirms: the ids of the subscription and of the open purchase, without which nobody could stop a charge.

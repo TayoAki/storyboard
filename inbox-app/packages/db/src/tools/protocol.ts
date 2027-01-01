@@ -22,7 +22,7 @@ const MAX_SCHEMA = 20_000;
 export const MAX_RESULT = 20_000;
 
 export type Target = { url: string; secret: string | null };
-export type ListedTool = { name: string; title: string | null; description: string; inputSchema: unknown; annotations: unknown; fingerprint: string };
+export type ListedTool = { name: string; title: string | null; description: string; inputSchema: unknown; annotations: unknown; fingerprint: string; /** Apps only. */ version?: string | null };
 export type Discovery =
   | { ok: true; protocol: string; serverName: string | null; serverVersion: string | null; tools: ListedTool[]; leftOut: string[] }
   | { ok: false; error: string };

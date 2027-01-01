@@ -64,6 +64,7 @@ export const ADMIN_COLUMNS = {
   admin_log: ["id", "at", "operator_id", "operator_email", "action", "target_kind", "target_id", "mailbox_id", "reason", "detail"],
   admin_workers: ["id", "started_at", "seen_at", "stopped_at", "node_version", "settings", "migrations"],
   admin_flags: ["key", "enabled", "rollout", "updated_by", "updated_at"],
+  app_catalog: ["slug", "name", "description", "categories", "way", "scheme"], // Composio's public list of apps, the same for everybody
   admin_flag_targets: ["flag_key", "mail_account_id", "is_on"],
   admin_announcements: ["id", "title", "body", "tone", "starts_at", "ends_at", "created_by", "created_at", "updated_at"],
   admin_incidents: ["id", "title", "severity", "status", "started_at", "resolved_at", "created_by", "created_at"],

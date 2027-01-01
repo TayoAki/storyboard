@@ -176,7 +176,7 @@ They act on the selected conversations, or else on the open or highlighted one. 
 
 ## Everywhere
 
-Press **Ctrl+K**, or **⌘K** on a Mac, to jump to any screen by name, and **Ctrl+J** to open the assistant. **g** then **i** goes to the inbox, **g** then **a** to the assistant.
+Press **Ctrl+K**, or **⌘K** on a Mac, to jump to any screen by name, and **Ctrl+J** to open the assistant. **g** then **i** goes to the inbox, **g** then **a** to the assistant. **Ctrl+B**, or **⌘B**, makes the sidebar narrow or wide.
 
 ## Writing
 

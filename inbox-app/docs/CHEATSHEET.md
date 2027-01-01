@@ -1,0 +1,124 @@
+# Cheat sheet: where to change what
+
+Keep this open while editing. When you add or move something, change its line here in the same commit. `apps/web/test/cheatsheet.test.ts` fails when a path in this file no longer exists.
+
+## The idea in five lines
+
+1. `apps/web` shows screens and takes requests. It writes to the database and puts jobs in a queue.
+2. `apps/worker` takes the jobs. It is the **only** code that changes a mailbox or calls a connected app.
+3. `packages/core` decides (rules, limits, safety). No network, no database, so it is easy to test.
+4. `packages/db` holds the tables and every query. `packages/ai` writes the prompts. `packages/mail` talks to mailboxes.
+5. Whatever goes out (an email, a message in Slack) waits for a person, unless they switched that off for it.
+
+## I want to change…
+
+### The assistant
+
+| What | Where |
+|---|---|
+| How it talks, and what it is told | `apps/web/lib/companion/prompt.ts` |
+| What it can do with mail, tasks, rules | `apps/web/lib/companion/tools.ts` |
+| What it can do in other apps (Slack, a CRM…) | `apps/web/lib/companion/app-tools.ts` |
+| The cards it shows, and what their buttons do | `apps/web/lib/companion/cards.ts` (kinds), `apps/web/components/companion/Cards.tsx` (looks and presses) |
+| The words while it works (“Looking at your apps”) | `apps/web/components/companion/words.ts` |
+| Its looks | `apps/web/components/companion/companion.css` |
+| The Chat screen and the panel (one assistant in two places) | `apps/web/components/companion/Companion.tsx`, `apps/web/components/companion/chat-slot.tsx` |
+| Saved chats, one list per person | `packages/db/src/companion-chats.ts`, `apps/web/components/companion/EarlierChats.tsx` |
+| Its model and daily limit | `apps/web/lib/companion/runtime.ts`, `packages/db/src/companion.ts` |
+| Where a question arrives | `apps/web/app/api/copilotkit/[...slug]/route.ts` |
+| Voice | `apps/web/lib/voice`, `packages/core/src/voice` |
+
+### Connected apps (Composio)
+
+| What | Where |
+|---|---|
+| The list of apps, and one app's page | `apps/web/app/apps/page.tsx`, `apps/web/app/apps/[slug]/page.tsx` |
+| Tiles, buttons and switches there | `apps/web/components/apps` |
+| Every request to Composio | `packages/db/src/apps/client.ts` |
+| Connecting and disconnecting | `packages/db/src/apps/connect.ts` |
+| Finding an action, and writing down a call | `packages/db/src/apps/actions.ts` |
+| Which actions count as “only looks up” | `packages/core/src/apps.ts` |
+| Approving a call | `packages/db/src/tools/calls.ts` |
+| Running a call | `apps/worker/src/features/tools.ts` |
+| Registering our own app with a service | `/admin/apps`: `apps/web/app/admin/apps/page.tsx` |
+
+### Screens and looks
+
+| What | Where |
+|---|---|
+| Colours, sizes, dark mode | `apps/web/app/globals.css` (never a raw colour elsewhere) |
+| Buttons, dialogs, tables, fields | `apps/web/components/ui` (see them all at `/kit`) |
+| The sidebar: order, names, icons | `apps/web/lib/nav.ts`, its counts in `apps/web/lib/nav-badges.ts` |
+| A screen at `/something` | `apps/web/app/something/page.tsx` |
+| The public website | `apps/web/app/(site)` |
+| Help articles | `apps/web/content/help` |
+| The guided setup | `apps/web/app/onboarding`, `packages/core/src/setup-categories.ts` |
+| Animated scenes | `apps/web/components/film` |
+
+### Rules and mail
+
+| What | Where |
+|---|---|
+| Which rule fits an email | `packages/core/src/match.ts`, `packages/core/src/planner.ts` |
+| What may happen without asking | `packages/core/src/policy.ts` (the safety rules: change with great care) |
+| Ready-made rules | `packages/core/src/templates.ts` |
+| What the AI is asked when sorting or drafting | `packages/ai/src` |
+| The steps from a new email to its actions | `apps/worker/src/pipeline.ts`, `apps/worker/src/execute.ts` |
+| Everything else the worker does, one file each | `apps/worker/src/features` |
+
+### The business side
+
+| What | Where |
+|---|---|
+| What plans can limit | `packages/core/src/plans.ts`, counted in `packages/db/src/billing/limits.ts` |
+| Payments (Stripe) | `packages/db/src/billing`, `apps/web/lib/billing.ts` |
+| Who may do what (owner, admin, member, viewer) | `packages/core/src/access.ts`, and per address in `apps/web/lib/auth/access.ts` |
+| Signing in | `apps/web/lib/auth`, the gate in front of everything is `apps/web/proxy.ts` |
+| The operator's screens | `apps/web/app/admin` |
+| Which settings the server needs | `.env.example`, `packages/core/src/service-config.ts` |
+
+## Recipes
+
+**Add a screen.** Make `apps/web/app/<name>/page.tsx`, starting with a `PageHeader`. Add one line to `NAV` in `apps/web/lib/nav.ts`.
+
+**Add an API route.** Make `apps/web/app/api/<name>/route.ts`. Start it with `const denied = devAccessDenied(); if (denied) return denied;`. Check the input with zod. Filter by `requireAccount()`'s id. Add a line to `apps/web/lib/auth/access.ts`, and when the address holds an id, a row to a file listed in `apps/web/test/area-attempts.ts`.
+
+**Add a table or column.** Make a new file in `packages/db/migrations` with the next free number. Never edit an old one. Then `pnpm migrate`.
+
+**Teach the assistant something.** Add a `tool(...)` in `apps/web/lib/companion/tools.ts`. If it changes anything, it must return a `card(...)`: add the kind to `cards.ts`, its looks and its press to `Cards.tsx`, and its waiting words to `words.ts`.
+
+**Add a job.** Make `apps/worker/src/features/<name>.ts` with `registerHandler("<job>", …)`, import it in `apps/worker/src/features/index.ts`, and start it from the web with `enqueue(...)`.
+
+**Add something plans can limit.** Add it to `LIMIT_KEYS` in `packages/core/src/plans.ts` and count it in `packages/db/src/billing/limits.ts`.
+
+## Rules that the checks enforce
+
+- No file over 400 lines. No new npm packages without a good reason.
+- The web app may import only `core`, `mail` and `db`. `core` may import nothing of ours and use no network.
+- Words in “quotes” in a help article must exist on a real screen.
+- Text from an email or an app is never trusted. The assistant gets it fenced (`apps/web/lib/companion/outside.ts`).
+
+## Commands
+
+Run everything in this folder (`inbox-app`). Load `.env` first, as the [README](../README.md) shows.
+
+| For | Command |
+|---|---|
+| The website while editing | `pnpm dev:web` |
+| The worker (nothing happens to mail or apps without it) | `pnpm dev:worker` |
+| Bring the database up to date | `pnpm migrate` |
+| Sample data | `pnpm seed` |
+| One test file | `pnpm vitest run apps/web/test/apps-routes.test.ts` |
+| Everything, before a commit | `pnpm check:fast` |
+
+## When something does not work
+
+| You see | Look at |
+|---|---|
+| An app stays on “Checking”, or a call on “Approved” | The worker is not running |
+| “Apps are not set up on this server” | `COMPOSIO_API_KEY` is missing, on the web app or the worker |
+| The assistant does not answer | `LLM_API_KEY` is missing |
+| 403 on a new address | It has no line in `apps/web/lib/auth/access.ts` |
+| A test says a path in this file is gone | You moved something: change its line here |
+
+More depth: [AGENT_GUIDE.md](AGENT_GUIDE.md) for the conventions, [BUILD_PLAN.md](BUILD_PLAN.md) for the plan.

@@ -6,7 +6,7 @@ import { billingPage } from "@/lib/billing";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "What is used · Plan and billing · Inbox app" };
 
-const WHERE = { people: { href: "/team", label: "Team" }, aiEmailsPerMonth: { href: "/usage", label: "AI use by day" }, apiKeys: { href: "/developers", label: "API keys" }, webhooks: { href: "/tools/webhooks", label: "Webhooks" } } as const;
+const WHERE = { people: { href: "/team", label: "Team" }, aiEmailsPerMonth: { href: "/usage", label: "AI use by day" }, apiKeys: { href: "/developers", label: "API keys" }, webhooks: { href: "/tools/webhooks", label: "Webhooks" }, apps: { href: "/apps", label: "Apps" } } as const;
 
 export default async function BillingUsage() {
   const page = await billingPage();

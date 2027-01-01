@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/admin/cost", label: "AI cost" },
   { href: "/admin/people", label: "People" },
   { href: "/admin/mailboxes", label: "Mailboxes" },
+  { href: "/admin/apps", label: "Apps" },
   { href: "/admin/flags", label: "Flags" },
   { href: "/admin/announcements", label: "Announcements" },
   { href: "/admin/incidents", label: "Incidents" },

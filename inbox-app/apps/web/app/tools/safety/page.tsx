@@ -16,7 +16,7 @@ export default async function ToolSafetyPage() {
   const [connections, webhooks] = await Promise.all([listConnections(getDb(), account.id), listWebhooks(getDb(), account.id)]);
   const ports = extraPorts(process.env.OUTBOUND_PORTS);
   const places = [
-    ...connections.map((entry) => ({ key: entry.id, host: entry.host, what: <Link href={`/tools/connections/${entry.id}`}>{entry.name}</Link>, gets: "The values you approve, one call at a time", key2: entry.hasSecret ? "Your key for it" : "No key", on: entry.status !== "paused" })),
+    ...connections.map((entry) => ({ key: entry.id, host: entry.host, what: <Link href={`/tools/connections/${entry.id}`}>{entry.name}</Link>, gets: "The values you approve, one call at a time", key2: entry.app ? "Your sign-in, kept by Composio" : entry.hasSecret ? "Your key for it" : "No key", on: entry.status !== "paused" })),
     ...webhooks.map((entry) => ({ key: entry.id, host: entry.host, what: <Link href={`/tools/webhooks/${entry.id}`}>{entry.name}</Link>, gets: "Ids, states and names of your rules", key2: "A signature", on: entry.status === "active" })),
   ];
   return (
@@ -35,7 +35,7 @@ export default async function ToolSafetyPage() {
             { term: "Redirects", detail: "Never followed." },
             { term: "Time", detail: `${OUTBOUND_LIMITS.timeoutMs / 1000} seconds for a tool, 5 for a webhook, from start to finish.` },
             { term: "Size", detail: `At most ${OUTBOUND_LIMITS.maxBytes / 1024 / 1024} MB is read from an answer, and 20,000 characters of it are kept.` },
-            { term: "Tool calls", detail: `At most ${CALLS_PER_DAY} a day. Each needs your approval and is sent once.` },
+            { term: "Tool calls", detail: `At most ${CALLS_PER_DAY} a day. Each needs your approval and is sent once. Only looking things up in an app runs without a press, and only where you let the assistant do so.` },
             { term: "Webhooks", detail: `Up to ${WEBHOOK_TRIES} tries for one message. After ${WEBHOOK_PAUSE_AFTER} failed tries in a row the webhook stops until you resume it.` },
           ]} />
         </Card>

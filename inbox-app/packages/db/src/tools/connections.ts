@@ -12,6 +12,8 @@ export type Connection = {
   id: string; name: string; url: string; host: string; status: ConnectionStatus; error: string | null;
   hasSecret: boolean; secretHint: string | null; protocol: string | null; serverName: string | null; serverVersion: string | null; leftOut: string[];
   lastCheckedAt: Date | null; lastOkAt: Date | null; sample: boolean; createdAt: Date;
+  /** An app connected through Composio: its short name there. Null: a tool server. */
+  app: string | null; appAccountId: string | null; /** The assistant may use what only reads without asking each time. */ lookups: boolean;
   tools: number; allowed: number; changed: number;
 };
 export type Definition = {
@@ -27,6 +29,8 @@ export type ToolResult<T = object> = ({ ok: true } & T) | { ok: false; error: st
 export const TOOL_JOBS = { check: "tool-check", call: "tool-call", prepare: "tool-prepare" } as const;
 export const MAX_CONNECTIONS = 20;
 /** Checks by hand in one hour, for the whole mailbox. */
+/** Tool servers and apps are counted apart: a mailbox may have this many of each. */
+export const MAX_APPS = 100;
 export const CHECKS_PER_HOUR = 30;
 const NOT_FOUND = "That connection was not found.";
 const cleanName = (name: string) => name.replace(/\s+/g, " ").trim();
@@ -41,6 +45,7 @@ const CONNECTIONS = `select c.*, (select count(*)::int from tool_definitions t w
 const toConnection = (row: any): Connection => ({
   id: row.id, name: row.name, url: row.url, host: new URL(row.url).host, status: row.status, error: row.error, hasSecret: row.secret_enc !== null, secretHint: row.secret_hint,
   protocol: row.protocol, serverName: row.server_name, serverVersion: row.server_version, leftOut: row.left_out, lastCheckedAt: row.last_checked_at, lastOkAt: row.last_ok_at, sample: row.sample, createdAt: row.created_at,
+  app: row.app, appAccountId: row.app_account_id, lookups: row.lookups,
   tools: row.tools, allowed: row.allowed, changed: row.changed,
 });
 const toDefinition = (row: any): Definition => ({
@@ -64,9 +69,9 @@ export async function getDefinition(db: Queryable, accountId: string, id: string
   if (!row) return null;
   return { tool: toDefinition(row), connection: (await getConnection(db, accountId, row.connection_id))! };
 }
-/** Every tool that may be used now, for choosing one. */
-export async function usableTools(db: Queryable, accountId: string): Promise<{ id: string; name: string; title: string | null; connectionId: string; connectionName: string; inputSchema: unknown }[]> {
-  const rows = await db.query(`select t.id, t.name, t.title, t.input_schema, c.id as connection_id, c.name as connection_name from tool_definitions t join tool_connections c on c.id = t.connection_id where t.mail_account_id = $1 and ${USABLE} order by c.name, t.name`, [accountId]);
+/** The tools that may be used now, for choosing one. An app has up to hundreds: of those only `toolId`, chosen on the app's own screen. */
+export async function usableTools(db: Queryable, accountId: string, toolId?: string): Promise<{ id: string; name: string; title: string | null; connectionId: string; connectionName: string; inputSchema: unknown }[]> {
+  const rows = await db.query(`select t.id, t.name, t.title, t.input_schema, c.id as connection_id, c.name as connection_name from tool_definitions t join tool_connections c on c.id = t.connection_id where t.mail_account_id = $1 and ${USABLE} and (c.app is null or t.id = $2) order by c.name, t.name`, [accountId, toolId ?? null]);
   return rows.map((row) => ({ id: row.id, name: row.name, title: row.title, connectionId: row.connection_id, connectionName: row.connection_name, inputSchema: row.input_schema }));
 }
 
@@ -77,7 +82,7 @@ function readSecret(input: string): { ok: true; value: string } | { ok: false; e
 }
 const hintOf = (secret: string) => (secret.length >= 12 ? secret.slice(-4) : "••••");
 
-const queueCheck = (tx: Queryable, accountId: string, connectionId: string) =>
+export const queueCheck = (tx: Queryable, accountId: string, connectionId: string) =>
   enqueue(tx, { type: TOOL_JOBS.check, key: `${TOOL_JOBS.check}:${connectionId}:${randomUUID()}`, payload: { accountId, connectionId }, maxAttempts: 2 });
 
 export async function createConnection(db: Db, accountId: string, input: { name: string; url: string; secret?: string }): Promise<ToolResult<{ id: string }>> {
@@ -95,7 +100,7 @@ export async function createConnection(db: Db, accountId: string, input: { name:
   }
   return db.tx(async (tx) => {
     await tx.query("select 1 from mail_accounts where id = $1 for update", [accountId]);
-    const held = await tx.query<{ url: string }>("select url from tool_connections where mail_account_id = $1", [accountId]);
+    const held = await tx.query<{ url: string }>("select url from tool_connections where mail_account_id = $1 and app is null", [accountId]);
     if (held.length >= MAX_CONNECTIONS) return { ok: false as const, error: `You can have up to ${MAX_CONNECTIONS} connections. Remove one first.` };
     if (held.some((row) => row.url === address.url)) return { ok: false as const, field: "url", error: "You are already connected to that address." };
     await tx.query("insert into tool_connections (id, mail_account_id, name, url, secret_enc, secret_hint) values ($1,$2,$3,$4,$5,$6)", [id, accountId, name, address.url, secret?.enc ?? null, secret?.hint ?? null]);
@@ -122,6 +127,7 @@ export type ConnectionPatch = { name?: string; paused?: boolean; /** Empty: use 
 export async function updateConnection(db: Db, accountId: string, id: string, patch: ConnectionPatch): Promise<ToolResult> {
   const now = await getConnection(db, accountId, id);
   if (!now) return { ok: false, error: NOT_FOUND };
+  if (now.app && patch.secret !== undefined) return { ok: false, error: "An app is signed in to on its own page, not with a key kept here." };
   const name = patch.name === undefined ? now.name : cleanName(patch.name);
   if (!name || name.length > 60) return { ok: false, field: "name", error: NAME_PROBLEM };
   let secret: { enc: string | null; hint: string | null } | null = null;
@@ -182,14 +188,19 @@ export async function setToolAllowed(db: Queryable, accountId: string, id: strin
 
 // ---- worker only -------------------------------------------------------------
 
-export type ConnectionRow = { id: string; mail_account_id: string; name: string; url: string; status: ConnectionStatus; secret_enc: string | null; protocol: string | null; last_ok_at: Date | null; sample: boolean };
+export type ConnectionRow = { id: string; mail_account_id: string; name: string; url: string; status: ConnectionStatus; secret_enc: string | null; protocol: string | null; last_ok_at: Date | null; sample: boolean; app: string | null; app_account_id: string | null };
 export async function connectionRow(db: Queryable, accountId: string, id: string): Promise<ConnectionRow | null> {
   return (await db.query<ConnectionRow>("select * from tool_connections where id = $1 and mail_account_id = $2", [id, accountId]))[0] ?? null;
 }
 /** Throws EncryptionKeyMissing or SecretUnreadable. */
 export const targetOf = (row: Pick<ConnectionRow, "id" | "url" | "secret_enc">): Target => ({ url: row.url, secret: row.secret_enc ? decryptSecret(row.secret_enc, row.id) : null });
 
-/** Write down what a check found. A tool the user allowed keeps the description they allowed, so a change shows. */
+/**
+ * Write down what a check found. A tool of a server that the user allowed keeps
+ * the description they allowed, so a change shows. An app's actions come from
+ * Composio's own list: connecting the app allows them, and they stay allowed
+ * when a description is improved. Every call is still shown and approved.
+ */
 export async function saveDiscovery(db: Db, row: ConnectionRow, found: Discovery): Promise<void> {
   await db.tx(async (tx) => {
     const [now] = await tx.query<{ status: string }>("select status from tool_connections where id = $1 for update", [row.id]);
@@ -200,10 +211,11 @@ export async function saveDiscovery(db: Db, row: ConnectionRow, found: Discovery
     }
     for (const tool of found.tools) {
       await tx.query(
-        `insert into tool_definitions (id, connection_id, mail_account_id, name, title, description, input_schema, annotations, fingerprint) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         on conflict (connection_id, name) do update set title = excluded.title, description = excluded.description, input_schema = excluded.input_schema, annotations = excluded.annotations, fingerprint = excluded.fingerprint, gone_at = null,
+        `insert into tool_definitions (id, connection_id, mail_account_id, name, title, description, input_schema, annotations, fingerprint, version, allowed_fingerprint, allowed_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, case when $11 then $9 end, case when $11 then now() end)
+         on conflict (connection_id, name) do update set title = excluded.title, description = excluded.description, input_schema = excluded.input_schema, annotations = excluded.annotations, fingerprint = excluded.fingerprint, version = excluded.version, gone_at = null,
+           allowed_fingerprint = case when $11 and tool_definitions.allowed_fingerprint is not null then excluded.fingerprint else tool_definitions.allowed_fingerprint end,
            changed_at = case when tool_definitions.fingerprint <> excluded.fingerprint then now() else tool_definitions.changed_at end`,
-        [`tdf_${randomUUID()}`, row.id, row.mail_account_id, tool.name, tool.title, tool.description, JSON.stringify(tool.inputSchema), tool.annotations ? JSON.stringify(tool.annotations) : null, tool.fingerprint],
+        [`tdf_${randomUUID()}`, row.id, row.mail_account_id, tool.name, tool.title, tool.description, JSON.stringify(tool.inputSchema), tool.annotations ? JSON.stringify(tool.annotations) : null, tool.fingerprint, tool.version ?? null, row.app !== null],
       );
     }
     const names = found.tools.map((tool) => tool.name);

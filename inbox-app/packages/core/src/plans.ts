@@ -8,7 +8,7 @@
  */
 
 /** What a plan can limit. Every one is counted per mailbox. */
-export const LIMIT_KEYS = ["people", "aiEmailsPerMonth", "apiKeys", "webhooks"] as const;
+export const LIMIT_KEYS = ["people", "aiEmailsPerMonth", "apiKeys", "webhooks", "apps"] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 /** A missing entry means "no limit". */
 export type PlanLimits = Partial<Record<LimitKey, number>>;
@@ -34,6 +34,7 @@ export const LIMIT_WORDS: Record<LimitKey, { label: string; one: string; many: s
   aiEmailsPerMonth: { label: "Emails read by the AI this month", one: "email read by the AI a month", many: "emails read by the AI a month", over: "Mail keeps arriving and stays in your mailbox. Rules with fixed conditions keep working. Emails that need the AI are left untouched and marked as not checked, until the month ends or the plan changes." },
   apiKeys: { label: "API keys", one: "API key", many: "API keys", over: "No new key can be made. The keys you have keep working." },
   webhooks: { label: "Webhooks", one: "webhook", many: "webhooks", over: "No new webhook can be added. The ones you have keep running." },
+  apps: { label: "Connected apps", one: "connected app", many: "connected apps", over: "No new app can be connected. The ones you have keep working." },
 };
 
 export const SELF_HOSTED: BillingPlan = {

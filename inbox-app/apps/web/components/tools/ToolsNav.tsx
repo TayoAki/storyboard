@@ -1,6 +1,7 @@
 import { SectionNav } from "@/components/ui";
 
 const LINKS = [
+  { href: "/apps", label: "Apps" },
   { href: "/tools", label: "Overview" },
   { href: "/tools/approvals", label: "Waiting" },
   { href: "/tools/connections", label: "Connections" },

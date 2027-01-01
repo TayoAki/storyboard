@@ -132,7 +132,9 @@ describe("whose job is it", () => {
     // Not the mailbox's own work: reading at Stripe what somebody pays. A paused mailbox must not keep a cancellation from being noticed.
     const billing = ["eventId", "customerId"];
     for (const key of billing) expect(sql).not.toContain(`p ? '${key}'`);
-    const missing = found.filter((text) => ![...text.matchAll(/(?:^|,)\s*(\w+)/g)].some((entry) => [...known, ...billing].includes(entry[1]!)));
+    // Nor is giving the access to an app back: that happens for a mailbox that is paused, closed or gone too.
+    const apps = ["connectionId"];
+    const missing = found.filter((text) => ![...text.matchAll(/(?:^|,)\s*(\w+)/g)].some((entry) => [...known, ...billing, ...apps].includes(entry[1]!)));
     expect(missing).toEqual([]);
   });
 });

@@ -2,12 +2,13 @@
 
 import type { FrontendTool } from "@copilotkit/core";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { cardFrom } from "@/lib/companion/cards";
 import { IconButton, Spinner, type ShellNavItem } from "@/components/ui";
 import { CompanionCardView, type Outcome } from "./Cards";
 import { useConversation, type Turn } from "./conversation";
+import { EarlierChats } from "./EarlierChats";
 import { lookAtPage, seenElement } from "./page-look";
 import { dismissPointer, pointAt } from "./Pointer";
 import { reachable, startersFor, WORKING } from "./words";
@@ -20,7 +21,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SPEAK = "companion-speak";
 
 /** The assistant's panel: what was said, its cards, and the box to type or talk in. Loaded when it is first opened. */
-export default function Companion({ accountId, name, nav, onClose }: { accountId: string; name: string | null; nav: ShellNavItem[]; onClose: () => void }) {
+export default function Companion({ accountId, name, nav, place, onClose }: { /** The Chat screen, when that is open: the assistant fills it. */ place: HTMLElement | null; accountId: string; name: string | null; nav: ShellNavItem[]; onClose: () => void }) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const query = useSearchParams();
@@ -28,6 +29,20 @@ export default function Companion({ accountId, name, nav, onClose }: { accountId
   here.current = pathname;
   const [text, setText] = useState("");
   const [aloud, setAloud] = useState(false);
+  const [earlier, setEarlier] = useState(false);
+  const shell = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const box = shell.current;
+    if (!place || !box) return;
+    // Laid over the screen's own place, which moves when the sidebar or the window does.
+    const fit = () => { const { left, top, width, height } = place.getBoundingClientRect(); Object.assign(box.style, { left: `${left}px`, top: `${top + window.scrollY}px`, width: `${width}px`, height: `${height}px` }); };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(place);
+    watch.observe(document.body);
+    input.current?.focus();
+    return () => { watch.disconnect(); box.removeAttribute("style"); };
+  }, [place]);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -104,12 +119,13 @@ export default function Companion({ accountId, name, nav, onClose }: { accountId
   const working = chat.busy ? WORKING[last?.toolCalls?.at(-1)?.function.name ?? ""] ?? "Thinking" : null;
 
   return (
-    <aside className="companion" data-companion data-empty={chat.messages.length === 0 || undefined} aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && onClose()}>
+    <aside ref={shell} className="companion" data-companion data-page={place ? "" : undefined} data-busy={chat.busy || undefined} data-empty={chat.messages.length === 0 || undefined} aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !place && !event.defaultPrevented && onClose()}>
       <header className="companion-head">
         <strong>Assistant</strong>
         <IconButton size="sm" icon={aloud ? "volume" : "volume-off"} label={aloud ? "Stop reading answers aloud" : "Read answers aloud"} aria-pressed={aloud} onClick={() => { const next = !aloud; setAloud(next); localStorage.setItem(SPEAK, next ? "1" : "0"); if (!next) hush(); }} />
-        {chat.messages.length > 0 && <IconButton size="sm" icon="trash" label="Start over" onClick={() => { hush(); dismissPointer(); chat.clear(); }} />}
-        <IconButton size="sm" icon="close" label="Close the assistant" onClick={onClose} />
+        {chat.messages.length > 0 && <IconButton size="sm" icon="plus" label="New chat" onClick={() => { hush(); dismissPointer(); chat.clear(); input.current?.focus(); }} />}
+        <IconButton size="sm" icon="clock" label="Earlier chats" onClick={() => setEarlier(true)} />
+        {!place && <IconButton size="sm" icon="close" label="Close the assistant" onClick={onClose} />}
       </header>
 
       <div className="companion-log" ref={log} role="log" aria-live="polite" aria-busy={chat.busy} tabIndex={0} aria-label="Conversation">
@@ -140,6 +156,7 @@ export default function Companion({ accountId, name, nav, onClose }: { accountId
           <p>I suggest; you press the button.</p>
         </div>
       )}
+      {earlier && <EarlierChats current={chat.chatId.current} onClose={() => setEarlier(false)} onOpen={(id) => { setEarlier(false); void chat.open(id); }} onDeleted={(id) => id === chat.chatId.current && chat.clear()} />}
     </aside>
   );
 }

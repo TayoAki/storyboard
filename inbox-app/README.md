@@ -2,6 +2,8 @@
 
 Email rules you can trust and undo. Rules act on a mailbox; nothing is lost, nothing irreversible happens without a human, and every reversible action can be undone.
 
+**Editing the code? Start with the [cheat sheet](docs/CHEATSHEET.md): what to change, and in which file.**
+
 The full plan, including what is and is not built, is in [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) (see section 18 for status).
 
 ## Run it locally

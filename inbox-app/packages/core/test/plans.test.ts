@@ -31,12 +31,12 @@ describe("usage against limits", () => {
     expect([usageLevel(79, 100), usageLevel(80, 100), usageLevel(99, 100), usageLevel(100, 100), usageLevel(1e9, undefined), usageLevel(0, 0)]).toEqual(["fine", "near", "near", "reached", "unlimited", "reached"]);
   });
   it("counts as too much for another plan only what is above its limit", () => {
-    const used = { people: 3, aiEmailsPerMonth: 10, apiKeys: 0, webhooks: 2 };
+    const used = { people: 3, aiEmailsPerMonth: 10, apiKeys: 0, webhooks: 2, apps: 0 };
     expect(overAfterChange({ people: 3, webhooks: 1 }, used).map((use) => use.key)).toEqual(["webhooks"]);
     expect(limitUses({ people: 3 }, used)[0]).toEqual({ key: "people", used: 3, limit: 3, level: "reached" });
   });
   it("reads as sentences", () => {
-    expect(limitLines({ people: 1, aiEmailsPerMonth: 1500, webhooks: 0 })).toEqual(["Up to 1 person", "Up to 1,500 emails read by the AI a month", "API keys: no limit", "No webhooks"]);
+    expect(limitLines({ people: 1, aiEmailsPerMonth: 1500, webhooks: 0 })).toEqual(["Up to 1 person", "Up to 1,500 emails read by the AI a month", "API keys: no limit", "No webhooks", "Connected apps: no limit"]);
   });
 });
 

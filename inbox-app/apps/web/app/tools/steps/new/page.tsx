@@ -13,7 +13,7 @@ export default async function NewStepPage({ searchParams }: { searchParams: Prom
   const account = await currentAccount();
   if (!account) return null;
   const query = await searchParams;
-  const tools = await usableTools(getDb(), account.id);
+  const tools = await usableTools(getDb(), account.id, text(query.tool));
   const recipe = recipeBySlug(text(query.recipe));
   const toolId = tools.find((tool) => tool.id === query.tool)?.id;
   return (
@@ -22,7 +22,7 @@ export default async function NewStepPage({ searchParams }: { searchParams: Prom
       <RoleNote need="rules" />
       <Stack gap={5}>
         {recipe?.values && <Card title={`From the recipe “${recipe.title}”`}><ul style={{ margin: 0, paddingLeft: "var(--s-5)" }}>{recipe.values.map((value) => <li key={value.field}><strong>{value.field}</strong>: {value.from}</li>)}</ul></Card>}
-        {tools.length === 0 ? <EmptyState icon="external" title="No tool is allowed yet" description="Connect a service and allow one of its tools. Then you can make a step from it." action={<LinkButton variant="primary" href="/tools/connections">Go to connections</LinkButton>} />
+        {tools.length === 0 ? <EmptyState icon="external" title="Choose what it should do first" description="Open an app, press one of the things it can do, and then “Make a step”." action={<LinkButton variant="primary" href="/apps">Go to apps</LinkButton>} />
           : <StepForm tools={tools} suggested={{ name: recipe?.step ?? "", toolId }} />}
       </Stack>
     </>
