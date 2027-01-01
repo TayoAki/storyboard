@@ -61,3 +61,4 @@ export * from "./meeting-brief";
 export * from "./meetings";
 export * from "./qr";
 export * from "./plans";
+export * from "./browse";

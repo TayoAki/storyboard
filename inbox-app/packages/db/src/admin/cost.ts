@@ -17,7 +17,9 @@ const USE = `
   union all select g.mail_account_id, g.created_at, g.model, g.tokens_in, g.tokens_out, 'Translations' from mail_translations g where g.model is not null
   union all select k.mail_account_id, k.created_at, k.model, k.tokens_in, k.tokens_out, 'Connected tools' from tool_calls k where k.model is not null
   union all select b.mail_account_id, b.created_at, b.model, b.tokens_in, b.tokens_out, 'Meetings' from meeting_briefs b where b.model is not null
-  union all select q.mail_account_id, q.created_at, q.model, q.tokens_in, q.tokens_out, 'Task suggestions' from task_checks q where q.model is not null`;
+  union all select q.mail_account_id, q.created_at, q.model, q.tokens_in, q.tokens_out, 'Task suggestions' from task_checks q where q.model is not null
+  union all select w.mail_account_id, w.created_at, w.model, w.tokens_in, w.tokens_out, 'Assistant' from companion_turns w where w.model is not null
+  union all select v.mail_account_id, v.created_at, v.model, v.tokens_in, v.tokens_out, 'Web browsing' from browser_steps v where v.model is not null`;
 
 export type ServicePrice = { model: string; inputPerMillion: number; outputPerMillion: number };
 export type CostLine = { calls: number; tokensIn: number; tokensOut: number; /** US dollars. Null when no model in it has a price. */ cost: number | null; /** False when part of it has no price. */ complete: boolean };

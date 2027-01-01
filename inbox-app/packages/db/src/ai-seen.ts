@@ -6,7 +6,7 @@ import type { Queryable } from "./db";
  * Nothing is estimated: a feature that does not record a model is not listed,
  * and AI_NOT_LISTED says which those are.
  */
-export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "tasks" | "playground" | "style" | "categories" | "assistant" | "authoring" | "meetings";
+export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "tasks" | "playground" | "style" | "categories" | "assistant" | "authoring" | "meetings" | "companion" | "browser";
 
 /** What was sent, in plain words. Must stay true to packages/ai/src (emailBlock and the callers of it). */
 export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boolean }> = {
@@ -23,6 +23,8 @@ export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boo
   assistant: { title: "Assistant", sent: "Your questions and what the app looked up to answer them: rules, counts, and senders and subjects from the log.", perEmail: false },
   authoring: { title: "Writing a rule from your words", sent: "Your description and the names of your rules. No email.", perEmail: false },
   meetings: { title: "Preparing a meeting", sent: "The meeting’s title, and up to 24 emails between you and the people in it: names, subject, date and the first 2,000 characters of each.", perEmail: false },
+  companion: { title: "Assistant beside the screens", sent: "What you typed or said, the names of the buttons and headings on the screen you were on, and what it looked up for you: emails it found or read (up to 6,000 characters each), leads, tasks, rules and the review queue.", perEmail: false },
+  browser: { title: "Browsing the web for you", sent: "The task you started, and the text of the web pages it opened. Nothing from your mailbox.", perEmail: false },
 };
 export const AI_NOT_LISTED = "The check whether you owe someone an answer (Replies) also reads the sender, the subject and the first 3,000 characters, but keeps no record of the model per email. Preparing a meeting is counted by purpose below, without a list of the emails it read.";
 
@@ -47,7 +49,9 @@ const OTHERS = `
   union all select 'categories', model, tokens_in, tokens_out, created_at from category_runs where mail_account_id = $1 and model is not null
   union all select 'authoring', model, tokens_in, tokens_out, created_at from rule_drafts where mail_account_id = $1 and model is not null
   union all select 'meetings', model, tokens_in, tokens_out, created_at from meeting_briefs where mail_account_id = $1 and model is not null
-  union all select 'assistant', m.model, m.tokens_in, m.tokens_out, m.created_at from assistant_messages m join assistant_threads t on t.id = m.thread_id where t.mail_account_id = $1 and m.model is not null`;
+  union all select 'assistant', m.model, m.tokens_in, m.tokens_out, m.created_at from assistant_messages m join assistant_threads t on t.id = m.thread_id where t.mail_account_id = $1 and m.model is not null
+  union all select 'companion', model, tokens_in, tokens_out, created_at from companion_turns where mail_account_id = $1 and model is not null
+  union all select 'browser', model, tokens_in, tokens_out, created_at from browser_steps where mail_account_id = $1 and model is not null`;
 
 export type AiSeenEmail = { use: AiUse; ref: string; messageId: string | null; from: string; subject: string; model: string; tokensIn: number | null; tokensOut: number | null; at: Date };
 const toSeen = (row: any): AiSeenEmail => ({ use: row.use, ref: row.ref, messageId: row.message_id, from: row.from_email, subject: row.subject, model: row.model, tokensIn: row.tokens_in, tokensOut: row.tokens_out, at: row.at });

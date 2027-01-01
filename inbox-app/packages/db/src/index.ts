@@ -134,3 +134,5 @@ export * from "./security-checkup";
 export * from "./security-sample";
 export * from "./totp";
 export * from "./billing";
+export * from "./companion";
+export * from "./browser-runs";

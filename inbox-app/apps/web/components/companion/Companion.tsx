@@ -1,0 +1,138 @@
+"use client";
+
+import type { FrontendTool } from "@copilotkit/core";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { cardFrom } from "@/lib/companion/cards";
+import { IconButton, Spinner, type ShellNavItem } from "@/components/ui";
+import { CompanionCardView, type Outcome } from "./Cards";
+import { useConversation, type Turn } from "./conversation";
+import { lookAtPage, seenElement } from "./page-look";
+import { dismissPointer, pointAt } from "./Pointer";
+import { reachable, startersFor, WORKING } from "./words";
+import { RichText } from "./RichText";
+import { hush, speak, useListening } from "./voice";
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const SPEAK = "companion-speak";
+
+/** The assistant's panel: what was said, its cards, and the box to type or talk in. Loaded when it is first opened. */
+export default function Companion({ accountId, nav, onClose }: { accountId: string; nav: ShellNavItem[]; onClose: () => void }) {
+  const router = useRouter();
+  const pathname = usePathname() ?? "/";
+  const query = useSearchParams();
+  const here = useRef(pathname);
+  here.current = pathname;
+  const [text, setText] = useState("");
+  const [aloud, setAloud] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setAloud(localStorage.getItem(SPEAK) === "1");
+    input.current?.focus();
+    return () => {
+      hush();
+      dismissPointer();
+    };
+  }, []);
+
+  const tools = useMemo<FrontendTool<any>[]>(() => [
+    { name: "look_at_page", description: "See the screen the person is looking at: its address and the numbered buttons, links, fields and headings. Look again after going to another screen.", parameters: z.object({}), handler: async () => lookAtPage() },
+    {
+      name: "point_at", description: "Fly a small pointer to one thing on the screen and show a few words beside it. It does not press it.",
+      parameters: z.object({ number: z.number().int().describe("Its number in the latest look_at_page"), say: z.string().max(120).describe("A few words shown beside it, for example: Press here to make a rule") }),
+      handler: async ({ number, say }: { number: number; say: string }) => {
+        const element = seenElement(number);
+        if (!element) return { error: "That is no longer on the screen. Look again." };
+        await pointAt(element, say);
+        await pause(900); // long enough to be seen before the next one
+        return { pointed: true };
+      },
+    },
+    {
+      name: "go_to", description: "Open another screen of this app for the person. Use an address from the list of screens, or /mail/thread/<threadId> for a conversation.",
+      parameters: z.object({ address: z.string().max(400) }),
+      handler: async ({ address }: { address: string }) => {
+        if (!reachable(address, nav)) return { error: "There is no such screen. Use an address from the list." };
+        const before = here.current;
+        router.push(address);
+        for (let i = 0; i < 40 && here.current === before && before !== address.split("?")[0]; i++) await pause(150);
+        await pause(500);
+        return lookAtPage();
+      },
+    },
+  ], [nav, router]);
+
+  const context = () => JSON.stringify({ address: pathname + (query.size ? `?${query}` : ""), title: document.querySelector("h1")?.textContent?.slice(0, 120), screens: nav.map((item) => `${item.label}: ${item.href}`) });
+  const chat = useConversation({ storageKey: `companion:${accountId}`, tools, context: typeof document === "undefined" ? "" : context(), onAnswer: (answer) => aloud && speak(answer) });
+  const voice = useListening((heard) => void chat.send(heard));
+
+  useEffect(() => {
+    const box = log.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [chat.messages, chat.busy, chat.error]);
+
+  const send = (value: string) => {
+    if (!value.trim() || chat.busy) return;
+    hush();
+    setText("");
+    void chat.send(value);
+  };
+  const last = chat.messages.at(-1);
+  const working = chat.busy ? WORKING[last?.toolCalls?.at(-1)?.function.name ?? ""] ?? "Thinking" : null;
+
+  return (
+    <aside className="companion" data-companion aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && onClose()}>
+      <header className="companion-head">
+        <strong>Assistant</strong>
+        <IconButton size="sm" icon={aloud ? "volume" : "volume-off"} label={aloud ? "Stop reading answers aloud" : "Read answers aloud"} aria-pressed={aloud} onClick={() => { const next = !aloud; setAloud(next); localStorage.setItem(SPEAK, next ? "1" : "0"); if (!next) hush(); }} />
+        {chat.messages.length > 0 && <IconButton size="sm" icon="trash" label="Start over" onClick={() => { hush(); dismissPointer(); chat.clear(); }} />}
+        <IconButton size="sm" icon="close" label="Close the assistant" onClick={onClose} />
+      </header>
+
+      <div className="companion-log" ref={log} role="log" aria-live="polite" aria-busy={chat.busy} tabIndex={0} aria-label="Conversation">
+        {chat.messages.length === 0 && (
+          <div className="companion-empty">
+            <p>Ask about your mail, have something written or sorted, or let me show you where things are. I suggest; you press the button.</p>
+            {startersFor(pathname).map((starter) => <button key={starter} type="button" className="companion-starter" onClick={() => send(starter)}>{starter}</button>)}
+          </div>
+        )}
+        {chat.messages.map((message) => <Bubble key={message.id} message={message} all={chat.messages} onNote={chat.note} />)}
+        {working && <p className="companion-working"><Spinner size="sm" /> {working}</p>}
+        {chat.error && <p className="companion-error" role="alert">{chat.error}</p>}
+      </div>
+
+      <form className="companion-form" onSubmit={(event) => { event.preventDefault(); send(text); }}>
+        {voice.problem && <p className="companion-error" role="alert">{voice.problem}</p>}
+        {voice.listening && <p className="companion-heard" aria-live="off">{voice.heard || "Listening. Let go to send."}</p>}
+        <div>
+          <textarea
+            ref={input} rows={2} value={text} maxLength={4000} aria-label="Message to the assistant" placeholder="Ask or tell me something"
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text); } }}
+          />
+          {voice.supported && (
+            <IconButton
+              icon="mic" label="Hold to talk" variant={voice.listening ? "primary" : "ghost"} disabled={chat.busy}
+              onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); voice.start(); }} onPointerUp={voice.stop} onPointerCancel={voice.stop}
+              onKeyDown={(event) => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); if (!event.repeat) voice.start(); } }} onKeyUp={voice.stop} onBlur={voice.stop} onContextMenu={(event) => event.preventDefault()}
+            />
+          )}
+          {chat.busy ? <IconButton icon="stop" label="Stop" onClick={chat.stop} /> : <IconButton type="submit" icon="send" variant="primary" label="Send" disabled={!text.trim()} />}
+        </div>
+      </form>
+    </aside>
+  );
+}
+
+function Bubble({ message, all, onNote }: { message: Turn; all: Turn[]; onNote: (toolCallId: string, change: Record<string, unknown>) => void }) {
+  if (message.role === "user") return <p className="companion-said"><span className="ui-sr-only">You: </span>{String(message.content)}</p>;
+  if (message.role === "assistant") return typeof message.content === "string" && message.content ? <div className="companion-answer"><RichText text={message.content} /></div> : null;
+  if (message.role !== "tool" || !message.toolCallId) return null;
+  const name = all.flatMap((entry) => entry.toolCalls ?? []).find((call) => call.id === message.toolCallId)?.function.name ?? "";
+  const card = cardFrom(name, message.content);
+  if (!card) return null;
+  const { outcome, runId } = JSON.parse(String(message.content)) as { outcome?: Outcome; runId?: string };
+  return <CompanionCardView card={card} outcome={outcome} runId={runId} onNote={(change) => onNote(message.toolCallId!, change)} />;
+}

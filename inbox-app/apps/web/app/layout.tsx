@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
+import { CompanionLauncher } from "@/components/companion/CompanionLauncher";
 import { CommandPalette } from "@/components/CommandPalette";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { SiteFrame } from "@/components/site/SiteFrame";
@@ -14,6 +15,7 @@ import { SignedOutFrame } from "@/components/accounts/SignedOutFrame";
 import { currentAccount, currentSession } from "@/lib/account";
 import { devPagesEnabled, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
 import { navBadges } from "@/lib/nav-badges";
+import { companionReady } from "@/lib/companion/ready";
 import { SITE_FRAME_HEADER } from "@/lib/site/frame";
 import "./globals.css";
 import "@/components/ui/styles/index.css";
@@ -37,7 +39,7 @@ export const dynamic = "force-dynamic";
 /*
  * Shell slots (see components/ui/README.md, "Shell"):
  *   accountMenu   — bottom of the sidebar and of the phone menu: the mailbox switcher, with sign-out.
- *   topbarActions — right side of the top bar. Empty today.
+ *   topbarActions — right side of the top bar: the assistant, for people who may change things, once an AI key is set.
  * Pass a component to <AppShell accountMenu={...} topbarActions={...}> to fill one.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -72,6 +74,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           nav={nav}
           navGroups={NAV_GROUPS}
           navPrefs={parseNavPrefs(cookieStore.get(NAV_PREFS_COOKIE)?.value)}
+          topbarActions={account && session.mailbox?.role !== "viewer" && companionReady() ? <CompanionLauncher accountId={account.id} nav={nav} /> : undefined}
           badges={badges}
           badgesUrl={account ? "/api/nav/badges" : undefined}
           account={account ? { email: account.email, provider: account.provider } : null}

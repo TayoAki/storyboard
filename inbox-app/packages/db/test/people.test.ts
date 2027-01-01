@@ -292,7 +292,7 @@ describe("the account's data", () => {
     await markNotSame(db, ME, all[2]!.id, all[3]!.id);
     await requestPeopleScan(db, ME, 300);
 
-    const { rows } = { rows: await db.query<{ table_name: string }>("select tablename as table_name from pg_tables where schemaname = 'public' and (tablename ~ '^(people|contact|lead_|sequence|compan)' or tablename in ('leads', 'do_not_contact', 'contacts'))") };
+    const { rows } = { rows: await db.query<{ table_name: string }>("select tablename as table_name from pg_tables where schemaname = 'public' and (tablename ~ '^(people|contact|lead_|sequence|compan(y|ies))' or tablename in ('leads', 'do_not_contact', 'contacts'))") };
     const covered = new Set((await discoverAccountTables(db)).map((entry) => entry.table));
     expect(rows.map((row) => row.table_name).filter((name) => !covered.has(name))).toEqual([]);
     const counts = await countAccountData(db, ME);

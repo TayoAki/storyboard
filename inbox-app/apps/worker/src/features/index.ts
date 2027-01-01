@@ -32,4 +32,5 @@ import "./admin";
 import "./meetings";
 import "./security";
 import "./billing";
+import "./browser";
 export {};

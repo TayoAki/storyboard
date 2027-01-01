@@ -58,6 +58,11 @@ const KINDS = [
       where m.thread_id = r.id and (m.status = 'working' or p.status = 'open'))`,
   },
   {
+    id: "browsing", title: "Web browsing", table: "browser_runs",
+    what: "Tasks you gave the AI’s web browser, the pages it opened and what it found.", keeps: "Pictures of pages are removed after a week in any case. A task still under way stays.",
+    from: "browser_runs r", at: "r.created_at", where: "r.mail_account_id = $1 and r.status in ('done', 'failed', 'stopped') and r.session is null",
+  },
+  {
     id: "tests", title: "Test lab runs", table: "lab_runs",
     what: "Test runs with the senders, subjects and answers they showed.", keeps: "Rules you changed after a test stay as they are.",
     from: "lab_runs r", at: "r.created_at", where: "r.mail_account_id = $1 and r.status in ('done', 'failed')",

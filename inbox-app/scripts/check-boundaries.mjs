@@ -10,9 +10,11 @@ const ALLOWED = {
   "packages/mail": ["@app/core"],
   "packages/calendar": ["@app/core"],
   "packages/ai": ["@app/core"],
+  // Opens strangers' web pages. It knows nothing of the mailbox or the database.
+  "packages/browser": ["@app/core"],
   "packages/db": ["@app/core", "@app/mail"],
   "packages/evals": ["@app/core", "@app/ai"],
-  "apps/worker": ["@app/core", "@app/calendar", "@app/mail", "@app/ai", "@app/db", "@app/evals"],
+  "apps/worker": ["@app/core", "@app/browser", "@app/calendar", "@app/mail", "@app/ai", "@app/db", "@app/evals"],
   // The web app never imports the worker or the AI layer, and never calls a mail provider.
   // Of the eval harness it may read the dataset and the names, never the runner (which calls models).
   "apps/web": ["@app/core", "@app/mail", "@app/db", "@app/evals/dataset", "@app/evals/view"],
@@ -22,6 +24,9 @@ const ALLOWED = {
 const WEB_RELATIVE_FORBIDDEN = /from\s+["'](?:\.\.\/)+(?:apps\/)?worker\/|from\s+["'](?:\.\.\/)+(?:\.\.\/)*packages\/ai\//;
 // Only the worker may construct a provider that can change a real mailbox.
 const WEB_FORBIDDEN = /\b(ComposioGmailProvider|SandboxMailProvider)\b/;
+// The one exception to "AI runs in the worker": the assistant beside the screens streams its answer to an open page.
+const MODEL_LIBRARY = /(?:from|import)\s*\(?\s*["'](?:ai|@ai-sdk\/[a-z-]+|@copilotkit\/runtime[a-z0-9/-]*)["']/;
+const MODEL_DOOR = "apps/web/lib/companion/runtime.ts";
 const CORE_FORBIDDEN = /from\s+["'](node:(fs|net|http|https|child_process)|pg|next\/.*)["']|\bfetch\(/;
 
 function* files(dir) {
@@ -45,6 +50,7 @@ for (const [workspace, allowed] of Object.entries(ALLOWED)) {
     if (workspace === "packages/core" && !where.includes("/test/") && CORE_FORBIDDEN.test(source)) problems.push(`${where}: core must not do I/O`);
     if (workspace === "apps/web" && WEB_FORBIDDEN.test(source)) problems.push(`${where}: the web app must not construct a mail provider`);
     if (workspace === "apps/web" && WEB_RELATIVE_FORBIDDEN.test(source)) problems.push(`${where}: the web app (and its tests) must not import the worker or the AI layer, by any path`);
+    if (workspace === "apps/web" && !where.includes("/test/") && MODEL_LIBRARY.test(source) && where !== MODEL_DOOR) problems.push(`${where}: only ${MODEL_DOOR} may talk to a model from the web app`);
     if (source.split("\n").length > 400) problems.push(`${where}: over 400 lines`);
   }
 }
