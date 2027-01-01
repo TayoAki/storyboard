@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_BUDGET, EMPTY_PROFILE, GROUNDING_RULE, PROFILE_CONTEXT_MAX, exampleDraft, formatFactsContext, formatProfileContext, formatRepliesContext, looksLikeAsking,
-  normalizeText, renderSavedReply, replyForPrompt, safePersonName, selectDraftContext, topicWords, unknownPlaceholders,
+  normalizeText, renderSavedReply, replyForPrompt, safePersonName, selectDraftContext, topicWords, unknownPlaceholders, leftoverIn, withoutLeftoverLines,
   type Fact, type SavedReply, type WritingProfile,
 } from "../src";
 
@@ -253,5 +253,17 @@ describe("profile text and example", () => {
     expect(exampleDraft({ ...base, length: "detailed" }).sentences).toBeGreaterThan(exampleDraft(base).sentences);
     expect(exampleDraft({ ...base, greeting: "Hey", signOff: "Talk soon,", yourName: "Sam", company: "Rivera Plumbing" }).text).toMatch(/^Hey Dana,[\s\S]*Talk soon,\nSam\nRivera Plumbing$/);
     expect(exampleDraft({ ...base, greeting: "Hello {{first_name}}!", signature: "Sam R.\n555-0100", yourName: "Sam" }).text).toMatch(/^Hello Dana![\s\S]*\nSam R\.\n555-0100$/);
+  });
+});
+
+describe("gaps an AI leaves to fill in", () => {
+  it("finds them, and leaves ordinary brackets alone", () => {
+    for (const gap of ["[Your Name]", "[insert date]", "[name]", "<your company>", "{{first_name}}"]) expect(leftoverIn(`Hi, ${gap} here`)).toBe(gap);
+    for (const text of ["See [1] and [Ticket 42]", "Dana <dana@acme.test>", "a < b > c", "[yourself]", ""]) expect(leftoverIn(text)).toBeNull();
+  });
+
+  it("drops a line that is only a gap, and keeps one that says more", () => {
+    expect(withoutLeftoverLines("Hi Sam,\n\nSounds good.\n\nBest,\n[Your Name]\n")).toBe("Hi Sam,\n\nSounds good.\n\nBest,");
+    expect(withoutLeftoverLines("See you on [date].\nDana")).toBe("See you on [date].\nDana");
   });
 });

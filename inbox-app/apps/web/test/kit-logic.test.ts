@@ -257,6 +257,23 @@ describe("lists, panes, options, code", () => {
     expect(windowRange(0, 400, 40, 3).end).toBe(3);
   });
 
+  it("keeps rows in their place when there are headings between them", () => {
+    const bands = { at: [0, 3, 50], height: 32 };
+    expect(windowRange(0, 400, 40, 100, 5, bands)).toMatchObject({ start: 0, offset: 0, total: 100 * 40 + 3 * 32 });
+    // Row 45 stands under two headings; the third belongs to row 50.
+    expect(windowRange(50 * 40 + 64, 400, 40, 100, 5, bands)).toMatchObject({ start: 45, offset: 45 * 40 + 64 });
+    for (let top = 0; top <= 3600; top += 37) {
+      const range = windowRange(top, 400, 40, 100, 0, bands);
+      expect(range.offset).toBeLessThanOrEqual(top);
+      const headings = bands.at.filter((at) => at >= range.start && at < range.end).length;
+      const shown = range.offset + (range.end - range.start) * 40 + headings * 32;
+      expect(range.end === 100 || shown >= top + 400).toBe(true);
+    }
+    // Going up to the first row of a group shows its heading too.
+    expect(scrollToShow(3, 1000, 400, 40, bands)).toBe(3 * 40 + 32);
+    expect(scrollToShow(50, 0, 400, 40, bands)).toBe(51 * 40 + 96 - 400);
+  });
+
   it("scrolls just enough to show a row, and moves the highlight by key", () => {
     expect(scrollToShow(5, 0, 400, 40)).toBe(0);
     expect(scrollToShow(10, 0, 400, 40)).toBe(40);

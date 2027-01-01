@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import { useCallback, type ReactNode, type RefObject } from "react";
 import { Button, EmptyState, ErrorState, IconButton, ProgressBar, Skeleton, Tooltip, VirtualList } from "@/components/ui";
 import { useMailRights } from "./Rights";
-import { ROW_HEIGHT, ThreadRowView, type Density } from "./ThreadRowView";
+import { dateSection, rowHeight, ThreadRowView, useHydrated, type Density } from "./ThreadRowView";
 import { VIEWS, type MailAction, type MailFilters, type ThreadRow } from "./types";
 import type { Progress } from "./useMailActions";
 import type { ThreadList } from "./useThreadList";
@@ -12,6 +12,10 @@ type Props = {
   list: ThreadList;
   filters: MailFilters;
   density: Density;
+  /** The list has the whole screen: one line for each conversation. */
+  wide: boolean;
+  /** At the right end of the bar above the list. */
+  tools: ReactNode;
   selection: ReadonlySet<string>;
   selectedRows: ThreadRow[];
   onSelect: (row: ThreadRow, range: boolean) => void;
@@ -20,6 +24,9 @@ type Props = {
   onActiveChange: (index: number) => void;
   onOpen: (row: ThreadRow) => void;
   onStar: (row: ThreadRow) => void;
+  /** A change for one conversation, from its row. */
+  onAct: (row: ThreadRow, action: MailAction) => void;
+  onSnoozeRow: (row: ThreadRow) => void;
   /** A change for the selected conversations. */
   onBulk: (action: MailAction) => void;
   onLabel: () => void;
@@ -33,13 +40,15 @@ type Props = {
 };
 
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
-export function ThreadListPane({ list, filters, density, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
+export function ThreadListPane({ list, filters, density, wide, tools, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
   const { rows } = list;
   const { act } = useMailRights();
   const picked = selectedRows.length;
   const allPicked = rows.length > 0 && picked >= rows.length;
   const filtered = !!filters.q || !!filters.unread;
   const view = VIEWS.find((entry) => entry.id === filters.view)!;
+  const hydrated = useHydrated();
+  const sectionOf = useCallback((row: ThreadRow) => dateSection(row.latestAt, new Date(), hydrated ? undefined : "UTC"), [hydrated]);
   const anyUnstarred = selectedRows.some((row) => !row.starred);
 
   const empty = filtered ? (
@@ -56,7 +65,7 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--s-2)", padding: "var(--s-1) var(--s-3)", minHeight: 44, borderBottom: "1px solid var(--line)", flex: "none" }}>
+      <div className="mail-bar">
         {act && <input
           type="checkbox"
           aria-label={allPicked ? "Unselect all" : `Select all ${rows.length} loaded conversations`}
@@ -66,7 +75,6 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
           }}
           disabled={rows.length === 0}
           onChange={(event) => onSelectAll(event.target.checked)}
-          style={{ width: 16, height: 16, flex: "none", accentColor: "var(--accent-solid)" }}
         />}
         {picked > 0 ? (
           <div role="toolbar" aria-label="Change the selected conversations" style={{ display: "flex", alignItems: "center", gap: 2, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
@@ -82,9 +90,12 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
             <Button size="sm" variant="ghost" onClick={() => onSelectAll(false)}>Clear</Button>
           </div>
         ) : (
-          <span className="ui-muted" style={{ flex: 1, minWidth: 0 }}>
-            {list.loading ? "Loading…" : `${rows.length.toLocaleString("en")}${list.hasMore ? "+" : ""} ${rows.length === 1 && !list.hasMore ? "conversation" : "conversations"}`}
-          </span>
+          <>
+            <span className="mail-bar-count">
+              {list.loading ? "Loading…" : `${rows.length.toLocaleString("en")}${list.hasMore ? "+" : ""} ${rows.length === 1 && !list.hasMore ? "conversation" : "conversations"}${filters.q ? ` for “${filters.q}”` : ""}`}
+            </span>
+            {tools}
+          </>
         )}
       </div>
 
@@ -108,11 +119,12 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
           <div style={{ padding: "var(--s-4)" }}><ErrorState title="The list could not be loaded" message={list.error} action={<Button onClick={() => void list.refresh("replace")}>Try again</Button>} /></div>
         ) : (
           <VirtualList
-            className="mail-list"
+            className={selection.size > 0 ? "mail-list mail-list-picking" : "mail-list"}
             label={filters.label ? `Conversations labelled ${filters.label}` : `${view.label} conversations`}
             rows={rows}
             rowKey={(row) => row.threadId}
-            rowHeight={ROW_HEIGHT[density]}
+            rowHeight={rowHeight(density, wide)}
+            sectionOf={sectionOf}
             activeIndex={activeIndex}
             onActiveChange={onActiveChange}
             onActivate={onOpen}
@@ -120,7 +132,7 @@ export function ThreadListPane({ list, filters, density, selection, selectedRows
             onToggleSelect={(row) => act && onSelect(row, false)}
             onEndReached={() => void list.loadMore()}
             empty={empty}
-            renderRow={(row, state) => <ThreadRowView row={row} density={density} view={filters.view} selected={state.selected} onSelect={onSelect} onStar={onStar} />}
+            renderRow={(row, state) => <ThreadRowView row={row} density={density} wide={wide} view={filters.view} selected={state.selected} onSelect={onSelect} onStar={onStar} onAct={onAct} onSnooze={onSnoozeRow} />}
           />
         )}
       </div>

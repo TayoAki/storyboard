@@ -4,10 +4,10 @@ import Link from "next/link";
 import { Icon, Row, useNavBadges } from "@/components/ui";
 import { mailHref, VIEWS, type MailFilters } from "./types";
 
-type Props = { filters: MailFilters; labels: string[]; onGo: (filters: MailFilters) => void };
+type Props = { filters: MailFilters; labels: string[]; onGo: (filters: MailFilters) => void; /** Below the main links, which have the inbox already. */ inSidebar?: boolean };
 
 /** The views and labels of the mailbox. Each entry is a real link, so it can be opened in a new tab or bookmarked. */
-export function FolderPane({ filters, labels, onGo }: Props) {
+export function FolderPane({ filters, labels, onGo, inSidebar }: Props) {
   const unread = useNavBadges().mail?.count ?? 0;
   const entry = (target: MailFilters, text: string, icon: Parameters<typeof Icon>[0]["name"], current: boolean, count?: number) => (
     <li key={`${target.view}:${target.label ?? ""}`}>
@@ -19,18 +19,14 @@ export function FolderPane({ filters, labels, onGo }: Props) {
           event.preventDefault();
           onGo(target);
         }}
-        style={{
-          display: "flex", alignItems: "center", gap: "var(--s-2)", padding: "6px var(--s-3)", borderRadius: "var(--radius-sm)", textDecoration: "none", color: "var(--ink)",
-          background: current ? "var(--panel-2)" : "transparent", fontWeight: current ? 600 : 400, boxShadow: current ? "inset 3px 0 0 var(--accent)" : undefined,
-        }}
+        className="ui-nav-link"
       >
-        <Icon name={icon} size={16} />
-        <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{text}</span>
+        <Icon name={icon} />
+        <span className="ui-nav-label">{text}</span>
         {count ? <span className="ui-muted" aria-label={`${count} unread`}>{count}</span> : null}
       </a>
     </li>
   );
-  const list = { listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 2 } as const;
   const more = [
     { href: "/mail/snoozed", label: "Snoozed", icon: "clock" },
     { href: "/mail/all", label: "All mailboxes", icon: "grid" },
@@ -39,26 +35,22 @@ export function FolderPane({ filters, labels, onGo }: Props) {
     { href: "/mail/settings", label: "Mail settings", icon: "settings" },
   ] as const;
   return (
-    <nav aria-label="Mailbox views" style={{ padding: "var(--s-2)", display: "grid", gap: "var(--s-3)", alignContent: "start" }}>
-      <ul style={list}>{VIEWS.map((view) => entry({ view: view.id }, view.label, view.icon, filters.view === view.id && !filters.label, view.id === "inbox" ? unread : undefined))}</ul>
-      <ul style={list}>
-        {more.map((link) => (
-          <li key={link.href}>
-            <Link href={link.href} style={{ display: "flex", alignItems: "center", gap: "var(--s-2)", padding: "6px var(--s-3)", borderRadius: "var(--radius-sm)", textDecoration: "none", color: "var(--ink)" }}><Icon name={link.icon} size={16} />{link.label}</Link>
-          </li>
-        ))}
+    <div role="group" aria-label="Mailbox views" className={inSidebar ? "ui-nav mail-folders" : "ui-nav mail-folders mail-folders-pane"}>
+      <ul>
+        {VIEWS.filter((view) => !inSidebar || view.id !== "inbox").map((view) => entry({ view: view.id }, view.label, view.icon, filters.view === view.id && !filters.label, view.id === "inbox" ? unread : undefined))}
+        {more.map((link) => <li key={link.href}><Link href={link.href} className="ui-nav-link"><Icon name={link.icon} /><span className="ui-nav-label">{link.label}</span></Link></li>)}
       </ul>
       <div>
-        <Row gap={2} nowrap style={{ padding: "0 var(--s-3) var(--s-1)", justifyContent: "space-between" }}>
-          <span className="ui-muted" style={{ fontWeight: 600 }}>Labels</span>
-          <Link href="/mail/labels" className="ui-muted">See all</Link>
+        <Row gap={2} nowrap justify="between" className="ui-nav-heading ui-nav-heading-static">
+          <span>Labels</span>
+          <Link href="/mail/labels">See all</Link>
         </Row>
         {labels.length === 0 ? (
-          <p className="ui-muted" style={{ padding: "0 var(--s-3)", margin: 0 }}>No labels yet. Press l on a conversation to add one.</p>
+          <p className="ui-muted" style={{ padding: "0 var(--s-2)" }}>No labels yet. Press l on a conversation to add one.</p>
         ) : (
-          <ul style={list}>{labels.map((label) => entry({ view: "all", label }, label, "tag", filters.label === label))}</ul>
+          <ul>{labels.map((label) => entry({ view: "all", label }, label, "tag", filters.label === label))}</ul>
         )}
       </div>
-    </nav>
+    </div>
   );
 }

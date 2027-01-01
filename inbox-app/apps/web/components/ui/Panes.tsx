@@ -59,7 +59,7 @@ export function SplitPanes({ panes, label, active, onActiveChange, storageKey, h
     if (!storageKey) return;
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(`ui-panes:${storageKey}`) ?? "null");
-      if (saved && typeof saved === "object") setSizes((now) => ({ ...now, ...Object.fromEntries(Object.entries(saved as Record<string, unknown>).filter(([id, value]) => id in now && typeof value === "number")) as Record<string, number> }));
+      if (saved && typeof saved === "object") setSizes((now) => ({ ...now, ...Object.fromEntries(Object.entries(saved as Record<string, unknown>).filter(([, value]) => typeof value === "number")) as Record<string, number> }));
     } catch {
       // Unreadable or blocked storage: keep the defaults.
     }

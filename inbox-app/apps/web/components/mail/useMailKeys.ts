@@ -33,7 +33,8 @@ const LOOKING = new Set<string>(["open", "search", "help"]);
  * The mail screen's shortcuts. They never fire while the user types in a text
  * box or while a dialog is open (useHotkeys sees to both). Enter is handled
  * apart: it must keep working on a focused button or link, so it opens the
- * highlighted conversation only when nothing, or the list itself, has focus.
+ * highlighted conversation only when nothing, the list itself
+ * or a tick box has focus.
  */
 export function useMailKeys(handlers: MailKeyHandlers) {
   const { shortcuts, shortcutsOn } = useMailPrefs();
@@ -56,7 +57,9 @@ export function useMailKeys(handlers: MailKeyHandlers) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       const target = event.target as HTMLElement | null;
-      if (target && target !== document.body && target !== document.documentElement) return;
+      // A tick box does nothing with Enter itself, and keeps the focus after a click on it.
+      const tick = target instanceof HTMLInputElement && target.type === "checkbox";
+      if (target && !tick && target !== document.body && target !== document.documentElement) return;
       if (document.querySelector('.ui-overlay:not([data-state="closing"])')) return;
       event.preventDefault();
       latest.current.open();

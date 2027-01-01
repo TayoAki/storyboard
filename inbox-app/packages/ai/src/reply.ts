@@ -1,4 +1,4 @@
-import type { Message, ModelUsage } from "@app/core";
+import { withoutLeftoverLines, type Message, type ModelUsage } from "@app/core";
 import { z } from "zod";
 import { chatJson, emailBlock, UNTRUSTED_NOTE } from "./client";
 import type { AiConfig } from "./steps";
@@ -63,7 +63,7 @@ export async function draftFollowUp(
       emailBlock(input.sentMessage, 3000),
     ].join("\n"),
   });
-  return { body: value.body.trim(), usage };
+  return { body: withoutLeftoverLines(value.body), usage };
 }
 
 /** A display name comes from the other person's email header, so only letters survive into the prompt. */

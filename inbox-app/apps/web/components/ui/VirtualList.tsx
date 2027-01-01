@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 import { moveIndex, scrollToShow, windowRange } from "./list-logic";
 
@@ -28,6 +28,8 @@ export type VirtualListProps<Row> = {
   onToggleSelect?: (row: Row, index: number) => void;
   /** Called when the last rows come into view: load the next page. */
   onEndReached?: () => void;
+  /** The heading a row belongs under ("Today"). Shown above the first row of each run of the same heading. */
+  sectionOf?: (row: Row) => string;
   /** Shown instead of the list when there are no rows. */
   empty?: ReactNode;
   /** Extra rows drawn above and below the visible ones. Default 6. */
@@ -35,12 +37,14 @@ export type VirtualListProps<Row> = {
   className?: string;
 };
 
+const SECTION_HEIGHT = 32;
+
 /**
  * A long list that only draws the rows in view, so thousands of rows scroll
  * as smoothly as twenty. One tab stop: Up/Down, Page Up/Down, Home and End
  * move the highlight, Enter opens the row, Space selects it.
  */
-export function VirtualList<Row>({ rows, rowKey, renderRow, rowHeight, height = "100%", label, activeIndex, onActiveChange, onActivate, isSelected, onToggleSelect, onEndReached, empty, overscan = 6, className }: VirtualListProps<Row>) {
+export function VirtualList<Row>({ rows, rowKey, renderRow, rowHeight, height = "100%", label, activeIndex, onActiveChange, onActivate, isSelected, onToggleSelect, onEndReached, sectionOf, empty, overscan = 6, className }: VirtualListProps<Row>) {
   const box = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewport, setViewport] = useState(typeof height === "number" ? height : 480);
@@ -62,7 +66,11 @@ export function VirtualList<Row>({ rows, rowKey, renderRow, rowHeight, height = 
     return () => observer.disconnect();
   }, []);
 
-  const range = windowRange(scrollTop, viewport, rowHeight, rows.length, overscan);
+  const bands = useMemo(() => {
+    const names = sectionOf ? rows.map(sectionOf) : [];
+    return { at: names.flatMap((name, index) => (name && name !== names[index - 1] ? [index] : [])), height: SECTION_HEIGHT };
+  }, [rows, sectionOf]);
+  const range = windowRange(scrollTop, viewport, rowHeight, rows.length, overscan, bands);
 
   // Tell the caller when the end is near, once per list length.
   const reached = useRef(-1);
@@ -73,13 +81,15 @@ export function VirtualList<Row>({ rows, rowKey, renderRow, rowHeight, height = 
   }, [range.end, rows.length, onEndReached]);
 
   // Keep the highlighted row in view when it changes from outside (controlled use).
-  const shown = useRef(active);
+  // When the rows change height (another density, a narrower list), the place in the list stays the same.
+  const shown = useRef({ active, rowHeight });
   useEffect(() => {
-    if (shown.current === active) return;
-    shown.current = active;
+    const before = shown.current;
+    if (before.active === active && before.rowHeight === rowHeight) return;
+    shown.current = { active, rowHeight };
     const element = box.current;
-    if (element) element.scrollTop = scrollToShow(active, element.scrollTop, element.clientHeight, rowHeight);
-  }, [active, rowHeight]);
+    if (element) element.scrollTop = scrollToShow(active, element.scrollTop * (rowHeight / before.rowHeight), element.clientHeight, rowHeight, bands);
+  }, [active, rowHeight, bands]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return; // a key pressed inside a row's own button or link
@@ -124,8 +134,9 @@ export function VirtualList<Row>({ rows, rowKey, renderRow, rowHeight, height = 
             const selected = isSelected?.(row, index) ?? false;
             const style: CSSProperties = { height: rowHeight };
             return (
+              <Fragment key={rowKey(row, index)}>
+              {bands.at.includes(index) && <div className="ui-vlist-section" style={{ height: SECTION_HEIGHT }} aria-hidden="true">{sectionOf!(row)}</div>}
               <div
-                key={rowKey(row, index)}
                 id={`${base}-${index}`}
                 role="option"
                 aria-selected={isSelected ? selected : index === active}
@@ -141,6 +152,7 @@ export function VirtualList<Row>({ rows, rowKey, renderRow, rowHeight, height = 
               >
                 {renderRow(row, { index, active: index === active, selected })}
               </div>
+              </Fragment>
             );
           })}
         </div>

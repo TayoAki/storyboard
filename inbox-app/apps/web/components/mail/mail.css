@@ -1,27 +1,98 @@
-/* The mail list sits inside a pane that already has a border. */
-.mail-list.ui-vlist { border: 0; border-radius: 0; }
-.mail-list .ui-vlist-row { cursor: pointer; gap: var(--s-2); padding: 0 var(--s-3) 0 var(--s-2); }
-
-/* Phones: one row of chrome above the panes, so the mail gets the screen. */
-.mail-wide { display: contents; }
-.mail-narrow { display: none; }
+/* The mail screen fills the window: no page margins, no card around it, and its own header in place of the bar above. */
+.ui-main-inner:has(.mail-full) { padding: 0; }
+.ui-shell:has(.mail-full) .ui-main { background: var(--panel); }
+.ui-main-inner:has(.mail-full) > .ui-alert { margin: var(--s-3) var(--s-4); }
+.mail-head { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-4); }
+.mail-head h1 { flex: none; max-width: 40%; font-size: var(--text-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-head .ui-search { flex: 1; min-width: 0; max-width: 560px; }
+.mail-head > .ui-btn { margin-left: auto; }
+@media (min-width: 900px) {
+  /* The app's own two buttons sit at the right end of that header. */
+  .ui-shell:has(.mail-full) .ui-topbar { position: fixed; inset: 0 0 auto auto; margin: 0; height: 52px; padding: 0 var(--s-4); background: none; backdrop-filter: none; border: 0; }
+  .ui-shell:has(.mail-full) .ui-topbar .ui-kbd { display: none; }
+  .mail-head { padding-right: 234px; }
+  .ui-main-inner:has(.mail-full) > .ui-alert { margin-top: 60px; }
+}
 @media (max-width: 760px) {
-  .mail-wide { display: none; }
-  .mail-narrow { display: inline-flex; }
-  .mail-head.ui-page-head { margin-bottom: var(--s-3); flex-wrap: nowrap; align-items: center; }
-  .mail-head.ui-page-head > .ui-grow { flex-basis: 0; min-width: 0; }
-  .mail-head .ui-page-desc { display: none; }
+  .mail-head { flex-wrap: wrap; }
+  /* An open conversation has the whole phone screen; its own bar leads back. */
+  .mail-head[data-open], .mail-head[data-open] ~ .mail-tabs, .mail-panes:has(.mail-reader) > .ui-panes-back { display: none; }
+  .mail-panes:has(.mail-reader) { border-top: 0; }
+  .mail-head .ui-search { order: 3; flex: 1 0 100%; max-width: none; }
+}
+.mail-panes.ui-panes { border-width: 1px 0 0; border-radius: 0; }
+.mail-tabs + div > .mail-panes { border-top: 0; }
+
+/* Folders */
+.mail-folders { gap: var(--s-4); }
+.mail-folders a.ui-nav-link { min-height: 30px; padding-block: 3px; }
+.mail-folders .ui-nav-heading { text-transform: none; letter-spacing: 0; }
+.mail-folders .ui-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-folders-pane { padding: var(--s-3); }
+@media (pointer: coarse) { .mail-folders a.ui-nav-link { min-height: 40px; } }
+
+/* The bar above the list */
+.mail-bar { display: flex; align-items: center; gap: var(--s-2); flex: none; min-height: 40px; padding: var(--s-1) var(--s-3) var(--s-1) var(--s-4); border-bottom: 1px solid var(--line); }
+.mail-bar input[type="checkbox"], .mail-row-check { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--accent-solid); cursor: pointer; }
+.mail-bar-count { flex: 1; min-width: 0; color: var(--muted); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Rows. The list sits in a pane that has its own edges. */
+.mail-list.ui-vlist { border: 0; border-radius: 0; background: transparent; }
+.mail-list .ui-vlist-row { position: relative; cursor: pointer; padding: 0 var(--s-4); border-bottom-color: color-mix(in srgb, var(--line) 55%, transparent); }
+.mail-row { display: flex; align-items: center; gap: var(--s-2); width: 100%; font-size: var(--text-sm); }
+.mail-row-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.mail-row[data-unread] .mail-row-dot { background: var(--accent); }
+.mail-row-who { flex: 0 1 36%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row[data-wide] .mail-row-who { flex: 0 0 clamp(120px, 18%, 220px); margin-right: var(--s-3); }
+.mail-row-lines .mail-row-who { flex: 1; font-size: var(--text-md); }
+.mail-row-lines { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mail-row-line { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.mail-row-what { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-2); }
+.mail-row-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row-snippet, .mail-row-count, .mail-row-when { color: var(--muted); font-weight: 400; }
+.mail-row-snippet { margin-left: var(--s-1); }
+.mail-row[data-unread] :is(.mail-row-who, .mail-row-subject) { font-weight: 650; }
+.mail-row-draft { color: var(--warn); font-weight: 600; }
+.mail-row-labels { display: flex; flex: none; gap: 4px; max-width: 40%; overflow: hidden; }
+.mail-row-end { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s-2); flex: none; }
+.mail-row-end, .mail-row-end span { line-height: 1; }
+.mail-row-end > span { display: inline-flex; align-items: center; }
+.mail-row-end svg { display: block; }
+.mail-row[data-wide] .mail-row-when { min-width: 84px; justify-content: flex-end; }
+.mail-row-star, .mail-starred { color: var(--warn); }
+.mail-row-star svg, .mail-starred svg { fill: currentColor; }
+.mail-row-quick { display: none; position: absolute; right: var(--s-3); top: 50%; translate: 0 -50%; gap: 2px; padding-left: var(--s-2); background: var(--panel-2); }
+@media (hover: hover) {
+  .mail-list .ui-vlist-row:hover { background: var(--panel-2); }
+  .mail-list .ui-vlist-row:hover .mail-row-quick { display: inline-flex; }
+  .mail-list .ui-vlist-row:hover .mail-row-end { visibility: hidden; }
+  /* The boxes stay out of sight until the mouse is there or something is selected. They keep their place, so nothing jumps. */
+  .mail-list:not(.mail-list-picking) .ui-vlist-row:not(:hover, :focus-within, [data-active]) .mail-row-check { opacity: 0; }
 }
 
-/* Labels on a row give way to the subject when the list is narrow. */
-.mail-list.ui-vlist { container-type: inline-size; }
-.mail-row-labels { display: flex; }
-@container (max-width: 430px) {
-  .mail-row-labels { display: none; }
+/* The open conversation */
+.mail-reader { display: flex; flex-direction: column; min-height: 100%; background: var(--panel); }
+.mail-reader-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 2px; min-height: 40px; padding: 2px var(--s-3); background: var(--panel); border-bottom: 1px solid var(--line); }
+.mail-reader-bar-gap { flex: 1; }
+.mail-reader-body { flex: 1; display: grid; gap: var(--s-4); align-content: start; width: 100%; max-width: 820px; margin: 0 auto; padding: var(--s-5); }
+.mail-reader-body > * { min-width: 0; }
+.mail-reader-head { display: grid; gap: var(--s-2); }
+.mail-reader-head h2 { font-size: var(--text-xl); overflow-wrap: anywhere; }
+.mail-message { padding: var(--s-4) 0; }
+.mail-message + .mail-message { border-top: 1px solid var(--line); }
+.mail-message-body { padding: var(--s-3) 0 0 44px; }
+.mail-draft { display: grid; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--radius); }
+.mail-draft-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mail-inline-compose { scroll-margin: 56px 0 var(--s-5); }
+.mail-reply-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); width: 100%; padding: var(--s-3) var(--s-5); background: var(--panel); border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .mail-reader-body { padding: var(--s-4); }
+  .mail-message-body { padding-left: 0; }
+  .mail-reply-bar { padding: var(--s-2) var(--s-4); }
 }
 
 /* Inbox tabs: one line that scrolls sideways when there are many. */
-.mail-tabs { display: flex; gap: var(--s-1); overflow-x: auto; margin-bottom: var(--s-3); border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.mail-tabs { display: flex; gap: var(--s-1); overflow-x: auto; padding: 0 var(--s-1); border-bottom: 1px solid var(--line); scrollbar-width: none; font-size: var(--text-sm); }
 .mail-tabs a { flex: none; padding: var(--s-2) var(--s-3); color: var(--muted); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
 .mail-tabs a:hover { color: var(--ink); }
 .mail-tabs a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }

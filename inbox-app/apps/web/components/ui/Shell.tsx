@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { IconButton } from "./Button";
 import { ConfirmProvider } from "./Confirm";
 import { Avatar } from "./Data";
@@ -77,8 +78,8 @@ export function AccountChip({ account }: { account: ShellAccount }) {
   );
 }
 
-type ShellState = { badges: ShellBadges; rail: boolean; refreshBadges: () => void };
-const ShellContext = createContext<ShellState>({ badges: {}, rail: false, refreshBadges: () => {} });
+type ShellState = { badges: ShellBadges; rail: boolean; refreshBadges: () => void; /** Where a screen's own links go, below the main ones. */ section: HTMLElement | null };
+const ShellContext = createContext<ShellState>({ badges: {}, rail: false, refreshBadges: () => {}, section: null });
 
 /** The sidebar counters, by key (see lib/nav-badges.ts). Kept current by the shell. */
 export function useNavBadges(): ShellBadges {
@@ -87,6 +88,15 @@ export function useNavBadges(): ShellBadges {
 /** For content placed in the shell's slots: `rail` is true when the sidebar is icon-only; `refreshBadges()` re-reads the counters now. */
 export function useShell(): ShellState {
   return useContext(ShellContext);
+}
+
+/**
+ * A screen's own links (the folders of the mailbox), shown in the sidebar below the main ones while that screen is open.
+ * Nothing shows on phones or when the sidebar is icon-only: the screen needs another way to them there.
+ */
+export function SidebarSection({ children }: { children: ReactNode }) {
+  const { section, rail } = useShell();
+  return section && !rail ? createPortal(children, section) : null;
 }
 
 export type AppShellProps = {
@@ -118,6 +128,7 @@ const REFRESH_MS = 30_000;
 export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges: initialBadges = {}, badgesUrl, navPrefs = DEFAULT_NAV_PREFS, accountMenu, topbarActions, children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [section, setSection] = useState<HTMLElement | null>(null);
   const [prefs, setPrefs] = useState<NavPrefs>(navPrefs);
   const [badges, setBadges] = useState<ShellBadges>(initialBadges);
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -165,7 +176,7 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
   const toggleGroup = (name: string) => savePrefs({ ...prefs, collapsed: prefs.collapsed.includes(name) ? prefs.collapsed.filter((entry) => entry !== name) : [...prefs.collapsed, name] });
   const toggleMore = () => savePrefs({ ...prefs, more: !prefs.more });
 
-  const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges }), [badges, prefs.rail, refreshBadges]);
+  const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges, section }), [badges, prefs.rail, refreshBadges, section]);
   const slot = accountMenu ?? <AccountChip account={account} />;
   const mark = (
     <Link href="/" className="ui-brand" aria-label={brand}>
@@ -197,6 +208,7 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
               </div>
               <nav className="ui-sidebar-nav" aria-label="Main">
                 <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={prefs.rail} more={prefs.more} onToggleMore={toggleMore} />
+                <div ref={setSection} className="ui-sidebar-section" />
               </nav>
               <div className="ui-sidebar-foot">
                 <div className="ui-sidebar-account">{slot}</div>

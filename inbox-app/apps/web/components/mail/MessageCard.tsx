@@ -7,11 +7,12 @@ import { FormattedBody } from "./FormattedBody";
 import { useMailPrefs } from "./MailPrefs";
 import { MessageBody } from "./MessageBody";
 import { useMailRights } from "./Rights";
-import { COMPOSE, messageHref, type MailMessage } from "./types";
+import type { Writing } from "@/components/compose/InlineComposer";
+import { messageHref, type MailMessage } from "./types";
 import { useBlockSender } from "./useBlockSender";
 
 /** One message of a conversation. Older, read messages start folded to a single line. */
-export function MessageCard({ message, startOpen, returnTo, onNavigate }: { message: MailMessage; startOpen: boolean; returnTo: string; onNavigate: (href: string) => void }) {
+export function MessageCard({ message, startOpen, returnTo, onNavigate, onWrite }: { message: MailMessage; startOpen: boolean; returnTo: string; onNavigate: (href: string) => void; onWrite: (writing: Writing) => void }) {
   const [open, setOpen] = useState(startOpen);
   const prefs = useMailPrefs();
   const [formatted, setFormatted] = useState(prefs.bodyFormat === "formatted");
@@ -20,8 +21,8 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
   const sender = message.isOutbound ? "You" : (message.from.name ?? message.from.email);
   const preview = message.snippet ?? message.bodyText.replace(/\s+/g, " ").slice(0, 140);
   return (
-    <article style={{ border: "1px solid var(--line)", borderRadius: "var(--radius)", background: "var(--panel)" }} aria-label={`Message from ${sender}`}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--s-2)", padding: "var(--s-3)" }}>
+    <article className="mail-message" aria-label={`Message from ${sender}`}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--s-2)" }}>
         <button
           type="button"
           aria-expanded={open}
@@ -51,9 +52,9 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
           trigger={<IconButton icon="more" size="sm" label="Message actions" />}
           items={[
             ...(act ? [
-            { label: "Reply", icon: "reply", onSelect: () => onNavigate(COMPOSE.reply(message.id, returnTo)) },
-            { label: "Reply all", icon: "users", onSelect: () => onNavigate(COMPOSE.replyAll(message.id, returnTo)) },
-            { label: "Forward", icon: "arrow-right", onSelect: () => onNavigate(COMPOSE.forward(message.id, returnTo)) },
+            { label: "Reply", icon: "reply", onSelect: () => onWrite({ kind: "reply", id: message.id }) },
+            { label: "Reply all", icon: "users", onSelect: () => onWrite({ kind: "replyAll", id: message.id }) },
+            { label: "Forward", icon: "arrow-right", onSelect: () => onWrite({ kind: "forward", id: message.id }) },
             { type: "separator" },
             ] as const : []),
             { label: formatted ? "Show as plain text" : "Show formatted", icon: "eye", onSelect: () => { setOpen(true); setFormatted(!formatted); } },
@@ -64,13 +65,10 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate }: { mess
         />
       </div>
       {open && (
-        <div style={{ padding: "0 var(--s-3) var(--s-3)" }}>
-          {(message.isRead === false || !message.authPass) && (
+        <div className="mail-message-body">
+          {!message.authPass && !message.isOutbound && (
             <Row gap={2} style={{ marginBottom: "var(--s-2)" }}>
-              {message.isRead === false && <Badge tone="accent">Unread</Badge>}
-              {!message.authPass && !message.isOutbound && (
-                <Badge tone="bad" icon="alert">The sender could not be verified. Be careful with links and requests.</Badge>
-              )}
+              <Badge tone="bad" icon="alert">The sender could not be verified. Be careful with links and requests.</Badge>
             </Row>
           )}
           {formatted ? <FormattedBody messageId={message.id} onPlain={() => setFormatted(false)} /> : <div style={{ zoom: prefs.textSize / 100 }}><MessageBody body={message.bodyText} /></div>}

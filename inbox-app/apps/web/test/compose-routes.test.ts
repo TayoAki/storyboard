@@ -6,6 +6,7 @@ import { POST as reschedule } from "@/app/api/mail/compose/sends/[id]/reschedule
 import { POST as resolve } from "@/app/api/mail/compose/sends/[id]/resolve/route";
 import { GET as getSend } from "@/app/api/mail/compose/sends/[id]/route";
 import { POST as send } from "@/app/api/mail/compose/send/route";
+import { GET as start } from "@/app/api/mail/compose/start/route";
 import { GET as getSettings, PUT as putSettings } from "@/app/api/mail/compose/settings/route";
 import { DELETE as discard } from "@/app/api/mail/drafts/[draftId]/route";
 import { POST as saveDraft } from "@/app/api/mail/drafts/route";
@@ -295,5 +296,28 @@ describe("/api/mail/compose/settings", () => {
     expect((await call(putSettings, { method: "PUT", body: { undoSeconds: 30 } })).json).toMatchObject({ ok: true, settings: { undoSeconds: 30 } });
     expect((await call(getSettings)).json.settings).toEqual({ undoSeconds: 30 });
     expect(await db.query("select mail_account_id from compose_settings")).toEqual([{ mail_account_id: ACCOUNT }]);
+  });
+});
+
+describe("GET /api/mail/compose/start (answering inside the conversation)", () => {
+  const ask = (query: string, as?: "other" | "nobody") => call(start, { url: `/api/mail/compose/start?${query}`, ...(as ? { as } : {}) });
+
+  it("starts a reply, a forward and a draft, and changes nothing", async () => {
+    await putInbound("in1", "t1");
+    await putDraft("d1", { threadId: "t1", body: "Half written" });
+    const reply = await ask("reply=in1");
+    expect(reply.status).toBe(200);
+    expect(reply.json.initial.to).toEqual(["dana@acme.test"]);
+    expect((await ask("forward=in1")).json.initial.to).toEqual([]);
+    expect((await ask("draft=d1")).json.initial).toMatchObject({ body: "Half written" });
+    expect(await db.query("select id from mailbox_batches")).toEqual([]);
+  });
+
+  it("refuses an unclear request, somebody else's email and a stranger", async () => {
+    await putInbound("in1", "t1");
+    expect((await ask("")).status).toBe(400);
+    expect((await ask("reply=in1&forward=in1")).status).toBe(400);
+    expect((await ask("reply=in1", "other")).status).toBe(409);
+    expect((await ask("reply=in1", "nobody")).status).toBe(401);
   });
 });

@@ -528,3 +528,10 @@ Size: 369 pages (390 screen files with layouts and page states), 403 component f
 **Known gaps:** removing a mailbox does not unregister its Telegram webhook; pictures embedded inside an email show as placeholders; sending from another address works in the test mailbox only; two mailboxes are not checked against each other for bookings; calendar invitations are not emailed; an approver's role is not checked again when a delayed tool call runs; there is no way back in when both the phone and the recovery codes are lost; blocking a domain does not block its subdomains; meeting action items have no reminders and do not become tasks; a plan change that needs the bank's extra confirmation is refused; the app makes no refunds; tasks have no retention setting; people without rights still see some review buttons, which the server refuses.
 
 **Next, in order:** one real Gmail account through Composio, end to end; Google sign-in; Stripe with a test key; a real calendar; then Outlook. Hosting and a container image come before anyone else uses it.
+
+## The mail screen as a mail app
+
+- One line per conversation across the whole window, under date headings. Opening one puts the list on the left and the email on the right; the folders sit in the app's own sidebar.
+- Replies, forwards and drafts are written under the open conversation (`components/compose/InlineComposer.tsx`, started by `GET /api/mail/compose/start`). `/mail/compose` stays for new emails and old links.
+- Leaving a conversation while writing saves the text to Drafts. Reply continues a draft that is already there.
+- Sending asks first when the text still has a gap such as "[Your Name]", and AI drafts no longer end with one (`packages/core/src/leftovers.ts`).

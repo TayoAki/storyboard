@@ -1,15 +1,17 @@
 "use client";
 
-import { Badge, Button, CodeBlock, DateTime, EmptyState, ErrorState, IconButton, Row, ShortcutHint, Skeleton, Stack, Tooltip } from "@/components/ui";
+import "./mail.css";
+import { Badge, Button, DateTime, DropdownMenu, ErrorState, IconButton, Row, Skeleton } from "@/components/ui";
+import { InlineComposer, type Writing } from "@/components/compose/InlineComposer";
 import { TeamBar } from "@/components/team/Presence";
 import { AppDecisions } from "./AppDecisions";
 import { threadState } from "./list-state";
 import { MessageCard } from "./MessageCard";
 import { useMailRights } from "./Rights";
-import { COMPOSE, threadHref, type MailAction, type MailMessage, type ThreadData } from "./types";
+import { threadHref, type MailAction, type MailMessage, type ThreadData } from "./types";
 
 type Props = {
-  threadId: string | null;
+  threadId: string;
   data: ThreadData | null;
   loading: boolean;
   error: { message: string; missing: boolean } | null;
@@ -23,94 +25,115 @@ type Props = {
   returnTo: string;
   /** True on the page that shows one conversation only: there is no list beside it. */
   alone?: boolean;
+  /** To the conversation above or below in the list. Left out when there is none that way. */
+  onPrevious?: () => void;
+  onNext?: () => void;
+  /** The answer being written under the conversation, if any. */
+  writing: Writing | null;
+  onWrite: (writing: Writing) => void;
+  onWritten: () => void;
 };
 
 /** The message a reply answers: the newest one someone else sent, or the newest of all. */
 export const replyTarget = (messages: MailMessage[]) => [...messages].reverse().find((message) => !message.isOutbound) ?? messages[messages.length - 1] ?? null;
 
-/** The reading pane: one conversation, every message in order, with its actions and what the app did. */
-export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onSnooze, onNavigate, returnTo, alone }: Props) {
+/** What "Reply" opens: the answer already waiting in Drafts, so that there are never two, or a new one. */
+export function replyWriting(data: ThreadData): Writing | null {
+  const { drafts, messages } = data.thread;
+  const draft = drafts[drafts.length - 1];
+  const target = replyTarget(messages);
+  return draft ? { kind: "draft", id: draft.draftId } : target ? { kind: "reply", id: target.id } : null;
+}
+
+/** The reading pane: one conversation, every message in order, what the app did, and the answer at the end. */
+export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onSnooze, onNavigate, returnTo, alone, onPrevious, onNext, writing, onWrite, onWritten }: Props) {
   const { act } = useMailRights();
-  if (!threadId) {
-    return (
-      <div style={{ display: "grid", placeItems: "center", height: "100%", padding: "var(--s-5)" }}>
-        <EmptyState icon="mail" title="No conversation open" description={<>Choose one from the list. <ShortcutHint keys={["j", "k"]}>move</ShortcutHint> <ShortcutHint keys={["Enter", "o"]}>open</ShortcutHint> <ShortcutHint keys="?">all shortcuts</ShortcutHint></>} />
-      </div>
-    );
-  }
+  const state = data && !loading && !error ? threadState(data) : null;
+  const target = data ? replyTarget(data.thread.messages) : null;
+  const tools = (
+    <div className="mail-reader-bar" role="toolbar" aria-label="This conversation">
+      {!alone && <IconButton icon="close" label="Close the conversation" onClick={onClose} />}
+      {!alone && <IconButton icon="chevron-up" label="Previous conversation" disabled={!onPrevious} onClick={onPrevious} />}
+      {!alone && <IconButton icon="chevron-down" label="Next conversation" disabled={!onNext} onClick={onNext} />}
+      <span className="mail-reader-bar-gap" />
+      {act && state?.hasReceived && (state.inInbox
+        ? <IconButton icon="archive" label="Archive" onClick={() => onAction({ op: "archive" })} />
+        : <IconButton icon="inbox" label="Move to inbox" onClick={() => onAction({ op: "unarchive" })} />)}
+      {act && state?.hasReceived && state.inInbox && <IconButton icon="clock" label="Snooze" onClick={onSnooze} />}
+      {act && state?.hasReceived && <IconButton icon="mail" label="Mark unread" onClick={() => onAction({ op: "mark_unread" })} />}
+      {act && state && <IconButton icon="star" label={state.starred ? "Remove star" : "Star"} aria-pressed={state.starred} className={state.starred ? "mail-starred" : undefined} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })} />}
+      {act && state && <IconButton icon="tag" label="Labels" onClick={onLabel} />}
+      {state && (
+        <DropdownMenu
+          label="More for this conversation" placement="bottom-end" trigger={<IconButton icon="more" label="More for this conversation" />}
+          items={[
+            ...(act && target ? [{ label: "Make a task", icon: "check-circle", onSelect: () => onNavigate(`/tasks/new?message=${encodeURIComponent(target.id)}`) } as const] : []),
+            ...(alone ? [] : [{ label: "Open on its own page", icon: "external", onSelect: () => onNavigate(threadHref(threadId)) } as const]),
+            { label: "Print", icon: "download", onSelect: () => onNavigate(`${threadHref(threadId)}/print`) },
+          ]}
+        />
+      )}
+    </div>
+  );
   if (error) {
     return (
-      <div style={{ padding: "var(--s-5)" }}>
-        <ErrorState
-          title={error.missing ? "This conversation is not in the mailbox" : "The conversation could not be loaded"}
-          message={error.missing ? "It may have been deleted, or the link is for another mailbox." : error.message}
-          action={<Row gap={2}>{!error.missing && <Button onClick={onRetry}>Try again</Button>}<Button variant="ghost" onClick={onClose}>Back to the list</Button></Row>}
-        />
+      <div className="mail-reader">
+        {tools}
+        <div className="mail-reader-body">
+          <ErrorState
+            title={error.missing ? "This conversation is not in the mailbox" : "The conversation could not be loaded"}
+            message={error.missing ? "It may have been deleted, or the link is for another mailbox." : error.message}
+            action={<Row gap={2}>{!error.missing && <Button onClick={onRetry}>Try again</Button>}<Button variant="ghost" onClick={onClose}>Back to the list</Button></Row>}
+          />
+        </div>
       </div>
     );
   }
-  if (!data || loading) return <div style={{ padding: "var(--s-5)" }} aria-busy="true"><Skeleton lines={6} /></div>;
+  if (!data || !state) return <div className="mail-reader">{tools}<div className="mail-reader-body" aria-busy="true"><Skeleton lines={6} /></div></div>;
 
   const { thread, decisions } = data;
-  const state = threadState(data);
-  const target = replyTarget(thread.messages);
   const lastIndex = thread.messages.length - 1;
+  const answer = replyWriting(data);
   return (
-    <div style={{ padding: "var(--s-4)", display: "grid", gap: "var(--s-4)", alignContent: "start" }}>
-      <header style={{ display: "grid", gap: "var(--s-2)" }}>
-        <Row align="start" gap={2} nowrap>
-          <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "var(--text-xl)", overflowWrap: "anywhere" }}>{thread.subject || "(no subject)"}</h2>
-          {!alone && <Tooltip content="Open on its own page" decorative><IconButton icon="external" label="Open the conversation on its own page" onClick={() => onNavigate(threadHref(threadId))} /></Tooltip>}
-          {!alone && <Tooltip content="Close" decorative><IconButton icon="close" label="Close the conversation" onClick={onClose} /></Tooltip>}
-        </Row>
-        {(state.labels.length > 0 || state.starred || (state.hasReceived && !state.inInbox)) && (
-          <Row gap={1}>
-            {state.starred && <Badge tone="warn" icon="star">Starred</Badge>}
-            {state.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
-            {state.labels.map((label) => (
-              <Badge key={label} tone="info" icon="tag">{label}</Badge>
-            ))}
-          </Row>
-        )}
-        <Row gap={2}>
-          {act && target && (
-            <>
-              <Button variant="primary" size="sm" icon="reply" onClick={() => onNavigate(COMPOSE.reply(target.id, returnTo))}>Reply</Button>
-              <Button size="sm" icon="users" onClick={() => onNavigate(COMPOSE.replyAll(target.id, returnTo))}>Reply all</Button>
-              <Button size="sm" icon="arrow-right" onClick={() => onNavigate(COMPOSE.forward(target.id, returnTo))}>Forward</Button>
-            </>
-          )}
-          {act && state.hasReceived && (state.inInbox
-            ? <Button size="sm" icon="archive" onClick={() => onAction({ op: "archive" })}>Archive</Button>
-            : <Button size="sm" icon="inbox" onClick={() => onAction({ op: "unarchive" })}>Move to inbox</Button>)}
-          {act && state.hasReceived && state.inInbox && <Button size="sm" icon="clock" onClick={onSnooze}>Snooze</Button>}
-          {act && target && <Button size="sm" icon="check-circle" onClick={() => onNavigate(`/tasks/new?message=${encodeURIComponent(target.id)}`)}>Make a task</Button>}
-          {act && state.hasReceived && <Button size="sm" icon="mail" onClick={() => onAction({ op: "mark_unread" })}>Mark unread</Button>}
-          {act && <Button size="sm" icon="star" aria-pressed={state.starred} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })}>{state.starred ? "Remove star" : "Star"}</Button>}
-          {act && <Button size="sm" icon="tag" onClick={onLabel}>Labels</Button>}
-          <Button size="sm" icon="download" onClick={() => onNavigate(`${threadHref(threadId)}/print`)}>Print</Button>
-        </Row>
-        <TeamBar key={threadId} threadId={threadId} />
-      </header>
-
-      <AppDecisions decisions={decisions} messages={thread.messages} />
-
-      <Stack gap={3}>
-        {thread.messages.map((message, index) => (
-          <MessageCard key={message.id} message={message} startOpen={index === lastIndex || message.isRead === false} returnTo={returnTo} onNavigate={onNavigate} />
-        ))}
-        {thread.messages.length === 0 && thread.drafts.length === 0 && <p className="ui-muted">This conversation has no messages.</p>}
-        {thread.drafts.map((draft) => (
-          <section key={draft.draftId} aria-label="Unsent draft" style={{ border: "1px dashed var(--field-line)", borderRadius: "var(--radius)", padding: "var(--s-3)", display: "grid", gap: "var(--s-2)" }}>
-            <Row gap={2} align="center">
-              <Badge tone="warn" icon="edit">Draft, not sent</Badge>
-              <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>To {draft.to.join(", ") || "(no one yet)"} · saved <DateTime value={draft.updatedAt} /></span>
+    <div className="mail-reader">
+      {tools}
+      <div className="mail-reader-body">
+        <header className="mail-reader-head">
+          <h2>{thread.subject || "(no subject)"}</h2>
+          {(state.labels.length > 0 || (state.hasReceived && !state.inInbox)) && (
+            <Row gap={1}>
+              {state.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
+              {state.labels.map((label) => <Badge key={label} tone="info" icon="tag">{label}</Badge>)}
             </Row>
-            <CodeBlock>{draft.body || "(empty)"}</CodeBlock>
-            {act && <Row><Button size="sm" icon="edit" onClick={() => onNavigate(COMPOSE.draft(draft.draftId, returnTo))}>Continue writing</Button></Row>}
+          )}
+          <TeamBar key={threadId} threadId={threadId} />
+        </header>
+
+        <div>
+          {thread.messages.map((message, index) => (
+            <MessageCard key={message.id} message={message} startOpen={index === lastIndex || message.isRead === false} returnTo={returnTo} onNavigate={onNavigate} onWrite={onWrite} />
+          ))}
+          {thread.messages.length === 0 && thread.drafts.length === 0 && <p className="ui-muted">This conversation has no messages.</p>}
+        </div>
+
+        {!writing && thread.drafts.map((draft) => (
+          <section key={draft.draftId} aria-label="Unsent draft" className="mail-draft">
+            <p className="ui-muted"><strong className="mail-row-draft">Draft, not sent</strong> to {draft.to.join(", ") || "(no one yet)"} · saved <DateTime value={draft.updatedAt} /></p>
+            <div className="mail-draft-text">{draft.body || "(empty)"}</div>
+            {act && <Row><Button variant="primary" size="sm" icon="edit" onClick={() => onWrite({ kind: "draft", id: draft.draftId })}>Edit and send</Button></Row>}
           </section>
         ))}
-      </Stack>
+        {writing && <InlineComposer key={`${writing.kind}:${writing.id}`} writing={writing} threadId={threadId} onDone={onWritten} />}
+
+        <AppDecisions decisions={decisions} messages={thread.messages} />
+      </div>
+      {act && target && !writing && (
+        <div className="mail-reply-bar">
+          <Button variant={thread.drafts.length > 0 ? "secondary" : "primary"} icon="reply" onClick={() => answer && onWrite(answer)}>Reply</Button>
+          <Button icon="users" onClick={() => onWrite({ kind: "replyAll", id: target.id })}>Reply all</Button>
+          <Button icon="arrow-right" onClick={() => onWrite({ kind: "forward", id: target.id })}>Forward</Button>
+        </div>
+      )}
     </div>
   );
 }

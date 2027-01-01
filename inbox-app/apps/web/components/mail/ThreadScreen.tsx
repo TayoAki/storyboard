@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { Button, Card, IconButton, PageHeader, Row, Tooltip, useDisclosure, useToast } from "@/components/ui";
 import { LabelDialog } from "./LabelDialog";
 import { threadState } from "./list-state";
-import { Reader, replyTarget } from "./Reader";
+import type { Writing } from "@/components/compose/InlineComposer";
+import { Reader, replyTarget, replyWriting } from "./Reader";
 import { RecentChanges } from "./RecentChanges";
 import { useMailPrefs } from "./MailPrefs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -28,6 +29,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
   const prefs = useMailPrefs();
   const [snoozing, setSnoozing] = useState(false);
   const [labelling, setLabelling] = useState(false);
+  const [writing, setWriting] = useState<Writing | null>(null);
   const help = useDisclosure();
   const recent = useDisclosure();
   const actions = useMailActions(NO_LIST, {
@@ -53,7 +55,8 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
   const compose = (kind: "reply" | "replyAll" | "forward") => {
     if (!thread.data) return;
     const target = replyTarget(thread.data.thread.messages);
-    if (target) router.push(COMPOSE[kind](target.id, returnTo));
+    const next = kind === "reply" ? replyWriting(thread.data) : target && { kind, id: target.id };
+    if (next) setWriting(next);
     else toast.error("Nothing to reply to", "This conversation only has an unsent draft.");
   };
 
@@ -71,7 +74,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     forward: () => compose("forward"),
     compose: () => router.push(COMPOSE.fresh(returnTo)),
     help: help.onOpen,
-    back: () => !document.querySelector('[role="menu"]') && back(),
+    back: () => !writing && !document.querySelector('[role="menu"]') && back(),
   });
 
   return (
@@ -91,6 +94,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
         <Reader
           alone threadId={threadId} data={thread.data} loading={thread.loading} error={thread.error} onRetry={() => thread.reload(false)} onClose={back}
           onAction={act} onLabel={() => setLabelling(true)} onSnooze={() => setSnoozing(true)} onNavigate={(href) => router.push(href)} returnTo={returnTo}
+          writing={writing} onWrite={setWriting} onWritten={() => { setWriting(null); thread.reload(); }}
         />
       </Card>
       <LabelDialog open={labelling} onClose={() => setLabelling(false)} count={1} labels={labels} current={state?.labels ?? []} onApply={act} />

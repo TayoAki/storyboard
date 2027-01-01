@@ -1,22 +1,45 @@
 /** Pure helpers for VirtualList, SplitPanes, Combobox and CodeView. No React, so they can be unit-tested. */
 
+/** Headings between the rows: `at` holds the index of each row that has one above it, in order, and every heading is `height` tall. */
+export type Bands = { at: number[]; height: number };
+const NO_BANDS: Bands = { at: [], height: 0 };
+
+/** How many headings stand above row `index`, its own included. */
+function bandsAbove(index: number, at: number[]): number {
+  let low = 0;
+  let high = at.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (at[middle]! <= index) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+/** Where row `index` starts, its own heading included when it has one. */
+function rowStart(index: number, rowHeight: number, { at, height }: Bands): number {
+  const above = bandsAbove(index, at);
+  return index * rowHeight + (above > 0 && at[above - 1] === index ? above - 1 : above) * height;
+}
+
 /** Which rows of a long list to draw: those in view plus `overscan` on each side. `end` is exclusive. */
-export function windowRange(scrollTop: number, viewportHeight: number, rowHeight: number, count: number, overscan = 6): { start: number; end: number; offset: number; total: number } {
-  const total = count * rowHeight;
+export function windowRange(scrollTop: number, viewportHeight: number, rowHeight: number, count: number, overscan = 6, bands: Bands = NO_BANDS): { start: number; end: number; offset: number; total: number } {
+  const total = count * rowHeight + (count > 0 ? bands.at.length * bands.height : 0);
   if (count === 0 || rowHeight <= 0) return { start: 0, end: 0, offset: 0, total: 0 };
   const top = Math.max(0, Math.min(scrollTop, Math.max(0, total - viewportHeight)));
-  const first = Math.floor(top / rowHeight);
+  let first = Math.min(count - 1, Math.floor(top / rowHeight));
+  while (first > 0 && rowStart(first, rowHeight, bands) > top) first = Math.max(0, first - Math.max(1, Math.floor((rowStart(first, rowHeight, bands) - top) / (rowHeight + bands.height))));
   const visible = Math.ceil(viewportHeight / rowHeight) + 1;
   const start = Math.max(0, first - overscan);
   const end = Math.min(count, first + visible + overscan);
-  return { start, end, offset: start * rowHeight, total };
+  return { start, end, offset: rowStart(start, rowHeight, bands), total };
 }
 
 /** The scroll position that brings row `index` fully into view, moving as little as possible. */
-export function scrollToShow(index: number, scrollTop: number, viewportHeight: number, rowHeight: number): number {
-  const top = index * rowHeight;
+export function scrollToShow(index: number, scrollTop: number, viewportHeight: number, rowHeight: number, bands: Bands = NO_BANDS): number {
+  const top = rowStart(index, rowHeight, bands);
+  const bottom = index * rowHeight + bandsAbove(index, bands.at) * bands.height + rowHeight;
   if (top < scrollTop) return top;
-  if (top + rowHeight > scrollTop + viewportHeight) return top + rowHeight - viewportHeight;
+  if (bottom > scrollTop + viewportHeight) return bottom - viewportHeight;
   return scrollTop;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isTypingTarget, matchesCombo } from "./keys";
 
 export type ApiResult<T = unknown> = { ok: true; data: T; error: null } | { ok: false; data: null; error: string };
@@ -86,4 +86,17 @@ export function useHotkeys(
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [enabled, allowInInputs, allowInDialogs]);
+}
+
+/** Whether a media query holds. `first` is the answer on the server and during the first browser render. */
+export function useMedia(query: string, first: boolean): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const list = window.matchMedia(query);
+      list.addEventListener("change", changed);
+      return () => list.removeEventListener("change", changed);
+    },
+    () => window.matchMedia(query).matches,
+    () => first,
+  );
 }

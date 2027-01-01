@@ -50,7 +50,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <WidePage>
+    <WidePage className="mail-full">
       <Suspense fallback={<Skeleton lines={8} />}>
         <MailPrefsProvider value={preferences}>
           <MailClient key={account.id} mailbox={account.id} initial={{ key: filtersKey(filters), page, error }} labels={labels} tabs={tabs.map(({ id, name }) => ({ id, name }))} sandbox={account.provider === "sandbox"} />

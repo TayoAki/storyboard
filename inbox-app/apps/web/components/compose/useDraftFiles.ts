@@ -49,8 +49,11 @@ export function useDraftFiles({ composerId, draftId, hasRecipient, save, bring }
 
   // A draft that was opened again may carry files already.
   const opened = useRef(draftId);
+  const reading = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
-    if (opened.current) void read(opened.current).then((ok) => !ok && setProblem("The files on this draft could not be read. Reload the page before sending."));
+    if (!opened.current) return;
+    reading.current = read(opened.current);
+    void reading.current.then((ok) => !ok && setProblem("The files on this draft could not be read. Reload the page before sending."));
   }, [read]);
 
   // A forward takes the original's files along: copied on the server, then like any other file here.
@@ -114,11 +117,14 @@ export function useDraftFiles({ composerId, draftId, hasRecipient, save, bring }
 
   /** Wait until every file is where it should be. False when one is not: then the email must not be sent. */
   const settle = useCallback(async (): Promise<boolean> => {
+    // Someone may press Send before it is known what an opened draft carries: wait for that, and ask once more if it failed.
+    await reading.current;
+    if (unread.current && opened.current && (await read(opened.current))) setProblem(null);
     await Promise.all([...uploads.current.values()].map((upload) => upload.done));
     if (running.current) await running.current;
     const ok = await push();
     return ok && !unread.current && list.current.every((file) => file.state === "attached");
-  }, [push]);
+  }, [push, read]);
 
   // With a recipient there can be a draft, and then held files go on it by themselves.
   const waiting = items.some((file) => file.state === "held" || file.state === "removing");

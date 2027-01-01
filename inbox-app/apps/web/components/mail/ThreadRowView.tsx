@@ -1,12 +1,13 @@
 "use client";
 
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useSyncExternalStore } from "react";
 import { Badge, Icon, IconButton, Tooltip } from "@/components/ui";
 import { useMailRights } from "./Rights";
-import { senderNames, type MailView, type ThreadRow } from "./types";
+import { senderNames, type MailAction, type MailView, type ThreadRow } from "./types";
 
 export type Density = "comfortable" | "compact";
-export const ROW_HEIGHT: Record<Density, number> = { comfortable: 68, compact: 40 };
+/** How tall a row is: one line across the whole screen, or two lines in the narrow list beside an open conversation. */
+export const rowHeight = (density: Density, wide: boolean) => (wide ? { comfortable: 40, compact: 32 } : { comfortable: 62, compact: 36 })[density];
 
 const MARKER: Record<NonNullable<ThreadRow["acted"]>, { text: string; color: string }> = {
   waiting: { text: "A rule wants to act on this and is waiting for your approval", color: "var(--warn)" },
@@ -38,99 +39,104 @@ export function shortDate(iso: string, now: Date, timeZone?: string): string {
   return format(date, "en-GB", { timeZone, day: "numeric", month: "short", ...(that.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
 }
 
-const ONE_LINE: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 };
+/** The heading a conversation stands under: "Today", "Yesterday", "Last 7 days", "Earlier this month", "November", "November 2025". */
+export function dateSection(iso: string, now: Date, timeZone?: string): string {
+  const date = new Date(iso);
+  const day = (value: Date) => format(value, "en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  const today = day(now);
+  const that = day(date);
+  const ago = Math.round((Date.parse(today) - Date.parse(that)) / 86_400_000);
+  if (ago <= 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  if (ago < 7) return "Last 7 days";
+  if (that.slice(0, 7) === today.slice(0, 7)) return "Earlier this month";
+  return format(date, "en-GB", { timeZone, month: "long", ...(that.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
+}
+
 const stop = (event: { stopPropagation(): void }) => event.stopPropagation();
 
 type Props = {
   row: ThreadRow;
   density: Density;
   view: MailView;
+  /** One line across the whole screen, or a narrow list beside the open conversation. */
+  wide: boolean;
   selected: boolean;
   onSelect: (row: ThreadRow, range: boolean) => void;
   onStar: (row: ThreadRow) => void;
+  onAct: (row: ThreadRow, action: MailAction) => void;
+  onSnooze: (row: ThreadRow) => void;
 };
 
-/** One conversation in the list. Exactly ROW_HEIGHT tall: every text is cut with an ellipsis. */
-export function ThreadRowView({ row, density, view, selected, onSelect, onStar }: Props) {
+/** One conversation in the list. Exactly as tall as `rowHeight` says: every text is cut with an ellipsis. */
+export function ThreadRowView({ row, density, view, wide, selected, onSelect, onStar, onAct, onSnooze }: Props) {
   const { act } = useMailRights();
   const hydrated = useHydrated();
   const when = shortDate(row.latestAt, hydrated ? new Date() : new Date(row.latestAt), hydrated ? undefined : "UTC");
-  const who = view === "sent" || view === "drafts" ? `To: ${senderNames(row.participants)}` : senderNames(row.participants);
-  const weight = row.unread ? 700 : 400;
-  const markers = (
-    <>
-      {row.unread && <span className="ui-sr-only">Unread. </span>}
-      {row.messageCount > 1 && <span className="ui-muted" style={{ flex: "none" }} title={`${row.messageCount} messages`}>{row.messageCount}</span>}
-      {row.hasDraft && <Badge tone="warn" style={{ flex: "none" }}>Draft</Badge>}
-      {row.acted && (
-        <Tooltip content={MARKER[row.acted].text}>
-          <span style={{ flex: "none", display: "inline-flex", color: MARKER[row.acted].color }}>
-            <Icon name={row.acted === "scheduled" ? "clock" : "zap"} size={14} label={MARKER[row.acted].text} />
-          </span>
-        </Tooltip>
-      )}
-    </>
+  const who = `${view === "sent" || view === "drafts" ? "To: " : ""}${senderNames(row.participants)}`;
+  const subject = row.subject || "(no subject)";
+  const check = act && (
+    <input
+      type="checkbox" className="mail-row-check" checked={selected} onChange={() => {}}
+      aria-label={`Select the conversation “${subject}”`}
+      onClick={(event) => {
+        stop(event);
+        onSelect(row, event.shiftKey);
+      }}
+    />
+  );
+  const dot = <span className="mail-row-dot">{row.unread && <span className="ui-sr-only">Unread. </span>}</span>;
+  const name = (
+    <span className="mail-row-who">
+      {row.hasDraft && <span className="mail-row-draft">Draft </span>}
+      {who}
+      {row.messageCount > 1 && <span className="mail-row-count" title={`${row.messageCount} messages`}> {row.messageCount}</span>}
+    </span>
   );
   const labels = row.labels.length > 0 && (
-    <span className="mail-row-labels" style={{ gap: 4, flex: "none", maxWidth: "45%", overflow: "hidden" }}>
-      {row.labels.slice(0, 2).map((label) => (
-        <Badge key={label} tone="info" style={{ ...ONE_LINE, maxWidth: 110, display: "inline-block" }}>{label}</Badge>
-      ))}
+    <span className="mail-row-labels">
+      {row.labels.slice(0, 2).map((label) => <Badge key={label} tone="info">{label}</Badge>)}
       {row.labels.length > 2 && <Badge title={row.labels.slice(2).join(", ")}>+{row.labels.length - 2}</Badge>}
     </span>
   );
-  const controls = (
+  const text = <span className="mail-row-text"><span className="mail-row-subject">{subject}</span>{row.snippet && <span className="mail-row-snippet"> {row.snippet}</span>}</span>;
+  const marks = (
     <>
-      {act && <><input
-        type="checkbox"
-        aria-label={`Select the conversation “${row.subject || "(no subject)"}”`}
-        checked={selected}
-        onChange={() => {}}
-        onClick={(event) => {
-          stop(event);
-          onSelect(row, event.shiftKey);
-        }}
-        style={{ width: 16, height: 16, flex: "none", accentColor: "var(--accent-solid)", cursor: "pointer" }}
-      />
-      <span onClick={stop} style={{ flex: "none", display: "inline-flex", color: row.starred ? "var(--warn)" : "var(--field-line)" }}>
-        <IconButton icon="star" size="sm" label={row.starred ? "Starred. Remove the star" : "Star"} aria-pressed={row.starred} onClick={() => onStar(row)} style={{ color: "inherit" }} />
-      </span></>}
-      <span aria-hidden="true" style={{ flex: "none", width: 8, height: 8, borderRadius: "50%", background: row.unread ? "var(--accent)" : "transparent" }} />
+      {row.starred && <span className="mail-row-star"><Icon name="star" size={14} label="Starred" /></span>}
+      {row.acted && <Tooltip content={MARKER[row.acted].text}><span className="mail-row-acted" style={{ color: MARKER[row.acted].color }}><Icon name={row.acted === "scheduled" ? "clock" : "zap"} size={14} label={MARKER[row.acted].text} /></span></Tooltip>}
     </>
   );
+  // For the mouse only: the keyboard has a shortcut for each, and the open conversation has them as buttons.
+  const quick = act && (
+    <span className="mail-row-quick" onClick={stop}>
+      <IconButton tabIndex={-1} size="sm" icon="star" label={row.starred ? "Remove star" : "Star"} onClick={() => onStar(row)} />
+      <IconButton tabIndex={-1} size="sm" icon={row.unread ? "eye" : "mail"} label={row.unread ? "Mark read" : "Mark unread"} onClick={() => onAct(row, { op: row.unread ? "mark_read" : "mark_unread" })} />
+      {view === "inbox" && <IconButton tabIndex={-1} size="sm" icon="clock" label="Snooze" onClick={() => onSnooze(row)} />}
+      {view === "archived"
+        ? <IconButton tabIndex={-1} size="sm" icon="inbox" label="Move to inbox" onClick={() => onAct(row, { op: "unarchive" })} />
+        : view !== "sent" && view !== "drafts" && <IconButton tabIndex={-1} size="sm" icon="archive" label="Archive" onClick={() => onAct(row, { op: "archive" })} />}
+    </span>
+  );
+  const date = <span className="mail-row-when">{when}</span>;
 
-  if (density === "compact") {
+  if (wide || density === "compact") {
     return (
-      <>
-        {controls}
-        <span style={{ ...ONE_LINE, flex: "0 0 clamp(90px, 22%, 190px)", fontWeight: weight }}>{who}</span>
-        {markers}
-        <span style={{ ...ONE_LINE, flex: 1 }}>
-          <span style={{ fontWeight: weight }}>{row.subject || "(no subject)"}</span>
-          <span style={{ color: "var(--muted)" }}> — {row.snippet}</span>
-        </span>
-        {labels}
-        <span className="ui-muted" style={{ flex: "none", fontWeight: weight }}>{when}</span>
-      </>
+      <span className="mail-row" data-wide={wide || undefined} data-unread={row.unread || undefined}>
+        {check}{dot}{name}
+        <span className="mail-row-what">{wide && labels}{text}</span>
+        <span className="mail-row-end">{wide && marks}{date}</span>
+        {quick}
+      </span>
     );
   }
   return (
-    <>
-      {controls}
-      <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 2 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: "var(--s-2)", minWidth: 0 }}>
-          <span style={{ ...ONE_LINE, flex: 1, fontWeight: weight }}>{who}</span>
-          {markers}
-          <span className="ui-muted" style={{ flex: "none", fontWeight: weight }}>{when}</span>
-        </span>
-        <span style={{ display: "flex", alignItems: "center", gap: "var(--s-2)", minWidth: 0, fontSize: "var(--text-sm)" }}>
-          <span style={{ ...ONE_LINE, flex: 1 }}>
-            <span style={{ fontWeight: row.unread ? 600 : 400 }}>{row.subject || "(no subject)"}</span>
-            <span style={{ color: "var(--muted)" }}> — {row.snippet}</span>
-          </span>
-          {labels}
-        </span>
+    <span className="mail-row" data-unread={row.unread || undefined}>
+      {check}{dot}
+      <span className="mail-row-lines">
+        <span className="mail-row-line">{name}<span className="mail-row-end">{marks}{date}</span></span>
+        <span className="mail-row-line">{text}</span>
       </span>
-    </>
+      {quick}
+    </span>
   );
 }

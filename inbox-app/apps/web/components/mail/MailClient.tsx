@@ -2,12 +2,12 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HelpLink } from "@/components/help/HelpLink";
-import { Alert, apiRequest, Button, DropdownMenu, type MenuItem, Grow, IconButton, LinkButton, PageHeader, Row, SearchInput, SegmentedControl, SplitPanes, Switch, Tooltip, useDisclosure, useToast } from "@/components/ui";
+import type { Writing } from "@/components/compose/InlineComposer";
+import { Alert, apiRequest, Badge, Button, DropdownMenu, type MenuItem, IconButton, LinkButton, SearchInput, SidebarSection, SplitPanes, useDisclosure, useMedia, useShell, useToast } from "@/components/ui";
 import { FolderPane } from "./FolderPane";
 import { LabelDialog } from "./LabelDialog";
 import { applyToRow, threadState } from "./list-state";
-import { Reader, replyTarget } from "./Reader";
+import { Reader, replyTarget, replyWriting } from "./Reader";
 import { RecentChanges } from "./RecentChanges";
 import { useMailRights } from "./Rights";
 import { SampleMailButton, useSampleFill } from "./SampleMailButton";
@@ -78,7 +78,15 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   const help = useDisclosure();
   const recent = useDisclosure();
   const anchor = useRef<string | null>(null);
-  const { ref: paneRef, height, pull } = usePaneHeight();
+  const { ref: paneRef, height } = usePaneHeight();
+  // The folders are in the sidebar when it is there and wide enough for words; otherwise they are a pane of their own.
+  const { rail } = useShell();
+  const foldersAside = useMedia("(min-width: 900px)", true) && !rail;
+  const roomy = useMedia("(min-width: 761px)", true);
+  const wide = roomy && !threadId;
+  /** The answer being written, and under which conversation: opening another one leaves it (it is in Drafts). */
+  const [draft, setDraft] = useState<{ threadId: string; writing: Writing } | null>(null);
+  const writing = draft && draft.threadId === threadId ? draft.writing : null;
 
   const activeIndex = Math.max(0, activeId ? rows.findIndex((row) => row.threadId === activeId) : 0);
   const activeRow = rows[activeIndex] ?? null;
@@ -169,15 +177,17 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   const composeFor = async (kind: "reply" | "replyAll" | "forward") => {
     const id = threadId ?? activeRow?.threadId;
     if (!id) return;
-    let messages = thread.data?.thread.threadId === id ? thread.data.thread.messages : null;
-    if (!messages) {
+    let data = thread.data?.thread.threadId === id ? thread.data : null;
+    if (!data) {
       const result = await apiRequest<ThreadData>(`/api/mail/threads/${encodeURIComponent(id)}`, { method: "GET" });
       if (!result.ok) return void toast.error("Could not open that conversation", result.error);
-      messages = result.data.thread.messages;
+      data = result.data;
     }
-    const target = replyTarget(messages);
-    if (!target) return void toast.error("Nothing to reply to", "This conversation only has an unsent draft.");
-    router.push(COMPOSE[kind](target.id, returnTo));
+    const target = replyTarget(data.thread.messages);
+    const next = kind === "reply" ? replyWriting(data) : target && { kind, id: target.id };
+    if (!next) return void toast.error("Nothing to reply to", "This conversation only has an unsent draft.");
+    openThread(activeRow?.threadId === id ? activeRow : { threadId: id });
+    setDraft({ threadId: id, writing: next });
   };
 
   useMailKeys({
@@ -200,7 +210,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
     compose: () => router.push(COMPOSE.fresh(returnTo)),
     help: help.onOpen,
     back: () => {
-      if (document.querySelector('[role="menu"]')) return;
+      if (writing || document.querySelector('[role="menu"]')) return;
       if (threadId) closeThread();
       else if (selection.size > 0) setSelection(new Set());
       else if (filters.q) go({ ...filters, q: undefined });
@@ -217,7 +227,6 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   const pane = threadId ? "reader" : foldersOpen ? "folders" : "list";
   const sampleFill = useSampleFill(() => { void list.refresh("replace"); void loadLabels(); });
   const sample = sandbox && rights.act ? <SampleMailButton sample={sampleFill} /> : null;
-  const description = filters.q ? `Search results for “${filters.q}”${filters.unread ? ", unread only" : ""}.` : sandbox ? "Sandbox mailbox: nothing here reaches a real person." : undefined;
   const setRowSize = (value: Density) => {
     setDensity(value);
     window.localStorage.setItem("mail-density", value);
@@ -225,46 +234,47 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   const toggleUnread = () => go({ ...filters, unread: filters.unread ? undefined : true });
   const reloadList = () => void list.refresh("replace");
   const more: MenuItem[] = [
-    { label: "Unread only", checked: !!filters.unread, onSelect: toggleUnread },
     { label: density === "compact" ? "Roomy rows" : "Compact rows", icon: "list", onSelect: () => setRowSize(density === "compact" ? "comfortable" : "compact") },
-    { type: "separator" },
     { label: "Recent changes", icon: "undo", onSelect: recent.onOpen },
-    { label: "Check for new mail", icon: "refresh", onSelect: reloadList },
-    { label: "Keyboard shortcuts", icon: "help", onSelect: help.onOpen },
+    { label: "Keyboard shortcuts", icon: "zap", onSelect: help.onOpen },
+    { label: "Help with this screen", icon: "help", onSelect: () => window.location.assign("/help/read-and-sort-mail") },
     ...(sandbox && rights.act ? [{ type: "separator" } as const, { label: "Fill with sample mail", icon: "flask", onSelect: () => void sampleFill.fill() } as const] : []),
   ];
+  const tools = (
+    <>
+      <Button size="sm" variant={filters.unread ? "secondary" : "ghost"} aria-pressed={!!filters.unread} nowrap onClick={toggleUnread}>Unread only</Button>
+      <IconButton size="sm" icon="refresh" label="Check for new mail" onClick={reloadList} />
+      <DropdownMenu label="List options" placement="bottom-end" trigger={<IconButton size="sm" icon="more" label="List options" />} items={more} />
+    </>
+  );
+  const folders = <FolderPane filters={filters} labels={labels} inSidebar={foldersAside} onGo={(next) => { setFoldersOpen(false); go(next); }} />;
+  const step = (by: 1 | -1) => {
+    const at = rows.findIndex((row) => row.threadId === threadId);
+    const next = at === -1 ? undefined : rows[at + by];
+    return next && (() => openThread(next));
+  };
 
   return (
     <>
-      <PageHeader className="mail-head" title={listTitle(filters)} eyebrow={filters.label ? "Label" : "Mail"} description={description} actions={<><span className="mail-wide"><HelpLink article="read-and-sort-mail" />{sample}</span>{rights.act && <LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton>}</>} />
+      {foldersAside && <SidebarSection>{folders}</SidebarSection>}
+      <header className="mail-head" data-open={threadId ? true : undefined}>
+        <h1>{listTitle(filters)}</h1>
+        {sandbox && <Badge title="Nothing here reaches a real person.">Sandbox</Badge>}
+        <SearchInput id="mail-search" aria-label="Search mail" value={searchText} onChange={setSearchText} onSearch={(text) => go({ ...filters, q: text.trim() || undefined })} placeholder={`Search ${filters.label ?? listTitle(filters).toLowerCase()} and press Enter`} />
+        {rights.act && <LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton>}
+      </header>
       {!sandbox && (
-        <Alert tone="warn" title="Reading a real mailbox is new" style={{ marginBottom: "var(--s-3)" }}>
+        <Alert tone="warn" title="Reading a real mailbox is new" style={{ margin: "var(--s-3) var(--s-4)" }}>
           This screen has only been tried on the sandbox mailbox so far. The unread count in the sidebar works for the sandbox mailbox only.
         </Alert>
       )}
-      <Row gap={3} nowrap style={{ marginBottom: "var(--s-3)" }}>
-        <Grow style={{ minWidth: 0 }}>
-          <SearchInput id="mail-search" aria-label="Search mail" value={searchText} onChange={setSearchText} onSearch={(text) => go({ ...filters, q: text.trim() || undefined })} placeholder={`Search ${filters.label ?? listTitle(filters).toLowerCase()} and press Enter`} />
-        </Grow>
-        <span className="mail-wide">
-          <Switch label="Unread only" checked={!!filters.unread} onChange={toggleUnread} />
-          <SegmentedControl label="Row size" size="sm" value={density} onChange={setRowSize} options={[{ value: "comfortable", label: "Roomy" }, { value: "compact", label: "Compact" }]} />
-          <Row gap={1} nowrap>
-            <Button size="sm" icon="undo" nowrap onClick={recent.onOpen}>Recent changes</Button>
-            <Tooltip content="Check for new mail" decorative><IconButton icon="refresh" label="Check for new mail" onClick={reloadList} /></Tooltip>
-            <Tooltip content="Keyboard shortcuts" decorative><IconButton icon="help" label="Keyboard shortcuts" onClick={help.onOpen} /></Tooltip>
-          </Row>
-        </span>
-        <span className="mail-narrow">
-          <DropdownMenu label="List options" placement="bottom-end" trigger={<IconButton icon="more" variant="secondary" label={filters.unread ? "List options (showing unread only)" : "List options"} />} items={more} />
-        </span>
-      </Row>
 
       <TabBar tabs={tabs} filters={filters} onGo={go} />
-      <div ref={paneRef} style={{ marginBottom: pull }}>
+      <div ref={paneRef}>
         <SplitPanes
           label="Mail"
-          storageKey="mail-client"
+          storageKey="mail"
+          className="mail-panes"
           height={height}
           active={pane}
           onActiveChange={(id) => {
@@ -275,15 +285,16 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
             }
           }}
           panes={[
-            { id: "folders", title: "Folders", size: 164, minSize: 140, maxSize: 300, content: <FolderPane filters={filters} labels={labels} onGo={(next) => { setFoldersOpen(false); go(next); }} /> },
+            ...(foldersAside ? [] : [{ id: "folders", title: "Folders", size: 200, minSize: 140, maxSize: 300, content: folders }]),
             {
-              id: "list", title: listTitle(filters), size: 330, minSize: 280, maxSize: 760,
+              id: "list", title: listTitle(filters), ...(threadId ? { size: 360, minSize: 280, maxSize: 760 } : {}),
               content: (
                 <ThreadListPane
-                  list={list} filters={filters} density={density} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
+                  list={list} filters={filters} density={density} wide={wide} tools={tools} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
                   onSelectAll={(all) => setSelection(all ? new Set(rows.map((row) => row.threadId)) : new Set())}
                   activeIndex={activeIndex} onActiveChange={(index) => rows[index] && setActiveId(rows[index]!.threadId)}
                   onOpen={openThread} onStar={(row) => act({ op: row.starred ? "unstar" : "star" }, [row])}
+                  onAct={(row, action) => act(action, [row])} onSnoozeRow={(row) => setSnoozing([row])}
                   onBulk={(action) => act(action, selectedRows)}
                   onLabel={() => setLabelTargets(selectedRows)} onSnooze={() => setSnoozing(selectedRows)}
                   onClearFilters={() => go({ view: filters.view, label: filters.label })}
@@ -291,17 +302,19 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
                 />
               ),
             },
-            {
+            ...(threadId ? [{
               id: "reader", title: "Conversation",
               content: (
-                <div ref={readerBox} style={{ minHeight: "100%" }}>
+                <div ref={readerBox} style={{ height: "100%" }}>
                   <Reader
                     threadId={threadId} data={thread.data} loading={thread.loading} error={thread.error} onRetry={() => thread.reload(false)} onClose={closeThread}
                     onAction={(action) => threadId && act(action, [openRow ?? { threadId }])} onLabel={() => threadId && setLabelTargets([openRow ?? { threadId }])} onSnooze={() => threadId && setSnoozing([openRow ?? { threadId, subject: thread.data?.thread.subject }])} onNavigate={(href) => router.push(href)} returnTo={returnTo}
+                    onPrevious={step(-1)} onNext={step(1)}
+                    writing={writing} onWrite={(next) => setDraft({ threadId, writing: next })} onWritten={() => { setDraft(null); thread.reload(); void list.refresh("merge"); }}
                   />
                 </div>
               ),
-            },
+            }] : []),
           ]}
         />
       </div>

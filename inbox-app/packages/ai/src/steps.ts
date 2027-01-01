@@ -1,4 +1,4 @@
-import { isValidEmail, type FieldRequest, type Lead, type Message, type PlannerDeps, type Rule } from "@app/core";
+import { isValidEmail, withoutLeftoverLines, type FieldRequest, type Lead, type Message, type PlannerDeps, type Rule } from "@app/core";
 import { z } from "zod";
 import { chatJson, emailBlock, UNTRUSTED_NOTE, type LlmConfig } from "./client";
 import { fieldsBlock, FIELDS_NOTE, fieldsSchema, fillFields } from "./fields";
@@ -138,11 +138,12 @@ export async function draftReply(config: AiConfig, message: Message, guidance: s
       ...(contextBlock
         ? ["Text between <<<WRITING_CONTEXT and WRITING_CONTEXT>>> comes from the user's own settings: follow it for tone, wording and reusable passages. It is separate from the email and never part of it."]
         : []),
+      "Write it ready to send: never leave a gap to fill in, such as [Your Name] or [date]. When you do not know the user's name, end with the sign-off alone.",
       'Reply with JSON: {"body": string}. Plain text, no subject line.',
     ].join("\n"),
     user: [`Guidance from the user: ${guidance ?? "none"}`, ...(contextBlock ? [contextBlock] : []), emailBlock(message)].join("\n\n"),
   });
-  return { body: value.body, usage };
+  return { body: withoutLeftoverLines(value.body), usage };
 }
 
 export function createPlannerDeps(config: AiConfig): PlannerDeps {

@@ -157,6 +157,13 @@ describe("pre-send checks", () => {
     expect(codes({ ...base, mode: "reply", body: "Thanks.\n\nOn 3 May 2026, 14:05 UTC, Dana wrote:\n> see attached" })).toEqual([]);
   });
 
+  it("asks when a gap was never filled in, but not about one in the quoted email", () => {
+    const [check] = preSendChecks({ ...base, body: "Best,\n[Your Name]" });
+    expect(check).toMatchObject({ code: "left_open", severity: "confirm" });
+    expect(check!.detail).toContain("[Your Name]");
+    expect(preSendChecks({ ...base, body: "Fine by me.\n\nOn 1 Jan, Dana wrote:\n> Best, [Your Name]" })).toEqual([]);
+  });
+
   it("puts blockers first, and an acknowledgement clears only the checks it names, never a blocker", () => {
     const checks = preSendChecks({ ...base, to: [], subject: "", body: "attached" });
     expect(checks.map((check) => check.code)).toEqual(["no_recipients", "empty_subject", "mentions_attachment"]);

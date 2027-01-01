@@ -34,7 +34,7 @@ type Plan = { sendAt: Date | null };
  * it saves a draft through the worker as you type, and "Send" asks the worker
  * to send exactly that draft after the undo time.
  */
-export function Composer({ initial }: { initial: ComposerInitial }) {
+export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** Given when the editor sits inside the conversation: it stays there, shows less, and this closes it. */ onLeave?: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -74,7 +74,9 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
     } else toField.current?.querySelector<HTMLInputElement>("input[type=text]")?.focus();
   }, [initial.to.length]);
 
-  const leave = () => router.push(initial.returnTo);
+  const inline = onLeave !== undefined;
+  const [details, setDetails] = useState(!inline);
+  const leave = () => (onLeave ? onLeave() : router.push(initial.returnTo));
 
   // The draft's id arrives through the autosave hook's state, a render after the save resolves.
   const draftIdRef = useRef(autosave.draftId);
@@ -216,7 +218,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
 
   const sendLabel = undoSeconds > 0 ? "Send" : "Send now";
   return (
-    <Stack gap={5}>
+    <Stack gap={inline ? 3 : 5}>
       {notice && (
         <Alert tone={notice.tone} title={notice.title} actions={notice.outbox ? <LinkButton size="sm" href={OUTBOX_URL}>Open the outbox</LinkButton> : undefined}>
           {notice.text}
@@ -224,8 +226,8 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
       )}
       <Card>
         <form onSubmit={(event) => event.preventDefault()} aria-label="Email">
-          <Stack gap={4}>
-            <WriteAs initial={initial} identityId={identityId === undefined ? initial.identityId : identityId} signatureId={signatureId} disabled={locked} onIdentity={chooseIdentity} onSignature={chooseSignature} />
+          <Stack gap={inline ? 3 : 4}>
+            {details && <WriteAs initial={initial} identityId={identityId === undefined ? initial.identityId : identityId} signatureId={signatureId} disabled={locked} onIdentity={chooseIdentity} onSignature={chooseSignature} />}
             <div ref={toField}>
               <Field label="To" required>
                 <RecipientInput value={to} onChange={setTo} placeholder="name@example.com" max={50} disabled={locked} />
@@ -236,13 +238,16 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
                 <RecipientInput value={cc} onChange={setCc} max={50} disabled={locked} />
               </Field>
             ) : (
-              <Row><Button size="sm" variant="ghost" icon="plus" onClick={() => setShowCc(true)} disabled={locked}>Add Cc</Button></Row>
+              <Row gap={1}>
+                <Button size="sm" variant="ghost" icon="plus" onClick={() => setShowCc(true)} disabled={locked}>Add Cc</Button>
+                {!details && <Button size="sm" variant="ghost" icon="edit" onClick={() => setDetails(true)} disabled={locked}>Subject and sender</Button>}
+              </Row>
             )}
-            <Field label="Subject">
+            {details && <Field label="Subject">
               <Input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={1000} disabled={locked} autoComplete="off" />
-            </Field>
+            </Field>}
             <Field label="Message" hint="Plain text.">
-              <ComposeField ref={bodyField} value={body} onChange={setBody} minRows={10} maxRows={28} maxLength={200_000} disabled={locked} toolbar={<SnippetMenu onInsert={insertSnippet} disabled={locked} />} />
+              <ComposeField ref={bodyField} value={body} onChange={setBody} minRows={inline ? 6 : 10} maxRows={inline ? 16 : 28} maxLength={200_000} disabled={locked} toolbar={<SnippetMenu onInsert={insertSnippet} disabled={locked} />} />
             </Field>
             <Attachments files={files} disabled={locked} hasRecipient={to.length > 0} />
             <Row justify="between" gap={3} align="center">
@@ -263,7 +268,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
         </form>
       </Card>
 
-      <Collapsible title="Sending options and limits" meta={undoSeconds > 0 ? `${undoSeconds} seconds to undo` : "No undo time"}>
+      {!inline && <Collapsible title="Sending options and limits" meta={undoSeconds > 0 ? `${undoSeconds} seconds to undo` : "No undo time"}>
         <Stack gap={4}>
           <UndoSetting value={undoSeconds} onSaved={setUndoSeconds} />
           <ul className="ui-muted" style={{ margin: 0, paddingLeft: "var(--s-4)" }}>
@@ -276,7 +281,7 @@ export function Composer({ initial }: { initial: ComposerInitial }) {
             <li>{sandbox ? "This account is the sandbox mailbox: drafts and sent mail are stored in this app only, and nothing is delivered to anyone." : "Sending through a connected Gmail account is written from the provider’s documentation and has not been tried against a live mailbox yet. Check your Sent folder after your first email."}</li>
           </ul>
         </Stack>
-      </Collapsible>
+      </Collapsible>}
 
       <ChecksDialog
         checks={asking?.checks ?? null}

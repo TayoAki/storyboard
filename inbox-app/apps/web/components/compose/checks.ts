@@ -1,3 +1,4 @@
+import { leftoverIn } from "@app/core";
 import { domainOf, FORWARD_MARKER, uniqueAddresses, type ComposeMode } from "./prefill";
 
 /**
@@ -6,7 +7,7 @@ import { domainOf, FORWARD_MARKER, uniqueAddresses, type ComposeMode } from "./p
  * an email that trips one cannot leave without the matching acknowledgement.
  */
 
-export type CheckCode = "no_recipients" | "too_long" | "empty_subject" | "empty_body" | "outside_thread" | "many_recipients" | "mentions_attachment";
+export type CheckCode = "no_recipients" | "too_long" | "empty_subject" | "empty_body" | "outside_thread" | "many_recipients" | "mentions_attachment" | "left_open";
 
 export type PreSendCheck = {
   code: CheckCode;
@@ -85,6 +86,9 @@ export function preSendChecks(input: CheckInput): PreSendCheck[] {
   if (everyone.length > MANY_RECIPIENTS) checks.push({ code: "many_recipients", severity: "confirm", title: `This goes to ${everyone.length} people`, detail: "Everyone on To and Cc sees every other address." });
   const word = attachmentWord(written) ?? attachmentWord(input.subject);
   if (word && !input.attachments) checks.push({ code: "mentions_attachment", severity: "confirm", title: "You mention an attachment, but there is none", detail: `You wrote “${word}”, and no file is attached.` });
+
+  const gap = leftoverIn(written) ?? leftoverIn(input.subject);
+  if (gap) checks.push({ code: "left_open", severity: "confirm", title: "Something is still to be filled in", detail: `The email says “${gap}”. Put the real words there, or take it out.` });
 
   return checks.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "block" ? -1 : 1));
 }

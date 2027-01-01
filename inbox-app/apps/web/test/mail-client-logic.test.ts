@@ -1,3 +1,4 @@
+import { dateSection } from "@/components/mail/ThreadRowView";
 import { describe, expect, it } from "vitest";
 import { withSignature } from "@/components/compose/signature";
 import { mergeBoxes, type Box } from "@/components/mail/merge";
@@ -83,5 +84,19 @@ describe("addresses and forms", () => {
     const fields = { from: ["dana"], minMb: 2, files: true as const, view: "inbox" as const };
     expect(readDraft(draftOf(fields))).toEqual({ fields, errors: null });
     expect(readDraft({ ...draftOf({}), after: "2026-05-02", before: "2026-05-01", minMb: "-1" }).errors).toEqual({ before: expect.any(String), minMb: expect.any(String) });
+  });
+});
+
+describe("date headings in the list", () => {
+  it("groups by the day where the person is", () => {
+    const now = new Date("2026-03-15T10:00:00Z");
+    const on = (iso: string, zone = "UTC") => dateSection(iso, now, zone);
+    expect(on("2026-03-15T00:01:00Z")).toBe("Today");
+    expect(on("2026-03-15T00:01:00Z", "America/New_York")).toBe("Yesterday");
+    expect(on("2026-03-09T12:00:00Z")).toBe("Last 7 days");
+    expect(on("2026-03-02T12:00:00Z")).toBe("Earlier this month");
+    expect(on("2026-02-20T12:00:00Z")).toBe("February");
+    expect(on("2025-12-20T12:00:00Z")).toBe("December 2025");
+    expect(on("2026-03-16T12:00:00Z")).toBe("Today");
   });
 });

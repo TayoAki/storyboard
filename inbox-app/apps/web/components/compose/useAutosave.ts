@@ -146,10 +146,11 @@ export function useAutosave({ composerId, initialDraftId, content, inReplyToMess
   useEffect(() => {
     stopped.current = false;
     return () => {
-      stopped.current = true;
       if (timer.current) clearTimeout(timer.current);
+      // The editor went away with typing not saved yet (another conversation was opened): save it on the way out.
+      if (!stopped.current && version.current !== savedVersion.current && latest.current.to.length > 0) void save();
     };
-  }, []);
+  }, [save]);
 
   /** Stop autosaving (before a discard) and wait for a save in flight to end. Returns the draft's id, if one exists. */
   const stop = useCallback(async (): Promise<string | null> => {
