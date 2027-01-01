@@ -1,4 +1,5 @@
 import { getChannel, getConnection, getMailboxForUser, getWebhook, listCalendarConnections, memberAccess, removeCalendarConnection, removeChannel, removeConnection, removeWebhook, setMailboxStatus } from "@app/db";
+import { isConnectedMailbox } from "@app/core";
 import { NextResponse } from "next/server";
 import { connectorFromEnv } from "@/lib/connect/composio";
 import { audit, bad, requirePersonWithMailbox, roleRefused } from "@/lib/security/person";
@@ -54,19 +55,19 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   }
 
   const mailbox = kind === "mailbox" ? await getMailboxForUser(db, userId, id) : null;
-  if (!mailbox || mailbox.provider !== "composio" || !mailbox.externalId) return bad(NOT_FOUND, 404);
+  if (!mailbox || !isConnectedMailbox(mailbox.provider) || !mailbox.externalId) return bad(NOT_FOUND, 404);
   const refused = roleRefused(await memberAccess(db, userId, mailbox.id), "owner");
   if (refused) return refused;
   // The app stops first, whatever the provider answers.
   await setMailboxStatus(db, { userId, mailboxId: mailbox.id, status: "disconnected" });
   let note: string | null = null;
   const connector = connectorFromEnv();
-  if (!connector) note = "The app has stopped using this mailbox, but could not end the connection itself: no Composio key is set here. Remove the access in your Google account too.";
+  if (!connector) note = "The app has stopped using this mailbox, but could not end the connection itself: no Composio key is set here. Remove the access in your Google or Microsoft account too.";
   else {
     try {
       await connector.removeConnection(mailbox.externalId);
     } catch {
-      note = "The app has stopped using this mailbox, but Composio did not confirm that the connection ended. Remove the access in your Google account too.";
+      note = "The app has stopped using this mailbox, but Composio did not confirm that the connection ended. Remove the access in your Google or Microsoft account too.";
     }
   }
   await audit(person, "mailbox_access_revoked", { mailbox: mailbox.email, confirmed: note === null });

@@ -1,3 +1,4 @@
+import { mailService } from "@app/core";
 import { Badge, Card, DescriptionList, LinkButton, Row, Stack } from "@/components/ui";
 import type { DeploymentView } from "./shared";
 
@@ -18,7 +19,7 @@ export function MailboxPanel({ account, deployment, sandboxMessages }: { account
           <DescriptionList
             items={[
               { term: "Mailbox", detail: account.email },
-              { term: "Type", detail: sandbox ? "Sandbox: a practice mailbox stored inside this app" : account.provider },
+              { term: "Type", detail: sandbox ? "Sandbox: a practice mailbox stored inside this app" : `${mailService(account.provider)?.name ?? account.provider} through Composio` },
               ...(sandbox ? [{ term: "Emails in it", detail: String(sandboxMessages) }] : []),
             ]}
           />
@@ -38,38 +39,19 @@ export function MailboxPanel({ account, deployment, sandboxMessages }: { account
         </Stack>
       </Card>
 
-      <Card
-        title="Gmail through Composio"
-        actions={
-          <Badge tone="neutral" icon="clock">
-            Not available yet
-          </Badge>
-        }
-      >
+      <Card title="Gmail and Outlook">
         <Stack gap={3}>
           <p style={{ margin: 0 }}>
-            This will be the first way to connect a real Gmail mailbox. It cannot be used from this screen yet: the connect step has not been built, and the Gmail adapter has
-            been written but never run against a live Composio project.
+            {deployment.composioKeyConfigured ? "Connect a real mailbox on the Mailboxes screen." : "A real mailbox cannot be connected here yet: this server has no Composio key."} Your rules then run on it as they do in the sandbox, and what they do stays undoable from
+            Activity.
           </p>
-          <div>
-            <strong>What it will do when it is ready</strong>
-            <ul style={{ margin: "var(--s-2) 0 0", paddingLeft: "var(--s-4)" }}>
-              <li>You approve access on a Google consent screen. That screen shows Composio’s name, not this app’s.</li>
-              <li>New email reaches this app within seconds, and your rules run on it as they do in the sandbox.</li>
-              <li>Labels, archiving and drafts are applied to your real mailbox and stay undoable from Activity.</li>
-            </ul>
-          </div>
-          <div>
-            <strong>What you should know before using it</strong>
-            <ul style={{ margin: "var(--s-2) 0 0", paddingLeft: "var(--s-4)" }}>
-              <li>Your email and the access to your mailbox pass through Composio, a separate company.</li>
-              <li>This app still stores no email bodies for a connected mailbox: only sender, subject and what was decided.</li>
-            </ul>
-          </div>
-          <p className="ui-muted" style={{ margin: 0 }}>
-            On this deployment a Composio API key is {deployment.composioKeyConfigured ? "set" : "not set"}. Either way there is nothing to switch on here until the connect
-            step exists.
-          </p>
+          <ul style={{ margin: 0, paddingLeft: "var(--s-4)" }}>
+            <li>Your email and the access to your mailbox pass through Composio, a separate company.</li>
+            <li>This app stores no email bodies for a connected mailbox: only sender, subject and what was decided.</li>
+          </ul>
+          <Row>
+            <LinkButton href="/accounts" icon="inbox">Mailboxes</LinkButton>
+          </Row>
         </Stack>
       </Card>
     </Stack>

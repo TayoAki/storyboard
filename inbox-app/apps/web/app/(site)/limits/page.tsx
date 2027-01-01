@@ -11,7 +11,7 @@ export default function LimitsPage() {
       <Band title="Written, but not proven" intro="Tested against stand-ins, never against the real service.">
         <Ledger
           rows={[
-            { term: "A real Gmail account", detail: "The connection goes through Composio. Until it has run on a live mailbox, expect surprises, and start with rules that ask first." },
+            { term: "A real Gmail or Outlook account", detail: "The connection goes through Composio. Until it has run on a live mailbox, expect surprises, and start with rules that ask first." },
             { term: "Signing in with Google", detail: "Not yet tried against Google itself. Google also has to approve the app before it can be offered widely." },
             { term: "Slack and Telegram", detail: "Messages are built and tested, but not yet sent to the real services." },
             { term: "Connected tools and webhooks", detail: "Tried with test servers of our own, not yet with a real service. Tool servers that ask you to sign in cannot be added by address. Apps are connected through Composio, where you sign in or paste a key. Some services only let in apps that are registered with them, and say so." },
@@ -23,7 +23,7 @@ export default function LimitsPage() {
       <Band title="Not there yet">
         <Ledger
           rows={[
-            { term: "Outlook", detail: "No Outlook or Microsoft 365 mail. No other mail services either." },
+            { term: "Other mail services", detail: "Gmail and Outlook only. No Yahoo, iCloud or a mail server of your own." },
             { term: "Calendar invitations", detail: "There is a calendar and a booking page, but the app does not send invitations, answer them or remind you. It reads outside calendars about every 15 minutes and never changes them." },
             { term: "A robot in your calls", detail: "You press Record, and the app listens from your own computer. It does not join a call by itself, and it does not record while you are not there. It reminds nobody else of an action item." },
             { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },

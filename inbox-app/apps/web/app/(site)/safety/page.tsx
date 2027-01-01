@@ -67,7 +67,7 @@ export default function SafetyPage() {
             <li>The AI chooses the wrong rule some of the time. <Link href="/accuracy">See how often</Link>.</li>
             <li>An email you approve is sent as it is. Read it first.</li>
             <li>A rule that moves email to spam may teach your mail service that the sender is spam.</li>
-            <li>None of this has been proven on a live Gmail account yet. <Link href="/limits">See what is untested</Link>.</li>
+            <li>None of this has been proven on a live Gmail or Outlook account yet. <Link href="/limits">See what is untested</Link>.</li>
           </ul>
         </div>
       </Band>

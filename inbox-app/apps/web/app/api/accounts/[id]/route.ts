@@ -1,4 +1,5 @@
 import { getDb, getMailboxForUser, MAILBOX_LABEL_MAX, recordAudit, removeMailbox, renameMailbox, setDefaultMailbox } from "@app/db";
+import { isConnectedMailbox } from "@app/core";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { currentSession, devAccessDenied, notSignedIn } from "@/lib/account";
@@ -57,7 +58,7 @@ export async function DELETE(request: Request, context: Context) {
   if (unconfirmed) return unconfirmed;
 
   let providerNote: string | null = null;
-  if (mailbox.provider === "composio" && mailbox.externalId) {
+  if (isConnectedMailbox(mailbox.provider) && mailbox.externalId) {
     const connector = connectorFromEnv();
     if (!connector) providerNote = "The connection at Composio was not removed, because no API key is set here.";
     else {

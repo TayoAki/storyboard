@@ -40,6 +40,7 @@ function fakeComposio(answers: Answers = {}) {
     if (method === "DELETE" && path.startsWith("/connected_accounts/")) return reply("remove", {});
     if (method === "POST" && path === "/tools/execute/GMAIL_GET_PROFILE") return reply("profile", { successful: true, data: { emailAddress: "Real.Person@gmail.com", messagesTotal: 10 } });
     if (method === "POST" && path === "/trigger_instances/GMAIL_NEW_GMAIL_MESSAGE/upsert") return reply("trigger", { trigger_id: "ti_1", type: "webhook", fallback_reason: null, polling_interval: null });
+    if (path.startsWith("/webhook_subscriptions")) return Response.json({ items: [{ webhook_url: "https://app.example/api/ingest/composio", secret: "s" }] });
     return Response.json({ error: { message: `unexpected ${method} ${path}` } }, { status: 500 });
   };
   return { fetcher, sent, connector: composioConnector({ apiKey: "key-abc", fetch: fetcher }) };
@@ -62,7 +63,7 @@ describe("the Composio module (stubbed HTTP)", () => {
 
   it("uses a configured auth config id, or creates one on Composio-managed auth when the project has none", async () => {
     const configured = fakeComposio();
-    await composioConnector({ apiKey: "k", authConfigId: "ac_fixed", fetch: configured.fetcher }).createLink({ userId: "u", callbackUrl: "https://a/b" });
+    await composioConnector({ apiKey: "k", authConfigIds: { gmail: "ac_fixed" }, fetch: configured.fetcher }).createLink({ userId: "u", callbackUrl: "https://a/b" });
     expect(configured.sent).toHaveLength(1);
     expect(configured.sent[0]!.body.auth_config_id).toBe("ac_fixed");
 

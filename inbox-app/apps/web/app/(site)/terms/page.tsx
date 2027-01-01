@@ -30,7 +30,7 @@ export default function TermsPage() {
       <p>A sent email cannot be called back. Undo for other actions needs the app’s record of them, which goes when you delete your data.</p>
 
       <h2>Other services</h2>
-      <p>The app relies on an AI service, on Composio for Gmail, and on your mail provider. Their own terms apply to what they do. <Blank>Responsibility when one of them fails</Blank></p>
+      <p>The app relies on an AI service, on Composio for Gmail and Outlook, and on your mail provider. Their own terms apply to what they do. <Blank>Responsibility when one of them fails</Blank></p>
 
       <h2>Price and payment</h2>
       {billingSetup().on

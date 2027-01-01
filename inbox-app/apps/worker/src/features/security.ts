@@ -1,3 +1,4 @@
+import { isConnectedMailbox } from "@app/core";
 import {
   dueClosures, ensureSecurityTick, failRetention, noteClosureError, pruneSecurityLog, RETENTION_JOB, runClosure, runRetention, SECURITY_TICK, startDueRetention, sweepClosing, syncBlockedDomains, type Disconnect,
 } from "@app/db";
@@ -11,12 +12,12 @@ import { registerHandler } from "../hooks";
 const COMPOSIO = "https://backend.composio.dev/api/v3.1";
 
 /**
- * Ends a connection at Composio, which also withdraws the access at Google.
+ * Ends a connection at Composio, which also withdraws the access at Google or Microsoft.
  * The same documented call the Mailboxes screen makes (apps/web/lib/connect/
  * composio.ts); never run against a live project. Already gone is fine.
  */
 export const composioDisconnect = (env: Record<string, string | undefined> = process.env, fetcher: typeof fetch = fetch): Disconnect => async ({ provider, externalId }) => {
-  if (provider !== "composio" || !externalId || !env.COMPOSIO_API_KEY) return;
+  if (!isConnectedMailbox(provider) || !externalId || !env.COMPOSIO_API_KEY) return;
   const response = await fetcher(`${COMPOSIO}/connected_accounts/${encodeURIComponent(externalId)}?revoke_on_delete=true`, {
     method: "DELETE", headers: { "x-api-key": env.COMPOSIO_API_KEY }, redirect: "error", signal: AbortSignal.timeout(20_000),
   });

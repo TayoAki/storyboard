@@ -1,4 +1,4 @@
-import { ComposioGmailProvider, readOnly, SandboxMailProvider, type MailReader } from "@app/mail";
+import { connectedMailbox, readOnly, SandboxMailProvider, type MailReader } from "@app/mail";
 import type { Queryable } from "./db";
 import { createSandboxStore, type MailAccount } from "./repo";
 
@@ -10,14 +10,10 @@ import { createSandboxStore, type MailAccount } from "./repo";
  * runs (`requestMailboxOps`, `requestSaveDraft`, `requestSendDraft`, ...).
  *
  * Reading is scoped to the one account: the sandbox store filters every query
- * by the account id, and the Composio adapter is bound to the account's own
+ * by the account id, and a connected mailbox is bound to the account's own
  * connection.
  */
 export function mailReaderFor(db: Queryable, account: MailAccount, env: Record<string, string | undefined> = process.env): MailReader {
   if (account.provider === "sandbox") return readOnly(new SandboxMailProvider(createSandboxStore(db, account.id), account.email));
-  if (account.provider === "composio") {
-    if (!env.COMPOSIO_API_KEY || !account.external_id) throw new Error("Composio is not configured for this account");
-    return readOnly(new ComposioGmailProvider({ apiKey: env.COMPOSIO_API_KEY, userId: account.user_id, connectedAccountId: account.external_id, ownerEmail: account.email }));
-  }
-  throw new Error(`Unknown mail provider: ${account.provider}`);
+  return readOnly(connectedMailbox(account, env));
 }

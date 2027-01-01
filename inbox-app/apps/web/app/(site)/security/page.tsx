@@ -32,7 +32,7 @@ export default function SecurityPage() {
         <Ledger
           rows={[
             { term: "No mail password", detail: "The app never asks for it and never stores it." },
-            { term: "Composio in between", detail: "Gmail is connected through a separate service called Composio. You approve it on a Google screen. Composio holds the access, and your email passes through it." },
+            { term: "Composio in between", detail: "Gmail and Outlook are connected through a separate service called Composio. You approve it on a Google or Microsoft screen. Composio holds the access, and your email passes through it." },
             { term: "Leaving", detail: "Removing a mailbox tells Composio to end the access. You can also end it in your Google account at any time." },
             { term: "Not run live", detail: "This connection is written from Composio’s documentation and tested against stand-ins, not against a live account." },
           ]}

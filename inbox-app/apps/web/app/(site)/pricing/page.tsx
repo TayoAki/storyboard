@@ -33,7 +33,7 @@ export default function PricingPage() {
           rows={[
             { term: "A server", detail: "One database, one web server and one background worker." },
             { term: "The AI service", detail: "Charged by the amount of text it reads and writes, counted in tokens. Rules with fixed conditions use none." },
-            { term: "Composio", detail: "Needed only to connect a Gmail account. See their own prices." },
+            { term: "Composio", detail: "Needed only to connect a Gmail or Outlook account. See their own prices." },
           ]}
         />
       </Band>}

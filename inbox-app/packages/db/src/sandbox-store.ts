@@ -1,5 +1,5 @@
 import { cleanFileName, cleanMediaType } from "@app/core";
-import { ComposioGmailProvider, detailsOnly, SandboxMailProvider, type MailChangeOp, type MailDetailsReader, type OutgoingFile, type SandboxStore } from "@app/mail";
+import { connectedMailbox, detailsOnly, SandboxMailProvider, type MailChangeOp, type MailDetailsReader, type OutgoingFile, type SandboxStore } from "@app/mail";
 import type { Queryable } from "./db";
 import { createSandboxStore as createMessageStore, toSandbox, type MailAccount } from "./repo";
 import { sandboxThreadPaging } from "./sandbox-threads";
@@ -111,11 +111,7 @@ export async function forgetSandboxHistory(db: Queryable, accountId: string): Pr
 /** Reading attachments and history for a screen or a job, with nothing on it that could change the mailbox. */
 export function mailDetailsFor(db: Queryable, account: MailAccount, env: Record<string, string | undefined> = process.env): MailDetailsReader {
   if (account.provider === "sandbox") return detailsOnly(new SandboxMailProvider(createSandboxStore(db, account.id), account.email));
-  if (account.provider === "composio") {
-    if (!env.COMPOSIO_API_KEY || !account.external_id) throw new Error("Composio is not configured for this account");
-    return detailsOnly(new ComposioGmailProvider({ apiKey: env.COMPOSIO_API_KEY, userId: account.user_id, connectedAccountId: account.external_id, ownerEmail: account.email }));
-  }
-  throw new Error(`Unknown mail provider: ${account.provider}`);
+  return detailsOnly(connectedMailbox(account, env));
 }
 
 /** Labels worth offering when trying things out in the sandbox: the ones rules add, and those already in use. */

@@ -1,6 +1,6 @@
 import { getDb, listCalendarConnections, listChannels, listConnections, listMailboxes, listWebhooks } from "@app/db";
 import Link from "next/link";
-import { may } from "@app/core";
+import { isConnectedMailbox, may } from "@app/core";
 import { HelpLink } from "@/components/help/HelpLink";
 import { RevokeButton } from "@/components/security/Actions";
 import { SecurityHeader } from "@/components/security/Headers";
@@ -18,7 +18,7 @@ export default async function AppsPage() {
   const db = getDb();
   const member = await currentMember();
   const [mailboxes, channels, calendars, servers, webhooks] = await Promise.all([listMailboxes(db, session.user.id), member ? listChannels(db, member.account.id) : [], member ? listCalendarConnections(db, member.account.id) : [], member ? listConnections(db, member.account.id) : [], member ? listWebhooks(db, member.account.id) : []]);
-  const connected = mailboxes.filter((mailbox) => mailbox.provider === "composio" && mailbox.externalId && mailbox.status !== "disconnected");
+  const connected = mailboxes.filter((mailbox) => isConnectedMailbox(mailbox.provider) && mailbox.externalId && mailbox.status !== "disconnected");
   const mayChannels = member ? may(member.actor, "mailbox") : false;
   return (
     <>
@@ -31,7 +31,7 @@ export default async function AppsPage() {
               <Card key={mailbox.id} title={<span style={{ overflowWrap: "anywhere" }}>{mailbox.email}</span>} actions={mailbox.role === "owner" ? <RevokeButton url={`/api/security/apps/${encodeURIComponent(`mailbox:${mailbox.id}`)}`} label="End access" title={`End access to ${mailbox.email}?`} message="The app stops reading and changing this mailbox for everyone who shares it. Its rules and records here stay, and you can connect it again." done="Access ended" /> : <Badge>Shared with you</Badge>}>
                 <DescriptionList items={[
                   { term: "May do", detail: "Read, label, archive and mark mail, write drafts, and send what you or a rule you allowed asks for." },
-                  { term: "Never does", detail: "Delete mail for good, or change your Google account." },
+                  { term: "Never does", detail: "Delete mail for good, or change your mail account’s settings." },
                   { term: "State", detail: mailbox.status === "active" ? "Working" : "Needs attention on the Mailboxes screen" },
                 ]} />
               </Card>

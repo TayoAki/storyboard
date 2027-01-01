@@ -56,9 +56,9 @@ On the [Mail](/mail) screen, “Fill with sample mail” adds 300 invented conve
     related: ["guided-setup", "test-your-rules", "connect-gmail"],
   },
   {
-    slug: "connect-gmail", title: "Connect a Gmail account", topic: "start",
-    summary: "Gmail connects through a separate service called Composio.",
-    words: "google real mailbox composio link account outlook imap microsoft",
+    slug: "connect-gmail", title: "Connect Gmail or Outlook", topic: "start",
+    summary: "A real mailbox connects through a separate service called Composio.",
+    words: "google real mailbox composio link account outlook microsoft 365 office exchange hotmail imap",
     screens: [{ href: "/accounts", label: "Mailboxes" }],
     body: `
 Start with rules set to “Ask me first”. You see what they would do, and say yes or no.
@@ -66,23 +66,32 @@ Start with rules set to “Ask me first”. You see what they would do, and say 
 ## Connect
 
 1. Open [Mailboxes](/accounts).
-2. Look for “Gmail, through Composio”. If it is not there, this installation has no key for Composio.
-3. Follow the link. Google asks you to approve access. The screen shows Composio’s name, not this app’s.
+2. Press “Connect Gmail” or “Connect Outlook”. If neither is there, this installation has no key for Composio.
+3. Google or Microsoft asks you to approve access. The screen shows Composio’s name, not this app’s.
 4. You come back to Mailboxes, and the account is in the list.
+
+If your company runs your mailbox, its administrator may have to allow Composio first.
 
 ## What this means for your email
 
 - Your email passes through Composio, and Composio holds the access.
-- The app never asks for your Gmail password.
+- The app never asks for your mailbox password.
 - The full text of your emails is not stored in the app.
+
+## What is different in Outlook
+
+- A label is an Outlook category. You see it on the email in Outlook too.
+- Archiving moves the email to your Archive folder. A star is Outlook’s flag.
+- The app does not learn from emails you sort in Outlook itself, because Outlook does not say who moved what. It does learn from what you do here.
+- Mail in your own folders counts as archived.
 
 ## Disconnect
 
-Press “Remove” beside the mailbox and type its address. The app deletes what it stored for it and asks Composio to end the access. Your real mailbox keeps all its email. You can also remove Composio in your Google account.
+Press “Remove” beside the mailbox and type its address. The app deletes what it stored for it and asks Composio to end the access. Your real mailbox keeps all its email. You can also remove Composio in your Google or Microsoft account.
 
 ## Other mail services
 
-There is no connection for Outlook, Microsoft 365 or any other mail service. [Apps](/apps) are something else: they let your rules and the assistant use services that are not about mail.
+There is no connection for other mail services, such as Yahoo or iCloud. [Apps](/apps) are something else: they let your rules and the assistant use services that are not about mail.
 `,
     related: ["trust-levels", "what-is-stored", "several-mailboxes"],
   },

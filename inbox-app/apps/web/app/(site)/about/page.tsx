@@ -24,7 +24,7 @@ export default function AboutPage() {
       </Band>
       <Band title="Where it is now">
         <div className="site-prose">
-          <p>The app is young. It works on the practice mailbox that is built in, and it has not been run on a live Gmail account yet. We say so on this site because you would find out anyway.</p>
+          <p>The app is young. It works on the practice mailbox that is built in, and it has not been run on a live Gmail or Outlook account yet. We say so on this site because you would find out anyway.</p>
           <p>“Inbox app” is a working name.</p>
           <p><Link href="/limits">What it cannot do</Link> · <Link href="/accuracy">How accurate it is</Link> · <Link href="/contact">Contact</Link></p>
         </div>

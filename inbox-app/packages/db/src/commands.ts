@@ -30,6 +30,18 @@ export async function ingestMessageEvent(
   });
 }
 
+/** The worker's job for a notice whose message id is not the one the app goes by. */
+export const ARRIVAL_JOB = "mail-arrived";
+
+/**
+ * Take in a notice from Outlook. Its message id changes when the email is
+ * moved, so the worker first asks for the lasting one (apps/worker/src/
+ * features/arrivals.ts). Safe to call twice for the same notice.
+ */
+export async function noteArrival(db: Queryable, input: { accountId: string; provider: string; eventId: string; messageId: string; payload: unknown }): Promise<void> {
+  await enqueue(db, { type: ARRIVAL_JOB, key: `${ARRIVAL_JOB}:${input.eventId}`, payload: { accountId: input.accountId, provider: input.provider, eventId: input.eventId, messageId: input.messageId, payload: input.payload } });
+}
+
 /** What `policy_reason` says once a person has decided an action that had to ask. The reason it asked stays in `ask_reason`. */
 export const APPROVED_REASON = "Approved by user";
 export const REJECTED_REASON = "Rejected by user";

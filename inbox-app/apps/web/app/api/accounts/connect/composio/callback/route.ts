@@ -4,6 +4,7 @@ import { currentSession, devAccessDenied } from "@/lib/account";
 import { loginPath } from "@/lib/auth/policy";
 import { redirectTo as to } from "@/lib/auth/session";
 import { connectorFromEnv } from "@/lib/connect/composio";
+import { ensureNotices } from "@/lib/connect/notices";
 import { completeConnection } from "@/lib/connect/flow";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   const query = new URL(request.url).searchParams;
   const outcome = await completeConnection(getDb(), connector, {
-    userId: session.user.id, companyId: (await currentCompany(getDb(), session))?.id, attemptId: query.get("attempt"), status: query.get("status"), connectedAccountId: query.get("connected_account_id"),
+    prepare: () => ensureNotices(), userId: session.user.id, companyId: (await currentCompany(getDb(), session))?.id, attemptId: query.get("attempt"), status: query.get("status"), connectedAccountId: query.get("connected_account_id"),
   });
   if (!outcome.ok) return to(`/accounts?connect=${outcome.reason}`);
   await selectMailbox(getDb(), { sessionId: session.id, userId: session.user.id, mailboxId: outcome.mailboxId });

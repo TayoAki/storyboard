@@ -2,13 +2,13 @@
 
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { mailService } from "@app/core";
 import { NAV } from "@/lib/nav";
 import { apiRequest, Avatar, DropdownMenu, type MenuItem } from "@/components/ui";
 
 export type SwitcherMailbox = { id: string; email: string; label: string | null; provider: string };
 
-const PROVIDER_NAME: Record<string, string> = { sandbox: "Test mailbox", composio: "Gmail" };
-export const providerName = (provider: string) => PROVIDER_NAME[provider] ?? provider;
+export const providerName = (provider: string) => mailService(provider)?.name ?? (provider === "sandbox" ? "Test mailbox" : provider);
 
 /**
  * Where to land after switching: the listed screen this page belongs to. A

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkConfig, cleanReason, decideFlag, FLAGS, isAdminPath, isFlagKey, isOperator, operatorEmails, rolloutPosition, settingsPresent } from "../src";
+import { checkConfig, cleanReason, decideFlag, FLAGS, isAdminPath, isFlagKey, isOperator, operatorEmails, rolloutPosition, launchSteps, settingsPresent } from "../src";
 
 const env = (extra: Record<string, string | undefined> = {}) => ({ NODE_ENV: "production", ADMIN_EMAILS: "Boss@Service.test, second@service.test", ...extra });
 const google = { method: "google", email: "boss@service.test", verifiedEmail: "boss@service.test" };
@@ -75,7 +75,26 @@ describe("the settings check", () => {
     const state = (env: Record<string, string>) => Object.fromEntries(checkConfig(env).map((finding) => [finding.name, finding.state]));
     expect(state({})).toMatchObject({ DATABASE_URL: "missing", LLM_API_KEY: "missing", GOOGLE_CLIENT_ID: "off", COMPOSIO_API_KEY: "off", APP_URL: "off" });
     expect(state({ NODE_ENV: "production", APP_URL: "http://plain.test", GOOGLE_CLIENT_ID: "x", AUTH_SECRET: "short", ALLOW_DEV_LOGIN: "1", MAIL_PROVIDER: "composio", SITE_PLANS_JSON: "{", CONFIDENCE_THRESHOLD: "7", APP_ENCRYPTION_KEY: "abc" }))
-      .toMatchObject({ APP_URL: "wrong", GOOGLE_CLIENT_SECRET: "missing", AUTH_SECRET: "wrong", ALLOW_DEV_LOGIN: "risky", COMPOSIO_API_KEY: "missing", COMPOSIO_WEBHOOK_SECRET: "missing", SITE_PLANS_JSON: "wrong", CONFIDENCE_THRESHOLD: "wrong", APP_ENCRYPTION_KEY: "wrong" });
+      .toMatchObject({ APP_URL: "wrong", GOOGLE_CLIENT_SECRET: "missing", AUTH_SECRET: "wrong", ALLOW_DEV_LOGIN: "risky", COMPOSIO_API_KEY: "missing", SITE_PLANS_JSON: "wrong", CONFIDENCE_THRESHOLD: "wrong", APP_ENCRYPTION_KEY: "wrong" });
     expect(state({ NODE_ENV: "production", DATABASE_URL: "postgres://x@y/z", APP_URL: "https://ok.test", LLM_API_KEY: "k", APP_ENCRYPTION_KEY: "ab".repeat(32) })).toMatchObject({ DATABASE_URL: "good", APP_URL: "good", LLM_API_KEY: "good", APP_ENCRYPTION_KEY: "good", ALLOW_DEV_LOGIN: "off" });
+  });
+});
+
+describe("what stands between the service and the public", () => {
+  const ready = {
+    LLM_API_KEY: "k", GOOGLE_CLIENT_ID: "i", GOOGLE_CLIENT_SECRET: "s", AUTH_SECRET: "a", COMPOSIO_API_KEY: "c", APP_ENCRYPTION_KEY: "e", SITE_CONTACT_EMAIL: "help@ours.test", APP_URL: "https://mail.ours.test",
+    STRIPE_SECRET_KEY: "sk_live_1", STRIPE_WEBHOOK_SECRET: "whsec_1", SITE_PLANS_JSON: JSON.stringify([{ name: "Free", price: "$0", default: true }, { name: "Plus", price: "$35", stripePrice: "price_1QabcDEF2345678" }]),
+  };
+  const facts = { testMailboxes: 0, workerRunning: true, notices: true };
+  const todo = (env: Record<string, string>, with_ = facts) => launchSteps(env, with_).filter((step) => step.state === "todo").map((step) => step.id);
+  it("has nothing left when everything is set, and names each thing that is not", () => {
+    expect(todo(ready)).toEqual([]);
+    expect(todo({})).toEqual(["ai", "sign-in", "mail", "keys", "billing", "address", "contact"]);
+    for (const [extra, id] of [[{ ALLOW_DEV_LOGIN: "1" }, "test-sign-in"], [{ ALLOW_SANDBOX_MAILBOX: "1" }, "test-mailboxes"], [{ PREVIEW_PASSWORD: "x" }, "open"], [{ LOAD_SAMPLE_DATA: "1" }, "sample"], [{ APP_URL: "https://x.up.railway.app" }, "address"], [{ APP_URL: "http://mail.ours.test" }, "address"], [{ STRIPE_SECRET_KEY: "sk_test_1" }, "billing"], [{ SITE_PLANS_JSON: ready.SITE_PLANS_JSON.replace("1QabcDEF2345678", "plus") }, "billing"], [{ SITE_PLANS_JSON: "{" }, "billing"]] as const) expect(todo({ ...ready, ...extra }), JSON.stringify(extra)).toEqual([id]);
+    expect(todo(ready, { testMailboxes: 2, workerRunning: false, notices: false })).toEqual(["mail", "worker", "sample"]);
+  });
+  it("never repeats a setting's value", () => {
+    const marked = Object.fromEntries(Object.keys(ready).concat("PREVIEW_PASSWORD").map((name) => [name, `MARKED-${name}`]));
+    expect(JSON.stringify(launchSteps(marked, facts))).not.toContain("MARKED");
   });
 });

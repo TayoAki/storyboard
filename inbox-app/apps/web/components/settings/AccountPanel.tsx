@@ -1,11 +1,15 @@
 "use client";
 
+import { mailService } from "@app/core";
 import { useEffect, useState } from "react";
 import { Badge, Button, Card, DateTime, DescriptionList, Field, FormActions, Grid, Input, LinkButton, Row, Select, Stack, useToast } from "@/components/ui";
 import type { SettingsView } from "./shared";
 import { useSaveSettings } from "./useSaveSettings";
 
-const PROVIDER: Record<string, string> = { sandbox: "Sandbox (practice mailbox inside this app)", composio: "Gmail through Composio", gmail: "Gmail", outlook: "Outlook" };
+const describeProvider = (provider: string) => {
+  const service = mailService(provider);
+  return service ? `${service.name} through Composio` : provider === "sandbox" ? "Sandbox (practice mailbox inside this app)" : provider;
+};
 
 export function AccountPanel(props: {
   account: { email: string; provider: string; status: string; createdAt: string };
@@ -34,7 +38,7 @@ export function AccountPanel(props: {
         <DescriptionList
           items={[
             { term: "Address", detail: account.email },
-            { term: "Provider", detail: PROVIDER[account.provider] ?? account.provider },
+            { term: "Provider", detail: describeProvider(account.provider) },
             {
               term: "Connection",
               detail:

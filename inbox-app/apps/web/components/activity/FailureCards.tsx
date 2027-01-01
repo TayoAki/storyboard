@@ -47,6 +47,7 @@ export function FailedJobCard({ job }: { job: FailedJob }) {
   const action = job.action_type ? describeAction(job.action_type, job.action_params ?? {}) : null;
   const attempted =
     job.type === "process-message" ? "Reading an incoming email and deciding what to do with it"
+    : job.type === "mail-arrived" ? "Looking up an email that just arrived in Outlook"
     : job.type === "execute-action" ? `Running an action you approved${action ? `: ${action}` : ""}`
     : job.type === "run-scheduled-action" ? `Running a scheduled action${action ? `: ${action}` : ""}`
     : job.type === "undo-action" ? `Undoing an action${action ? `: ${action}` : ""}`

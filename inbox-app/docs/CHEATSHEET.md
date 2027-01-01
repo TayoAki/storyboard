@@ -55,6 +55,18 @@ Keep this open while editing. When you add or move something, change its line he
 | The guided setup | `apps/web/app/onboarding`, `packages/core/src/setup-categories.ts` |
 | Animated scenes | `apps/web/components/film` |
 
+### Mailboxes (Gmail and Outlook)
+
+| What | Where |
+|---|---|
+| Which services there are, and what they are called | `packages/core/src/mail-service.ts` |
+| What every mailbox must be able to do | `packages/mail/src/provider.ts` |
+| Gmail | `packages/mail/src/composio.ts` and the `composio-…` files beside it |
+| Outlook: calls to Microsoft | `packages/mail/src/outlook-graph.ts` |
+| Outlook: reading, lists and search, drafts and files | `packages/mail/src/outlook-parse.ts`, `packages/mail/src/outlook-threads.ts`, `packages/mail/src/outlook-drafts.ts` |
+| Connecting a mailbox | `apps/web/lib/connect/flow.ts`, `apps/web/lib/connect/composio.ts`, the buttons are `apps/web/components/accounts/AddMailbox.tsx` |
+| Hearing of new mail | `apps/web/lib/connect/notices.ts`, `apps/web/app/api/ingest/composio/route.ts`, for Outlook also `apps/worker/src/features/arrivals.ts` |
+
 ### Rules and mail
 
 | What | Where |
@@ -84,6 +96,9 @@ Keep this open while editing. When you add or move something, change its line he
 | Who may do what (owner, admin, member, viewer) | `packages/core/src/access.ts`, and per address in `apps/web/lib/auth/access.ts` |
 | Signing in | `apps/web/lib/auth`, the gate in front of everything is `apps/web/proxy.ts` |
 | The operator's screens | `apps/web/app/admin` |
+| Going live, step by step | `docs/LAUNCH_GUIDE.md` |
+| What is still to do before customers (shown at `/admin/config`) | `packages/core/src/launch.ts` |
+| What a monitoring service asks | `apps/web/app/api/health/route.ts` |
 | Which settings the server needs | `.env.example`, `packages/core/src/service-config.ts` |
 
 ## Recipes
@@ -134,6 +149,7 @@ Run everything in this folder (`inbox-app`). Load `.env` first, as the [README](
 |---|---|
 | An app stays on “Checking”, or a call on “Approved” | The worker is not running |
 | “Apps are not set up on this server” | `COMPOSIO_API_KEY` is missing, on the web app or the worker |
+| No new mail comes in | `/admin/config`: “new mail is heard of”. Then connect the mailbox again |
 | The assistant does not answer | `LLM_API_KEY` is missing |
 | 403 on a new address | It has no line in `apps/web/lib/auth/access.ts` |
 | A test says a path in this file is gone | You moved something: change its line here |

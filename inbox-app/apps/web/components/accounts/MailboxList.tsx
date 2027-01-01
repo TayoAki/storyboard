@@ -1,5 +1,6 @@
 "use client";
 
+import { mailService } from "@app/core";
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Dialog, Field, FormActions, Grow, InlineEdit, Input, Row, Stack, useApi, useToast } from "@/components/ui";
 import { useSensitive } from "@/components/security/useSensitive";
@@ -25,11 +26,13 @@ function statusOf(mailbox: MailboxRow) {
 
 function describe(mailbox: MailboxRow, composioReady: boolean): string {
   if (mailbox.provider === "sandbox") return "A practice mailbox stored inside this app. Nothing it sends leaves the app.";
-  if (mailbox.provider !== "composio") return `Connected through ${mailbox.provider}.`;
-  if (!composioReady) return "Gmail through Composio. This server has no Composio API key, so the mailbox cannot be read or changed right now.";
-  if (mailbox.status === "needs_trigger") return `Gmail through Composio. The new-mail trigger could not be created${mailbox.delivery?.note ? `: ${mailbox.delivery.note}` : "."} Until then the app does not act on this mailbox. Connect it again to retry.`;
+  const service = mailService(mailbox.provider);
+  if (!service) return `Connected through ${mailbox.provider}.`;
+  const through = `${service.name} through Composio.`;
+  if (!composioReady) return `${through} This server has no Composio API key, so the mailbox cannot be read or changed right now.`;
+  if (mailbox.status === "needs_trigger") return `${through} The new-mail trigger could not be created${mailbox.delivery?.note ? `: ${mailbox.delivery.note}` : "."} Until then the app does not act on this mailbox. Connect it again to retry.`;
   const how = mailbox.delivery?.type === "webhook" ? "New mail is pushed to the app within seconds." : mailbox.delivery?.type === "poll" ? "New mail is fetched every few minutes." : "";
-  return `Gmail through Composio. ${how}`.trim();
+  return `${through} ${how}`.trim();
 }
 
 /** The person's mailboxes: switch, rename, make default, check the connection, remove. */
@@ -87,7 +90,7 @@ export function MailboxList({ mailboxes, currentId, composioReady }: { mailboxes
               <Row gap={2}>
                 {!current && <Button size="sm" variant="primary" onClick={() => switchTo(mailbox)}>Switch to this</Button>}
                 {!mailbox.isDefault && <Button size="sm" onClick={() => act(`/api/accounts/${mailbox.id}`, { method: "PATCH", body: { isDefault: true } }, "Default mailbox changed")}>Make default</Button>}
-                {mailbox.provider === "composio" && composioReady && (
+                {mailService(mailbox.provider) && composioReady && (
                   <Button size="sm" icon="refresh" onClick={() => act(`/api/accounts/${mailbox.id}/check`, {}, "Connection checked")}>Check connection</Button>
                 )}
                 <Button size="sm" variant="danger" icon="trash" onClick={() => setRemoving(mailbox)}>Remove</Button>

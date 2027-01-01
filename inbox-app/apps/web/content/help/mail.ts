@@ -94,9 +94,9 @@ On the [Mail](/mail) screen, press **l** on a conversation. Type a new name, or 
 
 A rule can add one or more labels. If a rule used the wrong one, press “Undo” in [Activity](/) and correct the rule.
 
-## If you use labels in Gmail
+## In Gmail and Outlook
 
-They are meant to be the same labels in both places, so a change here should show up there.
+In Gmail they are your Gmail labels. In Outlook they are your categories. A change here should show up there.
 `,
     related: ["actions", "status-labels", "sender-categories"],
   },

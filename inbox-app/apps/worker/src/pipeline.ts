@@ -5,7 +5,7 @@ import {
   claimNewName, createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, notingMailState, refreshDecisionStatus, REPROCESSABLE, ruleAnsweredThread, SENT_BY_OWNER,
   type AppsClient, type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
-import { ComposioGmailProvider, SandboxMailProvider, type MailProvider } from "@app/mail";
+import { connectedMailbox, SandboxMailProvider, type MailProvider } from "@app/mail";
 import "./features";
 import { executeAction, executeApproved, isFinalAttempt, runScheduledAction, undoAction, type ActionRow } from "./execute";
 import { enrichMessage, featureHandlers, runMessageHooks, withDraftContext } from "./hooks";
@@ -58,11 +58,7 @@ export function defaultProviderFor(db: Db, env: Record<string, string | undefine
 
   function mailboxOf(account: MailAccount): MailProvider {
     if (account.provider === "sandbox") return new SandboxMailProvider(createSandboxStore(db, account.id), account.email);
-    if (account.provider === "composio") {
-      if (!env.COMPOSIO_API_KEY || !account.external_id) throw new Error("Composio is not configured for this account");
-      return new ComposioGmailProvider({ apiKey: env.COMPOSIO_API_KEY, userId: account.user_id, connectedAccountId: account.external_id, ownerEmail: account.email });
-    }
-    throw new Error(`Unknown mail provider: ${account.provider}`);
+    return connectedMailbox(account, env);
   }
 }
 

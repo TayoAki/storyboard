@@ -86,7 +86,7 @@ button.ui-step-body:hover { background: var(--panel-2); }
 .ui-split > .ui-btn:hover, .ui-split > .ui-btn:focus-visible { position: relative; z-index: 1; }
 
 /* InlineEdit */
-.ui-inline-edit { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: -2px -6px; padding: 2px 6px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: text; }
+.ui-inline-edit { display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% + 12px); margin: -2px -6px; padding: 2px 6px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: text; }
 .ui-inline-edit:hover:not(:disabled) { border-color: var(--field-line); background: var(--panel); }
 .ui-inline-edit-text { min-width: 0; overflow-wrap: anywhere; }
 .ui-inline-edit-empty .ui-inline-edit-text { color: var(--muted); font-style: italic; }

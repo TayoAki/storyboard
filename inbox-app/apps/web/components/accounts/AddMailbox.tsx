@@ -35,29 +35,29 @@ export function AddSandboxMailbox({ suggestion, companies }: { suggestion: strin
   );
 }
 
-/** Connect a real Gmail mailbox on Composio's hosted sign-in page. Shown only when a Composio API key is set. */
-export function ConnectGmail() {
+const SERVICES = { gmail: { name: "Gmail", kind: "Gmail or Google Workspace", screen: "Google", button: "Connect Gmail" }, outlook: { name: "Outlook", kind: "Outlook.com or Microsoft 365", screen: "Microsoft", button: "Connect Outlook" } } as const;
+
+/** Connect a real mailbox on Composio's hosted sign-in page. Shown only when a Composio API key is set. */
+export function ConnectMailbox({ service }: { service: keyof typeof SERVICES }) {
   const api = useApi();
   const [leaving, setLeaving] = useState(false);
+  const { name, kind, screen, button } = SERVICES[service];
   async function connect() {
-    const result = await api.run<{ redirectUrl: string }>("/api/accounts/connect/composio", { refresh: false });
+    const result = await api.run<{ redirectUrl: string }>("/api/accounts/connect/composio", { body: { service }, refresh: false });
     if (!result.ok) return;
     setLeaving(true);
     window.location.assign(result.data.redirectUrl);
   }
   return (
-    <Card title="Gmail, through Composio" description="Connect a real Gmail mailbox." fill>
+    <Card title={name} description={`Connect a real ${kind} mailbox.`} fill>
       <Stack gap={3}>
         <ul style={{ margin: 0, paddingLeft: "var(--s-4)" }}>
-          <li>You approve access on a Google screen that shows Composio’s name, not this app’s.</li>
+          <li>You approve access on a {screen} screen that shows Composio’s name, not this app’s.</li>
           <li>Your email and the access to your mailbox pass through Composio, a separate company.</li>
           <li>This app never asks for or stores your mailbox password, and stores no email bodies for a connected mailbox.</li>
         </ul>
-        <Alert tone="warn" title="Written from Composio’s documentation, not yet run against a real project">
-          Expect rough edges the first time. You can remove the mailbox again from this screen.
-        </Alert>
         <FormActions error={api.error}>
-          <Button variant="primary" icon="external" loading={api.busy || leaving} onClick={connect}>Connect Gmail</Button>
+          <Button variant="primary" icon="external" loading={api.busy || leaving} onClick={connect}>{button}</Button>
         </FormActions>
       </Stack>
     </Card>
@@ -68,14 +68,22 @@ export function AddMailbox({ sandbox, composio, suggestion, companies }: { sandb
   if (!sandbox && !composio) {
     return (
       <Alert tone="warn" title="No way to add a mailbox is set up on this server">
-        Set COMPOSIO_API_KEY to connect Gmail through Composio.
+        Set COMPOSIO_API_KEY to connect Gmail and Outlook through Composio.
       </Alert>
     );
   }
   return (
-    <Grid min={300}>
-      {composio && <ConnectGmail />}
-      {sandbox && <AddSandboxMailbox suggestion={suggestion} companies={companies} />}
-    </Grid>
+    <Stack gap={4}>
+      {composio && (
+        <Alert tone="warn" title="Connecting a real mailbox is new">
+          Expect rough edges the first time, and start with rules that ask you first. You can remove the mailbox again from this screen.
+        </Alert>
+      )}
+      <Grid min={300}>
+        {composio && <ConnectMailbox service="gmail" />}
+        {composio && <ConnectMailbox service="outlook" />}
+        {sandbox && <AddSandboxMailbox suggestion={suggestion} companies={companies} />}
+      </Grid>
+    </Stack>
   );
 }

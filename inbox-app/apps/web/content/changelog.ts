@@ -3,6 +3,14 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "outlook", date: "2027-01-01", title: "Outlook, beside Gmail",
+    summary: "Connect an Outlook.com or Microsoft 365 mailbox, and everything works on it.",
+    added: [
+      { text: "Rules, drafts, the assistant and search on Outlook mail. Labels are your Outlook categories", href: "/help/connect-gmail" },
+      { text: "Gmail and Outlook side by side: switch between them from the sidebar", href: "/accounts" },
+    ],
+  },
+  {
     id: "companies", date: "2027-01-01", title: "For whole companies, and in Slack",
     summary: "Bring your colleagues, pay for everybody in one place, and ask the assistant where you already talk.",
     added: [

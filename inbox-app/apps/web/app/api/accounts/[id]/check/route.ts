@@ -1,4 +1,5 @@
 import { getDb, getMailboxForUser, latestConnections, setMailboxStatus } from "@app/db";
+import { isConnectedMailbox } from "@app/core";
 import { NextResponse } from "next/server";
 import { currentSession, devAccessDenied, notSignedIn } from "@/lib/account";
 import { connectorFromEnv } from "@/lib/connect/composio";
@@ -13,7 +14,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   const db = getDb();
   const mailbox = await getMailboxForUser(db, session.user.id, id);
   if (!mailbox) return NextResponse.json({ error: "That mailbox was not found." }, { status: 404 });
-  if (mailbox.provider !== "composio" || !mailbox.externalId) return NextResponse.json({ ok: true, status: mailbox.status, checked: false });
+  if (!isConnectedMailbox(mailbox.provider) || !mailbox.externalId) return NextResponse.json({ ok: true, status: mailbox.status, checked: false });
 
   const connector = connectorFromEnv();
   if (!connector) return NextResponse.json({ error: "The connection cannot be checked: COMPOSIO_API_KEY is not set." }, { status: 503 });

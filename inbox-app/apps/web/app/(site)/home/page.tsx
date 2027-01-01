@@ -44,8 +44,8 @@ export default function HomePage() {
         <Ledger
           rows={[
             { term: "Works", detail: "Everything on this site, on the practice mailbox built into the app. It is covered by automated tests." },
-            { term: "Not proven yet", detail: "Connecting a real Gmail account. The connection is written, but it has not been run against a live mailbox." },
-            { term: "Not there", detail: "Outlook, phone apps, and languages other than English on the screens." },
+            { term: "Not proven yet", detail: "Connecting a real Gmail or Outlook account. The connection is written, but it has not been run against a live mailbox." },
+            { term: "Not there", detail: "Other mail services, phone apps, and languages other than English on the screens." },
             { term: "The AI", detail: <>In our own test it chose the right rule for 201 of 230 emails. <Link href="/accuracy">See all the results, including the poor ones</Link></> },
           ]}
         />

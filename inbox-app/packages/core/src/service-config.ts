@@ -20,9 +20,11 @@ type Check = { name: string; affects: string; needed: (env: Env) => boolean; pro
 const production = (env: Env) => env.NODE_ENV === "production";
 const google = (env: Env) => ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].some((name) => set(env, name));
 
+const slack = (env: Env) => ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_SIGNING_SECRET"].some((name) => set(env, name));
+
 const CHECKS: Check[] = [
   { name: "DATABASE_URL", affects: "Everything. Nothing works without the database.", needed: () => true, problem: (value) => (isUrl(value, ["postgres:", "postgresql:"]) ? null : "It is not a PostgreSQL address.") },
-  { name: "APP_URL", affects: "Google sign-in, connecting Gmail, links in notifications, search engines.", needed: production, problem: (value, env) => (!isUrl(value, ["http:", "https:"]) ? "It is not a web address." : production(env) && !isUrl(value, ["https:"]) ? "It should start with https in production." : null) },
+  { name: "APP_URL", affects: "Google sign-in, connecting a mailbox, links in notifications, search engines.", needed: production, problem: (value, env) => (!isUrl(value, ["http:", "https:"]) ? "It is not a web address." : production(env) && !isUrl(value, ["https:"]) ? "It should start with https in production." : null) },
   { name: "ADMIN_EMAILS", affects: "Who can open these screens.", needed: () => false },
   { name: "GOOGLE_CLIENT_ID", affects: "Google sign-in.", needed: google },
   { name: "GOOGLE_CLIENT_SECRET", affects: "Google sign-in.", needed: google },
@@ -30,16 +32,20 @@ const CHECKS: Check[] = [
   { name: "LLM_API_KEY", affects: "Everything the AI does: rules in plain English, drafts, the assistant.", needed: () => true },
   { name: "LLM_BASE_URL", affects: "Which AI service is called.", needed: () => false, off: "Not set. The built-in address is used.", problem: (value) => (isUrl(value, ["http:", "https:"]) ? null : "It is not a web address.") },
   { name: "CONFIDENCE_THRESHOLD", affects: "How sure the AI must be before a reversible action runs by itself.", needed: () => false, off: "Not set. The built-in 0.7 is used.", problem: (value) => (Number(value) >= 0 && Number(value) <= 1 ? null : "It must be a number from 0 to 1.") },
-  { name: "COMPOSIO_API_KEY", affects: "Connecting Gmail, and every app on the Apps screen.", needed: (env) => env.MAIL_PROVIDER === "composio" },
-  { name: "COMPOSIO_WEBHOOK_SECRET", affects: "Being told about new mail. Without it, notices of new mail are refused.", needed: (env) => env.MAIL_PROVIDER === "composio" || set(env, "COMPOSIO_API_KEY") },
+  { name: "COMPOSIO_API_KEY", affects: "Connecting Gmail and Outlook, and every app on the Apps screen.", needed: (env) => env.MAIL_PROVIDER === "composio" },
+  { name: "COMPOSIO_WEBHOOK_SECRET", affects: "Being told about new mail.", needed: () => false, off: "Not set. It is read from Composio with the key above." },
   { name: "APP_ENCRYPTION_KEY", affects: "Slack and Telegram channels, and keys of tool servers.", needed: () => false, off: "Not set. Channels cannot be saved.", problem: (value) => (is32Bytes(value) ? null : "It is not 32 bytes in base64 or hex.") },
   { name: "SITE_CONTACT_EMAIL", affects: "The address on the public contact page.", needed: () => false, off: "Not set. The page says there is no address yet." },
   { name: "SITE_PLANS_JSON", affects: "The public pricing page.", needed: () => false, off: "Not set. The page shows no prices.", problem: (value) => { try { return Array.isArray(JSON.parse(value)) ? null : "It is not a JSON list."; } catch { return "It is not valid JSON."; } } },
+  { name: "STRIPE_SECRET_KEY", affects: "Selling plans.", needed: (env) => set(env, "STRIPE_WEBHOOK_SECRET"), off: "Not set. Nobody can buy, and nothing is limited.", problem: (value) => (/^(sk|rk)_(test|live)_/.test(value.trim()) ? null : "It is not a Stripe secret key.") },
+  { name: "STRIPE_WEBHOOK_SECRET", affects: "Hearing from Stripe that somebody paid or cancelled.", needed: (env) => set(env, "STRIPE_SECRET_KEY"), problem: (value) => (value.trim().startsWith("whsec_") ? null : "It is not a Stripe signing secret.") },
+  ...["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_SIGNING_SECRET"].map((name): Check => ({ name, affects: "The assistant in Slack.", needed: slack })),
 ];
 /** Switches that are fine while developing and a danger on a public server. */
 const SWITCHES = [
   { name: "ALLOW_DEV_LOGIN", affects: "Lets anyone sign in as any address without a password. It never opens these screens in production." },
   { name: "ALLOW_SANDBOX_MAILBOX", affects: "Lets people add built-in test mailboxes." },
+  { name: "LOAD_SAMPLE_DATA", affects: "Fills an empty database with the sample mailbox." },
   { name: "ENABLE_KIT", affects: "Shows the developer pages." },
 ];
 
@@ -58,5 +64,5 @@ export function checkConfig(env: Env): ConfigFinding[] {
 }
 
 /** The settings the worker uses too, so they have to be the same there. For a worker to report which it has: true or false, nothing else. */
-export const WORKER_SETTINGS = ["DATABASE_URL", "APP_URL", "LLM_API_KEY", "LLM_BASE_URL", "CONFIDENCE_THRESHOLD", "COMPOSIO_API_KEY", "APP_ENCRYPTION_KEY"];
+export const WORKER_SETTINGS = ["DATABASE_URL", "APP_URL", "LLM_API_KEY", "LLM_BASE_URL", "CONFIDENCE_THRESHOLD", "COMPOSIO_API_KEY", "APP_ENCRYPTION_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SITE_PLANS_JSON"];
 export const settingsPresent = (env: Env): Record<string, boolean> => Object.fromEntries(WORKER_SETTINGS.map((name) => [name, set(env, name)]));
