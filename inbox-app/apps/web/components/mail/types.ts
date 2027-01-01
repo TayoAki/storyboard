@@ -59,7 +59,7 @@ export type Batch = {
   createdAt: string; finishedAt: string | null; undoneAt: string | null; items?: BatchItem[];
 };
 
-export type MailFilters = { view: MailView; label?: string; q?: string; unread?: boolean; /** An inbox tab of the user's, or "other". */ tab?: string };
+export type MailFilters = { view: MailView; label?: string; q?: string; unread?: boolean; /** An inbox tab of the user's, or "other". */ tab?: string; /** The id of a category of senders. */ category?: string };
 
 export const VIEWS: { id: MailView; label: string; icon: IconName; empty: string }[] = [
   { id: "inbox", label: "Inbox", icon: "inbox", empty: "Nothing in your inbox. New mail shows up here on its own." },
@@ -74,12 +74,15 @@ const VIEW_IDS = new Set<string>(VIEWS.map((view) => view.id));
 /** The filters named in a page address. Anything unknown falls back to the inbox. */
 export function filtersFromParams(params: { get(name: string): string | null }): MailFilters {
   const view = params.get("view");
+  const label = params.get("label")?.trim().slice(0, 100) || undefined;
+  const id = (name: string) => (/^[A-Za-z0-9_-]{1,100}$/.test(params.get(name) ?? "") ? params.get(name)! : undefined);
+  const category = label ? undefined : id("category");
   return {
     view: view && VIEW_IDS.has(view) ? (view as MailView) : "inbox",
-    label: params.get("label")?.trim().slice(0, 100) || undefined,
+    label,
     q: params.get("q")?.trim().slice(0, 500) || undefined,
     unread: params.get("unread") === "1" || undefined,
-    ...((!view || view === "inbox") && !params.get("label") && /^[A-Za-z0-9_-]{1,100}$/.test(params.get("tab") ?? "") ? { tab: params.get("tab")! } : {}),
+    ...(category ? { category } : (!view || view === "inbox") && !label && id("tab") ? { tab: id("tab") } : {}),
   };
 }
 
@@ -87,6 +90,7 @@ function query(filters: MailFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.view !== "inbox") params.set("view", filters.view);
   if (filters.label) params.set("label", filters.label);
+  if (filters.category) params.set("category", filters.category);
   if (filters.q) params.set("q", filters.q);
   if (filters.unread) params.set("unread", "1");
   if (filters.tab) params.set("tab", filters.tab);
@@ -116,10 +120,10 @@ export function listUrl(filters: MailFilters, cursor?: string | null, limit = 50
   return `/api/mail/threads?${params}`;
 }
 
-export const filtersKey = (filters: MailFilters) => `${filters.view}|${filters.label ?? ""}|${filters.q ?? ""}|${filters.unread ? 1 : 0}${filters.tab ? `|${filters.tab}` : ""}`;
+export const filtersKey = (filters: MailFilters) => `${filters.view}|${filters.label ?? ""}|${filters.q ?? ""}|${filters.unread ? 1 : 0}${filters.tab ? `|${filters.tab}` : ""}${filters.category ? `|in:${filters.category}` : ""}`;
 
-/** What the list is called: the label, or the view. */
-export const listTitle = (filters: MailFilters) => (filters.label ? `${filters.label}` : VIEWS.find((view) => view.id === filters.view)!.label);
+/** What the list is called: the category, the label, or the view. */
+export const listTitle = (filters: MailFilters, categories: { id: string; name: string }[] = []) => (filters.category ? (categories.find((category) => category.id === filters.category)?.name ?? "Category") : filters.label ? `${filters.label}` : VIEWS.find((view) => view.id === filters.view)!.label);
 
 const compose = (name: string | null, id: string, returnTo: string) => `/mail/compose?${new URLSearchParams([...(name ? [[name, id]] : []), ["returnTo", returnTo]] as [string, string][])}`;
 

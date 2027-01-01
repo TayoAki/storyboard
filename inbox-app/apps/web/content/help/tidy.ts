@@ -45,6 +45,10 @@ You start with nine categories, such as Customers, Suppliers and Newsletters. Re
 
 Your own choice always wins over a rule, and a rule wins over the AI. When the AI is unsure, it asks you under Suggestions.
 
+## Read one group at a time
+
+On the [Mail](/mail) screen the sidebar lists your categories, with how many unread conversations each has in the inbox. Open one to see everything from its senders. A category without senders is not listed.
+
 ## Use them in rules
 
 In a rule, open “More conditions” and choose the category. For example: star everything from Customers.

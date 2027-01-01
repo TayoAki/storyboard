@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { apiRequest } from "@/components/ui";
 
 /** The numbers and labels around the list: for the sidebar and the inbox tabs, which both show them. Read once for both. */
-export type MailOverview = { mailbox: string; labels: string[]; /** The most that is counted; more shows as "99+". */ all: number; unread: number; tabs: Record<string, number>; /** Unread conversations in the inbox, by label. */ unreadByLabel: Record<string, number> };
+export type MailOverview = { mailbox: string; labels: string[]; /** The most that is counted; more shows as "99+". */ all: number; unread: number; tabs: Record<string, number>; /** Unread conversations in the inbox, by label. */ unreadByLabel: Record<string, number>; /** The categories that have senders. */ categories: { id: string; name: string; color: string; unread: number }[] };
 
 const EVERY_MS = 60_000;
 let value: MailOverview | null = null;
@@ -40,7 +40,8 @@ const subscribe = (tell: () => void) => {
 export function useMailOverview(): MailOverview | null {
   const now = useSyncExternalStore(subscribe, () => value, () => null);
   useEffect(() => {
-    if (!value) refreshOverview();
+    // What is known shows at once; it may have changed while another screen was open.
+    refreshOverview();
     const timer = setInterval(() => document.visibilityState === "visible" && refreshOverview(), EVERY_MS);
     return () => clearInterval(timer);
   }, []);

@@ -27,13 +27,13 @@ import { replyTarget, useThreadExtras } from "./useThreadExtras";
 import { useThreadList, type InitialList } from "./useThreadList";
 import "./mail.css";
 
-type Props = { /** The id of the mailbox on screen. */ mailbox: string; initial: InitialList; labels: string[]; tabs: InboxTab[]; sandbox: boolean };
+type Props = { /** The id of the mailbox on screen. */ mailbox: string; initial: InitialList; labels: string[]; tabs: InboxTab[]; /** Of senders. */ categories: InboxTab[]; sandbox: boolean };
 type Target = Pick<ThreadRow, "threadId"> & Partial<ThreadRow>;
 
 const PROBE: ThreadRow = { threadId: "", participants: [], subject: "", snippet: "", latestAt: "", messageCount: 1, unread: false, starred: true, labels: [], hasDraft: false, acted: null };
 
 /** The mail screen: views, list, reader, actions, search, shortcuts and fresh mail, with everything that matters kept in the address. */
-export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sandbox }: Props) {
+export function MailClient({ mailbox, initial, labels: initialLabels, tabs, categories, sandbox }: Props) {
   const prefs = useMailPrefs();
   const rights = useMailRights();
   const params = useSearchParams();
@@ -44,6 +44,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const filters = useMemo(() => parsed, [key]);
   const threadId = params.get("thread");
+  const title = listTitle(filters, categories);
 
   const listBox = useRef<HTMLDivElement>(null);
   const readerBox = useRef<HTMLDivElement>(null);
@@ -304,9 +305,9 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
     <>
       <div className="mail-stage">
         <div className="mail-stage-list" inert={over} data-under={over || undefined}>
-          <h1 className="ui-sr-only">{listTitle(filters)}</h1>
+          <h1 className="ui-sr-only">{title}</h1>
           <header className="mail-head">
-            <SearchInput id="mail-search" aria-label="Search mail" value={searchText} onChange={setSearchText} onSearch={(text) => go({ ...filters, q: text.trim() || undefined })} placeholder={filters.view === "inbox" && !filters.label ? "Search mail" : `Search ${filters.label ?? listTitle(filters).toLowerCase()}`} />
+            <SearchInput id="mail-search" aria-label="Search mail" value={searchText} onChange={setSearchText} onSearch={(text) => go({ ...filters, q: text.trim() || undefined })} placeholder={filters.view === "inbox" && !filters.label && !filters.category ? "Search mail" : `Search ${filters.label || filters.category ? title : title.toLowerCase()}`} />
             <DropdownMenu label="View options" placement="bottom-end" trigger={<IconButton icon="sliders" label="View options" />} items={display} />
           </header>
           <TabBar tabs={tabs} filters={filters} onGo={go} />
@@ -315,18 +316,18 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
               label="Mail" storageKey="mail" className="mail-panes" height={height} active="list"
               panes={[
                 {
-                  id: "list", title: listTitle(filters), ...(split ? { size: 380, minSize: 280, maxSize: 760 } : {}),
+                  id: "list", title, ...(split ? { size: 380, minSize: 280, maxSize: 760 } : {}),
                   content: (
                     <ThreadListPane
-                      list={list} filters={filters} density={density} wide={wide} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
+                      list={list} filters={filters} title={title} density={density} wide={wide} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
                       onSelectAll={(all) => setSelection(all ? new Set(rows.map((row) => row.threadId)) : new Set())}
                       activeIndex={activeIndex} onActiveChange={(index) => rows[index] && setActiveId(rows[index]!.threadId)}
                       onOpen={openThread} onStar={(row) => act({ op: row.starred ? "unstar" : "star" }, [row])}
                       onAct={(row, action) => act(action, [row])} onSnoozeRow={(row) => setSnoozing([row])}
                       onBulk={(action) => act(action, selectedRows)}
                       onLabel={() => setLabelTargets(selectedRows)} onSnooze={() => setSnoozing(selectedRows)}
-                      onClearFilters={() => go({ view: filters.view, label: filters.label })}
-                      progress={actions.progress} boxRef={listBox} emptyAction={filters.view === "inbox" && !filters.label ? sample : undefined}
+                      onClearFilters={() => go({ view: filters.view, label: filters.label, category: filters.category })}
+                      progress={actions.progress} boxRef={listBox} emptyAction={filters.view === "inbox" && !filters.label && !filters.category ? sample : undefined}
                     />
                   ),
                 },

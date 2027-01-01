@@ -11,7 +11,7 @@ type Entry = { key: string; name: string; target: MailFilters };
 
 /** The tabs of the inbox in order: everything, the unread, the user's own, and what none of those has. None for the other views. */
 export function inboxTabs(tabs: InboxTab[], filters: MailFilters): Entry[] {
-  if (filters.view !== "inbox" || filters.label) return [];
+  if (filters.view !== "inbox" || filters.label || filters.category) return [];
   const target = (change: Partial<MailFilters>): MailFilters => ({ view: "inbox", q: filters.q, ...change });
   return [
     { key: "all", name: "All", target: target({}) },

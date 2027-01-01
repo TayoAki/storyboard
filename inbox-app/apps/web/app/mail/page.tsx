@@ -1,4 +1,4 @@
-import { getDb, listMailTabs, listMailThreads, listTabThreads, mailReaderFor } from "@app/db";
+import { getDb, listCategories, listCategoryThreads, listMailTabs, listMailThreads, listTabThreads, mailReaderFor } from "@app/db";
 import { myPreferences } from "@/components/mail/server";
 import { Suspense } from "react";
 import { MailClient } from "@/components/mail/MailClient";
@@ -31,17 +31,19 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   let labels: string[] = [];
   let error: string | null = null;
   const db = getDb();
-  const [preferences, tabs] = await Promise.all([myPreferences(), listMailTabs(db, account.id)]);
+  const [preferences, tabs, categories] = await Promise.all([myPreferences(), listMailTabs(db, account.id), listCategories(db, account.id)]);
   try {
     const reader = mailReaderFor(db, account);
     const [threads, found] = await Promise.all([
-      filters.tab
+      filters.category
+        ? listCategoryThreads(db, account, filters.category, { view: filters.view, query: filters.q, unreadOnly: filters.unread, limit: 50 }, reader)
+        : filters.tab
         ? listTabThreads(db, account, filters.tab, { query: filters.q, unreadOnly: filters.unread, limit: 50 }, reader)
         : listMailThreads(db, account, { view: filters.view, label: filters.label, query: filters.q, unreadOnly: filters.unread, limit: 50 }, reader),
       reader.listLabels(),
     ]);
     // Through JSON, so the browser gets the same shapes the API gives it (dates as text).
-    if (!threads) error = "This inbox tab does not exist any more.";
+    if (!threads) error = filters.category ? "This category does not exist any more." : "This inbox tab does not exist any more.";
     else page = JSON.parse(JSON.stringify(threads)) as ThreadPage;
     labels = found.map((label) => label.name);
   } catch (cause) {
@@ -53,7 +55,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
     <WidePage className="mail-full">
       <Suspense fallback={<Skeleton lines={8} />}>
         <MailPrefsProvider value={preferences}>
-          <MailClient key={account.id} mailbox={account.id} initial={{ key: filtersKey(filters), page, error }} labels={labels} tabs={tabs.map(({ id, name }) => ({ id, name }))} sandbox={account.provider === "sandbox"} />
+          <MailClient key={account.id} mailbox={account.id} initial={{ key: filtersKey(filters), page, error }} labels={labels} tabs={tabs.map(({ id, name }) => ({ id, name }))} categories={categories.map(({ id, name }) => ({ id, name }))} sandbox={account.provider === "sandbox"} />
         </MailPrefsProvider>
       </Suspense>
     </WidePage>

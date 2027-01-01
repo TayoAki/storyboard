@@ -82,6 +82,7 @@ export * from "./sequence-views";
 export * from "./people-scan";
 export * from "./people-sample";
 export * from "./mail-prefs";
+export * from "./mail-categories";
 export * from "./mail-tabs";
 export * from "./mail-snoozes";
 export * from "./mail-signatures";

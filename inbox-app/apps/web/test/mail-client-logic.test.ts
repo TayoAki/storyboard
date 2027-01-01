@@ -4,7 +4,7 @@ import { withSignature } from "@/components/compose/signature";
 import { mergeBoxes, type Box } from "@/components/mail/merge";
 import { draftOf, readDraft } from "@/components/mail/search-draft";
 import { changedKeys, keyFromPress, keyProblems, resolveKeys, SHORTCUTS } from "@/components/mail/shortcuts";
-import { filtersFromParams, filtersKey, mailHref, type ThreadRow } from "@/components/mail/types";
+import { filtersFromParams, filtersKey, listTitle, mailHref, type ThreadRow } from "@/components/mail/types";
 
 const row = (threadId: string, minute: number): ThreadRow => ({ threadId, participants: [], subject: threadId, snippet: "", latestAt: `2026-05-01T10:${String(minute).padStart(2, "0")}:00.000Z`, messageCount: 1, unread: false, starred: false, labels: [], hasDraft: false, acted: null });
 const box = (id: string, rows: ThreadRow[], cursor: string | null = null, error: string | null = null): Box => ({ id, email: `${id}@x.test`, label: null, rows, cursor, error });
@@ -79,6 +79,16 @@ describe("addresses and forms", () => {
     expect(filtersKey(filters)).not.toBe(filtersKey({ ...filters, tab: undefined }));
     expect(filtersFromParams(new URLSearchParams("tab=tab_1&view=sent")).tab).toBeUndefined();
     expect(filtersFromParams(new URLSearchParams("tab=<b>")).tab).toBeUndefined();
+  });
+  it("keep a category of senders, but not together with a label or a tab", () => {
+    const filters = filtersFromParams(new URLSearchParams("view=all&category=cat_1&q=plans"));
+    expect(filters).toMatchObject({ view: "all", category: "cat_1", q: "plans" });
+    expect(mailHref(filters, "t1")).toBe("/mail?view=all&category=cat_1&q=plans&thread=t1");
+    expect(filtersKey(filters)).not.toBe(filtersKey({ ...filters, category: "cat_2" }));
+    expect(filtersFromParams(new URLSearchParams("category=cat_1&tab=tab_1")).tab).toBeUndefined();
+    expect(filtersFromParams(new URLSearchParams("category=cat_1&label=News")).category).toBeUndefined();
+    expect(filtersFromParams(new URLSearchParams("category=<b>")).category).toBeUndefined();
+    expect(listTitle(filters, [{ id: "cat_1", name: "Customers" }])).toBe("Customers");
   });
   it("turn a form into a search and say what is wrong by field", () => {
     const fields = { from: ["dana"], minMb: 2, files: true as const, view: "inbox" as const };

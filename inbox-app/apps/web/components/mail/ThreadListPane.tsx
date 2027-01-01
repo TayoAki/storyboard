@@ -18,6 +18,8 @@ type Props = {
   selectedRows: ThreadRow[];
   onSelect: (row: ThreadRow, range: boolean) => void;
   onSelectAll: (all: boolean) => void;
+  /** What the list is called. */
+  title: string;
   activeIndex: number;
   onActiveChange: (index: number) => void;
   onOpen: (row: ThreadRow) => void;
@@ -38,7 +40,7 @@ type Props = {
 };
 
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
-export function ThreadListPane({ list, filters, density, wide, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
+export function ThreadListPane({ list, filters, title, density, wide, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
   const { rows } = list;
   const { act } = useMailRights();
   const picked = selectedRows.length;
@@ -54,11 +56,11 @@ export function ThreadListPane({ list, filters, density, wide, selection, select
       compact
       icon="search"
       title={filters.q ? `Nothing matches “${filters.q}”` : "No unread conversations here"}
-      description={filters.q ? `Searched ${filters.label ? `the label “${filters.label}”` : view.label}${filters.unread ? ", unread only" : ""}. Try fewer words, or look in All mail.` : "Everything in this view has been read."}
+      description={filters.q ? `Searched ${filters.label ? `the label “${filters.label}”` : title}${filters.unread ? ", unread only" : ""}. Try fewer words, or look in All mail.` : "Everything in this view has been read."}
       action={<Button onClick={onClearFilters}>Clear search and filters</Button>}
     />
   ) : (
-    <EmptyState compact icon={filters.label ? "tag" : view.icon} title={filters.label ? `Nothing labelled “${filters.label}”` : `${view.label} is empty`} description={filters.label ? "Conversations you give this label show up here." : view.empty} action={emptyAction} />
+    <EmptyState compact icon={filters.category ? "users" : filters.label ? "tag" : view.icon} title={filters.label ? `Nothing labelled “${filters.label}”` : `${title} is empty`} description={filters.category ? "Mail from the senders in this category shows up here." : filters.label ? "Conversations you give this label show up here." : view.empty} action={emptyAction} />
   );
 
   return (
@@ -109,7 +111,7 @@ export function ThreadListPane({ list, filters, density, wide, selection, select
         ) : (
           <VirtualList
             className={selection.size > 0 ? "mail-list mail-list-picking" : "mail-list"}
-            label={filters.label ? `Conversations labelled ${filters.label}` : `${view.label} conversations`}
+            label={filters.label ? `Conversations labelled ${filters.label}` : `${title} conversations`}
             rows={rows}
             rowKey={(row) => row.threadId}
             rowHeight={rowHeight(density, wide)}
