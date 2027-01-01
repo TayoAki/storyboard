@@ -43,21 +43,22 @@ export function useSenderActions() {
     return true;
   }
 
-  async function archive(senders: SenderRef[]): Promise<boolean> {
+  /** `name`: what the run is called, such as the category. `ask: false` when the person has already said so. */
+  async function archive(senders: SenderRef[], { ask = true, action = "archive", name }: { ask?: boolean; action?: "archive" | "mark_read"; name?: string } = {}): Promise<boolean> {
     if (senders.length === 0) return false;
     const who = describeSenders(senders);
-    const ok = await confirm({
+    const ok = !ask || await confirm({
       title: `Archive the emails from ${who}?`,
-      message: "Every email from them that this app has handled moves out of your inbox. Nothing is deleted, and you can undo the whole batch from the senders screen.",
+      message: "Every email from them that this app has handled moves out of your inbox. Nothing is deleted, and you can undo the whole run.",
       confirmLabel: "Archive",
     });
     if (!ok) return false;
-    const result = await api.run<{ total: number }>("/api/senders/archive", { body: { ids: senders.map((s) => s.id) } });
+    const result = await api.run<{ total: number }>("/api/senders/archive", { body: { ids: senders.map((s) => s.id), action, name } });
     if (!result.ok) {
-      toast.error("Could not start archiving", result.error);
+      toast.error(action === "mark_read" ? "Could not mark them read" : "Could not start archiving", result.error);
       return false;
     }
-    toast.success(`Archiving ${result.data.total} email${result.data.total === 1 ? "" : "s"}`, "Progress is shown under the list of senders.");
+    toast.success(`${action === "mark_read" ? "Marking" : "Archiving"} ${name ?? `the emails from ${who}`}${action === "mark_read" ? " read" : ""}`, "You can undo it above the list.");
     return true;
   }
 
@@ -88,7 +89,7 @@ export function useSenderActions() {
             back = (await apiRequest(`/api/senders/archive/${batch.data.id}/undo`, { method: "POST" })).ok;
           }
           if (back) toast.success(`${sender.email} set back to undecided`);
-          else toast.error("The older emails are still archived", "Put them back under the list of senders.");
+          else toast.error("The older emails are still archived", "Put them back above the list.");
           router.refresh();
         })(),
       },
@@ -97,7 +98,14 @@ export function useSenderActions() {
     return true;
   }
 
-  return { act, archive, unsubscribed, busy: api.busy };
+  /** Their new emails skip the inbox from now on; what is there goes too, if asked. */
+  async function stop(senders: SenderRef[], alsoArchive: boolean): Promise<boolean> {
+    if (!(await act(senders, "block"))) return false;
+    if (alsoArchive) await api.run("/api/senders/archive", { body: { ids: senders.map((s) => s.id) } });
+    return true;
+  }
+
+  return { act, archive, stop, unsubscribed, busy: api.busy };
 }
 
 export type SenderActions = ReturnType<typeof useSenderActions>;

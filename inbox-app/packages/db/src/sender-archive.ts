@@ -7,8 +7,11 @@ export const MAX_ARCHIVE_BATCH = 2000;
 export const ARCHIVE_JOB = "senders-archive";
 export const ARCHIVE_UNDO_JOB = "senders-archive-undo";
 
+export type BulkAction = "archive" | "mark_read";
+
 export type ArchiveBatch = {
   id: string;
+  action: BulkAction;
   label: string;
   /** queued | running | done | undoing | undone */
   status: string;
@@ -31,7 +34,7 @@ export type ArchiveBatch = {
  * listed, so the worker can never be pointed at anything else. Returns null
  * when there is nothing to archive.
  */
-export async function createArchiveBatch(db: Db, accountId: string, senderIds: string[]): Promise<{ id: string; total: number } | null> {
+export async function createArchiveBatch(db: Db, accountId: string, senderIds: string[], options: { action?: BulkAction; /** What the run is called, such as the category. */ name?: string } = {}): Promise<{ id: string; total: number } | null> {
   return db.tx(async (tx) => {
     const senders = await tx.query<{ id: string; email: string }>(
       "select id, email from senders where mail_account_id = $1 and id = any($2) order by message_count desc",
@@ -39,8 +42,10 @@ export async function createArchiveBatch(db: Db, accountId: string, senderIds: s
     );
     if (senders.length === 0) return null;
     const id = `sab_${randomUUID()}`;
-    const label = senders.length === 1 ? senders[0]!.email : `${senders.length} senders`;
-    await tx.query("insert into sender_archive_batches (id, mail_account_id, label) values ($1, $2, $3)", [id, accountId, label]);
+    const people = senders.length === 1 ? senders[0]!.email : `${senders.length} senders`;
+    const label = options.name ? `${options.name} (${people})` : people;
+    const action = options.action ?? "archive";
+    await tx.query("insert into sender_archive_batches (id, mail_account_id, label, action) values ($1, $2, $3, $4)", [id, accountId, label, action]);
     const items = await tx.query(
       `insert into sender_archive_items (batch_id, message_id, sender_id)
        select $1, d.message_id, m.sender_id
@@ -90,7 +95,7 @@ export async function listArchiveBatches(db: Queryable, accountId: string, limit
     [accountId, limit],
   );
   return rows.map((row) => ({
-    id: row.id, label: row.label, status: row.status, total: row.total,
+    id: row.id, action: row.action, label: row.label, status: row.status, total: row.total,
     processed: row.processed, archived: row.archived, unchanged: row.unchanged, failed: row.failed, restored: row.restored,
     createdAt: row.created_at, finishedAt: row.finished_at, undoneAt: row.undone_at,
   }));

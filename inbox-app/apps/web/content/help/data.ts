@@ -2,16 +2,20 @@ import type { Article } from "./types";
 
 export const DATA: Article[] = [
   {
-    slug: "insights-and-usage", title: "See what the rules did, and how much AI they used", topic: "numbers",
-    summary: "Insights shows results for each rule. Usage shows the AI’s share, and the cost once you enter your prices.",
+    slug: "insights-and-usage", title: "See your mail in numbers, and how much AI was used", topic: "numbers",
+    summary: "Analytics counts your mail and what the rules did with it. Usage shows the AI’s share, and the cost once you enter your prices.",
     words: "statistics analytics report tokens cost price budget chart numbers limit",
-    screens: [{ href: "/insights", label: "Insights" }, { href: "/usage", label: "Usage" }],
+    screens: [{ href: "/insights", label: "Analytics" }, { href: "/insights/rules", label: "Rule results" }, { href: "/usage", label: "Usage" }],
     body: `
-## Insights
+## Analytics
 
-[Insights](/insights) counts what your rules did over 7, 30 or 90 days. Look at two columns first. **Undo rate** and **reject rate** show which rules get it wrong. A rate of 10% or more is flagged once there are at least 5 cases.
+[Analytics](/insights) shows how much you received, sent, read and archived. Press a total to draw it. Below are who writes to you most, who you write to and how fast you answer. Choose the period and the steps at the top.
 
-It reports on what the app did, not on all the email you get.
+It counts what arrived since you connected. To add the months before, who you write to and your response times, press “Read my mail”.
+
+## Rule results
+
+[Rule results](/insights/rules) counts what your rules did over 7, 30 or 90 days. Look at two columns first. **Undo rate** and **reject rate** show which rules get it wrong. A rate of 10% or more is flagged once there are at least 5 cases.
 
 ## Usage
 

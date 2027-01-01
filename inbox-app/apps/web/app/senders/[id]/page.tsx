@@ -24,7 +24,7 @@ export default async function SenderPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <PageHeader eyebrow={<Link href="/senders">Senders</Link>} title={sender.name || sender.email} description={sender.name ? sender.email : `Writes from ${sender.domain}`} />
+      <PageHeader eyebrow={<Link href="/senders">Bulk unsubscribe</Link>} title={sender.name || sender.email} description={sender.name ? sender.email : `Writes from ${sender.domain}`} />
       <Stack gap={5}>
         <SenderPanel sender={sender} categories={categories} />
         <Card title="Their mail"><SenderFacts sender={sender} /></Card>

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ALREADY_ANSWERED, decideAction, isAutoReply, NEW_NAMES_PER_DAY, originOf, planMessage, TIER, type CancelCondition, type FilledField, type HeldBack, type Message, type Plan, type PlannedAction, type PlannerDeps, type PolicyContext, type RuleMatch } from "@app/core";
 import {
   autoModeSends, type EngineSettings,
-  claimNewName, createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, refreshDecisionStatus, REPROCESSABLE, ruleAnsweredThread, SENT_BY_OWNER,
+  claimNewName, createSandboxStore, enqueueScheduled, getAccount, listPatterns, listRulesForMatching, loadEngineSettings, notingMailState, refreshDecisionStatus, REPROCESSABLE, ruleAnsweredThread, SENT_BY_OWNER,
   type Db, type Handlers, type Job, type MailAccount, type Queryable,
 } from "@app/db";
 import { ComposioGmailProvider, SandboxMailProvider, type MailProvider } from "@app/mail";
@@ -52,14 +52,16 @@ export async function accountEngine(engine: Engine, accountId: string): Promise<
 }
 
 export function defaultProviderFor(db: Db, env: Record<string, string | undefined> = process.env) {
-  return (account: MailAccount): MailProvider => {
+  return (account: MailAccount): MailProvider => notingMailState(mailboxOf(account), db, account.id);
+
+  function mailboxOf(account: MailAccount): MailProvider {
     if (account.provider === "sandbox") return new SandboxMailProvider(createSandboxStore(db, account.id), account.email);
     if (account.provider === "composio") {
       if (!env.COMPOSIO_API_KEY || !account.external_id) throw new Error("Composio is not configured for this account");
       return new ComposioGmailProvider({ apiKey: env.COMPOSIO_API_KEY, userId: account.user_id, connectedAccountId: account.external_id, ownerEmail: account.email });
     }
     throw new Error(`Unknown mail provider: ${account.provider}`);
-  };
+  }
 }
 
 export type ProcessMessagePayload = {

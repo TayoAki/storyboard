@@ -19,8 +19,10 @@ export type MailChange = {
 };
 
 export type MailChangePage = {
-  /** Oldest first. Only the six kinds above: reading, starring and deleting are left out. */
+  /** Oldest first. Only the six kinds above: starring and deleting are left out, and reading is in `reads`. */
   changes: MailChange[];
+  /** Emails that became read or unread, oldest first, if the provider says. */
+  reads?: { messageId: string; read: boolean }[];
   /** Everything up to here is in `changes`. Pass it as `since` next time. Never lower than `since`. */
   position: string;
   /** True when there is more to read straight away. */

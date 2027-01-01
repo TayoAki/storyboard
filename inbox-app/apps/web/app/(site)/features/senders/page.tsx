@@ -13,7 +13,7 @@ export default function SendersPage() {
       demo={<SendersDemo />}
       how={
         <>
-          <p>The list points out senders worth a look: people who write often and whose email mostly gets archived. The reason is always shown.</p>
+          <p>The list shows how many emails each sender wrote and how much of it you read. One press picks the ones you get a lot from and hardly open.</p>
           <h3>Unsubscribe</h3>
           <p>When an email names a page for unsubscribing, the app shows you the link and which site it goes to. You open it yourself. The app never opens links from email.</p>
           <h3>Stop seeing them</h3>

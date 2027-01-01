@@ -14,6 +14,8 @@ export * from "./onboarding";
 export * from "./setup";
 export * from "./senders";
 export * from "./sender-archive";
+export * from "./mail-state";
+export * from "./mail-analytics";
 export * from "./digest";
 export * from "./insights";
 export * from "./usage";

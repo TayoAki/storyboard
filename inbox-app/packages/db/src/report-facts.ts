@@ -13,6 +13,8 @@ import { closesConversation, isAutomatedAddress, ownText } from "./reply-logic";
 export type ReportFacts = {
   messageId: string; threadId: string; at: Date; outbound: boolean; kind: FactKind; person: string; personName: string | null; domain: string;
   recipients: string[]; ccOnly: boolean; closing: boolean; textChars: number; files: number | null; fileBytes: number | null; fileKinds: string[] | null; fileSizes: number[] | null;
+  /** As the mailbox had them when the email was looked at; null when it did not say. */
+  read: boolean | null; putAway: boolean | null;
 };
 
 const LIST_FOOTER = /\b(unsubscribe|manage (your )?(email )?preferences|view (this email )?in (your )?browser|you are receiving this (email|message) because)\b/i;
@@ -47,6 +49,7 @@ export function factOf(message: Message, ownerEmail: string, sentByRule = false)
     closing: kind === "person" && closesConversation(message.bodyText), textChars: message.bodyText.length,
     files: files ? files.length : null, fileBytes: files ? files.reduce((sum, file) => sum + file.size, 0) : null,
     fileKinds: files ? files.map(fileKind) : null, fileSizes: files ? files.map((file) => Math.round(file.size)) : null,
+    read: message.isRead ?? null, putAway: message.isArchived ?? null,
   };
 }
 
@@ -72,16 +75,16 @@ export async function storeFacts(tx: Queryable, accountId: string, facts: Report
   const threads = [...new Set(facts.map((fact) => fact.threadId))].sort();
   for (const thread of threads) await tx.query("select pg_advisory_xact_lock(hashtextextended($1, 370))", [`${accountId}:${thread}`]);
   const added = await tx.query<{ thread_id: string }>(
-    `insert into mail_facts (mail_account_id, message_id, thread_id, at, outbound, kind, person, person_name, domain, recipients, cc_only, text_chars, files, file_bytes, file_kinds, file_sizes, closing)
+    `insert into mail_facts (mail_account_id, message_id, thread_id, at, outbound, kind, person, person_name, domain, recipients, cc_only, text_chars, files, file_bytes, file_kinds, file_sizes, closing, read, put_away)
      select $1, f.id, f.thread, f.at, f.outbound, f.kind, f.person, f.name, f.domain, array(select jsonb_array_elements_text(f.recipients)), f.cc_only, f.chars, f.files, f.bytes,
-       case when f.kinds is null then null else array(select jsonb_array_elements_text(f.kinds)) end, case when f.sizes is null then null else array(select (jsonb_array_elements_text(f.sizes))::bigint) end, f.closing
-     from unnest($2::text[], $3::text[], $4::timestamptz[], $5::boolean[], $6::text[], $7::text[], $8::text[], $9::text[], $10::jsonb[], $11::boolean[], $12::int[], $13::int[], $14::bigint[], $15::jsonb[], $16::jsonb[], $17::boolean[])
-       as f(id, thread, at, outbound, kind, person, name, domain, recipients, cc_only, chars, files, bytes, kinds, sizes, closing)
+       case when f.kinds is null then null else array(select jsonb_array_elements_text(f.kinds)) end, case when f.sizes is null then null else array(select (jsonb_array_elements_text(f.sizes))::bigint) end, f.closing, f.read, f.put_away
+     from unnest($2::text[], $3::text[], $4::timestamptz[], $5::boolean[], $6::text[], $7::text[], $8::text[], $9::text[], $10::jsonb[], $11::boolean[], $12::int[], $13::int[], $14::bigint[], $15::jsonb[], $16::jsonb[], $17::boolean[], $18::boolean[], $19::boolean[])
+       as f(id, thread, at, outbound, kind, person, name, domain, recipients, cc_only, chars, files, bytes, kinds, sizes, closing, read, put_away)
      on conflict (mail_account_id, message_id) do nothing returning thread_id`,
     [
       accountId, facts.map((f) => f.messageId), facts.map((f) => f.threadId), facts.map((f) => f.at), facts.map((f) => f.outbound), facts.map((f) => f.kind), facts.map((f) => f.person),
       facts.map((f) => f.personName), facts.map((f) => f.domain), facts.map((f) => JSON.stringify(f.recipients)), facts.map((f) => f.ccOnly), facts.map((f) => f.textChars), facts.map((f) => f.files),
-      facts.map((f) => f.fileBytes), facts.map((f) => (f.fileKinds ? JSON.stringify(f.fileKinds) : null)), facts.map((f) => (f.fileSizes ? JSON.stringify(f.fileSizes) : null)), facts.map((f) => f.closing),
+      facts.map((f) => f.fileBytes), facts.map((f) => (f.fileKinds ? JSON.stringify(f.fileKinds) : null)), facts.map((f) => (f.fileSizes ? JSON.stringify(f.fileSizes) : null)), facts.map((f) => f.closing), facts.map((f) => f.read), facts.map((f) => f.putAway),
     ],
   );
   const changed = [...new Set(added.map((row) => row.thread_id))];

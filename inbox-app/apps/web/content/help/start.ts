@@ -44,7 +44,7 @@ Untick “Sender passes authentication” to see how a rule treats a forged send
 
 ## Get a full mailbox
 
-On the [Mail](/mail) screen, “Fill with sample mail” adds 300 invented conversations. On [Bulk archive](/cleanup), “Fill with old mail” adds a few thousand older ones. Rules do not run on either.
+On the [Mail](/mail) screen, “Fill with sample mail” adds 300 invented conversations. On [Clean up by condition](/cleanup/conditions), “Fill with old mail” adds a few thousand older ones. Rules do not run on either.
 `,
     related: ["guided-setup", "test-your-rules", "connect-gmail"],
   },

@@ -33,23 +33,27 @@ onMessage("senders", async ({ engine, account, message, decisionId, plan, reproc
     neededApproval,
     // An email processed again was counted the first time; only what became of it is brought up to date.
     refresh: reprocessed,
+    read: message.isRead,
   });
 });
 
-type Batch = { id: string; mail_account_id: string; status: string };
+type Batch = { id: string; mail_account_id: string; status: string; action: "archive" | "mark_read" };
 type Item = { message_id: string; status: string; inverse: Inverse | null };
+
+/** How one email of a run is put back. */
+const BACK = { archive: "unarchive", mark_read: "mark_unread" } as const;
 
 const isFinalAttempt = (job: Job) => job.attempts >= job.max_attempts;
 const text = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
 /**
- * Archive every email in a batch, keeping the inverse the provider returns
+ * Archive every email in a batch, or mark it read, keeping the inverse the provider returns
  * for each so the batch can be undone. Safe to retry: finished items are
  * skipped and archiving twice changes nothing.
  */
 registerHandler(ARCHIVE_JOB, async (engine, job) => {
   const { db } = engine;
-  const [batch] = await db.query<Batch>("select id, mail_account_id, status from sender_archive_batches where id = $1", [job.payload.batchId]);
+  const [batch] = await db.query<Batch>("select id, mail_account_id, status, action from sender_archive_batches where id = $1", [job.payload.batchId]);
   if (!batch || !["queued", "running"].includes(batch.status)) return;
   const account = await getAccount(db, batch.mail_account_id);
   if (!account || account.status !== "active") return;
@@ -74,11 +78,11 @@ registerHandler(ARCHIVE_JOB, async (engine, job) => {
     const interrupted = item.status === "working";
     await set(item.message_id, "working", null, null);
     try {
-      const inverse = await provider.archive(item.message_id);
+      const inverse = await (batch.action === "mark_read" ? provider.markRead(item.message_id) : provider.archive(item.message_id));
       if (inverse) await set(item.message_id, "archived", inverse, null);
-      // A worker died between archiving and writing the inverse. Assume the email was ours to
+      // A worker died between the change and writing the inverse. Assume the email was ours to
       // restore: an email back in the inbox by mistake is seen; one left archived is not.
-      else if (interrupted) await set(item.message_id, "archived", { op: "unarchive", messageId: item.message_id }, null);
+      else if (interrupted) await set(item.message_id, "archived", { op: BACK[batch.action], messageId: item.message_id }, null);
       else await set(item.message_id, "unchanged", null, null);
     } catch (error) {
       failures++;
@@ -86,14 +90,14 @@ registerHandler(ARCHIVE_JOB, async (engine, job) => {
       await set(item.message_id, isFinalAttempt(job) ? "failed" : "pending", null, lastError);
     }
   }
-  if (failures > 0 && !isFinalAttempt(job)) throw new Error(`${failures} email(s) could not be archived: ${lastError}`);
+  if (failures > 0 && !isFinalAttempt(job)) throw new Error(`${failures} email(s) could not be changed: ${lastError}`);
   await db.query("update sender_archive_batches set status = 'done', finished_at = now() where id = $1", [batch.id]);
 });
 
 /** Put a batch back: apply each stored inverse once. Emails the batch did not change are left alone. */
 registerHandler(ARCHIVE_UNDO_JOB, async (engine, job) => {
   const { db } = engine;
-  const [batch] = await db.query<Batch>("select id, mail_account_id, status from sender_archive_batches where id = $1", [job.payload.batchId]);
+  const [batch] = await db.query<Batch>("select id, mail_account_id, status, action from sender_archive_batches where id = $1", [job.payload.batchId]);
   if (!batch || batch.status !== "undoing") return;
   const account = await getAccount(db, batch.mail_account_id);
   if (!account) return;
@@ -105,8 +109,8 @@ registerHandler(ARCHIVE_UNDO_JOB, async (engine, job) => {
   for (const item of items) {
     const inverse = item.inverse;
     try {
-      // The stored inverse must be exactly "move this same email back to the inbox".
-      if (!inverse || inverse.op !== "unarchive" || inverse.messageId !== item.message_id) throw new Error("No way back was recorded for this email");
+      // The stored inverse must be exactly the way back for this same email.
+      if (!inverse || inverse.op !== BACK[batch.action] || inverse.messageId !== item.message_id) throw new Error("No way back was recorded for this email");
       await provider.applyInverse(inverse);
       await db.query("update sender_archive_items set status = 'undone', error = null where batch_id = $1 and message_id = $2", [batch.id, item.message_id]);
     } catch (error) {

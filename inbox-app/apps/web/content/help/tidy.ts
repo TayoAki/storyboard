@@ -7,21 +7,25 @@ export const TIDY: Article[] = [
     words: "unsubscribe block newsletter spam sender stop mute bulk archive marketing",
     screens: [{ href: "/senders", label: "Bulk unsubscribe" }],
     body: `
-[Bulk unsubscribe](/senders) lists everyone whose email the app has handled. It opens on “Worth a look”: those who write often and whose email mostly gets archived. Decide one after the other with the buttons, or with the keys shown above the list.
+[Bulk unsubscribe](/senders) lists everyone whose email the app has handled, with how many emails they sent and how much of it you read. It opens on “To review”: those you have not decided about yet. Press “Keep” or “Unsubscribe” on each.
+
+To do many at once, tick them, or hold Shift to tick a whole range. The bar at the bottom acts on all of them. The button with the lightning bolt picks those you get a lot from and hardly read.
+
+Keys work too: J and K move, X ticks, U unsubscribes, S stops, Y keeps and O opens the details.
 
 ## Unsubscribe
 
-Press “Unsubscribe”. Their page opens in a new tab, where you finish. Here they are marked as done, and what they already sent is archived unless you untick that. “Undo” reverses both, but not what you did on their page.
+Press “Unsubscribe”. Their page opens in a new tab, where you finish. Here they are marked as done, and what they already sent is archived unless you switch off “Archive on unsubscribe”. “Undo” reverses both, but not what you did on their page.
 
 The app never opens the page by itself. An email could otherwise make it visit any page.
 
-## “Stop seeing them”
+## Stop
 
-Use this when there is no link, or they keep writing. New emails get the label “Unsubscribed” and go to the archive. Nothing is deleted. You can stop up to 500 senders. “See them again” reverses it.
+Use “Stop” when there is no link, or “Stop seeing them” in the menu when they keep writing. New emails get the label “Unsubscribed” and go to the archive. Nothing is deleted. You can stop up to 500 senders. “See them again” reverses it.
 
 ## Clear what is already there
 
-“Archive their emails” takes everything from that sender that this app has handled out of your inbox. The run appears under the list with one Undo.
+“Archive their emails” takes everything from that sender that this app has handled out of your inbox. The run appears above the list with one Undo.
 `,
     related: ["sender-categories", "clean-up-old-mail", "digests"],
   },
@@ -35,9 +39,9 @@ You start with nine categories, such as Customers, Suppliers and Newsletters. Re
 
 ## Put senders in
 
-- By hand, on the [Bulk unsubscribe](/senders) screen.
+- By hand, with the pencil on the [Bulk archive](/cleanup) screen, or for several at once on [Bulk unsubscribe](/senders).
 - With a rule, using “Set the sender’s category”.
-- With the AI: press “Sort them” on the [Categories](/categories) screen. One run looks at up to 500 senders. To have new senders sorted as they appear, tick “Sort new senders by themselves”.
+- With the AI: press “Sort with AI” on [Bulk archive](/cleanup). One run looks at up to 500 senders. To have new senders sorted as they appear, switch on “Sort new senders by themselves” under Settings there.
 
 Your own choice always wins over a rule, and a rule wins over the AI. When the AI is unsure, it asks you under Suggestions.
 
@@ -79,18 +83,29 @@ A stranger asking to work with you can look like a stranger selling to you. Chec
   },
   {
     slug: "clean-up-old-mail", title: "Clear old email in bulk", topic: "tidy",
-    summary: "Choose what counts as old, look at the preview, then archive it all. One press puts everything back.",
+    summary: "Archive everything from one kind of sender, or choose what counts as old and look at a preview first. One press puts it back.",
     words: "cleanup bulk archive old mass inbox zero delete storage thousands",
-    screens: [{ href: "/cleanup", label: "Clean up" }, { href: "/cleanup/new", label: "New cleanup" }],
+    screens: [{ href: "/cleanup", label: "Bulk archive" }, { href: "/cleanup/conditions", label: "Clean up by condition" }],
     body: `
-1. Open [Clean up](/cleanup) and pick a suggestion, such as “Old newsletters”, or start a new cleanup.
+## By sender
+
+[Bulk archive](/cleanup) has a card for each category of senders. If yours are not sorted yet, press “Sort with AI” first.
+
+1. Open a card to see who is in it. Untick anyone whose email should stay.
+2. Press “Archive all”. The run appears at the top with one Undo.
+
+Under Settings you can have the button mark email as read instead. It acts on the email this app has handled.
+
+## By condition
+
+1. Open [Clean up by condition](/cleanup/conditions) and pick a suggestion, such as “Old newsletters”, or start a new cleanup.
 2. Adjust the conditions. Starred conversations and ones you replied to are left alone unless you untick that.
 3. Press “Preview” and look at what it found. Nothing has changed yet.
 4. Choose to archive, archive with a label, or mark as read. Then start the run.
 
 You can leave the page while it works. Pause or cancel it there. **Undo** puts every conversation back as it was.
 
-## Limits
+## Limits of a cleanup by condition
 
 - A preview looks at your 10,000 most recent conversations.
 - One run changes up to 2,000, oldest first. Preview again for the rest.

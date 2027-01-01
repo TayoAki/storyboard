@@ -67,7 +67,7 @@ export const USE_CASES: UseCase[] = [
       { title: "Make a rule for mailing lists", text: "Under “More conditions”, choose “Only mailing lists and automatic mail”, then name the senders you mean.", screen: { href: "/rules/new?by=form", label: "New rule" } },
       { title: "Choose “Add it to your digest”", text: "The email leaves the inbox and waits for the next digest." },
       { title: "Set the digest for Friday", text: "Pick the day and time, and send yourself a test.", screen: { href: "/digest", label: "Digests" } },
-      { title: "Drop the ones you never open", text: "The Senders screen shows who writes most and links to their unsubscribe page.", screen: { href: "/senders", label: "Senders" } },
+      { title: "Drop the ones you never open", text: "See who writes most and how much of it you read, with a link to their unsubscribe page.", screen: { href: "/senders", label: "Bulk unsubscribe" } },
     ],
     rule: { conditions: { from: "@fieldnotes.example, @gardenguild.example", mailType: "bulk" }, trustLevel: "auto_reversible", actions: [{ type: "add_to_digest", params: {} }] },
     watch: "Order confirmations are automatic mail too. Name the senders, or use the test lab to see what else the rule would catch.",
@@ -81,7 +81,7 @@ export const USE_CASES: UseCase[] = [
     steps: [
       { title: "Before you go, group your holiday rules", text: "Put them in a rule set with dates. They start and stop by themselves.", screen: { href: "/rules/sets", label: "Rule sets" } },
       { title: "When you are back, look at who waits", text: "“Needs my reply” is sorted by how long people have waited.", screen: { href: "/replies", label: "Replies" } },
-      { title: "Then clear the rest", text: "Preview a cleanup for old notifications. Starred conversations and ones you replied to stay.", screen: { href: "/cleanup", label: "Clean up" } },
+      { title: "Then clear the rest", text: "Preview a cleanup for old notifications. Starred conversations and ones you replied to stay.", screen: { href: "/cleanup/conditions", label: "Clean up by condition" } },
     ],
     watch: "There is no automatic out-of-office answer yet. Set that in your own mail program.",
     help: ["rule-sets", "reply-tracking", "clean-up-old-mail"],

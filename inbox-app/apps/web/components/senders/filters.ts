@@ -1,80 +1,63 @@
-import type { SortState } from "@/components/ui";
-import { daysSince, time, type SenderRow } from "./types";
+import { time, type SenderRow } from "./types";
 
-export type Filters = {
-  query: string;
-  /** "" any · undecided · suggested · kept · unsubscribed · blocked */
-  status: string;
-  /** "" any · "3" / "10" / "30": at least that many emails in the last 30 days */
-  volume: string;
-  /** "" any · "7" / "30": wrote in the last N days · "quiet": nothing in 30 days */
-  recency: string;
-  hasLink: boolean;
-  /** "" any · "-" none · a category id */
-  category: string;
-};
+export type Show = "review" | "all" | "unsubscribed" | "blocked" | "kept";
 
-export const NO_FILTERS: Filters = { query: "", status: "", volume: "", recency: "", hasLink: false, category: "" };
+export const SHOW: { id: Show; label: string; icon: "inbox" | "list" | "mail" | "archive" | "check" }[] = [
+  { id: "review", label: "To review", icon: "inbox" },
+  { id: "all", label: "All senders", icon: "list" },
+  { id: "unsubscribed", label: "Unsubscribed", icon: "mail" },
+  { id: "blocked", label: "Not shown", icon: "archive" },
+  { id: "kept", label: "Kept", icon: "check" },
+];
 
-export const isFiltered = (filters: Filters) => Boolean(filters.query.trim() || filters.status || filters.volume || filters.recency || filters.hasLink || filters.category);
+/** How far back emails are counted. The value is the `?days=` of the page. */
+export const PERIODS = [
+  { value: "7", label: "Last week" },
+  { value: "30", label: "Last month" },
+  { value: "90", label: "Last 3 months" },
+  { value: "365", label: "Last year" },
+  { value: "all", label: "All time" },
+] as const;
+export type PeriodValue = (typeof PERIODS)[number]["value"];
+export const periodFrom = (value: unknown, otherwise: PeriodValue): PeriodValue => PERIODS.find((item) => item.value === value)?.value ?? otherwise;
 
-export function applyFilters(senders: SenderRow[], filters: Filters): SenderRow[] {
-  const query = filters.query.trim().toLowerCase();
+/** A sender with what they sent in the period that is shown. */
+export type ListedSender = SenderRow & { emails: number; read: number; readKnown: number };
+
+/** Nobody decided about them yet. */
+export const isOpen = (sender: Pick<SenderRow, "status" | "blocked">) => sender.status === "new" && !sender.blocked;
+
+const FEW = 0.2;
+/** The share of their emails that was read, or null when that is not known. */
+export const readShare = (sender: Pick<ListedSender, "read" | "readKnown">) => (sender.readKnown > 0 ? sender.read / sender.readKnown : null);
+export const rarelyRead = (sender: ListedSender) => sender.readKnown >= 3 && readShare(sender)! < FEW;
+/** Worth stopping: it is hardly read, or mostly archived and not known to be read. */
+export const isSuggested = (sender: ListedSender) => isOpen(sender) && (rarelyRead(sender) || (sender.suggestion !== null && (readShare(sender) ?? 0) < 0.5));
+
+export type Listing = { show: Show; query: string; onlyWithLink: boolean; /** "" any, "-" none, or a category's id. */ category: string };
+export const LISTING: Listing = { show: "review", query: "", onlyWithLink: false, category: "" };
+
+export function listed<T extends SenderRow>(senders: T[], { show, query, onlyWithLink, category }: Listing): T[] {
+  const words = query.trim().toLowerCase();
   return senders.filter((sender) => {
-    if (query && !sender.email.includes(query) && !(sender.name ?? "").toLowerCase().includes(query)) return false;
-    if (filters.status === "undecided" && !(sender.status === "new" && !sender.blocked)) return false;
-    if (filters.status === "suggested" && !sender.suggestion) return false;
-    if (filters.status === "kept" && sender.status !== "kept") return false;
-    if (filters.status === "unsubscribed" && sender.status !== "unsubscribed") return false;
-    if (filters.status === "blocked" && !sender.blocked) return false;
-    if (filters.volume && sender.recent < Number(filters.volume)) return false;
-    if (filters.recency === "quiet" && daysSince(sender.lastSeenAt) <= 30) return false;
-    if ((filters.recency === "7" || filters.recency === "30") && daysSince(sender.lastSeenAt) > Number(filters.recency)) return false;
-    if (filters.hasLink && !sender.unsubscribeUrl) return false;
-    if (filters.category && (sender.category?.id ?? "-") !== filters.category) return false;
-    return true;
+    if (words && !sender.email.includes(words) && !(sender.name ?? "").toLowerCase().includes(words)) return false;
+    if (show === "review" && (!isOpen(sender) || (onlyWithLink && !sender.unsubscribeHost))) return false;
+    if (show === "unsubscribed" && sender.status !== "unsubscribed") return false;
+    if (show === "blocked" && !sender.blocked) return false;
+    if (show === "kept" && sender.status !== "kept") return false;
+    return !category || (sender.category?.id ?? "-") === category;
   });
 }
 
-const STATUS_ORDER = (sender: SenderRow) => (sender.blocked ? 3 : sender.status === "unsubscribed" ? 2 : sender.status === "kept" ? 1 : 0);
+export type Sort = { key: "sender" | "emails" | "read"; direction: "asc" | "desc" };
 
-const READ: Record<string, (sender: SenderRow) => string | number> = {
-  sender: (sender) => (sender.name || sender.email).toLowerCase(),
-  total: (sender) => sender.total,
-  recent: (sender) => sender.recent,
-  archived: (sender) => sender.archived,
-  lastSeenAt: (sender) => time(sender.lastSeenAt),
-  status: STATUS_ORDER,
-  category: (sender) => sender.category?.name?.toLowerCase() ?? "\uffff",
-  link: (sender) => (sender.unsubscribeUrl ? 1 : 0),
-};
-
-/** Sorts the whole list, so paging shows the right rows (the Table would only sort the page it is given). */
-export function sortSenders(senders: SenderRow[], sort: SortState): SenderRow[] {
-  const read = READ[sort.key] ?? READ.total!;
-  const flip = sort.direction === "asc" ? 1 : -1;
+export function sorted(senders: ListedSender[], { key, direction }: Sort): ListedSender[] {
+  const flip = direction === "asc" ? 1 : -1;
+  const name = (sender: ListedSender) => (sender.name || sender.email).toLowerCase();
   return [...senders].sort((a, b) => {
-    const x = read(a);
-    const y = read(b);
-    const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
-    return flip * order || b.total - a.total || a.email.localeCompare(b.email);
+    const order = key === "sender" ? name(a).localeCompare(name(b)) : key === "emails" ? a.emails - b.emails
+      // Senders whose reading is not known come last either way.
+      : (readShare(a) ?? flip * 2) - (readShare(b) ?? flip * 2);
+    return flip * order || b.emails - a.emails || time(b.lastSeenAt) - time(a.lastSeenAt) || a.email.localeCompare(b.email);
   });
-}
-
-export type DomainRow = { domain: string; senders: SenderRow[]; total: number; recent: number; archived: number; lastSeenAt: number; withLink: number };
-
-export function groupByDomain(senders: SenderRow[]): DomainRow[] {
-  const groups = new Map<string, DomainRow>();
-  for (const sender of senders) {
-    const key = sender.domain || "(no domain)";
-    const group = groups.get(key) ?? { domain: key, senders: [], total: 0, recent: 0, archived: 0, lastSeenAt: 0, withLink: 0 };
-    group.senders.push(sender);
-    group.total += sender.total;
-    group.recent += sender.recent;
-    group.archived += sender.archived;
-    group.lastSeenAt = Math.max(group.lastSeenAt, time(sender.lastSeenAt));
-    if (sender.unsubscribeUrl) group.withLink++;
-    groups.set(key, group);
-  }
-  return [...groups.values()].sort((a, b) => b.total - a.total || a.domain.localeCompare(b.domain));
 }

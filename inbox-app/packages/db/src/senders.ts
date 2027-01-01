@@ -61,6 +61,8 @@ export async function recordSenderMessage(
     neededApproval: boolean;
     /** Set when the email was processed again: an email already counted gets its matched/archived/approval flags updated. */
     refresh?: boolean;
+    /** As the mailbox had it when the email was handled. */
+    read?: boolean;
   },
 ): Promise<{ counted: boolean }> {
   const email = input.from.email.trim().toLowerCase();
@@ -76,9 +78,9 @@ export async function recordSenderMessage(
       [input.accountId, email, name, senderDomain(email), input.receivedAt],
     );
     const inserted = await tx.query(
-      `insert into sender_messages (mail_account_id, message_id, sender_id, received_at, matched, archived, needed_approval)
-       values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing returning message_id`,
-      [input.accountId, input.messageId, sender!.id, input.receivedAt, input.matched, input.archived, input.neededApproval],
+      `insert into sender_messages (mail_account_id, message_id, sender_id, received_at, matched, archived, needed_approval, read)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict do nothing returning message_id`,
+      [input.accountId, input.messageId, sender!.id, input.receivedAt, input.matched, input.archived, input.neededApproval, input.read ?? null],
     );
     if (inserted.length === 0) {
       if (input.refresh) {

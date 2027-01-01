@@ -59,7 +59,7 @@ describe("composio: history", () => {
     const page = await provider().listChanges({ since: "100" });
     expect(page).toEqual({
       changes: [{ position: "110", messageId: "a", threadId: "t_a", op: "add_label", label: "Receipts" }, { position: "120", messageId: "b", threadId: "t_b", op: "archive" }],
-      position: "150", more: false,
+      position: "150", more: false, reads: [],
     });
     expect(callsTo("GMAIL_LIST_HISTORY")).toEqual([{ start_history_id: "100", max_results: 500 }, { start_history_id: "100", max_results: 500, page_token: "p2" }]);
   });
@@ -69,7 +69,14 @@ describe("composio: history", () => {
     replies.GMAIL_LIST_HISTORY = () => ({ history: [{ id: String(++id) }], historyId: "999", nextPageToken: "again" });
     expect(await provider().listChanges({ since: "100" })).toMatchObject({ position: "210", more: true });
     replies.GMAIL_LIST_HISTORY = { historyId: "50" };
-    expect(await provider().listChanges({ since: "100" })).toEqual({ changes: [], position: "100", more: false });
+    expect(await provider().listChanges({ since: "100" })).toEqual({ changes: [], position: "100", reads: [], more: false });
+  });
+
+  it("says which emails were read or made unread", async () => {
+    const at = (id: string) => ({ id, threadId: `t_${id}`, labelIds: ["INBOX"] });
+    replies.GMAIL_LIST_HISTORY = { history: [{ id: "110", labelsRemoved: [{ message: at("a"), labelIds: ["UNREAD"] }] }, { id: "111", labelsAdded: [{ message: at("b"), labelIds: ["UNREAD"] }] }], historyId: "120" };
+    const page = await provider().listChanges({ since: "100" });
+    expect(page.reads).toEqual([{ messageId: "a", read: true }, { messageId: "b", read: false }]);
   });
 
   it("an expired position is 'too old'; any other failure is passed on", async () => {

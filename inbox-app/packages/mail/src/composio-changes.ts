@@ -55,12 +55,20 @@ export function changesInRecord(record: any, labelName: (id: string) => string |
   return changes;
 }
 
+/** The emails that became read or unread in one history record. */
+export function readsInRecord(record: any): { messageId: string; read: boolean }[] {
+  const arrived = new Set(list(record?.messagesAdded ?? record?.messages_added).map((entry) => messageOf(entry).id));
+  const of = (entries: any[], read: boolean) => entries.filter((entry) => idsIn(entry).includes("UNREAD")).map((entry) => ({ messageId: messageOf(entry).id, read }));
+  return [...of(list(record?.labelsRemoved ?? record?.labels_removed), true), ...of(list(record?.labelsAdded ?? record?.labels_added), false)].filter((one) => one.messageId && !arrived.has(one.messageId));
+}
+
 type Call = (tool: string, args: Record<string, unknown>) => Promise<any>;
 
 /** GMAIL_LIST_HISTORY, page by page. An expired position is a 404 (or a 400 for one Gmail never gave out). */
 export async function readHistory(call: Call, labels: () => Promise<Map<string, { name: string }>>, since: string, limit: number): Promise<MailChangePage> {
   if (!isPosition(since)) throw new ChangesTooOld(since);
   const changes: MailChange[] = [];
+  const reads: { messageId: string; read: boolean }[] = [];
   let position = since;
   let pageToken: string | undefined;
   let names: Map<string, { name: string }> | null = null;
@@ -77,11 +85,12 @@ export async function readHistory(call: Call, labels: () => Promise<Map<string, 
     for (const record of records) {
       // A label that has since been deleted has no name any more: that change is left out.
       changes.push(...changesInRecord(record, (id) => names!.get(id)?.name ?? null));
+      reads.push(...readsInRecord(record));
       if (isPosition(String(record?.id))) position = laterPosition(position, String(record.id));
     }
     pageToken = data.nextPageToken || data.response_data?.nextPageToken || undefined;
     // Only on the last page does the mailbox's own position cover everything read; before that, the last record does.
-    if (!pageToken) return { changes, position: laterPosition(position, historyId(data) ?? position), more: false };
+    if (!pageToken) return { changes, reads, position: laterPosition(position, historyId(data) ?? position), more: false };
   }
-  return { changes, position, more: true };
+  return { changes, reads, position, more: true };
 }

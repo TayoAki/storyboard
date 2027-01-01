@@ -8,7 +8,7 @@ const MORE = [
   { href: "/help/learn-from-corrections", name: "Learning", line: "When you move or relabel email in your own mail program, the app can suggest a better rule." },
   { href: "/help/notifications", name: "Slack and Telegram", line: "Be told when something waits for you. Bring your own Slack address or Telegram bot." },
   { href: "/help/rule-sets", name: "Rule sets", line: "Switch a group of rules on and off together, by hand or by date and hour." },
-  { href: "/help/insights-and-usage", name: "Insights and usage", line: "What the rules did, how often you undid them, and how much AI was used." },
+  { href: "/help/insights-and-usage", name: "Analytics and usage", line: "How much you get, from whom and how fast you answer, what the rules did, and how much AI was used." },
   { href: "/help/api-keys", name: "API", line: "Let your own scripts read activity, manage rules and work through the review queue." },
 ];
 

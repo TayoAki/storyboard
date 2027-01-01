@@ -1,5 +1,73 @@
-.senders-look { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
-.senders-look li { border-radius: var(--radius); scroll-margin: 80px; }
-.senders-look li[data-current] { box-shadow: 0 0 0 2px var(--accent); }
-.senders-look .senders-name { padding: 0; min-height: 0; font-weight: 600; margin-right: var(--s-2); }
-@media (max-width: 640px) { .senders-keys { display: none; } }
+.bulk { display: grid; gap: var(--s-4); min-width: 0; }
+
+/* One row of controls: what to show at the left, what happens on unsubscribe at the right */
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.bulk-search { flex: 1 1 130px; max-width: 240px; }
+.bulk-suggest > svg { color: var(--warn); }
+.bulk-suggest[aria-pressed="true"] { border-color: var(--warn); background: var(--warn-bg); }
+.bulk-end { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
+
+/* The run that is going on */
+.bulk-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.bulk-run > svg { color: var(--accent); }
+.bulk-run > div:not(.bulk-run-bar) { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.bulk-run-bar { flex: 0 1 200px; }
+
+/* The table */
+.bulk-table { table-layout: fixed; }
+.bulk-table th { position: sticky; top: 0; z-index: 1; }
+.bulk-table th:first-child { border-top-left-radius: var(--radius); }
+.bulk-table th:last-child { width: 290px; border-top-right-radius: var(--radius); }
+.bulk-table [data-col="select"] { width: 48px; padding-left: var(--s-4); }
+.bulk-table th[data-col="emails"] { width: 100px; }
+.bulk-table th[data-col="read"] { width: 140px; }
+.bulk-table tbody tr { cursor: pointer; }
+.bulk-table tbody tr[data-current] td { background: color-mix(in srgb, var(--panel-2) 55%, transparent); }
+.bulk-table tbody tr[data-current] td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.bulk-table tbody tr[data-selected] td { background: color-mix(in srgb, var(--good-bg) 55%, transparent); }
+.bulk-from { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.bulk-from > div { display: grid; min-width: 0; }
+.bulk-from button { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.bulk-from button, .bulk-from span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bulk-from .ui-avatar { flex: none; }
+.bulk-from > div > span { color: var(--muted); font-size: var(--text-sm); }
+.bulk-unit { display: none; }
+.bulk-read { display: inline-flex; align-items: center; gap: var(--s-2); font-variant-numeric: tabular-nums; }
+.bulk-read > span:first-child { width: 64px; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.bulk-read > span:first-child > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.bulk-read[data-low] { color: var(--warn); font-weight: 600; }
+.bulk-read[data-low] > span:first-child { background: var(--warn-bg); }
+.bulk-read[data-low] > span:first-child > span { background: var(--warn); }
+.bulk-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); }
+.bulk-actions [data-do="unsubscribe"], .bulk-stop { width: 124px; justify-content: center; }
+.bulk-stop { border-style: dashed; }
+.bulk-more { display: flex; align-items: center; justify-content: center; gap: var(--s-3); padding: var(--s-2); border-top: 1px solid var(--line); }
+
+/* What to do with the selected ones */
+.bulk-float { position: sticky; bottom: var(--s-5); z-index: 3; justify-self: center; display: flex; align-items: center; gap: var(--s-1); max-width: 100%; padding: var(--s-2); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg); }
+.bulk-float > strong { white-space: nowrap; }
+.bulk-float > i { flex: none; width: 1px; height: 24px; margin: 0 var(--s-2); background: var(--line); }
+.bulk-float > .ui-btn { flex: none; }
+
+@media (max-width: 760px) {
+  .bulk-bar { display: grid; grid-template-columns: 1fr 1fr; }
+  .bulk-bar > .ui-btn, .bulk-bar > span:not(.bulk-end), .bulk-bar > span:not(.bulk-end) > .ui-btn { width: 100%; }
+  .bulk-bar .ui-btn { padding-inline: var(--s-2); white-space: nowrap; }
+  .bulk-search, .bulk-suggest, .bulk-end { grid-column: 1 / -1; width: auto; max-width: none; }
+  .bulk-end { justify-content: space-between; margin: 0; }
+  /* Each line becomes a small card: who, how much, what to do. */
+  .bulk-table, .bulk-table tbody { display: block; }
+  .bulk-table thead { display: none; }
+  .bulk-table tbody tr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-1) var(--s-2); padding: var(--s-3); border-bottom: 1px solid var(--line); }
+  .bulk-table tbody tr:last-child { border-bottom: 0; }
+  .bulk-table td, .bulk-table [data-col="select"] { width: auto; padding: 0; border: 0; }
+  .bulk-table tbody tr[data-current] td:first-child { box-shadow: none; }
+  .bulk-table tbody tr[data-current] td, .bulk-table tbody tr[data-selected] td, .bulk-table tbody tr:hover td { background: none; }
+  .bulk-table tbody tr[data-selected] { background: color-mix(in srgb, var(--good-bg) 55%, transparent); }
+  .bulk-table td[data-col="sender"] { grid-column: 2 / -1; }
+  .bulk-table td[data-col="emails"] { grid-column: 2; }
+  .bulk-table td[data-col="actions"] { grid-column: 2 / -1; }
+  .bulk-actions { justify-content: flex-start; margin-left: calc(-1 * var(--s-2)); }
+  .bulk-actions > :last-child { margin-left: auto; }
+  .bulk-unit { display: inline; }
+}

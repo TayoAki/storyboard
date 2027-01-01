@@ -1,5 +1,5 @@
 import {
-  enqueue, forgetExpiredUploads, forgetOldChanges, getAccount, getMailboxWatch, learnAutomatically, mailDetailsFor, noteWatchError, recordChanges, restartWatch, scheduleWatch, startWatch,
+  enqueue, forgetExpiredUploads, forgetOldChanges, getAccount, getMailboxWatch, learnAutomatically, mailDetailsFor, noteMailChanges, noteWatchError, recordChanges, restartWatch, scheduleWatch, startWatch,
   WATCH_JOB, type Job, type MessageFacts,
 } from "@app/db";
 import { ChangesTooOld } from "@app/mail";
@@ -51,6 +51,7 @@ export async function watchMailbox(engine: Engine, job: Pick<Job, "payload">, no
         await restartWatch(db, account.id, position, await mail.changePosition());
         return;
       }
+      await noteMailChanges(db, account.id, changes);
       await recordChanges(db, account, position, changes, lookUp);
       if (!changes.more) break;
       if (page === PAGES_PER_JOB - 1) await enqueue(db, { type: WATCH_JOB, key: `${WATCH_JOB}:${account.id}:more:${changes.position}`, payload: { accountId: account.id } });
