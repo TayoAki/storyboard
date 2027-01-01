@@ -11,6 +11,8 @@ const schema = z.object({
   ...draftFields,
   /** The codes of the pre-send checks the person chose to send in spite of. */
   acknowledged: z.array(z.string().max(40)).max(20).default([]),
+  /** "Send and archive": the conversation leaves the inbox once the email has gone. */
+  archive: z.boolean().default(false),
   /** "Send later": when to send. Without it the email goes after the account's undo time. */
   sendAt: z.string().datetime({ offset: true }).optional(),
 });
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
     if (undoSeconds > 0) sendAfter = new Date(Date.now() + undoSeconds * 1000);
   }
 
-  const result = await requestComposedSend(db, { accountId: account.id, draftId: draft.draftId, sendAfter, mode: input.sendAt ? "later" : "now", summary: { to: draft.to, cc: draft.cc, subject: draft.subject } });
+  const result = await requestComposedSend(db, { accountId: account.id, draftId: draft.draftId, sendAfter, mode: input.sendAt ? "later" : "now", summary: { to: draft.to, cc: draft.cc, subject: draft.subject }, archiveThread: input.archive ? draft.threadId : null });
   if (!result.ok) return refuse(result.code === "invalid" ? 400 : 409, result.error, { code: result.code });
   return NextResponse.json({ ok: true, sendId: result.sendId, sendAfter: result.sendAfter?.toISOString() ?? null, undoSeconds, scheduled: !!input.sendAt });
 }

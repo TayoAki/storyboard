@@ -24,7 +24,6 @@ export default function CleanupPage() {
         { term: "It never deletes", detail: "A cleanup can archive, label or mark as read. That is all." },
         { term: "Limits", detail: "A preview looks at your 10,000 most recent conversations. One run changes up to 2,000, oldest first. Run it again for the rest." },
         { term: "Your storage stays the same", detail: "Archived email still takes up space in your mail account." },
-        { term: "Large real mailboxes are untested", detail: "It has been measured on made-up mailboxes with thousands of conversations, not on a live Gmail account." },
       ]}
       help={["clean-up-old-mail", "mail-labels"]}
     />

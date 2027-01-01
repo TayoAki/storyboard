@@ -73,7 +73,7 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
    * that opening a conversation makes: no toast, and it is kept out of the
    * recent changes list (it can be reversed with "Mark unread").
    */
-  const run = useCallback(async (action: MailAction, targets: Target[], options: { quiet?: boolean } = {}) => {
+  const perform = useCallback(async (action: MailAction, targets: Target[], options: { quiet?: boolean } = {}): Promise<(() => void) | undefined> => {
     if (targets.length === 0) return;
     const ids = targets.map((row) => row.threadId);
     const title = describeChange(action, ids.length);
@@ -127,8 +127,24 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
       return;
     }
     const okRows = targets.filter((row) => !failedIds.has(row.threadId));
-    toast({ title: describeChange(action, changed), tone: "good", duration: 9000, action: { label: "Undo", onClick: () => void undo(undoable, okRows, describeChange(action, changed), listKey) } });
+    const takeBack = () => void undo(undoable, okRows, describeChange(action, changed), listKey);
+    const shown = toast({ title: describeChange(action, changed), tone: "good", duration: 9000, action: { label: "Undo", hint: "Z", onClick: () => { last.current = null; takeBack(); } } });
+    return () => { toast.dismiss(shown); takeBack(); };
   }, [after, toast, undo]);
+  /** The latest change, still on its way or done: what "z" takes back. */
+  const last = useRef<Promise<(() => void) | undefined> | null>(null);
+  const run = useCallback((action: MailAction, targets: Target[], options: { quiet?: boolean } = {}) => {
+    const job = perform(action, targets, options);
+    if (!options.quiet) last.current = job;
+    return job;
+  }, [perform]);
+  const undoLast = useCallback(async () => {
+    const job = last.current;
+    last.current = null;
+    const takeBack = await job;
+    if (takeBack) takeBack();
+    else toast({ title: "Nothing to undo" });
+  }, [toast]);
 
   /** Conversations that were just snoozed: out of the list at once, and back in it if the mailbox refused. */
   const snoozed = useCallback(async (batchId: string, targets: Target[]) => {
@@ -154,7 +170,7 @@ export function useMailActions(list: ActionList, hooks: { onSettled?: (threadIds
     return undone;
   }, [undo]);
 
-  return { run, snoozed, undoBatch, progress };
+  return { run, snoozed, undoBatch, undoLast, progress };
 }
 
 export type MailActions = ReturnType<typeof useMailActions>;

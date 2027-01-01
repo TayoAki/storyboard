@@ -331,3 +331,38 @@ describe("undo time setting", () => {
     expect(await getComposeSettings(db, OTHER)).toEqual({ undoSeconds: 30 });
   });
 });
+
+describe("send and archive", () => {
+  const inbox = async () => (await db.query("select archived from sandbox_messages where kind = 'inbound'")).map((row) => row.archived);
+  async function reply(archiveThread: string | null) {
+    await createSandboxStore(db, ACCOUNT).insert({ id: "in1", threadId: "t1", kind: "inbound", fromName: null, fromEmail: "dana@acme.test", toEmail: "me@x.test", subject: "Offer", body: "Hi", labels: [], archived: false, isRead: true, starred: false, authPass: true, createdAt: new Date() });
+    const draftId = await savedDraft();
+    const request = await requestComposedSend(db, { accountId: ACCOUNT, draftId, mode: "now", summary, archiveThread, sendAfter: new Date(Date.now() + 60_000) });
+    if (!request.ok) throw new Error(request.error);
+    return request.sendId;
+  }
+  it("archives only once the email has gone, also after it was moved to another time", async () => {
+    const sendId = await reply("t1");
+    await drain();
+    expect(await inbox()).toEqual([false]);
+    expect((await rescheduleSend(db, { accountId: ACCOUNT, sendId, sendAfter: new Date(Date.now() + 120_000) })).ok).toBe(true);
+    await due();
+    await drain();
+    expect(await sentMail()).toHaveLength(1);
+    expect(await inbox()).toEqual([true]);
+  });
+  it("leaves the conversation alone when the send is cancelled, or was an ordinary one", async () => {
+    const sendId = await reply("t1");
+    expect(await cancelSendDraft(db, { accountId: ACCOUNT, sendId })).toBe(true);
+    await due();
+    await drain();
+    expect(await sentMail()).toEqual([]);
+    expect(await inbox()).toEqual([false]);
+  });
+  it("does not archive when the mailbox refuses the email", async () => {
+    await reply("t1");
+    await due();
+    await drain(failing("sendDraft", () => true));
+    expect(await inbox()).toEqual([false]);
+  });
+});

@@ -46,7 +46,7 @@ An import can be undone: press “Take it back” next to it.
 
 ## Connect Google or Microsoft
 
-Open [Connections](/calendar/connections). This works only if whoever runs the installation has set it up. It has not yet been tried against the real services.
+Open [Connections](/calendar/connections). This works only if whoever runs the installation has set it up.
 
 - The app only reads. It never changes the other calendar.
 - It looks about every 15 minutes, so something added just now may not count as busy yet.

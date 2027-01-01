@@ -118,3 +118,29 @@ function asFilter(search: SearchFields, timezone: string) {
   const { filter, label } = searchQuery(search, timezone);
   return { ...filter, ...(label ? { label } : {}) };
 }
+
+/** Counted to here; a larger number shows as "99+". */
+const COUNT_LIMIT = 100;
+/** `tabs` is by tab id, "other" included. `unreadByLabel` counts the inbox only. */
+export type MailOverviewCounts = { labels: string[]; all: number; unread: number; tabs: Record<string, number>; unreadByLabel: Record<string, number> };
+
+/** The labels, and how many conversations are in the inbox, in each of its tabs, and unread under each label. */
+export async function mailOverview(db: Queryable, account: MailAccount, reader: MailReader = mailReaderFor(db, account)): Promise<MailOverviewCounts> {
+  const { timezone } = await getAccountSettings(db, account.id);
+  const tabs = await listMailTabs(db, account.id);
+  const filters = tabs.map((tab) => asFilter(tab.search, timezone));
+  const inbox = { view: "inbox" as const, limit: COUNT_LIMIT };
+  const [labels, all, ...pages] = await Promise.all([
+    reader.listLabels(), reader.listThreads(inbox),
+    ...filters.map((filter) => reader.listThreads({ ...inbox, filter })),
+    ...(tabs.length > 0 ? [reader.listThreads({ ...inbox, exclude: filters })] : []),
+  ]);
+  const unread = all.threads.filter((thread) => thread.unread);
+  const unreadByLabel: Record<string, number> = {};
+  for (const label of unread.flatMap((thread) => thread.labels)) unreadByLabel[label] = (unreadByLabel[label] ?? 0) + 1;
+  return {
+    labels: labels.map((label) => label.name), all: all.threads.length, unread: unread.length,
+    tabs: Object.fromEntries(pages.map((page, index) => [tabs[index]?.id ?? OTHER_TAB, page.threads.length])),
+    unreadByLabel,
+  };
+}

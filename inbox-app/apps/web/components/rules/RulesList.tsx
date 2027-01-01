@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Badge, Card, DropdownMenu, Grow, IconButton, LinkButton, Row, Stack, Switch, useApi, useConfirm, useToast } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { Badge, DropdownMenu, IconButton, Switch, useApi, useConfirm, useToast } from "@/components/ui";
 import type { ManagedRule } from "@app/db";
-import { ManagedBadge } from "./ManagedNotice";
+import { cannotBeUndone } from "./actions";
+import { actionChip, actionIcon } from "./action-chips";
 import { describeRule, type RuleLike } from "./summary";
 
 export type ListedRule = RuleLike & { id: string; name: string; enabled: boolean };
@@ -14,9 +15,9 @@ export type Counts = { matches: number; neededApproval: number; undoneOrRejected
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The rules in the order they are checked. Each rule has Move up and Move
- * down buttons: ordinary buttons, so they work with a keyboard, a screen
- * reader and a finger alike. The new order shows at once and is then saved.
+ * The rules in the order they are checked: on or off, which emails, and what
+ * is done with them. "Move up" and "Move down" are in each rule's menu; the
+ * new order shows at once and is then saved.
  */
 export function RulesList({ rules, stats, sets, managed }: { /** The rules the app keeps, by rule id: they are changed on their own screen. */ managed: Record<string, ManagedRule>;  rules: ListedRule[]; stats: Record<string, Counts>; /** The set each rule is in, by rule id. */ sets: Record<string, { id: string; name: string; on: boolean }> }) {
   const api = useApi();
@@ -26,22 +27,9 @@ export function RulesList({ rules, stats, sets, managed }: { /** The rules the a
   const saved = rules.map((rule) => rule.id).join("|");
   const [order, setOrder] = useState(() => rules.map((rule) => rule.id));
   const [announcement, setAnnouncement] = useState("");
-  const refocus = useRef<{ id: string; direction: "up" | "down" } | null>(null);
-  const list = useRef<HTMLDivElement>(null);
 
   // Follow the server whenever its order or its set of rules changes.
   useEffect(() => setOrder(saved ? saved.split("|") : []), [saved]);
-
-  // Moving a card in the page drops keyboard focus; put it back on the button that was pressed
-  // (or its neighbour, when the rule reached the top or bottom and that button switched off).
-  useEffect(() => {
-    const target = refocus.current;
-    if (!target || !list.current) return;
-    refocus.current = null;
-    const buttons = [...list.current.querySelectorAll<HTMLButtonElement>(`[data-move="${CSS.escape(target.id)}"]`)];
-    const same = buttons.find((button) => button.dataset.direction === target.direction);
-    (same && !same.disabled ? same : buttons.find((button) => !button.disabled))?.focus();
-  }, [order]);
 
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
   const visible = order.map((id) => byId.get(id)).filter((rule): rule is ListedRule => Boolean(rule));
@@ -53,7 +41,6 @@ export function RulesList({ rules, stats, sets, managed }: { /** The rules the a
     const next = [...order];
     next.splice(to, 0, ...next.splice(from, 1));
     const before = order;
-    refocus.current = { id: rule.id, direction };
     setOrder(next);
     setAnnouncement(`${rule.name} moved ${direction}. Now ${to + 1} of ${next.length}.`);
     const result = await api.run("/api/rules/reorder", { body: { ids: next } });
@@ -90,75 +77,52 @@ export function RulesList({ rules, stats, sets, managed }: { /** The rules the a
   }
 
   return (
-    <div ref={list}>
+    <div>
       <div className="ui-sr-only" role="status" aria-live="polite">{announcement}</div>
-      <Stack gap={3} as="ol" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      <ol className="rules-table" aria-label="Rules, in the order they are checked">
+        <li data-head aria-hidden="true"><span>On</span><span>Name</span><span>Which emails</span><span>What it does</span><span /></li>
         {visible.map((rule, index) => {
           const text = describeRule(rule);
           const set = sets[rule.id];
           const kept = managed[rule.id];
-          const counts = stats[rule.id] ?? { matches: 0, neededApproval: 0, undoneOrRejected: 0 };
+          const matches = stats[rule.id]?.matches ?? 0;
           return (
-            <li key={rule.id}>
-              <Card>
-                <Row align="start" gap={3} nowrap>
-                  <Stack gap={1} align="center">
-                    <IconButton icon="chevron-up" label={`Move ${rule.name} up`} size="sm" disabled={index === 0} data-move={rule.id} data-direction="up" onClick={() => move(rule, "up")} />
-                    <span className="ui-muted" aria-hidden="true">{index + 1}</span>
-                    <IconButton icon="chevron-down" label={`Move ${rule.name} down`} size="sm" disabled={index === visible.length - 1} data-move={rule.id} data-direction="down" onClick={() => move(rule, "down")} />
-                  </Stack>
-                  <Grow>
-                    <Row align="start" gap={3}>
-                      <Grow style={{ flexBasis: 280 }}>
-                        <Row gap={2}>
-                          <Link href={`/rules/${rule.id}`}><strong>{rule.name}</strong></Link>
-                          {rule.kind === "lead_source" && <Badge tone="info">Lead source</Badge>}
-                          {kept && <ManagedBadge />}
-                          {!rule.enabled && <Badge>Off</Badge>}
-                          {set && <Link href={`/rules/sets/${set.id}`}><Badge tone={set.on ? "info" : "neutral"}>{set.on ? `Set: ${set.name}` : `Set “${set.name}” is off now`}</Badge></Link>}
-                          {text.also && <Badge>Also checks below</Badge>}
-                        </Row>
-                        <div className="ui-muted">When an email {text.when}</div>
-                        <div className="ui-muted">Then {text.then}</div>
-                        <div className="ui-muted">Trust: {text.trust}</div>
-                        <div style={{ marginTop: "var(--s-2)", fontSize: "var(--text-sm)" }}>
-                          {counts.matches === 0 ? (
-                            <span className="ui-muted">No emails matched in the last 7 days</span>
-                          ) : (
-                            <>
-                              <strong>{plural(counts.matches, "email", "emails")}</strong> matched in the last 7 days · {counts.neededApproval} needed approval · {counts.undoneOrRejected} undone or rejected
-                            </>
-                          )}
-                        </div>
-                      </Grow>
-                      <Row gap={2}>
-                        {kept && <LinkButton size="sm" href={kept.href} iconEnd="arrow-right" aria-label={`Open ${kept.screen} for ${rule.name}`}>{kept.screen}</LinkButton>}
-                        {!kept && <Switch label={rule.enabled ? "On" : "Off"} aria-label={`Rule ${rule.name} is on`} checked={rule.enabled} disabled={api.busy} onChange={() => toggle(rule)} />}
-                        <DropdownMenu
-                          label={`Actions for ${rule.name}`}
-                          placement="bottom-end"
-                          trigger={<IconButton icon="more" label={`More actions for ${rule.name}`} />}
-                          items={[
-                            { label: kept ? "View" : "Edit", icon: kept ? "eye" : "edit", href: `/rules/${rule.id}` },
-                            { label: "Recent emails", icon: "mail", href: `/rules/${rule.id}?tab=emails` },
-                            { label: "Learned patterns", icon: "zap", href: `/rules/${rule.id}?tab=patterns` },
-                            { label: "History", icon: "clock", href: `/rules/${rule.id}/history` },
-                            ...(kept ? [] : [
-                              { label: "Duplicate", icon: "copy" as const, onSelect: () => duplicate(rule) },
-                              { type: "separator" as const },
-                              { label: "Delete", icon: "trash" as const, danger: true, onSelect: () => remove(rule) },
-                            ]),
-                          ]}
-                        />
-                      </Row>
-                    </Row>
-                  </Grow>
-                </Row>
-              </Card>
+            <li key={rule.id} data-off={!rule.enabled || undefined}>
+              <span className="rules-switch">{kept ? <Badge>Auto</Badge> : <Switch label={<span className="ui-sr-only">Rule {rule.name} is on</span>} checked={rule.enabled} disabled={api.busy} onChange={() => toggle(rule)} />}</span>
+              <div className="rules-name">
+                <Link href={`/rules/${rule.id}`}>{rule.name}</Link>
+                {matches > 0 && <div className="ui-muted">{plural(matches, "email", "emails")} this week</div>}
+                {set && <div><Link href={`/rules/sets/${set.id}`}><Badge tone={set.on ? "info" : "neutral"}>{set.on ? `Set: ${set.name}` : `Set “${set.name}” is off now`}</Badge></Link></div>}
+                {kept && <div><Link href={kept.href} className="rules-kept">Change its settings</Link></div>}
+              </div>
+              <div className="rules-when" title={text.when}>{rule.instructions?.trim() || `${text.when.charAt(0).toUpperCase()}${text.when.slice(1)}`}</div>
+              <div className="rules-then">
+                {rule.kind === "lead_source" && <Badge icon="send" tone="info">Email the lead</Badge>}
+                {(rule.actions ?? []).map((action, n) => <Badge key={n} icon={actionIcon(action.type)} tone={cannotBeUndone(action.type) ? "warn" : action.type === "label" ? "info" : "neutral"}>{actionChip(action)}</Badge>)}
+              </div>
+              <div className="rules-menu">
+                <DropdownMenu
+                  label={`Actions for ${rule.name}`} placement="bottom-end" trigger={<IconButton icon="more" label={`More actions for ${rule.name}`} />}
+                  items={[
+                    { label: kept ? "View" : "Edit", icon: kept ? "eye" : "edit", href: `/rules/${rule.id}` },
+                    { label: "Recent emails", icon: "mail", href: `/rules/${rule.id}?tab=emails` },
+                    { label: "Learned patterns", icon: "zap", href: `/rules/${rule.id}?tab=patterns` },
+                    { label: "History", icon: "clock", href: `/rules/${rule.id}/history` },
+                    { type: "separator" },
+                    { label: "Move up", icon: "chevron-up", disabled: index === 0, onSelect: () => void move(rule, "up") },
+                    { label: "Move down", icon: "chevron-down", disabled: index === visible.length - 1, onSelect: () => void move(rule, "down") },
+                    ...(kept ? [] : [
+                      { type: "separator" as const },
+                      { label: "Duplicate", icon: "copy" as const, onSelect: () => duplicate(rule) },
+                      { label: "Delete", icon: "trash" as const, danger: true, onSelect: () => remove(rule) },
+                    ]),
+                  ]}
+                />
+              </div>
             </li>
           );
         })}
-      </Stack>
+      </ol>
     </div>
   );
 }

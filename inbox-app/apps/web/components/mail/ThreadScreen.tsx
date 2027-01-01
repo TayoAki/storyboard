@@ -6,7 +6,8 @@ import { Button, Card, IconButton, PageHeader, Row, Tooltip, useDisclosure, useT
 import { LabelDialog } from "./LabelDialog";
 import { threadState } from "./list-state";
 import type { Writing } from "@/components/compose/InlineComposer";
-import { Reader, replyTarget, replyWriting } from "./Reader";
+import { Reader, replyWriting } from "./Reader";
+import { replyTarget, useThreadExtras } from "./useThreadExtras";
 import { RecentChanges } from "./RecentChanges";
 import { useMailPrefs } from "./MailPrefs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -41,6 +42,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
   const targets = [{ threadId }];
   useAutoRead(threadId, prefs.markRead === "opened" ? thread.data : null, () => void actions.run({ op: "mark_read" }, targets, { quiet: true }));
 
+  const extras = useThreadExtras(thread.data);
   const state = thread.data ? threadState(thread.data) : null;
   const labels = useMemo(() => [...new Set([...known, ...(state?.labels ?? [])])].sort(), [known, state?.labels]);
   const returnTo = threadHref(threadId);
@@ -74,6 +76,8 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     forward: () => compose("forward"),
     compose: () => router.push(COMPOSE.fresh(returnTo)),
     help: help.onOpen,
+    undo: () => void actions.undoLast(),
+    block: extras.block, comment: extras.comment, translate: extras.translate, copy: () => void extras.copy(),
     back: () => !writing && !document.querySelector('[role="menu"]') && back(),
   });
 

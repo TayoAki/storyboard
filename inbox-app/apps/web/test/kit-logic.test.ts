@@ -5,11 +5,11 @@ import { ticks } from "@/components/ui/Charts";
 import { ICON_NAMES } from "@/components/ui/Icon";
 import { comboKeys, isTypingTarget, matchesCombo } from "@/components/ui/keys";
 import { clampPane, filterOptions, moveIndex, safeFilename, scrollToShow, toCodeText, tokenizeJson, windowRange } from "@/components/ui/list-logic";
-import { badgeText, currentHref, foldGroup, groupNav, parseNavPrefs, serializeNavPrefs, splitNav, type ShellNavItem } from "@/components/ui/nav-model";
+import { badgeText, currentHref, foldGroup, groupNav, parseNavPrefs, serializeNavPrefs, sideOf, splitNav, type ShellNavItem } from "@/components/ui/nav-model";
 import { placeFloating } from "@/components/ui/place";
 import { addRecipients, formatRecipient, isEmail, parseRecipient, splitRecipients } from "@/components/ui/recipients";
 import { diffLines, diffStats, diffWords } from "@/components/ui/text-diff";
-import { devPagesEnabled, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
+import { devPagesEnabled, MAIN_GROUPS, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
 import { COUNTERS } from "@/lib/nav-badges";
 
 describe("hotkeys", () => {
@@ -111,7 +111,13 @@ describe("lib/nav.ts", () => {
   });
 
   it("keeps the everyday list short", () => {
-    expect(NAV.filter((item) => !item.group).map((item) => item.label)).toEqual(["Today", "Inbox", "Replies", "Review queue", "Rules", "Clean up", "Settings"]);
+    expect(NAV.filter((item) => MAIN_GROUPS.some((group) => group === item.group)).map((item) => item.label)).toEqual(["Today", "Chat", "Rules", "Review queue", "Replies", "Channels", "Bulk unsubscribe", "Bulk archive", "Analytics"]);
+    expect(NAV.filter((item) => item.pinned).map((item) => item.label)).toEqual(["Settings"]);
+  });
+
+  it("marks the screen a part belongs to, and knows the two sides", () => {
+    expect(["/lab", "/lab/runs/1", "/activity", "/templates", "/rules/sets"].map((path) => currentHref(NAV, path))).toEqual(["/rules", "/rules", "/rules", "/rules", "/rules"]);
+    expect(["/mail", "/mail/compose", "/mailing", "/", "/rules"].map(sideOf)).toEqual(["mail", "mail", "assistant", "assistant", "assistant"]);
   });
 
   it("hides the kit in production unless enabled, and the sandbox for real mailboxes", () => {

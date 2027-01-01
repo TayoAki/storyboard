@@ -12,7 +12,7 @@ const Companion = dynamic(() => import("./Companion"), { ssr: false, loading: ()
 const OPEN = "companion-open";
 
 /** The button for the assistant in the top bar. Whether it is open is kept for this tab, so that it stays while moving about. */
-export function CompanionLauncher({ accountId, nav }: { accountId: string; nav: ShellNavItem[] }) {
+export function CompanionLauncher({ accountId, name, nav }: { accountId: string; name: string | null; nav: ShellNavItem[] }) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(sessionStorage.getItem(OPEN) === "1"), []);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function CompanionLauncher({ accountId, nav }: { accountId: string; nav: 
     <>
       <Button size="sm" icon="zap" data-companion-launcher aria-expanded={open} title="Assistant (Ctrl+J, or ⌘J)" onClick={() => set(!open)}>Assistant</Button>
       {/* At the root: the top bar blurs what is behind it, which would hold a fixed panel inside it. */}
-      {open && createPortal(<Companion accountId={accountId} nav={nav} onClose={() => set(false)} />, document.body)}
+      {open && createPortal(<Companion accountId={accountId} name={name} nav={nav} onClose={() => set(false)} />, document.body)}
       <Pointer />
     </>
   );

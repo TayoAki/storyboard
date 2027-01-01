@@ -378,3 +378,21 @@ describe("backfill", () => {
     expect(await db.query("select 1 from jobs where key like '%:re:%'")).toEqual([]);
   });
 });
+
+describe("testing one email from the mailbox", () => {
+  it("looks at that email only, and changes nothing", async () => {
+    await addRule(db, { name: "Receipts", conditions: { subject: "receipt" }, actions: [{ type: "archive" }] });
+    await arrive({ id: "one", from: "a@shop.test", subject: "Your receipt", body: "x" });
+    await arrive({ id: "two", from: "a@shop.test", subject: "Another receipt", body: "x" });
+    const log: string[] = [];
+    const { run, results } = await dryRun({ kind: "message", messageId: "one" }, undefined, noWrites(log));
+    expect(run).toMatchObject({ status: "done", messageId: "one" });
+    expect(results).toMatchObject([{ messageId: "one", matched: true, ruleName: "Receipts" }]);
+    expect(log).toEqual([]);
+  });
+  it("ends with a reason when the email is gone", async () => {
+    const { run, results } = await dryRun({ kind: "message", messageId: "nowhere" });
+    expect(run.status).not.toBe("running");
+    expect(results.filter((result) => result.matched)).toEqual([]);
+  });
+});

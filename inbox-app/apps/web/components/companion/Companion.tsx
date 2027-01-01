@@ -18,7 +18,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SPEAK = "companion-speak";
 
 /** The assistant's panel: what was said, its cards, and the box to type or talk in. Loaded when it is first opened. */
-export default function Companion({ accountId, nav, onClose }: { accountId: string; nav: ShellNavItem[]; onClose: () => void }) {
+export default function Companion({ accountId, name, nav, onClose }: { accountId: string; name: string | null; nav: ShellNavItem[]; onClose: () => void }) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const query = useSearchParams();
@@ -83,7 +83,7 @@ export default function Companion({ accountId, nav, onClose }: { accountId: stri
   const working = chat.busy ? WORKING[last?.toolCalls?.at(-1)?.function.name ?? ""] ?? "Thinking" : null;
 
   return (
-    <aside className="companion" data-companion aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && onClose()}>
+    <aside className="companion" data-companion data-empty={chat.messages.length === 0 || undefined} aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && onClose()}>
       <header className="companion-head">
         <strong>Assistant</strong>
         <IconButton size="sm" icon={aloud ? "volume" : "volume-off"} label={aloud ? "Stop reading answers aloud" : "Read answers aloud"} aria-pressed={aloud} onClick={() => { const next = !aloud; setAloud(next); localStorage.setItem(SPEAK, next ? "1" : "0"); if (!next) hush(); }} />
@@ -94,8 +94,7 @@ export default function Companion({ accountId, nav, onClose }: { accountId: stri
       <div className="companion-log" ref={log} role="log" aria-live="polite" aria-busy={chat.busy} tabIndex={0} aria-label="Conversation">
         {chat.messages.length === 0 && (
           <div className="companion-empty">
-            <p>Ask about your mail, have something written or sorted, or let me show you where things are. I suggest; you press the button.</p>
-            {startersFor(pathname).map((starter) => <button key={starter} type="button" className="companion-starter" onClick={() => send(starter)}>{starter}</button>)}
+            <h2>{name ? `Hello, ${name}` : "Hello"}</h2>
           </div>
         )}
         {chat.messages.map((message) => <Bubble key={message.id} message={message} all={chat.messages} onNote={chat.note} />)}
@@ -108,7 +107,7 @@ export default function Companion({ accountId, nav, onClose }: { accountId: stri
         {voice.listening && <p className="companion-heard" aria-live="off">{voice.heard || "Listening. Let go to send."}</p>}
         <div>
           <textarea
-            ref={input} rows={2} value={text} maxLength={4000} aria-label="Message to the assistant" placeholder="Ask or tell me something"
+            ref={input} rows={2} value={text} maxLength={4000} aria-label="Message to the assistant" placeholder="Ask me anything"
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text); } }}
           />
@@ -122,6 +121,12 @@ export default function Companion({ accountId, nav, onClose }: { accountId: stri
           {chat.busy ? <IconButton icon="stop" label="Stop" onClick={chat.stop} /> : <IconButton type="submit" icon="send" variant="primary" label="Send" disabled={!text.trim()} />}
         </div>
       </form>
+      {chat.messages.length === 0 && (
+        <div className="companion-starters">
+          {startersFor(pathname).map((starter) => <button key={starter} type="button" className="companion-starter" onClick={() => send(starter)}>{starter}</button>)}
+          <p>I suggest; you press the button.</p>
+        </div>
+      )}
     </aside>
   );
 }

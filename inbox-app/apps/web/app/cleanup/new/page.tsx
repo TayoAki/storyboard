@@ -39,7 +39,7 @@ export default async function NewCleanupPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader eyebrow="Clean up" title={preset ? preset.name : "New cleanup"} description="Choose what to look for, see exactly what it covers, then decide." actions={<HelpLink article="clean-up-old-mail" />} />
+      <PageHeader eyebrow="Bulk archive" title={preset ? preset.name : "New cleanup"} description="Choose what to look for, see exactly what it covers, then decide." actions={<HelpLink article="clean-up-old-mail" />} />
       <CleanupNav current="/cleanup/new" />
       <Stack gap={5}>
         {missing && <Alert tone="warn" title={missing}>Start again below.</Alert>}

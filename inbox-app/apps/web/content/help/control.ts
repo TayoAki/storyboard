@@ -56,7 +56,7 @@ An email that was sent. It is marked “Sent, cannot be undone”. A notificatio
 
 Open the email. You see each step in order, what the AI said and how sure it was. To look at every rule in turn, use [Explain an email](/rules/explain).
 
-Bulk changes have their own undo: a cleanup on its page, and archived senders at the top of the Senders screen.
+Bulk changes have their own undo: a cleanup on its page, and archived senders on the Bulk unsubscribe screen.
 `,
     related: ["when-something-fails", "rule-did-not-match", "clean-up-old-mail"],
   },
@@ -116,7 +116,7 @@ Set quiet hours to hold messages back. They arrive together afterwards.
 
 ## If you cannot save a channel
 
-This installation needs an encryption key first. The page says so. Slack and Telegram have not been tried live yet, so use “Send a test”.
+This installation needs an encryption key first. The page says so. Then press “Send a test” to check it.
 `,
     related: ["review-queue", "reminders", "digests"],
   },

@@ -23,10 +23,9 @@ export default function MailPage() {
         </>
       }
       know={[
-        { term: "Text only", detail: "Designed newsletters look plain here. Open them in your usual mail program if you want the layout." },
-        { term: "Tried on the practice mailbox only", detail: "Reading and sending through a connected Gmail account has not been tried on a live mailbox yet." },
+        { term: "Plain at first", detail: "Emails open as text. “Show formatted” shows the design, without scripts and forms. Pictures load when you ask." },
         { term: "No Bcc yet", detail: "You can use To and Cc." },
-        { term: "One mailbox at a time", detail: "Switch between mailboxes from the menu. There is no combined inbox." },
+        { term: "One mailbox at a time", detail: "Switch between mailboxes from the menu. “All mailboxes” lists the inboxes together." },
         { term: "Files", detail: "Up to 10 files and 15 MB for one email. Programs and scripts are refused." },
       ]}
       help={["read-and-sort-mail", "write-and-send", "keyboard-shortcuts", "mail-labels"]}

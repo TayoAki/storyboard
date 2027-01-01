@@ -42,7 +42,6 @@ export default async function LearningSettingsPage() {
             <SimpleTable caption="Times that were missed" columns={[{ header: "From" }, { header: "To" }]} rows={gaps.map((gap) => ({ key: gap.id, cells: [gap.fromAt ? <DateTime key="f" value={gap.fromAt} /> : "Not known", <DateTime key="t" value={gap.toAt} />] }))} />
           </Card>
         )}
-        {account.provider !== "sandbox" && <p className="ui-muted" style={{ margin: 0 }}>Reading a Gmail mailbox’s history is written from the provider’s documentation and has not been tried against a live mailbox yet.</p>}
       </Stack>
     </>
   );

@@ -3,7 +3,7 @@ import type { MailChangePage } from "./changes";
 import { historyId, readHistory } from "./composio-changes";
 import { readMessageFile, replaceDraftFiles, uploadFile } from "./composio-files";
 import { summarizeThread } from "./composio-threads";
-import { htmlBody, isMissing, labelIdsOf, sendAsList, sizeOf, STATE_LABELS, toDraft, toMessage } from "./composio-parse";
+import { htmlBody, isMissing, labelIdsOf, sendAsList, sizeOf, STATE_LABELS, toDraft, toMessage, draftBody } from "./composio-parse";
 import type { AttachmentContent, DraftFilesInput } from "./files";
 import { gmailExclusions, gmailTerms } from "./filter";
 import {
@@ -40,6 +40,7 @@ const VIEW_QUERY: Record<ThreadView, string> = {
 
 const reSubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
 const sentId = (data: any) => String(data.id ?? data.response_data?.id ?? data.message?.id ?? "");
+
 
 export class ComposioGmailProvider implements MailProvider {
   /** Label name -> id, and id -> name, loaded once per provider from GMAIL_LIST_LABELS. */
@@ -313,7 +314,7 @@ export class ComposioGmailProvider implements MailProvider {
     };
     if (input.draftId) {
       try {
-        await this.exec("GMAIL_UPDATE_DRAFT", { draft_id: input.draftId, ...recipients, subject: input.subject, body: input.body, is_html: false, include_signature: false });
+        await this.exec("GMAIL_UPDATE_DRAFT", { draft_id: input.draftId, ...recipients, subject: input.subject, ...draftBody(input.body), include_signature: false });
       } catch (error) {
         throw isMissing(error) ? new DraftNotFound(input.draftId) : error;
       }
@@ -322,8 +323,7 @@ export class ComposioGmailProvider implements MailProvider {
     const threadId = input.threadId ?? (input.inReplyToMessageId ? (await this.getMessage(input.inReplyToMessageId)).threadId : undefined);
     const data = await this.exec("GMAIL_CREATE_EMAIL_DRAFT", {
       ...recipients,
-      body: input.body,
-      is_html: false,
+      ...draftBody(input.body),
       include_signature: false,
       // Per the docs, a subject on a threaded draft starts a NEW thread, so on a reply the thread's own subject is kept.
       ...(threadId ? { thread_id: threadId } : { subject: input.subject }),

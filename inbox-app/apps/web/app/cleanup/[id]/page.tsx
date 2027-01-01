@@ -22,7 +22,7 @@ export default async function CleanupRunPage({ params }: { params: Promise<{ id:
   return (
     <>
       <PageHeader
-        eyebrow="Clean up"
+        eyebrow="Bulk archive"
         title={run.presetName ?? describeCleanupAction(run.action)}
         description={run.trigger === "scheduled" ? `Scheduled run for ${periodWords(run.period)}.` : "A cleanup you started."}
         actions={<LinkButton href="/cleanup/history" icon="arrow-left">All cleanups</LinkButton>}

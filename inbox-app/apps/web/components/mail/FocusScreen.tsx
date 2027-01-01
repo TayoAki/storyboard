@@ -7,7 +7,7 @@ import { Alert, Badge, Button, Card, DateTime, EmptyState, ErrorState, LinkButto
 import { addRows } from "./list-state";
 import { useMailPrefs } from "./MailPrefs";
 import { MessageBody } from "./MessageBody";
-import { replyTarget } from "./Reader";
+import { replyTarget } from "./useThreadExtras";
 import { useMailRights } from "./Rights";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { SnoozeDialog } from "./SnoozeDialog";

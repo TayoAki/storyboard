@@ -25,7 +25,7 @@ export default async function CleanupHistoryPage({ searchParams }: { searchParam
   return (
     <>
       {runs.some((run) => isRunActive(run.status)) && <AutoRefresh seconds={4} />}
-      <PageHeader eyebrow="Clean up" title="History" description="Every cleanup, with what it did and its undo." />
+      <PageHeader eyebrow="Bulk archive" title="History" description="Every cleanup, with what it did and its undo." />
       <CleanupNav current="/cleanup/history" />
       <Stack gap={4}>
         <RunHistory runs={runs.map(toWire)} />

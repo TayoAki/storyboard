@@ -14,8 +14,6 @@ type Props = {
   density: Density;
   /** The list has the whole screen: one line for each conversation. */
   wide: boolean;
-  /** At the right end of the bar above the list. */
-  tools: ReactNode;
   selection: ReadonlySet<string>;
   selectedRows: ThreadRow[];
   onSelect: (row: ThreadRow, range: boolean) => void;
@@ -40,7 +38,7 @@ type Props = {
 };
 
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
-export function ThreadListPane({ list, filters, density, wide, tools, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
+export function ThreadListPane({ list, filters, density, wide, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
   const { rows } = list;
   const { act } = useMailRights();
   const picked = selectedRows.length;
@@ -65,8 +63,8 @@ export function ThreadListPane({ list, filters, density, wide, tools, selection,
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div className="mail-bar">
-        {act && <input
+      {picked > 0 && <div className="mail-bar">
+        <input
           type="checkbox"
           aria-label={allPicked ? "Unselect all" : `Select all ${rows.length} loaded conversations`}
           checked={allPicked}
@@ -75,8 +73,7 @@ export function ThreadListPane({ list, filters, density, wide, tools, selection,
           }}
           disabled={rows.length === 0}
           onChange={(event) => onSelectAll(event.target.checked)}
-        />}
-        {picked > 0 ? (
+        />
           <div role="toolbar" aria-label="Change the selected conversations" style={{ display: "flex", alignItems: "center", gap: 2, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
             <strong style={{ marginRight: "var(--s-2)" }} aria-live="polite">{picked.toLocaleString("en")} selected</strong>
             {filters.view === "archived"
@@ -89,15 +86,7 @@ export function ThreadListPane({ list, filters, density, wide, tools, selection,
             <Tooltip content="Labels" decorative><IconButton size="sm" icon="tag" label="Labels" onClick={onLabel} /></Tooltip>
             <Button size="sm" variant="ghost" onClick={() => onSelectAll(false)}>Clear</Button>
           </div>
-        ) : (
-          <>
-            <span className="mail-bar-count">
-              {list.loading ? "Loading…" : `${rows.length.toLocaleString("en")}${list.hasMore ? "+" : ""} ${rows.length === 1 && !list.hasMore ? "conversation" : "conversations"}${filters.q ? ` for “${filters.q}”` : ""}`}
-            </span>
-            {tools}
-          </>
-        )}
-      </div>
+      </div>}
 
       {progress && (
         <div style={{ padding: "var(--s-2) var(--s-3)", borderBottom: "1px solid var(--line)", flex: "none" }}>

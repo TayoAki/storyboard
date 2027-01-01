@@ -5,7 +5,9 @@ import { Avatar, Badge, DateTime, DropdownMenu, IconButton, Row } from "@/compon
 import { AttachmentList } from "./AttachmentList";
 import { FormattedBody } from "./FormattedBody";
 import { useMailPrefs } from "./MailPrefs";
+import { hasRichMarks } from "@app/core";
 import { MessageBody } from "./MessageBody";
+import { RichBody } from "./RichBody";
 import { useMailRights } from "./Rights";
 import type { Writing } from "@/components/compose/InlineComposer";
 import { messageHref, type MailMessage } from "./types";
@@ -35,7 +37,7 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate, onWrite 
               <strong style={{ fontWeight: message.isRead === false ? 700 : 600 }}>{sender}</strong>
               {!message.isOutbound && message.from.name && <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>{message.from.email}</span>}
               {!open && message.attachments && message.attachments.length > 0 && <span className="ui-muted">{message.attachments.length === 1 ? "1 file" : `${message.attachments.length} files`}</span>}
-              <span className="ui-muted" style={{ marginLeft: "auto" }}><DateTime value={message.receivedAt} /></span>
+              <span className="ui-muted mail-message-when"><DateTime value={message.receivedAt} /></span>
             </span>
             {open ? (
               <span className="ui-muted" style={{ overflowWrap: "anywhere" }}>
@@ -71,7 +73,7 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate, onWrite 
               <Badge tone="bad" icon="alert">The sender could not be verified. Be careful with links and requests.</Badge>
             </Row>
           )}
-          {formatted ? <FormattedBody messageId={message.id} onPlain={() => setFormatted(false)} /> : <div style={{ zoom: prefs.textSize / 100 }}><MessageBody body={message.bodyText} /></div>}
+          {formatted ? <FormattedBody messageId={message.id} onPlain={() => setFormatted(false)} /> : <div style={{ zoom: prefs.textSize / 100 }}>{message.isOutbound && hasRichMarks(message.bodyText) ? <RichBody text={message.bodyText} /> : <MessageBody body={message.bodyText} />}</div>}
           <AttachmentList messageId={message.id} files={message.attachments} />
         </div>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Alert, Badge, Button, Card, Field, FormActions, Grid, Input, Stack, useApi, useToast } from "@/components/ui";
+import { Alert, Button, Card, Field, FormActions, Grid, Input, Stack, useApi, useToast } from "@/components/ui";
 
 /** Add a built-in test mailbox. Shown only where the server allows test mailboxes. */
 export function AddSandboxMailbox({ suggestion }: { suggestion: string }) {
@@ -43,7 +43,7 @@ export function ConnectGmail() {
     window.location.assign(result.data.redirectUrl);
   }
   return (
-    <Card title="Gmail, through Composio" description="Connect a real Gmail mailbox." actions={<Badge tone="warn" icon="alert">Not yet tested live</Badge>} fill>
+    <Card title="Gmail, through Composio" description="Connect a real Gmail mailbox." fill>
       <Stack gap={3}>
         <ul style={{ margin: 0, paddingLeft: "var(--s-4)" }}>
           <li>You approve access on a Google screen that shows Composio’s name, not this app’s.</li>

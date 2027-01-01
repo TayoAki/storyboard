@@ -24,7 +24,7 @@ export default function DigestsPage() {
         { term: "Only to you", detail: "A digest goes to your own address and nowhere else." },
         { term: "Subjects, not contents", detail: "It lists who wrote and the subject. Open the email for the rest." },
         { term: "If a digest is off", detail: "Emails saved for it stay out of the inbox and wait on the Digests screen until a digest takes them or you put them back." },
-        { term: "Sent through your mailbox", detail: "It is an ordinary email from your account, so it has the same limits. This has not been tried on a live Gmail account." },
+        { term: "Sent through your mailbox", detail: "It is an ordinary email from your account, so it has the same limits." },
       ]}
       help={["digests", "actions"]}
     />

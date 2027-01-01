@@ -73,11 +73,11 @@ Most templates look for words in the subject, in English, Spanish, German and Fr
     slug: "describe-a-rule", title: "Describe a rule in your own words", topic: "rules",
     summary: "Write one sentence and get a rule to check. Nothing is created until you accept it.",
     words: "assistant plain english ai chat ask natural language propose",
-    screens: [{ href: "/rules/new", label: "New rule" }, { href: "/assistant", label: "Assistant" }],
+    screens: [{ href: "/rules/new", label: "New rule" }, { href: "/assistant", label: "Chat" }],
     body: `
-1. Open [New rule](/rules/new), or “Describe a rule” in the [Assistant](/assistant).
+1. Press “Add rule” on the [Rules](/rules) screen.
 2. Say which emails and what should happen, such as “Star anything from my accountant”.
-3. Press “Draft the rule”.
+3. Press “Create rule”. You get a proposal first.
 4. Read the proposal, above all the parts it was unsure about. “Edit details” shows every field.
 5. Accept it, say what should be different, or throw it away.
 6. Press “Try it on recent mail” to see what it would have caught.
@@ -86,7 +86,7 @@ Name real addresses when you mean one sender. If you leave one out, the assistan
 
 ## Ask about what happened
 
-The other tab, “Ask the assistant”, answers questions such as “Why was my latest email archived?” It sees your rules and a short record of recent email: sender, subject, what was done and why. It never sees the text of those emails. It can suggest changes to rules, and each one is a card you confirm.
+[Chat](/assistant) answers questions, such as why an email was archived. It sees your rules and a short record of recent email: sender, subject, what was done and why. It never sees the text of those emails. It can suggest changes to rules, and each one is a card you confirm.
 
 ## Limits
 
@@ -96,22 +96,26 @@ A mailbox can make 200 requests a day. The assistant needs an AI service to be s
   },
   {
     slug: "test-your-rules", title: "Test rules without changing anything", topic: "rules",
-    summary: "The test lab shows what your rules would do with recent email, or with one you type.",
+    summary: "The Test tab shows what your rules would do with recent email, or with one you type.",
     words: "dry run lab simulate preview try backfill old email past apply existing",
-    screens: [{ href: "/lab", label: "Test lab" }],
+    screens: [{ href: "/lab", label: "Test rules" }],
     body: `
-## Test recent email
+## Test one of your emails
 
-1. Open the [Test lab](/lab).
+Open [Test](/lab) and press “Test” beside an email. You see which rule fits, and what it would do. Switch on “Really do it” to let the rules act on the ones you pick.
+
+## Test many at once
+
+1. Press “Test many”.
 2. Choose how many recent emails, from 10 to 200.
 3. Test all rules that are on, or just one. Testing one works even if it is switched off.
 4. Press “Start dry run”.
 
 Open any email in the results to see which rule matched, why, and what would have run, waited or been left out. Your mailbox is not touched.
 
-## Test one email
+## Test an email you make up
 
-On the “One email” tab, pick an example or type your own. Untick the box about authentication to see what a forged sender would get.
+Press “Write one”, then pick an example or type your own. Untick the box about authentication to see what a forged sender would get.
 
 ## Then apply it
 

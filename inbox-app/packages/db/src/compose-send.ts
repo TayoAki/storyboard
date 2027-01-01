@@ -32,10 +32,10 @@ export type ComposedSendResult = { ok: true; sendId: string; sendAfter: Date | n
 
 const clip = (list: string[]) => list.slice(0, 50).map((address) => String(address).slice(0, 254).toLowerCase());
 
-async function record(tx: Queryable, accountId: string, sendId: string, draftId: string, summary: SendSummary, mode: SendMode, resendOf: string | null) {
+async function record(tx: Queryable, accountId: string, sendId: string, draftId: string, summary: SendSummary, mode: SendMode, resendOf: string | null, archiveThread: string | null = null) {
   await tx.query(
-    `insert into compose_sends (send_id, mail_account_id, draft_id, to_addresses, cc_addresses, subject, mode, resend_of) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [sendId, accountId, draftId, clip(summary.to), clip(summary.cc), summary.subject.slice(0, 1000), mode, resendOf],
+    `insert into compose_sends (send_id, mail_account_id, draft_id, to_addresses, cc_addresses, subject, mode, resend_of, archive_thread) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [sendId, accountId, draftId, clip(summary.to), clip(summary.cc), summary.subject.slice(0, 1000), mode, resendOf, archiveThread],
   );
 }
 
@@ -63,7 +63,7 @@ export async function draftMayHaveBeenSent(db: Queryable, accountId: string, dra
  */
 export async function requestComposedSend(
   db: Db,
-  input: { accountId: string; draftId: string; sendAfter?: Date; mode: SendMode; summary: SendSummary },
+  input: { accountId: string; draftId: string; sendAfter?: Date; mode: SendMode; summary: SendSummary; /** Archive this conversation once the email has gone. */ archiveThread?: string | null },
 ): Promise<ComposedSendResult> {
   const { accountId, draftId, sendAfter } = input;
   if (sendAfter && Number.isNaN(sendAfter.getTime())) return { ok: false, code: "invalid", error: "That is not a time." };
@@ -72,7 +72,7 @@ export async function requestComposedSend(
     if (await draftMayHaveBeenSent(tx, accountId, draftId)) return { ok: false as const, code: "unsettled" as const, error: "This email may already have been sent. Answer for it in the outbox first." };
     const request = await requestSendDraft(joinTx(tx), { accountId, draftId, sendAfter });
     if (!request.ok) return { ok: false as const, code: "refused" as const, error: request.error };
-    await record(tx, accountId, request.sendId, draftId, input.summary, input.mode, null);
+    await record(tx, accountId, request.sendId, draftId, input.summary, input.mode, null, input.archiveThread ?? null);
     return { ok: true as const, sendId: request.sendId, sendAfter: sendAfter ?? null };
   });
 }
@@ -90,10 +90,10 @@ export async function rescheduleSend(db: Db, input: { accountId: string; sendId:
   try {
     return await db.tx(async (tx) => {
       if (!(await cancelSendDraft(tx, { accountId, sendId }))) throw new Refused("refused", "This email is no longer waiting to be sent.");
-      const [old] = await tx.query("select b.draft_id, s.to_addresses, s.cc_addresses, s.subject from mailbox_batches b left join compose_sends s on s.send_id = b.id where b.id = $1", [sendId]);
+      const [old] = await tx.query("select b.draft_id, s.to_addresses, s.cc_addresses, s.subject, s.archive_thread from mailbox_batches b left join compose_sends s on s.send_id = b.id where b.id = $1", [sendId]);
       const request = await requestSendDraft(joinTx(tx), { accountId, draftId: old.draft_id, sendAfter });
       if (!request.ok) throw new Refused("refused", request.error);
-      await record(tx, accountId, request.sendId, old.draft_id, { to: old.to_addresses ?? [], cc: old.cc_addresses ?? [], subject: old.subject ?? "" }, "later", null);
+      await record(tx, accountId, request.sendId, old.draft_id, { to: old.to_addresses ?? [], cc: old.cc_addresses ?? [], subject: old.subject ?? "" }, "later", null, old.archive_thread);
       return { ok: true as const, sendId: request.sendId, sendAfter };
     });
   } catch (error) {
@@ -138,8 +138,8 @@ export async function resolveUnknownSend(db: Db, input: { accountId: string; sen
 
       const request = await requestSendDraft(joinTx(tx), { accountId, draftId: send.draft_id });
       if (!request.ok) throw new Refused("refused", request.error);
-      const [old] = await tx.query("select to_addresses, cc_addresses, subject from compose_sends where send_id = $1", [sendId]);
-      await record(tx, accountId, request.sendId, send.draft_id, { to: old.to_addresses, cc: old.cc_addresses, subject: old.subject }, "resend", sendId);
+      const [old] = await tx.query("select to_addresses, cc_addresses, subject, archive_thread from compose_sends where send_id = $1", [sendId]);
+      await record(tx, accountId, request.sendId, send.draft_id, { to: old.to_addresses, cc: old.cc_addresses, subject: old.subject }, "resend", sendId, old.archive_thread);
       return { ok: true as const, resolution: outcome, resentAs: request.sendId };
     });
   } catch (error) {

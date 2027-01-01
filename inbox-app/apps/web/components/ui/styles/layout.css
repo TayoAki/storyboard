@@ -67,3 +67,10 @@
 .ui-collapsible-body { padding: 0 var(--s-2) var(--s-3) calc(var(--s-2) + 24px); }
 .ui-accordion { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 0 var(--s-2); }
 .ui-accordion > .ui-collapsible + .ui-collapsible { border-top: 1px solid var(--line); }
+
+/* IntroCard: what a screen is for, until it is closed */
+.ui-intro { display: flex; align-items: flex-start; gap: var(--s-3); margin-bottom: var(--s-5); padding: var(--s-4); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line)); border-radius: var(--radius-lg); background: linear-gradient(100deg, var(--panel) 30%, var(--good-bg)); }
+.ui-intro > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.ui-intro > div { flex: 1; min-width: 0; }
+.ui-intro h2 { margin: 0; font-size: var(--text-lg); }
+.ui-intro p { margin: var(--s-1) 0 var(--s-3); color: var(--muted); }

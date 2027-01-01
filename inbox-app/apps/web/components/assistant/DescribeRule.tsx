@@ -4,6 +4,7 @@ import type { RuleDraft, RuleProposal } from "@app/db";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Button, Card, ErrorState, Field, FormActions, LinkButton, Row, Skeleton, Spinner, Stack, Textarea, apiRequest, useApi, useConfirm, useToast } from "@/components/ui";
+import { RULE_EXAMPLES } from "./examples";
 import { ProposalEditor } from "./ProposalEditor";
 import { problems, toPayload } from "./rule-draft";
 import { usePolling } from "./usePolling";
@@ -20,14 +21,6 @@ export type DescribeState = {
   created?: { id: string; name: string };
 };
 export const DESCRIBE_START: DescribeState = { text: "", step: "idle" };
-
-const EXAMPLES = [
-  "Label receipts and invoices, then archive them",
-  "Star anything from my accountant at ledger@example.com",
-  "When my website form reports a new lead, email them my welcome note",
-  "Newsletters I did not ask for should skip the inbox",
-  "Draft a reply when a customer asks about delivery times",
-];
 
 type DraftStatus = { status: "working" | "ready" | "failed"; proposal: RuleProposal | null; error: string | null };
 
@@ -99,7 +92,7 @@ export function DescribeRule({ state, onChange }: { state: DescribeState; onChan
             </Field>
             {state.step !== "ready" && <Row gap={2} role="group" aria-label="Examples">
               <span className="ui-muted">Try:</span>
-              {EXAMPLES.map((example) => (
+              {RULE_EXAMPLES.map((example) => (
                 <Button key={example} size="sm" disabled={busy} style={{ textAlign: "left" }} onClick={() => onChange({ ...state, text: example })}>
                   {example}
                 </Button>

@@ -7,8 +7,11 @@ import { TeamBar } from "@/components/team/Presence";
 import { AppDecisions } from "./AppDecisions";
 import { threadState } from "./list-state";
 import { MessageCard } from "./MessageCard";
+import { RichBody } from "./RichBody";
 import { useMailRights } from "./Rights";
-import { threadHref, type MailAction, type MailMessage, type ThreadData } from "./types";
+import { LabelChip } from "./LabelChip";
+import { replyTarget, useThreadExtras } from "./useThreadExtras";
+import { threadHref, type MailAction, type ThreadData } from "./types";
 
 type Props = {
   threadId: string;
@@ -25,17 +28,17 @@ type Props = {
   returnTo: string;
   /** True on the page that shows one conversation only: there is no list beside it. */
   alone?: boolean;
+  /** True when the list is beside it. Otherwise it fills the screen. */
+  split?: boolean;
   /** To the conversation above or below in the list. Left out when there is none that way. */
   onPrevious?: () => void;
   onNext?: () => void;
   /** The answer being written under the conversation, if any. */
   writing: Writing | null;
   onWrite: (writing: Writing) => void;
-  onWritten: () => void;
+  /** `done`: sent, and the conversation may be archived. */
+  onWritten: (done?: boolean) => void;
 };
-
-/** The message a reply answers: the newest one someone else sent, or the newest of all. */
-export const replyTarget = (messages: MailMessage[]) => [...messages].reverse().find((message) => !message.isOutbound) ?? messages[messages.length - 1] ?? null;
 
 /** What "Reply" opens: the answer already waiting in Drafts, so that there are never two, or a new one. */
 export function replyWriting(data: ThreadData): Writing | null {
@@ -46,42 +49,59 @@ export function replyWriting(data: ThreadData): Writing | null {
 }
 
 /** The reading pane: one conversation, every message in order, what the app did, and the answer at the end. */
-export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onSnooze, onNavigate, returnTo, alone, onPrevious, onNext, writing, onWrite, onWritten }: Props) {
+export function Reader({ threadId, data, loading, error, onRetry, onClose, onAction, onLabel, onSnooze, onNavigate, returnTo, alone, split, onPrevious, onNext, writing, onWrite, onWritten }: Props) {
   const { act } = useMailRights();
   const state = data && !loading && !error ? threadState(data) : null;
   const target = data ? replyTarget(data.thread.messages) : null;
+  const extras = useThreadExtras(data);
   const tools = (
-    <div className="mail-reader-bar" role="toolbar" aria-label="This conversation">
-      {!alone && <IconButton icon="close" label="Close the conversation" onClick={onClose} />}
-      {!alone && <IconButton icon="chevron-up" label="Previous conversation" disabled={!onPrevious} onClick={onPrevious} />}
-      {!alone && <IconButton icon="chevron-down" label="Next conversation" disabled={!onNext} onClick={onNext} />}
-      <span className="mail-reader-bar-gap" />
-      {act && state?.hasReceived && (state.inInbox
-        ? <IconButton icon="archive" label="Archive" onClick={() => onAction({ op: "archive" })} />
-        : <IconButton icon="inbox" label="Move to inbox" onClick={() => onAction({ op: "unarchive" })} />)}
-      {act && state?.hasReceived && state.inInbox && <IconButton icon="clock" label="Snooze" onClick={onSnooze} />}
-      {act && state?.hasReceived && <IconButton icon="mail" label="Mark unread" onClick={() => onAction({ op: "mark_unread" })} />}
-      {act && state && <IconButton icon="star" label={state.starred ? "Remove star" : "Star"} aria-pressed={state.starred} className={state.starred ? "mail-starred" : undefined} onClick={() => onAction({ op: state.starred ? "unstar" : "star" })} />}
-      {act && state && <IconButton icon="tag" label="Labels" onClick={onLabel} />}
-      {state && (
-        <DropdownMenu
-          label="More for this conversation" placement="bottom-end" trigger={<IconButton icon="more" label="More for this conversation" />}
-          items={[
-            ...(act && target ? [{ label: "Make a task", icon: "check-circle", onSelect: () => onNavigate(`/tasks/new?message=${encodeURIComponent(target.id)}`) } as const] : []),
-            ...(alone ? [] : [{ label: "Open on its own page", icon: "external", onSelect: () => onNavigate(threadHref(threadId)) } as const]),
-            { label: "Print", icon: "download", onSelect: () => onNavigate(`${threadHref(threadId)}/print`) },
-          ]}
-        />
-      )}
+    <div className="mail-reader-bar">
+      {!alone && <IconButton icon={split ? "close" : "arrow-left"} label={split ? "Close the email" : "Back to the list"} onClick={onClose} />}
+      <div className="mail-reader-title">
+        {data && <h2>{data.thread.subject || "(no subject)"}</h2>}
+        {state?.labels.map((label) => <LabelChip key={label} name={label} />)}
+        {state?.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
+      </div>
+      <div className="mail-reader-tools" role="toolbar" aria-label="This email">
+        {!alone && <IconButton className="mail-reader-step" icon="chevron-up" label="Previous email" disabled={!onPrevious} onClick={onPrevious} />}
+        {!alone && <IconButton className="mail-reader-step" icon="chevron-down" label="Next email" disabled={!onNext} onClick={onNext} />}
+        {act && state?.hasReceived && (state.inInbox
+          ? <IconButton icon="archive" label="Archive" onClick={() => onAction({ op: "archive" })} />
+          : <IconButton icon="inbox" label="Move to inbox" onClick={() => onAction({ op: "unarchive" })} />)}
+        {act && state?.hasReceived && <IconButton icon="mail" label="Mark unread" onClick={() => onAction({ op: "mark_unread" })} />}
+        {act && state?.hasReceived && state.inInbox && <Button variant="ghost" icon="clock" nowrap onClick={onSnooze}>Snooze</Button>}
+        {state && <IconButton icon="chat" label="Comment for your team" onClick={extras.comment} />}
+        {state && (
+          <DropdownMenu
+            label="More for this email" placement="bottom-end" trigger={<IconButton icon="more" label="More for this email" />}
+            items={[
+              ...(act ? [
+                { label: "Label", icon: "tag", onSelect: onLabel } as const,
+                { label: state.starred ? "Remove star" : "Star", icon: "star", onSelect: () => onAction({ op: state.starred ? "unstar" : "star" }) } as const,
+                ...(extras.sender ? [
+                  { label: "Stop mail from this sender", icon: "shield", onSelect: extras.block } as const,
+                  { label: "Make a rule for this sender", icon: "zap", onSelect: () => onNavigate(`/rules/new?from=${encodeURIComponent(extras.sender!)}`) } as const,
+                ] : []),
+                ...(target ? [{ label: "Make a task", icon: "check-circle", onSelect: () => onNavigate(`/tasks/new?message=${encodeURIComponent(target.id)}`) } as const] : []),
+                { type: "separator" } as const,
+              ] : []),
+              { label: "Translate", icon: "copy", onSelect: extras.translate },
+              { label: "Copy the email", icon: "copy", onSelect: () => void extras.copy() },
+              { label: "Print", icon: "download", onSelect: () => onNavigate(`${threadHref(threadId)}/print`) },
+              ...(alone ? [] : [{ label: "Open on its own page", icon: "external", onSelect: () => onNavigate(threadHref(threadId)) } as const]),
+            ]}
+          />
+        )}
+      </div>
     </div>
   );
   if (error) {
     return (
-      <div className="mail-reader">
+      <div className="mail-reader" data-split={split || undefined}>
         {tools}
         <div className="mail-reader-body">
           <ErrorState
-            title={error.missing ? "This conversation is not in the mailbox" : "The conversation could not be loaded"}
+            title={error.missing ? "This conversation is not in the mailbox" : "The email could not be loaded"}
             message={error.missing ? "It may have been deleted, or the link is for another mailbox." : error.message}
             action={<Row gap={2}>{!error.missing && <Button onClick={onRetry}>Try again</Button>}<Button variant="ghost" onClick={onClose}>Back to the list</Button></Row>}
           />
@@ -89,27 +109,18 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
       </div>
     );
   }
-  if (!data || !state) return <div className="mail-reader">{tools}<div className="mail-reader-body" aria-busy="true"><Skeleton lines={6} /></div></div>;
+  if (!data || !state) return <div className="mail-reader" data-split={split || undefined}>{tools}<div className="mail-reader-body" aria-busy="true"><Skeleton lines={6} /></div></div>;
 
   const { thread, decisions } = data;
   const lastIndex = thread.messages.length - 1;
   const answer = replyWriting(data);
   return (
-    <div className="mail-reader">
+    <div className="mail-reader" data-split={split || undefined}>
       {tools}
       <div className="mail-reader-body">
-        <header className="mail-reader-head">
-          <h2>{thread.subject || "(no subject)"}</h2>
-          {(state.labels.length > 0 || (state.hasReceived && !state.inInbox)) && (
-            <Row gap={1}>
-              {state.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
-              {state.labels.map((label) => <Badge key={label} tone="info" icon="tag">{label}</Badge>)}
-            </Row>
-          )}
-          <TeamBar key={threadId} threadId={threadId} />
-        </header>
+        <TeamBar key={threadId} threadId={threadId} />
 
-        <div>
+        <div className="mail-messages">
           {thread.messages.map((message, index) => (
             <MessageCard key={message.id} message={message} startOpen={index === lastIndex || message.isRead === false} returnTo={returnTo} onNavigate={onNavigate} onWrite={onWrite} />
           ))}
@@ -119,21 +130,21 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
         {!writing && thread.drafts.map((draft) => (
           <section key={draft.draftId} aria-label="Unsent draft" className="mail-draft">
             <p className="ui-muted"><strong className="mail-row-draft">Draft, not sent</strong> to {draft.to.join(", ") || "(no one yet)"} · saved <DateTime value={draft.updatedAt} /></p>
-            <div className="mail-draft-text">{draft.body || "(empty)"}</div>
+            <div className="mail-draft-text">{draft.body ? <RichBody text={draft.body} /> : "(empty)"}</div>
             {act && <Row><Button variant="primary" size="sm" icon="edit" onClick={() => onWrite({ kind: "draft", id: draft.draftId })}>Edit and send</Button></Row>}
           </section>
         ))}
         {writing && <InlineComposer key={`${writing.kind}:${writing.id}`} writing={writing} threadId={threadId} onDone={onWritten} />}
 
+        {act && target && !writing && (
+          <div className="mail-reply-bar">
+            <Button icon="reply" onClick={() => answer && onWrite(answer)}>Reply</Button>
+            <Button icon="users" onClick={() => onWrite({ kind: "replyAll", id: target.id })}>Reply all</Button>
+            <Button icon="arrow-right" onClick={() => onWrite({ kind: "forward", id: target.id })}>Forward</Button>
+          </div>
+        )}
         <AppDecisions decisions={decisions} messages={thread.messages} />
       </div>
-      {act && target && !writing && (
-        <div className="mail-reply-bar">
-          <Button variant={thread.drafts.length > 0 ? "secondary" : "primary"} icon="reply" onClick={() => answer && onWrite(answer)}>Reply</Button>
-          <Button icon="users" onClick={() => onWrite({ kind: "replyAll", id: target.id })}>Reply all</Button>
-          <Button icon="arrow-right" onClick={() => onWrite({ kind: "forward", id: target.id })}>Forward</Button>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { emailHtmlToText, makeSnippet, parseMessageHeaders, type Address, type Message } from "@app/core";
+import { emailHtmlToText, hasRichMarks, makeSnippet, parseMessageHeaders, richEmailHtml, richFromEmailHtml, type Address, type Message } from "@app/core";
 import { attachmentsOf } from "./composio-files";
 import type { Draft } from "./provider";
 
@@ -72,9 +72,12 @@ export const htmlBody = (payload: any): string | null => bodyPart(payload, "text
 
 /** The text version. An email sent as HTML only gives the text a reader of it would see. */
 export function decodeBody(payload: any): string {
+  const html = htmlBody(payload);
+  // An email written here with formatting comes back with its marks.
+  const own = html === null ? null : richFromEmailHtml(html);
+  if (own !== null) return own;
   const plain = bodyPart(payload, "text/plain");
   if (plain !== null) return plain;
-  const html = htmlBody(payload);
   return html === null ? "" : emailHtmlToText(html);
 }
 
@@ -203,3 +206,6 @@ export function verifyComposioWebhook(input: { secret: string; id: string | null
     return given.length === expected.length && timingSafeEqual(given, expected);
   });
 }
+
+/** What a draft is given: plain text as it is, and text with bold, italic or links as HTML. */
+export const draftBody = (body: string) => (hasRichMarks(body) ? { body: richEmailHtml(body), is_html: true } : { body, is_html: false });

@@ -2,10 +2,10 @@ import type { IconName } from "./Icon";
 
 /** Pure navigation helpers shared by the sidebar, the phone menu and the layout. No React, so they can be unit-tested. */
 
-export type ShellNavItem = { href: string; label: string; group?: string; icon?: IconName; badge?: string; /** Reached from another screen: not in the sidebar, only in the command palette. */ sub?: true };
+export type ShellNavItem = { href: string; label: string; group?: string; icon?: IconName; badge?: string; /** Reached from another screen: not in the sidebar, only in the command palette. */ sub?: true; /** At the bottom of the sidebar. */ pinned?: true; /** A part of this other screen, which is then the one marked in the sidebar. */ under?: string };
 export type ShellBadge = { count: number; label: string; tone: "warn" | "bad" | "info" };
 export type ShellBadges = Partial<Record<string, ShellBadge>>;
-/** What the user chose for the sidebar: which groups are folded, whether it is the narrow icon rail, and whether the screens under "More" are shown. */
+/** What the user chose for the sidebar: which groups are folded, whether it is the narrow icon rail, and whether the screens under "Tools" are shown. */
 export type NavPrefs = { collapsed: string[]; rail: boolean; more: boolean };
 
 export const NAV_PREFS_COOKIE = "ui-nav";
@@ -35,10 +35,10 @@ export function isCurrent(pathname: string, href: string): boolean {
 }
 
 /** The one item to mark as current: the longest href that matches, so /replies/settings wins over /replies. */
-export function currentHref(items: { href: string }[], pathname: string): string | null {
-  let best: string | null = null;
-  for (const item of items) if (isCurrent(pathname, item.href) && (best === null || item.href.length > best.length)) best = item.href;
-  return best;
+export function currentHref(items: { href: string; under?: string }[], pathname: string): string | null {
+  let best: { href: string; under?: string } | null = null;
+  for (const item of items) if (isCurrent(pathname, item.href) && (best === null || item.href.length > best.href.length)) best = item;
+  return best ? (best.under ?? best.href) : null;
 }
 
 export type NavGroupModel = { name: string | null; items: ShellNavItem[] };
@@ -69,13 +69,17 @@ export function foldGroup(group: NavGroupModel, current: string | null, badges: 
   return { shown, hiddenCount };
 }
 
+/** Which side of the app an address belongs to: the mailbox itself, or what the assistant does with it. */
+export const sideOf = (pathname: string): "mail" | "assistant" => (isCurrent(pathname, "/mail") ? "mail" : "assistant");
+
 /**
- * The sidebar with "More" closed: the everyday screens, and of the others only
+ * The sidebar with "Tools" closed: the everyday screens (no heading, or one of `main`), and of the others only
  * the one that is open and those where something went wrong.
  */
-export function splitNav(items: ShellNavItem[], current: string | null, badges: ShellBadges): { daily: ShellNavItem[]; surfaced: ShellNavItem[]; rest: ShellNavItem[]; hiddenCount: number } {
-  const daily = items.filter((item) => !item.group);
-  const rest = items.filter((item) => item.group);
+export function splitNav(items: ShellNavItem[], current: string | null, badges: ShellBadges, main: readonly string[] = []): { daily: ShellNavItem[]; surfaced: ShellNavItem[]; rest: ShellNavItem[]; hiddenCount: number } {
+  const everyday = (item: ShellNavItem) => !item.group || main.includes(item.group);
+  const daily = items.filter(everyday);
+  const rest = items.filter((item) => !everyday(item));
   const badge = (item: ShellNavItem) => (item.badge ? badges[item.badge] : undefined);
   const surfaced = rest.filter((item) => item.href === current || (badge(item)?.tone === "bad" && badge(item)!.count > 0));
   return { daily, surfaced, rest, hiddenCount: rest.filter((item) => !surfaced.includes(item)).reduce((sum, item) => sum + (badge(item)?.count ?? 0), 0) };

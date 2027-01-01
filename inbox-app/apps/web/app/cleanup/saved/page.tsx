@@ -16,7 +16,7 @@ export default async function SavedCleanupsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Clean up"
+        eyebrow="Bulk archive"
         title="Saved cleanups"
         description={`Run them again with a preview, or let them run by themselves every week or month. You can keep up to ${MAX_CLEANUP_PRESETS}.`}
         actions={presets.length > 0 && <LinkButton href="/cleanup/new" variant="primary" icon="plus">New cleanup</LinkButton>}

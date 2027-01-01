@@ -22,7 +22,7 @@ export default async function SavedCleanupPage({ params }: { params: Promise<{ i
   const view = toWire(preset);
   return (
     <>
-      <PageHeader eyebrow="Clean up" title={preset.name} description="A saved cleanup." actions={<LinkButton href="/cleanup/saved" icon="arrow-left">All saved cleanups</LinkButton>} />
+      <PageHeader eyebrow="Bulk archive" title={preset.name} description="A saved cleanup." actions={<LinkButton href="/cleanup/saved" icon="arrow-left">All saved cleanups</LinkButton>} />
       <Stack gap={6}>
         <SavedCleanup preset={view} detail />
         <Section title="What it looks for and does">

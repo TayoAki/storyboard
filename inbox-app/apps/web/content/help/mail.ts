@@ -7,13 +7,15 @@ export const MAIL: Article[] = [
     words: "inbox search archive star unread thread conversation open images html formatted pictures snooze tabs focus print translate",
     screens: [{ href: "/mail", label: "Mail" }, { href: "/mail/settings", label: "Mail settings" }],
     body: `
-Choose a view on the left: Inbox, Starred, Drafts, Sent, Archived, All mail, or a label. Type in the search box and press Enter.
+The left side switches between Mail and Assistant. Under Mail are your inbox, your labels and, behind “More”, the other views. Type in the search box and press Enter.
+
+An open email fills the screen. To have it beside the list instead, choose “Beside the list” under “View options”, or press **Shift+V**.
 
 Select one or more conversations to archive, star, label or mark them. Marks on a row tell you when a rule acted on it, wants to act, or will act later.
 
 ## Undo something you did by hand
 
-Open “Recent changes”. Each change has an Undo. Opening a conversation marks it as read. That is not listed, but “Mark unread” reverses it.
+Press **z**, or “Undo” on the message that comes up. Older changes are under “Recent changes” in “View options”. Each change has an Undo. Opening a conversation marks it as read. That is not listed, but “Mark unread” reverses it.
 
 ## Put a conversation aside
 
@@ -33,7 +35,7 @@ Look out for two warnings. One says that the sender could not be verified. The o
 
 ## Limits
 
-This screen has only been tried on the practice mailbox so far. It shows one mailbox at a time. [All mailboxes](/mail/all) lists the inboxes together, and opening a conversation there takes you to its mailbox.
+This screen shows one mailbox at a time. [All mailboxes](/mail/all) lists the inboxes together, and opening a conversation there takes you to its mailbox.
 `,
     related: ["keyboard-shortcuts", "write-and-send", "mail-labels"],
   },
@@ -53,9 +55,13 @@ The app checks for a missing subject, an attachment you mention but did not add,
 
 After “Send”, the email waits 10 seconds. Press “Undo” to get the draft back. You can change this to anything from 0 to 30 seconds under “Sending options and limits”. Once the time is up, it cannot be called back.
 
+## Send and archive
+
+On a reply, the menu beside Send has “Send and archive”: the conversation leaves your inbox as the reply goes.
+
 ## Send later
 
-Open the menu beside Send. An email can wait up to 24 hours. Until then you can move or cancel it in the [Outbox](/mail/compose/outbox).
+Open the same menu. An email can wait up to 24 hours. Until then you can move or cancel it in the [Outbox](/mail/compose/outbox).
 
 ## “Needs your answer”
 
@@ -67,11 +73,10 @@ Under Mail settings you can keep [signatures](/mail/signatures) and the [name an
 
 ## Limits
 
-- Text only: no bold, links or pictures in the message.
+- Bold, italic, links and lists. Pictures go along as files, not inside the text.
 - No Bcc yet.
 - Up to 10 files, 15 MB together. Programs and scripts are refused.
 - A forward takes the original’s files along. Remove the ones you do not want to pass on.
-- Sending through a connected Gmail account has not been tried live yet. Check your Sent folder after the first one.
 `,
     related: ["read-and-sort-mail", "facts-and-saved-replies", "when-something-fails"],
   },
@@ -91,7 +96,7 @@ A rule can add one or more labels. If a rule used the wrong one, press “Undo�
 
 ## If you use labels in Gmail
 
-They are meant to be the same labels in both places, so a change here should show up there. This has not been tried on a live mailbox yet.
+They are meant to be the same labels in both places, so a change here should show up there.
 `,
     related: ["actions", "status-labels", "sender-categories"],
   },
@@ -103,18 +108,23 @@ They are meant to be the same labels in both places, so a change here should sho
     body: `
 ## On the mail screen
 
-- **j** and **k**: next and previous conversation
+- **j** and **k**: next and previous email, also while one is open
+- **Tab** and **Shift+Tab**: next and previous inbox tab
 - **Enter** or **o**: open it
 - **Escape**: back to the list, or clear the selection
 - **/**: search
 - **e**: archive
-- **b**: snooze
+- **h**: snooze
+- **z**: undo the last change
 - **s**: star
 - **l**: labels
-- **x**: select
-- **Shift+I** and **Shift+U**: mark read, mark unread
+- **u** and **Shift+I**: mark unread, mark read
+- **Shift+U**: stop mail from this sender
+- **x**: select, with **Shift+J** and **Shift+K** for the ones next to it
+- **Shift+V**: open emails over the list or beside it
+- **.**: every action for this email
 - **r**, **a**, **f**: reply, reply all, forward
-- **c**: new message
+- **c**: new email
 - **?**: this list
 
 You can choose other keys, or turn them off, under [Shortcuts](/mail/settings/shortcuts). That changes them for you only.
@@ -123,11 +133,11 @@ They act on the selected conversations, or else on the open or highlighted one. 
 
 ## Everywhere
 
-Press **Ctrl+K**, or **⌘K** on a Mac, to jump to any screen by name.
+Press **Ctrl+K**, or **⌘K** on a Mac, to jump to any screen by name, and **Ctrl+J** to open the assistant. **g** then **i** goes to the inbox, **g** then **a** to the assistant.
 
 ## Writing
 
-**Ctrl+Enter** sends, with the usual time to undo.
+**Ctrl+Enter** sends, with the usual time to undo. **Ctrl+Shift+Enter** also archives the conversation, and **Ctrl+Shift+L** lets you choose a time.
 `,
     related: ["read-and-sort-mail", "write-and-send"],
   },

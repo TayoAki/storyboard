@@ -12,7 +12,7 @@ import { Alert, Badge, Card, EmptyState, Grid, LinkButton, PageHeader, Row, Sect
 import { currentAccount } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Clean up · Inbox app" };
+export const metadata = { title: "Bulk archive · Inbox app" };
 
 /** Where cleaning up starts: what is going on now, suggestions, saved cleanups and the latest runs. */
 export default async function CleanupPage() {
@@ -29,7 +29,7 @@ export default async function CleanupPage() {
     <>
       {(scanning || runs.some((run) => isRunActive(run.status))) && <AutoRefresh seconds={4} />}
       <PageHeader
-        title="Clean up"
+        title="Bulk archive"
         description="Get old mail out of the way in bulk. You always see a preview first, nothing is ever deleted, and one click puts everything back."
         actions={<><HelpLink article="clean-up-old-mail" /><LinkButton href="/senders" icon="users">Unsubscribe</LinkButton><LinkButton href="/cleanup/new" variant="primary" icon="plus">New cleanup</LinkButton></>}
       />

@@ -1,0 +1,15 @@
+.setup-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: inherit; text-decoration: none; }
+.setup-card:hover { border-color: var(--accent); }
+.setup-card > span { display: grid; flex: 1; min-width: 0; font-size: var(--text-sm); }
+.setup-card small { color: var(--muted); font-size: var(--text-xs); }
+.setup-ring { flex: none; fill: none; stroke: var(--line); stroke-width: 3; }
+.setup-ring [data-done] { stroke: var(--accent); stroke-linecap: round; }
+.setup-steps { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.setup-steps > li { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+.setup-steps > li > svg { flex: none; color: var(--accent); }
+.setup-steps > li > div { flex: 1; min-width: 0; }
+.setup-steps h2 { margin: 0; font-size: var(--text-lg); }
+.setup-steps p { margin: 2px 0 0; color: var(--muted); }
+.setup-steps > li[data-done] h2 { color: var(--muted); font-weight: 500; text-decoration: line-through; }
+.setup-progress { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); font-weight: 600; }
+@media (max-width: 560px) { .setup-steps > li { flex-wrap: wrap; } .setup-steps > li > div { flex-basis: calc(100% - 50px); } }

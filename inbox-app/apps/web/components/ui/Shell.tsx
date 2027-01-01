@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { IconButton } from "./Button";
 import { ConfirmProvider } from "./Confirm";
+import { useHotkeys } from "./hooks";
 import { Avatar } from "./Data";
 import { Drawer } from "./Dialog";
 import { Badge } from "./Feedback";
 import { DropdownMenu } from "./Floating";
 import { Icon } from "./Icon";
 import { NavList } from "./Nav";
-import { DEFAULT_NAV_PREFS, NAV_PREFS_COOKIE, serializeNavPrefs, type NavPrefs, type ShellBadges, type ShellNavItem } from "./nav-model";
+import { DEFAULT_NAV_PREFS, NAV_PREFS_COOKIE, serializeNavPrefs, sideOf, type NavPrefs, type ShellBadges, type ShellNavItem } from "./nav-model";
 import { ToastProvider } from "./Toast";
 
 export type ShellAccount = { email: string; provider: string } | null;
@@ -78,8 +78,8 @@ export function AccountChip({ account }: { account: ShellAccount }) {
   );
 }
 
-type ShellState = { badges: ShellBadges; rail: boolean; refreshBadges: () => void; /** Where a screen's own links go, below the main ones. */ section: HTMLElement | null };
-const ShellContext = createContext<ShellState>({ badges: {}, rail: false, refreshBadges: () => {}, section: null });
+type ShellState = { badges: ShellBadges; rail: boolean; refreshBadges: () => void; /** Closes the slide-in menu of a phone, after a link in it that stays on the same page. */ closeMenu: () => void };
+const ShellContext = createContext<ShellState>({ badges: {}, rail: false, refreshBadges: () => {}, closeMenu: () => {} });
 
 /** The sidebar counters, by key (see lib/nav-badges.ts). Kept current by the shell. */
 export function useNavBadges(): ShellBadges {
@@ -90,19 +90,26 @@ export function useShell(): ShellState {
   return useContext(ShellContext);
 }
 
-/**
- * A screen's own links (the folders of the mailbox), shown in the sidebar below the main ones while that screen is open.
- * Nothing shows on phones or when the sidebar is icon-only: the screen needs another way to them there.
- */
-export function SidebarSection({ children }: { children: ReactNode }) {
-  const { section, rail } = useShell();
-  return section && !rail ? createPortal(children, section) : null;
+/** The two sides of the app, as one switch at the top of the sidebar. In the rail: two icons. */
+function SideSwitch({ side }: { side: "mail" | "assistant" }) {
+  return (
+    <nav className="ui-sides" aria-label="Part of the app">
+      <Link href="/mail" aria-current={side === "mail" ? "true" : undefined} title="Mail (g then i)"><Icon name="inbox" size={16} /><span>Mail</span></Link>
+      <Link href="/assistant" aria-current={side === "assistant" ? "true" : undefined} title="Assistant (g then a)"><Icon name="zap" size={16} /><span>Assistant</span></Link>
+    </nav>
+  );
 }
 
 export type AppShellProps = {
   nav: ShellNavItem[];
   /** Group headings in display order (NAV_GROUPS from lib/nav.ts). */
   navGroups?: readonly string[];
+  /** Headings that are always shown; the screens under the others are behind "Tools". */
+  mainGroups?: readonly string[];
+  /** Slot: what the sidebar holds on the mailbox's side of the app (/mail and below). With it, the sidebar has a switch between the two sides. */
+  mailSide?: ReactNode;
+  /** Slot: above the list on the other side, for example how far setup is. */
+  assistantTop?: ReactNode;
   account: ShellAccount;
   brand?: string;
   /** Counters for nav items with a `badge` key, as computed on the server for this request. */
@@ -120,15 +127,37 @@ export type AppShellProps = {
 
 const REFRESH_MS = 30_000;
 
+/** "g" and then a letter goes to a part of the app, from any screen. */
+const GO: Record<string, string> = { i: "/mail", a: "/assistant", r: "/rules", u: "/senders", h: "/", s: "/settings" };
+function useGoKeys(go: (href: string) => void) {
+  const since = useRef(0);
+  useHotkeys({ g: () => { since.current = Date.now(); } });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "g" || Date.now() - since.current > 1500) return;
+      since.current = 0;
+      const href = !event.metaKey && !event.ctrlKey && !event.altKey && GO[event.key.toLowerCase()];
+      if (!href) return;
+      // Before the screen's own keys: "a" alone means something else there.
+      event.preventDefault();
+      event.stopPropagation();
+      go(href);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [go]);
+}
+
 /**
  * The frame around every screen: a sidebar on wide screens (full or icon-only
  * rail), a top bar with a slide-in menu on phones. Also provides toasts,
  * confirmations and the nav counters to the app.
  */
-export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges: initialBadges = {}, badgesUrl, navPrefs = DEFAULT_NAV_PREFS, accountMenu, topbarActions, children }: AppShellProps) {
+export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, account, brand = "Inbox app", badges: initialBadges = {}, badgesUrl, navPrefs = DEFAULT_NAV_PREFS, accountMenu, topbarActions, children }: AppShellProps) {
   const pathname = usePathname() ?? "/";
   const [menuOpen, setMenuOpen] = useState(false);
-  const [section, setSection] = useState<HTMLElement | null>(null);
+  const router = useRouter();
+  const side = mailSide ? sideOf(pathname) : "assistant";
   const [prefs, setPrefs] = useState<NavPrefs>(navPrefs);
   const [badges, setBadges] = useState<ShellBadges>(initialBadges);
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -176,7 +205,17 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
   const toggleGroup = (name: string) => savePrefs({ ...prefs, collapsed: prefs.collapsed.includes(name) ? prefs.collapsed.filter((entry) => entry !== name) : [...prefs.collapsed, name] });
   const toggleMore = () => savePrefs({ ...prefs, more: !prefs.more });
 
-  const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges, section }), [badges, prefs.rail, refreshBadges, section]);
+  const state = useMemo(() => ({ badges, rail: prefs.rail, refreshBadges, closeMenu: () => setMenuOpen(false) }), [badges, prefs.rail, refreshBadges]);
+  useGoKeys(router.push);
+  const pinned = nav.filter((item) => item.pinned);
+  const listed = nav.filter((item) => !item.pinned);
+  const links = (rail: boolean, onNavigate?: () => void) => (
+    <>
+      {!rail && assistantTop}
+      <NavList items={listed} groupOrder={navGroups} mainGroups={mainGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={rail} more={prefs.more} onToggleMore={toggleMore} onNavigate={onNavigate} />
+      {pinned.length > 0 && <div className="ui-nav-pinned"><NavList items={pinned} pathname={pathname} badges={badges} rail={rail} onNavigate={onNavigate} /></div>}
+    </>
+  );
   const slot = accountMenu ?? <AccountChip account={account} />;
   const mark = (
     <Link href="/" className="ui-brand" aria-label={brand}>
@@ -196,19 +235,18 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
           <div className="ui-shell" data-rail={prefs.rail || undefined}>
             <aside className="ui-sidebar">
               <div className="ui-sidebar-head">
-                {mark}
+                {mailSide ? <SideSwitch side={side} /> : mark}
                 <IconButton
                   className="ui-rail-toggle"
                   size="sm"
-                  icon={prefs.rail ? "chevron-right" : "chevron-left"}
-                  label={prefs.rail ? "Show screen names" : "Show icons only"}
+                  icon="sidebar"
+                  label={prefs.rail ? "Show names" : "Show icons only"}
                   aria-pressed={prefs.rail}
                   onClick={() => savePrefs({ ...prefs, rail: !prefs.rail })}
                 />
               </div>
-              <nav className="ui-sidebar-nav" aria-label="Main">
-                <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} rail={prefs.rail} more={prefs.more} onToggleMore={toggleMore} />
-                <div ref={setSection} className="ui-sidebar-section" />
+              <nav className="ui-sidebar-nav" aria-label={side === "mail" ? "Mailbox" : "Main"}>
+                {side === "mail" ? mailSide : links(prefs.rail)}
               </nav>
               <div className="ui-sidebar-foot">
                 <div className="ui-sidebar-account">{slot}</div>
@@ -228,10 +266,9 @@ export function AppShell({ nav, navGroups, account, brand = "Inbox app", badges:
             </main>
           </div>
           <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} side="left" title={brand} className="ui-nav-drawer">
-            <nav aria-label="Main">
-              <NavList items={nav} groupOrder={navGroups} pathname={pathname} badges={badges} collapsed={prefs.collapsed} onToggleGroup={toggleGroup} more={prefs.more} onToggleMore={toggleMore} onNavigate={() => setMenuOpen(false)} />
-            </nav>
             <ShellContext.Provider value={{ ...state, rail: false }}>
+              {mailSide && <SideSwitch side={side} />}
+              <nav aria-label={side === "mail" ? "Mailbox" : "Main"}>{side === "mail" ? mailSide : links(false, () => setMenuOpen(false))}</nav>
               <div className="ui-nav-drawer-foot">{slot}</div>
             </ShellContext.Provider>
           </Drawer>

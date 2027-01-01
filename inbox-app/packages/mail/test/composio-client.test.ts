@@ -289,6 +289,12 @@ describe("composio: drafts", () => {
     expect(calls[0]).toEqual({ tool: "GMAIL_CREATE_EMAIL_DRAFT", args: { recipient_email: "dana@acme.test", extra_recipients: ["sam@acme.test"], cc: ["boss@x.test"], body: "Text", is_html: false, include_signature: false, subject: "Hello" } });
   });
 
+  it("sends HTML only for a text with formatting in it", async () => {
+    replies.GMAIL_CREATE_EMAIL_DRAFT = { id: "r-9" };
+    await provider().saveDraft({ to: ["dana@acme.test"], subject: "Hello", body: "This is **important** & <new>" });
+    expect(calls[0]!.args).toMatchObject({ is_html: true, body: expect.stringContaining("<strong>important</strong> &amp; &lt;new&gt;") });
+  });
+
   it("a draft on a thread sends the thread id and no subject (a subject would start a new thread)", async () => {
     replies.GMAIL_CREATE_EMAIL_DRAFT = { draft: { id: "r-9" } };
     await provider().saveDraft({ threadId: "th1", to: ["dana@acme.test"], subject: "Re: Quote", body: "Text" });

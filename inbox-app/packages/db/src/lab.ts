@@ -62,6 +62,8 @@ export type LabRun = {
   ruleName: string | null;
   ruleWasOff: boolean;
   messageLimit: number | null;
+  /** Set when the run is about this one email of the mailbox. */
+  messageId: string | null;
   customEmail: LabCustomEmail | null;
   status: "queued" | "running" | "done" | "failed";
   error: string | null;
@@ -132,7 +134,7 @@ const RUN_SQL = `select r.*, t.* from lab_runs r
 function toRun(row: any): LabRun {
   return {
     id: row.id, kind: row.kind, ruleScope: row.rule_scope, ruleId: row.rule_id, ruleName: row.rule_name,
-    ruleWasOff: row.rule_was_off, messageLimit: row.message_limit, customEmail: row.custom_email, status: row.status,
+    ruleWasOff: row.rule_was_off, messageLimit: row.message_limit, messageId: row.message_id, customEmail: row.custom_email, status: row.status,
     error: row.error, total: row.total, createdAt: row.created_at, startedAt: row.started_at, finishedAt: row.finished_at,
     backfillRequestedAt: row.backfill_requested_at,
     totals: {
@@ -155,7 +157,9 @@ function toResult(row: any): LabResult {
 
 export type NewLabRun =
   | { kind: "custom"; email: Required<Pick<LabCustomEmail, "from" | "subject" | "authPass">> & { fromName?: string; body: string }; ruleId?: string | null }
-  | { kind: "recent"; limit: number; ruleId?: string | null };
+  | { kind: "recent"; limit: number; ruleId?: string | null }
+  /** One email of the mailbox. */
+  | { kind: "message"; messageId: string; ruleId?: string | null };
 
 /**
  * Save a dry run and queue it for the worker, in one transaction. With a
@@ -171,11 +175,12 @@ export async function createLabRun(db: Db, accountId: string, input: NewLabRun):
     const id = `lab_${randomUUID()}`;
     const limit = input.kind === "recent" ? Math.min(LAB_MAX_MESSAGES, Math.max(LAB_MIN_MESSAGES, Math.floor(input.limit))) : null;
     await tx.query(
-      `insert into lab_runs (id, mail_account_id, kind, rule_scope, rule_id, rule_name, rule_was_off, message_limit, custom_email, total)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      `insert into lab_runs (id, mail_account_id, kind, rule_scope, rule_id, rule_name, rule_was_off, message_limit, custom_email, total, message_id)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [
-        id, accountId, input.kind, rule ? "one" : "all", rule?.id ?? null, rule?.name ?? null, rule ? !rule.enabled : false, limit,
-        input.kind === "custom" ? JSON.stringify(input.email) : null, input.kind === "custom" ? 1 : 0,
+        id, accountId, input.kind === "custom" ? "custom" : "recent", rule ? "one" : "all", rule?.id ?? null, rule?.name ?? null, rule ? !rule.enabled : false, limit,
+        input.kind === "custom" ? JSON.stringify(input.email) : null, input.kind === "recent" ? 0 : 1,
+        input.kind === "message" ? input.messageId : null,
       ],
     );
     await enqueue(tx, { type: LAB_JOB, key: `lab:${id}`, payload: { runId: id }, maxAttempts: 3 });

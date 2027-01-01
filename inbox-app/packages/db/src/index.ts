@@ -11,6 +11,7 @@ export * from "./patterns";
 export * from "./settings";
 export * from "./account-data";
 export * from "./onboarding";
+export * from "./setup";
 export * from "./senders";
 export * from "./sender-archive";
 export * from "./digest";

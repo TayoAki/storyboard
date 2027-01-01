@@ -1,20 +1,24 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CompanionLauncher } from "@/components/companion/CompanionLauncher";
 import { CommandPalette } from "@/components/CommandPalette";
 import { JumpButton } from "@/components/JumpButton";
 import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { SiteFrame } from "@/components/site/SiteFrame";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
-import { getDb, listMailboxes } from "@app/db";
+import { getDb, listMailboxes, setupSteps } from "@app/db";
 import { ServiceNotices } from "@/components/admin/ServiceNotices";
 import { ViewerBanner } from "@/components/team/ViewerBanner";
 import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
 import { SignedOutFrame } from "@/components/accounts/SignedOutFrame";
 import { currentAccount, currentSession } from "@/lib/account";
-import { devPagesEnabled, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
+import { MailSidebar } from "@/components/mail/MailSidebar";
+import { devPagesEnabled, MAIN_GROUPS, NAV, NAV_GROUPS, visibleNav } from "@/lib/nav";
+import { SETUP, setupCount } from "@/components/onboarding/setup";
+import { SetupCard } from "@/components/onboarding/SetupCard";
+import { firstName } from "@/lib/first-name";
 import { navBadges } from "@/lib/nav-badges";
 import { companionReady } from "@/lib/companion/ready";
 import { SITE_FRAME_HEADER } from "@/lib/site/frame";
@@ -62,6 +66,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const account = session ? await currentAccount().catch(() => null) : null;
   const mailboxes = session ? await listMailboxes(getDb(), session.user.id).catch(() => []) : [];
   const [badges, cookieStore] = await Promise.all([account ? navBadges(account.id).catch(() => ({})) : {}, cookies()]);
+  const setUp = account && session?.mailbox?.role !== "viewer" ? await setupSteps(getDb(), account.id).then(setupCount).catch(() => SETUP.length) : SETUP.length;
   const nav = visibleNav(NAV, { devPages: devPagesEnabled(), sandboxAccount: account?.provider === "sandbox" });
   return (
     // The theme script sets data-theme on <html> before React loads, hence suppressHydrationWarning.
@@ -74,8 +79,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <AppShell
           nav={nav}
           navGroups={NAV_GROUPS}
+          mainGroups={MAIN_GROUPS}
+          mailSide={account ? <Suspense><MailSidebar canWrite={session.mailbox?.role !== "viewer"} /></Suspense> : undefined}
+          assistantTop={setUp < SETUP.length ? <SetupCard done={setUp} total={SETUP.length} /> : undefined}
           navPrefs={parseNavPrefs(cookieStore.get(NAV_PREFS_COOKIE)?.value)}
-          topbarActions={<><JumpButton />{account && session.mailbox?.role !== "viewer" && companionReady() && <CompanionLauncher accountId={account.id} nav={nav} />}</>}
+          topbarActions={<><JumpButton />{account && session.mailbox?.role !== "viewer" && companionReady() && <CompanionLauncher accountId={account.id} name={firstName(session.user)} nav={nav} />}</>}
           badges={badges}
           badgesUrl={account ? "/api/nav/badges" : undefined}
           account={account ? { email: account.email, provider: account.provider } : null}

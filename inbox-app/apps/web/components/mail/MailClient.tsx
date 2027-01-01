@@ -3,18 +3,19 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Writing } from "@/components/compose/InlineComposer";
-import { Alert, apiRequest, Badge, Button, DropdownMenu, type MenuItem, IconButton, LinkButton, SearchInput, SidebarSection, SplitPanes, useDisclosure, useMedia, useShell, useToast } from "@/components/ui";
-import { FolderPane } from "./FolderPane";
+import { apiRequest, DropdownMenu, type MenuItem, IconButton, SearchInput, SplitPanes, useDisclosure, useMedia, useToast } from "@/components/ui";
 import { LabelDialog } from "./LabelDialog";
 import { applyToRow, threadState } from "./list-state";
-import { Reader, replyTarget, replyWriting } from "./Reader";
+import { refreshOverview } from "./mail-overview";
+import { MailTour } from "./MailTour";
+import { Reader, replyWriting } from "./Reader";
 import { RecentChanges } from "./RecentChanges";
 import { useMailRights } from "./Rights";
 import { SampleMailButton, useSampleFill } from "./SampleMailButton";
 import { useMailPrefs } from "./MailPrefs";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { SnoozeDialog } from "./SnoozeDialog";
-import { TabBar, type InboxTab } from "./TabBar";
+import { currentTab, inboxTabs, TabBar, type InboxTab } from "./TabBar";
 import { ThreadListPane } from "./ThreadListPane";
 import type { Density } from "./ThreadRowView";
 import { COMPOSE, filtersFromParams, filtersKey, listTitle, mailHref, senderNames, type MailAction, type MailFilters, type ThreadData, type ThreadRow } from "./types";
@@ -22,6 +23,7 @@ import { useMailActions } from "./useMailActions";
 import { useMailKeys } from "./useMailKeys";
 import { usePaneHeight } from "./usePaneHeight";
 import { useAutoRead, useThread } from "./useThread";
+import { replyTarget, useThreadExtras } from "./useThreadExtras";
 import { useThreadList, type InitialList } from "./useThreadList";
 import "./mail.css";
 
@@ -64,13 +66,13 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
     onSettled: (ids, quiet) => {
       if (!quiet && openNow.current && ids.includes(openNow.current)) thread.reload();
       if (!quiet) void loadLabels();
+      refreshOverview();
       setRecentTick((tick) => tick + 1);
     },
   });
 
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(threadId);
-  const [foldersOpen, setFoldersOpen] = useState(false);
   const [density, setDensity] = useState<Density>("comfortable");
   const [searchText, setSearchText] = useState(filters.q ?? "");
   const [snoozing, setSnoozing] = useState<Target[] | null>(null);
@@ -79,11 +81,12 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   const recent = useDisclosure();
   const anchor = useRef<string | null>(null);
   const { ref: paneRef, height } = usePaneHeight();
-  // The folders are in the sidebar when it is there and wide enough for words; otherwise they are a pane of their own.
-  const { rail } = useShell();
-  const foldersAside = useMedia("(min-width: 900px)", true) && !rail;
   const roomy = useMedia("(min-width: 761px)", true);
-  const wide = roomy && !threadId;
+  /** An open email fills the screen, or sits beside the list when the person asked for that and there is room. */
+  const [splitWanted, setSplitWanted] = useState(false);
+  const split = splitWanted && roomy && !!threadId;
+  const wide = roomy && !split;
+  const extras = useThreadExtras(thread.data);
   /** The answer being written, and under which conversation: opening another one leaves it (it is in Drafts). */
   const [draft, setDraft] = useState<{ threadId: string; writing: Writing } | null>(null);
   const writing = draft && draft.threadId === threadId ? draft.writing : null;
@@ -95,16 +98,16 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
   useEffect(() => {
     const saved = window.localStorage.getItem("mail-density");
     if (saved === "compact" || saved === "comfortable") setDensity(saved);
+    setSplitWanted(window.localStorage.getItem("mail-layout") === "split");
   }, []);
   useEffect(() => setSearchText(filters.q ?? ""), [filters.q]);
   // New filters: nothing stays selected, and the phone view returns to the list.
   useEffect(() => {
     setSelection(new Set());
-    setFoldersOpen(false);
   }, [key]);
   // A new conversation starts at its top.
   useEffect(() => {
-    readerBox.current?.closest(".ui-pane")?.scrollTo({ top: 0 });
+    readerBox.current?.closest(".ui-pane, .mail-stage-reader")?.scrollTo({ top: 0 });
     if (threadId) setActiveId(threadId);
   }, [threadId]);
 
@@ -190,11 +193,33 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
     setDraft({ threadId: id, writing: next });
   };
 
+  const entries = inboxTabs(tabs, filters);
+  const setLayout = (next: boolean) => {
+    setSplitWanted(next);
+    window.localStorage.setItem("mail-layout", next ? "split" : "list");
+  };
   useMailKeys({
     move: (by) => {
       const next = rows[Math.min(rows.length - 1, Math.max(0, activeIndex + by))];
-      if (next) setActiveId(next.threadId);
+      if (!next) return;
+      if (threadId) openThread(next);
+      else setActiveId(next.threadId);
     },
+    extend: (by) => {
+      const next = rows[Math.min(rows.length - 1, Math.max(0, activeIndex + by))];
+      if (!activeRow || !next || threadId) return;
+      setSelection((current) => new Set([...current, activeRow.threadId, next.threadId]));
+      setActiveId(next.threadId);
+    },
+    selectAll: () => !threadId && setSelection(new Set(rows.map((row) => row.threadId))),
+    tab: threadId || entries.length === 0 ? undefined : (by) => {
+      const at = entries.findIndex((entry) => entry.key === currentTab(filters));
+      go(entries[(at + by + entries.length) % entries.length]!.target);
+    },
+    layout: () => setLayout(!splitWanted),
+    undo: () => void actions.undoLast(),
+    block: extras.sender ? extras.block : undefined,
+    comment: threadId ? extras.comment : undefined, translate: threadId ? extras.translate : undefined, copy: threadId ? () => void extras.copy() : undefined,
     open: () => activeRow && openThread(activeRow),
     archive: () => act({ op: filters.view === "archived" ? "unarchive" : "archive" }, targets()),
     star: () => act(starOf(targets()), targets()),
@@ -224,100 +249,95 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, sand
     return [...new Set([...fromRows, ...fromThread])].sort();
   }, [labelTargets, thread.data]);
 
-  const pane = threadId ? "reader" : foldersOpen ? "folders" : "list";
   const sampleFill = useSampleFill(() => { void list.refresh("replace"); void loadLabels(); });
   const sample = sandbox && rights.act ? <SampleMailButton sample={sampleFill} /> : null;
   const setRowSize = (value: Density) => {
     setDensity(value);
     window.localStorage.setItem("mail-density", value);
   };
-  const toggleUnread = () => go({ ...filters, unread: filters.unread ? undefined : true });
-  const reloadList = () => void list.refresh("replace");
-  const more: MenuItem[] = [
-    { label: density === "compact" ? "Roomy rows" : "Compact rows", icon: "list", onSelect: () => setRowSize(density === "compact" ? "comfortable" : "compact") },
+  const reloadList = () => {
+    void list.refresh("replace");
+    refreshOverview();
+  };
+  const display: MenuItem[] = [
+    { type: "label", label: "Open an email" },
+    { label: "Over the list", checked: !splitWanted, onSelect: () => setLayout(false) },
+    { label: "Beside the list", checked: splitWanted, onSelect: () => setLayout(true) },
+    { type: "separator" },
+    { label: "Compact rows", checked: density === "compact", onSelect: () => setRowSize(density === "compact" ? "comfortable" : "compact") },
+    { label: "Unread only", checked: !!filters.unread, onSelect: () => go({ ...filters, unread: filters.unread ? undefined : true, tab: undefined }) },
+    { type: "separator" },
+    { label: "Check for new mail", icon: "refresh", onSelect: reloadList },
     { label: "Recent changes", icon: "undo", onSelect: recent.onOpen },
     { label: "Keyboard shortcuts", icon: "zap", onSelect: help.onOpen },
     { label: "Help with this screen", icon: "help", onSelect: () => window.location.assign("/help/read-and-sort-mail") },
     ...(sandbox && rights.act ? [{ type: "separator" } as const, { label: "Fill with sample mail", icon: "flask", onSelect: () => void sampleFill.fill() } as const] : []),
   ];
-  const tools = (
-    <>
-      <Button size="sm" variant={filters.unread ? "secondary" : "ghost"} aria-pressed={!!filters.unread} nowrap onClick={toggleUnread}>Unread only</Button>
-      <IconButton size="sm" icon="refresh" label="Check for new mail" onClick={reloadList} />
-      <DropdownMenu label="List options" placement="bottom-end" trigger={<IconButton size="sm" icon="more" label="List options" />} items={more} />
-    </>
-  );
-  const folders = <FolderPane filters={filters} labels={labels} inSidebar={foldersAside} onGo={(next) => { setFoldersOpen(false); go(next); }} />;
   const step = (by: 1 | -1) => {
     const at = rows.findIndex((row) => row.threadId === threadId);
     const next = at === -1 ? undefined : rows[at + by];
     return next && (() => openThread(next));
   };
 
+  const written = () => { setDraft(null); thread.reload(); void list.refresh("merge"); };
+  /** "Send and archive": the worker archives it once the email has gone, so here it only leaves the screen. */
+  const archivedBySend = (id: string) => {
+    setDraft(null);
+    list.applyNow([id], { op: "archive" });
+    closeThread();
+    setTimeout(() => { list.settle([id], { op: "archive" }); void list.refresh("merge"); }, 4000);
+  };
+
+  const reader = threadId && (
+    <div ref={readerBox} style={{ height: "100%" }}>
+      <Reader
+        threadId={threadId} split={split} data={thread.data} loading={thread.loading} error={thread.error} onRetry={() => thread.reload(false)} onClose={closeThread}
+        onAction={(action) => act(action, [openRow ?? { threadId }])} onLabel={() => setLabelTargets([openRow ?? { threadId }])} onSnooze={() => setSnoozing([openRow ?? { threadId, subject: thread.data?.thread.subject }])} onNavigate={(href) => router.push(href)} returnTo={returnTo}
+        onPrevious={step(-1)} onNext={step(1)}
+        writing={writing} onWrite={(next) => setDraft({ threadId, writing: next })} onWritten={(sentAndDone) => (sentAndDone ? archivedBySend(threadId) : written())}
+      />
+    </div>
+  );
+  const over = !!threadId && !split;
+
   return (
     <>
-      {foldersAside && <SidebarSection>{folders}</SidebarSection>}
-      <header className="mail-head" data-open={threadId ? true : undefined}>
-        <h1>{listTitle(filters)}</h1>
-        {sandbox && <Badge title="Nothing here reaches a real person.">Sandbox</Badge>}
-        <SearchInput id="mail-search" aria-label="Search mail" value={searchText} onChange={setSearchText} onSearch={(text) => go({ ...filters, q: text.trim() || undefined })} placeholder={`Search ${filters.label ?? listTitle(filters).toLowerCase()} and press Enter`} />
-        {rights.act && <LinkButton variant="primary" icon="edit" href={COMPOSE.fresh(returnTo)}>Write</LinkButton>}
-      </header>
-      {!sandbox && (
-        <Alert tone="warn" title="Reading a real mailbox is new" style={{ margin: "var(--s-3) var(--s-4)" }}>
-          This screen has only been tried on the sandbox mailbox so far. The unread count in the sidebar works for the sandbox mailbox only.
-        </Alert>
-      )}
-
-      <TabBar tabs={tabs} filters={filters} onGo={go} />
-      <div ref={paneRef}>
-        <SplitPanes
-          label="Mail"
-          storageKey="mail"
-          className="mail-panes"
-          height={height}
-          active={pane}
-          onActiveChange={(id) => {
-            if (id === "folders") setFoldersOpen(true);
-            else if (id === "list") {
-              setFoldersOpen(false);
-              closeThread();
-            }
-          }}
-          panes={[
-            ...(foldersAside ? [] : [{ id: "folders", title: "Folders", size: 200, minSize: 140, maxSize: 300, content: folders }]),
-            {
-              id: "list", title: listTitle(filters), ...(threadId ? { size: 360, minSize: 280, maxSize: 760 } : {}),
-              content: (
-                <ThreadListPane
-                  list={list} filters={filters} density={density} wide={wide} tools={tools} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
-                  onSelectAll={(all) => setSelection(all ? new Set(rows.map((row) => row.threadId)) : new Set())}
-                  activeIndex={activeIndex} onActiveChange={(index) => rows[index] && setActiveId(rows[index]!.threadId)}
-                  onOpen={openThread} onStar={(row) => act({ op: row.starred ? "unstar" : "star" }, [row])}
-                  onAct={(row, action) => act(action, [row])} onSnoozeRow={(row) => setSnoozing([row])}
-                  onBulk={(action) => act(action, selectedRows)}
-                  onLabel={() => setLabelTargets(selectedRows)} onSnooze={() => setSnoozing(selectedRows)}
-                  onClearFilters={() => go({ view: filters.view, label: filters.label })}
-                  progress={actions.progress} boxRef={listBox} emptyAction={filters.view === "inbox" && !filters.label ? sample : undefined}
-                />
-              ),
-            },
-            ...(threadId ? [{
-              id: "reader", title: "Conversation",
-              content: (
-                <div ref={readerBox} style={{ height: "100%" }}>
-                  <Reader
-                    threadId={threadId} data={thread.data} loading={thread.loading} error={thread.error} onRetry={() => thread.reload(false)} onClose={closeThread}
-                    onAction={(action) => threadId && act(action, [openRow ?? { threadId }])} onLabel={() => threadId && setLabelTargets([openRow ?? { threadId }])} onSnooze={() => threadId && setSnoozing([openRow ?? { threadId, subject: thread.data?.thread.subject }])} onNavigate={(href) => router.push(href)} returnTo={returnTo}
-                    onPrevious={step(-1)} onNext={step(1)}
-                    writing={writing} onWrite={(next) => setDraft({ threadId, writing: next })} onWritten={() => { setDraft(null); thread.reload(); void list.refresh("merge"); }}
-                  />
-                </div>
-              ),
-            }] : []),
-          ]}
-        />
+      <div className="mail-stage">
+        <div className="mail-stage-list" inert={over} data-under={over || undefined}>
+          <h1 className="ui-sr-only">{listTitle(filters)}</h1>
+          <header className="mail-head">
+            <SearchInput id="mail-search" aria-label="Search mail" value={searchText} onChange={setSearchText} onSearch={(text) => go({ ...filters, q: text.trim() || undefined })} placeholder={filters.view === "inbox" && !filters.label ? "Search mail" : `Search ${filters.label ?? listTitle(filters).toLowerCase()}`} />
+            <DropdownMenu label="View options" placement="bottom-end" trigger={<IconButton icon="sliders" label="View options" />} items={display} />
+          </header>
+          <TabBar tabs={tabs} filters={filters} onGo={go} />
+          <div ref={paneRef}>
+            <SplitPanes
+              label="Mail" storageKey="mail" className="mail-panes" height={height} active="list"
+              panes={[
+                {
+                  id: "list", title: listTitle(filters), ...(split ? { size: 380, minSize: 280, maxSize: 760 } : {}),
+                  content: (
+                    <ThreadListPane
+                      list={list} filters={filters} density={density} wide={wide} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
+                      onSelectAll={(all) => setSelection(all ? new Set(rows.map((row) => row.threadId)) : new Set())}
+                      activeIndex={activeIndex} onActiveChange={(index) => rows[index] && setActiveId(rows[index]!.threadId)}
+                      onOpen={openThread} onStar={(row) => act({ op: row.starred ? "unstar" : "star" }, [row])}
+                      onAct={(row, action) => act(action, [row])} onSnoozeRow={(row) => setSnoozing([row])}
+                      onBulk={(action) => act(action, selectedRows)}
+                      onLabel={() => setLabelTargets(selectedRows)} onSnooze={() => setSnoozing(selectedRows)}
+                      onClearFilters={() => go({ view: filters.view, label: filters.label })}
+                      progress={actions.progress} boxRef={listBox} emptyAction={filters.view === "inbox" && !filters.label ? sample : undefined}
+                    />
+                  ),
+                },
+                ...(split ? [{ id: "reader", title: "Email", content: reader }] : []),
+              ]}
+            />
+          </div>
+        </div>
+        {over && <div className="mail-stage-reader">{reader}</div>}
       </div>
+      {!threadId && <MailTour split={splitWanted} onLayout={setLayout} hasTabs={tabs.length > 0} />}
 
       <LabelDialog open={labelTargets !== null} onClose={() => setLabelTargets(null)} count={labelTargets?.length ?? 0} labels={labels} current={labelCurrent} onApply={(action) => labelTargets && act(action, labelTargets)} />
       <SnoozeDialog open={snoozing !== null} onClose={() => setSnoozing(null)} targets={(snoozing ?? []).map(({ threadId: id, subject, participants }) => ({ threadId: id, subject, who: participants ? senderNames(participants) : undefined }))} onDone={(batchId) => snoozing && batchId && act({ op: "archive" }, snoozing, batchId)} />

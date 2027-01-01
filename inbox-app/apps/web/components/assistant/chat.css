@@ -1,0 +1,19 @@
+/* The chat: a greeting and a box in the middle of the screen, and once something is said, the conversation with the box at the foot. */
+.chat { position: relative; display: flex; flex-direction: column; gap: var(--s-5); max-width: 760px; min-height: calc(100dvh - 130px); margin: 0 auto; }
+.chat[data-empty] { justify-content: center; padding-bottom: 12vh; }
+.chat-tools { display: flex; justify-content: flex-end; gap: var(--s-1); }
+.chat[data-empty] .chat-tools { position: absolute; top: 0; right: 0; }
+.chat-hello { margin: 0; font-size: 2.25rem; font-weight: 400; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
+.chat-ask { position: sticky; bottom: 0; display: grid; gap: var(--s-3); margin-top: auto; padding-block: var(--s-3); background: var(--bg); }
+.chat[data-empty] .chat-ask { position: static; margin-top: 0; }
+.chat-box { display: flex; align-items: flex-end; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-sm); }
+.chat-box:focus-within { border-color: var(--accent); }
+.chat-box textarea { flex: 1; min-width: 0; max-height: 200px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; line-height: 1.5; resize: none; field-sizing: content; }
+.chat-box .ui-btn { border-radius: 50%; }
+.chat-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+.chat-starters button { padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--panel); color: inherit; font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.chat-starters button:hover { border-color: var(--accent); }
+.chat-note { margin: 0; color: var(--muted); font-size: var(--text-xs); text-align: center; }
+/* The frame around it shows the focus. */
+.chat-box textarea:focus-visible { outline: none; box-shadow: none; }
+.chat-box:focus-within { box-shadow: 0 0 0 1px var(--accent); }

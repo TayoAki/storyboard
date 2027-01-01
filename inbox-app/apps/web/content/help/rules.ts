@@ -145,7 +145,7 @@ Begin with “Ask me first”. After a week, look at the rule’s own page. If y
     words: "order priority position several overlap conflict move up first",
     screens: [{ href: "/rules", label: "Rules" }, { href: "/rules/order", label: "Order and overlap" }],
     body: `
-Use the arrows on the [Rules](/rules) screen to move a rule up or down. Put the narrow ones, such as a single customer, above the broad ones.
+On the [Rules](/rules) screen, each rule’s menu has “Move up” and “Move down”. Put the narrow ones, such as a single customer, above the broad ones.
 
 ## Let more than one act
 

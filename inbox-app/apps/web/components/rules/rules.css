@@ -1,0 +1,57 @@
+.rules-tabs { align-items: center; margin-bottom: var(--s-5); }
+.rules-tabs .ui-tab { text-decoration: none; }
+.rules-tabs .ui-tab[aria-current="page"] { color: var(--accent); }
+.rules-tabs .ui-tab[aria-current="page"]::after { content: ""; position: absolute; left: var(--s-2); right: var(--s-2); bottom: -1px; height: 2px; background: var(--accent); }
+.rules-tabs > span { position: relative; margin-left: auto; }
+.rules-tabs > span[data-current] .ui-btn { color: var(--accent); }
+
+.rules-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.rules-bar p { margin: 0; flex: 1 1 260px; }
+
+/* The rules: a switch, the name, which emails, what is done. On a phone each is a small card. */
+.rules-table { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+.rules-table > li { display: grid; grid-template-columns: 60px minmax(120px, 1fr) minmax(0, 2.4fr) minmax(150px, 1.3fr) 40px; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); }
+.rules-table > li + li { border-top: 1px solid var(--line); }
+.rules-table > li[data-head] { min-height: 40px; padding-block: var(--s-2); color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+.rules-table > li:not([data-head]):hover { background: color-mix(in srgb, var(--panel-2) 45%, transparent); }
+.rules-table > li[data-off] :is(.rules-name, .rules-when, .rules-then) { opacity: 0.6; }
+.rules-name { min-width: 0; overflow-wrap: anywhere; }
+.rules-name > a { font-weight: 600; text-decoration: none; }
+.rules-name a:hover { text-decoration: underline; }
+.rules-when { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.rules-then { display: flex; flex-wrap: wrap; gap: var(--s-1); min-width: 0; }
+.rules-then .ui-badge { max-width: 100%; }
+@media (max-width: 820px) {
+  .rules-table > li[data-head] { display: none; }
+  .rules-table > li { grid-template-columns: 1fr auto auto; }
+  .rules-name { order: 1; } .rules-switch { order: 2; } .rules-menu { order: 3; }
+  .rules-when { order: 4; grid-column: 1 / -1; } .rules-then { order: 5; grid-column: 1 / -1; }
+}
+
+/* Writing new rules */
+.add-rules { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: var(--s-5); align-items: start; }
+.add-rules-actions { padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.add-rules-actions h3 { margin: 0 0 var(--s-2); font-size: var(--text-md); }
+.add-rules-actions ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.add-rules-actions li { display: flex; align-items: center; gap: var(--s-2); }
+.add-rules-examples { display: grid; gap: var(--s-1); }
+.add-rules-examples button { padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.add-rules-examples button:hover { border-color: var(--accent); }
+@media (max-width: 700px) { .add-rules { grid-template-columns: 1fr; } .add-rules-actions { display: none; } }
+
+/* Testing one email after another */
+.test-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+.test-list > li { padding: var(--s-3) var(--s-4); }
+.test-list > li + li { border-top: 1px solid var(--line); }
+.test-row { display: flex; align-items: center; gap: var(--s-4); }
+.test-row > div:first-child { flex: 1; min-width: 0; }
+.test-row p { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.test-result { margin-top: var(--s-3); padding: var(--s-3); border-radius: var(--radius-sm); background: var(--panel-2); }
+
+/* One setting to a card: what it is at the left, the control at the right */
+.setting-rows { display: grid; gap: var(--s-2); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.setting-row > div:first-child { min-width: 0; }
+.setting-row p { margin: 2px 0 0; color: var(--muted); }
+.rules-kept { color: var(--muted); font-size: var(--text-sm); }
+.setting-rows { margin-top: var(--s-3); }

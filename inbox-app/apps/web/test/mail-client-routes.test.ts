@@ -10,6 +10,7 @@ import { GET as find } from "@/app/api/mail/find/route";
 import { POST as addIdentity } from "@/app/api/mail/identities/route";
 import { GET as formatted } from "@/app/api/mail/messages/[id]/formatted/route";
 import { GET as frame } from "@/app/api/mail/messages/[id]/frame/route";
+import { GET as overview } from "@/app/api/mail/overview/route";
 import { PUT as trust } from "@/app/api/mail/picture-senders/route";
 import { GET as preferences, PUT as setPreferences } from "@/app/api/mail/preferences/route";
 import { GET as searches, POST as addSearch } from "@/app/api/mail/searches/route";
@@ -103,10 +104,10 @@ describe("formatted email", () => {
 
 describe("preferences", () => {
   it("change only what is sent, and refuse keys that clash", async () => {
-    expect((await call(setPreferences, { method: "PUT", body: { textSize: 115, shortcuts: { archive: "h", star: "s" } } })).json.preferences).toMatchObject({ textSize: 115, bodyFormat: "plain", shortcuts: { archive: "h" } });
+    expect((await call(setPreferences, { method: "PUT", body: { textSize: 115, shortcuts: { archive: "q", star: "s" } } })).json.preferences).toMatchObject({ textSize: 115, bodyFormat: "plain", shortcuts: { archive: "q" } });
     expect((await call(setPreferences, { method: "PUT", body: { shortcuts: { archive: "s" } } })).status).toBe(400);
     for (const body of [null, { textSize: 99 }, { translateTo: "Klingon" }, { nothing: 1 }]) expect((await call(setPreferences, { method: "PUT", body })).status).toBe(400);
-    expect((await call(preferences)).json.preferences.shortcuts).toEqual({ archive: "h" });
+    expect((await call(preferences)).json.preferences.shortcuts).toEqual({ archive: "q" });
     expect((await getMailPreferences(db, "user_other")).textSize).toBe(100);
     expect((await call(preferences, NOBODY)).status).toBe(401);
   });
@@ -138,6 +139,15 @@ describe("search, tabs and saved searches", () => {
     expect((await call(tabs)).json.tabs.map((tab: any) => tab.name)).toEqual(["Second", "Customers"]);
     expect((await call(orderTabs, { method: "PUT", body: { ids: [second.json.id] } })).status).toBe(409);
     expect((await call(orderTabs, { method: "PUT", body: { ids: [made.json.id, second.json.id] }, as: "other" })).status).toBe(409);
+  });
+  it("counts what is where for the sidebar and the tabs, in this mailbox only", async () => {
+    await mail("d", { fromEmail: "sam@acme.test", labels: ["Receipts"] });
+    const made = await call(addTab, { body: { name: "Customers", search: { from: ["acme.test"] } } });
+    const { json } = await call(overview);
+    expect(json).toMatchObject({ mailbox: ACCOUNT, all: 3, unread: 2, unreadByLabel: { Receipts: 1 }, tabs: { [made.json.id]: 2, other: 1 } });
+    expect(json.labels).toContain("Receipts");
+    expect((await call(overview, { as: "other" })).json).toMatchObject({ mailbox: OTHER, all: 1, tabs: {} });
+    expect((await call(overview, NOBODY)).status).toBe(401);
   });
   it("keeps searches", async () => {
     expect((await call(addSearch, { body: { name: "Mine", search: { q: "plans" } } })).status).toBe(200);

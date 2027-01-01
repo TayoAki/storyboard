@@ -5,9 +5,9 @@ export const TIDY: Article[] = [
     slug: "unsubscribe-and-stop-senders", title: "Stop email from a sender", topic: "tidy",
     summary: "Open their unsubscribe page, or have their new email skip your inbox. Either can be reversed.",
     words: "unsubscribe block newsletter spam sender stop mute bulk archive marketing",
-    screens: [{ href: "/senders", label: "Senders" }],
+    screens: [{ href: "/senders", label: "Bulk unsubscribe" }],
     body: `
-[Senders](/senders) lists everyone whose email the app has handled. It opens on “Worth a look”: those who write often and whose email mostly gets archived. Decide one after the other with the buttons, or with the keys shown above the list.
+[Bulk unsubscribe](/senders) lists everyone whose email the app has handled. It opens on “Worth a look”: those who write often and whose email mostly gets archived. Decide one after the other with the buttons, or with the keys shown above the list.
 
 ## Unsubscribe
 
@@ -35,7 +35,7 @@ You start with nine categories, such as Customers, Suppliers and Newsletters. Re
 
 ## Put senders in
 
-- By hand, on the [Senders](/senders) screen.
+- By hand, on the [Bulk unsubscribe](/senders) screen.
 - With a rule, using “Set the sender’s category”.
 - With the AI: press “Sort them” on the [Categories](/categories) screen. One run looks at up to 500 senders. To have new senders sorted as they appear, tick “Sort new senders by themselves”.
 

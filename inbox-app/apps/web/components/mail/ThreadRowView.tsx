@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Badge, Icon, IconButton, Tooltip } from "@/components/ui";
+import { LabelChip } from "./LabelChip";
 import { useMailRights } from "./Rights";
 import { senderNames, type MailAction, type MailView, type ThreadRow } from "./types";
 
@@ -95,7 +96,7 @@ export function ThreadRowView({ row, density, view, wide, selected, onSelect, on
   );
   const labels = row.labels.length > 0 && (
     <span className="mail-row-labels">
-      {row.labels.slice(0, 2).map((label) => <Badge key={label} tone="info">{label}</Badge>)}
+      {row.labels.slice(0, 2).map((label) => <LabelChip key={label} name={label} />)}
       {row.labels.length > 2 && <Badge title={row.labels.slice(2).join(", ")}>+{row.labels.length - 2}</Badge>}
     </span>
   );

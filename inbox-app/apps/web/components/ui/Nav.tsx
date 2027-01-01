@@ -31,7 +31,9 @@ export type NavListProps = {
   /** Icon-only: labels become tooltips, headings become dividers, nothing is folded. */
   rail?: boolean;
   onNavigate?: () => void;
-  /** With `onToggleMore`: the screens under a heading stay behind one "More" button until it is open. */
+  /** Headings that are always shown, open. */
+  mainGroups?: readonly string[];
+  /** With `onToggleMore`: the screens under the other headings stay behind one "Tools" button until it is open. */
   more?: boolean;
   onToggleMore?: () => void;
 };
@@ -41,12 +43,12 @@ export type NavListProps = {
  * menu. Up/Down arrows, Home and End move between entries; Left/Right fold and
  * unfold a heading.
  */
-export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = [], onToggleGroup, rail = false, onNavigate, more = true, onToggleMore }: NavListProps) {
+export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = [], onToggleGroup, rail = false, onNavigate, mainGroups, more = true, onToggleMore }: NavListProps) {
   const root = useRef<HTMLDivElement>(null);
   const base = useId();
   const listed = items.filter((item) => !item.sub);
-  const current = currentHref(listed, pathname);
-  const split = splitNav(listed, current, badges);
+  const current = currentHref(items.filter((item) => !item.sub || item.under), pathname);
+  const split = splitNav(listed, current, badges, mainGroups);
   const open = more || !onToggleMore;
 
   // Keep the current screen in view when the list is longer than the sidebar. Only the sidebar (or the phone
@@ -102,8 +104,8 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
   const groups = groupNav(onToggleMore ? split.rest : listed, groupOrder);
   const moreButton = onToggleMore && split.rest.length > 0 && (
     <button type="button" className="ui-nav-link ui-nav-more" aria-expanded={open} onClick={onToggleMore}>
-      <Icon name={open ? "chevron-up" : "chevron-down"} />
-      <span className="ui-nav-label">{open ? "Less" : "More"}</span>
+      <Icon name={open ? "chevron-down" : "chevron-right"} />
+      <span className="ui-nav-label">Tools</span>
       {!open && split.hiddenCount > 0 && (
         <span className="ui-nav-count">
           {badgeText(split.hiddenCount)}
@@ -116,12 +118,20 @@ export function NavList({ items, pathname, groupOrder, badges = {}, collapsed = 
   return (
     <div ref={root} className={cx("ui-nav", rail && "ui-nav-rail")} onKeyDown={onKeyDown}>
       {onToggleMore && (
-        <div className="ui-nav-group">
-          <ul>
-            {[...split.daily, ...(open ? [] : split.surfaced)].map(entry)}
-            <li>{rail && moreButton ? <Tooltip decorative placement="right" content={open ? "Less" : "More"}>{moreButton}</Tooltip> : moreButton}</li>
-          </ul>
-        </div>
+        <>
+          {groupNav(split.daily, groupOrder).map((group) => (
+            <div key={`main-${group.name ?? ""}`} className="ui-nav-group" role={group.name ? "group" : undefined} aria-label={group.name ?? undefined}>
+              {group.name && <h3 className="ui-nav-heading ui-nav-heading-static"><span className="ui-nav-heading-text">{group.name}</span></h3>}
+              <ul>{group.items.map(entry)}</ul>
+            </div>
+          ))}
+          <div className="ui-nav-group">
+            <ul>
+              <li>{rail && moreButton ? <Tooltip decorative placement="right" content="Tools">{moreButton}</Tooltip> : moreButton}</li>
+              {(open ? [] : split.surfaced).map(entry)}
+            </ul>
+          </div>
+        </>
       )}
       {open && groups.map((group, position) => {
         const folded = !rail && group.name !== null && collapsed.includes(group.name);

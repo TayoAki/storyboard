@@ -177,7 +177,7 @@ function customMessage(email: LabCustomEmail, owner: string): Message {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-type RunRow = { id: string; mail_account_id: string; kind: string; rule_scope: string; rule_id: string | null; message_limit: number | null; custom_email: LabCustomEmail | null; status: string };
+type RunRow = { id: string; mail_account_id: string; kind: string; rule_scope: string; rule_id: string | null; message_limit: number | null; message_id: string | null; custom_email: LabCustomEmail | null; status: string };
 
 /** The `lab-dry-run` job. Resumes where it stopped if the worker restarts; stops quietly if the run is deleted. */
 export async function runDryRun(engine: Engine, runId: string, job?: Job): Promise<void> {
@@ -194,7 +194,7 @@ export async function runDryRun(engine: Engine, runId: string, job?: Job): Promi
 
     const custom = run.kind === "custom" ? customMessage(run.custom_email ?? { from: "unknown@invalid", subject: "", authPass: false }, account.email) : null;
     // Oldest first, the order the pipeline would have met them in.
-    const ids = custom ? [custom.id] : (await mail.listRecentMessageIds(run.message_limit ?? 50)).reverse();
+    const ids = custom ? [custom.id] : run.message_id ? [run.message_id] : (await mail.listRecentMessageIds(run.message_limit ?? 50)).reverse();
     await startLabRun(db, runId, ids.length);
 
     const ledger: LeadLedger = { sent: 0, contacted: new Set() };

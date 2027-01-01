@@ -14,7 +14,7 @@ export type ToastOptions = {
   /** Milliseconds before it disappears. Default 5000 (8000 for errors). 0 keeps it until dismissed. */
   duration?: number;
   /** One optional action, for example Undo. */
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: () => void; /** The key that does the same, drawn beside the label. */ hint?: string };
 };
 type Item = ToastOptions & { id: number };
 
@@ -98,7 +98,7 @@ function ToastCard({ item, dismiss }: { item: Item; dismiss: (id: number) => voi
             dismiss(item.id);
           }}
         >
-          {item.action.label}
+          {item.action.label}{item.action.hint && <kbd className="ui-kbd">{item.action.hint}</kbd>}
         </button>
       )}
       <IconButton icon="close" label="Dismiss" size="sm" onClick={() => dismiss(item.id)} />

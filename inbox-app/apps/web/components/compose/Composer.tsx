@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMailRights } from "@/components/mail/Rights";
 import {
-  Alert, Button, Card, Collapsible, ComposeField, Field, Input, LinkButton, RecipientInput, Row, ShortcutHint, SplitButton, Stack,
+  Alert, Button, Card, Collapsible, Field, Input, LinkButton, RecipientInput, Row, ShortcutHint, SplitButton, Stack,
   useConfirm, useHotkeys, useToast, type Recipient,
 } from "@/components/ui";
 import { Attachments } from "./Attachments";
@@ -15,6 +15,7 @@ import { requestJson, sleep } from "./http";
 import { SaveStatus } from "./SaveStatus";
 import { ScheduleDialog } from "./ScheduleDialog";
 import { SendPanel, type PendingSend } from "./SendPanel";
+import { RichField, type RichFieldHandle } from "./RichField";
 import { SnippetMenu } from "./SnippetMenu";
 import { OUTBOX_URL, type ComposerInitial, type Content, type SendJson } from "./types";
 import { UndoSetting } from "./UndoSetting";
@@ -27,14 +28,14 @@ import { WriteAs } from "./WriteAs";
 const asRecipients = (list: string[]): Recipient[] => list.map((email) => ({ email }));
 const formatTime = (date: Date) => date.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
-type Plan = { sendAt: Date | null };
+type Plan = { sendAt: Date | null; /** Archive the conversation once it has gone. */ done?: boolean };
 
 /**
  * The editor for an email written by hand. It never sends anything itself:
  * it saves a draft through the worker as you type, and "Send" asks the worker
  * to send exactly that draft after the undo time.
  */
-export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** Given when the editor sits inside the conversation: it stays there, shows less, and this closes it. */ onLeave?: () => void }) {
+export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** Given when the editor sits inside the conversation: it stays there, shows less, and this closes it. */ onLeave?: (sentAndDone?: boolean) => void }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -54,7 +55,8 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
   const [scheduling, setScheduling] = useState(false);
   const [notice, setNotice] = useState<{ tone: "bad" | "warn"; title: string; text: string; outbox?: boolean } | null>(null);
   const [gone, setGone] = useState(false);
-  const bodyField = useRef<HTMLTextAreaElement>(null);
+  const bodyField = useRef<RichFieldHandle>(null);
+  const archiveAfter = useRef(false);
   const toField = useRef<HTMLDivElement>(null);
 
   const content: Content = useMemo(() => ({ to: to.map((entry) => entry.email), cc: cc.map((entry) => entry.email), subject, body, ...(identityId === undefined ? {} : { identityId }) }), [to, cc, subject, body, identityId]);
@@ -68,15 +70,13 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
   // Where the cursor starts: in the message when the recipients are already filled in, otherwise in To.
   useEffect(() => {
     if (initial.to.length > 0 && bodyField.current) {
-      bodyField.current.focus();
-      bodyField.current.setSelectionRange(0, 0);
-      bodyField.current.scrollTop = 0;
+      bodyField.current.focusStart();
     } else toField.current?.querySelector<HTMLInputElement>("input[type=text]")?.focus();
   }, [initial.to.length]);
 
   const inline = onLeave !== undefined;
   const [details, setDetails] = useState(!inline);
-  const leave = () => (onLeave ? onLeave() : router.push(initial.returnTo));
+  const leave = (sent = false) => (onLeave ? onLeave(sent && archiveAfter.current) : router.push(initial.returnTo));
 
   // The draft's id arrives through the autosave hook's state, a render after the save resolves.
   const draftIdRef = useRef(autosave.draftId);
@@ -118,7 +118,7 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
 
     const reply = await requestJson<{ sendId: string; sendAfter: string | null; undoSeconds: number; checks?: PreSendCheck[] }>("/api/mail/compose/send", {
       // The server runs the checks again on the saved draft, but does not count its files. They are on it: `settle` has just made sure.
-      body: { draftId, ...sent, acknowledged: [...(acknowledged ?? []), ...(files.count > 0 ? ["mentions_attachment"] : [])], sendAt: plan.sendAt?.toISOString() },
+      body: { draftId, ...sent, acknowledged: [...(acknowledged ?? []), ...(files.count > 0 ? ["mentions_attachment"] : [])], sendAt: plan.sendAt?.toISOString(), archive: plan.done },
     });
     if (!reply.ok || !reply.data) {
       setPreparing(false);
@@ -126,10 +126,11 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
       return setNotice({ tone: "bad", title: "Not sent", text: reply.error ?? "The email could not be queued.", outbox: reply.code === "unsettled" || reply.code === "refused" });
     }
     setPreparing(false);
+    archiveAfter.current = !!plan.done;
     if (plan.sendAt) {
       setGone(true);
       toast.success(`Scheduled for ${formatTime(plan.sendAt)}`, "It waits in the outbox, where you can cancel or move it.");
-      return leave();
+      return leave(true);
     }
     setPending({ sendId: reply.data.sendId, deadline: Date.now() + reply.data.undoSeconds * 1000, undoSeconds: reply.data.undoSeconds });
   }
@@ -138,8 +139,8 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
     setPending(null);
     if (result.status === "sent") {
       setGone(true);
-      toast.success("Sent", sandbox ? "Sandbox mailbox: it is in Sent, and nothing left this computer." : undefined);
-      return leave();
+      toast.success(archiveAfter.current ? "Sent and archived" : "Sent", sandbox ? "Sandbox mailbox: it is in Sent, and nothing left this computer." : undefined);
+      return leave(true);
     }
     if (result.status === "unknown") {
       setGone(true);
@@ -191,24 +192,13 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
     if (own) chooseSignature(own);
   }
 
-  function insertSnippet(text: string) {
-    const field = bodyField.current;
-    const start = field?.selectionStart ?? 0;
-    const end = field?.selectionEnd ?? start;
-    setBody((current) => `${current.slice(0, start)}${text}${current.slice(end)}`);
-    requestAnimationFrame(() => {
-      field?.focus();
-      field?.setSelectionRange(start + text.length, start + text.length);
-    });
-  }
-
   /** Escape: with nothing changed it just closes; with changes it asks before discarding. An open menu or tooltip takes the key first. */
   function escape() {
     if (document.querySelector(".ui-floating")) return;
     if (!autosave.changed && !files.unsaved) return leave();
     void discard();
   }
-  useHotkeys({ "mod+enter": () => maySend && void send({ sendAt: null }), escape }, { allowInInputs: true, enabled: !locked });
+  useHotkeys({ "mod+enter": () => maySend && void send({ sendAt: null }), "mod+shift+enter": () => maySend && void send({ sendAt: null, done: inline }), "mod+shift+l": () => maySend && setScheduling(true), escape }, { allowInInputs: true, enabled: !locked });
 
   if (pending) {
     return (
@@ -246,13 +236,11 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
             {details && <Field label="Subject">
               <Input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={1000} disabled={locked} autoComplete="off" />
             </Field>}
-            <Field label="Message" hint="Plain text.">
-              <ComposeField ref={bodyField} value={body} onChange={setBody} minRows={inline ? 6 : 10} maxRows={inline ? 16 : 28} maxLength={200_000} disabled={locked} toolbar={<SnippetMenu onInsert={insertSnippet} disabled={locked} />} />
-            </Field>
+            <RichField ref={bodyField} label="Message" value={body} onChange={setBody} rows={inline ? 6 : 12} maxLength={200_000} disabled={locked} tools={<SnippetMenu onInsert={(text) => bodyField.current?.insert(text)} disabled={locked} />} />
             <Attachments files={files} disabled={locked} hasRecipient={to.length > 0} />
             <Row justify="between" gap={3} align="center">
               <Row gap={2}>
-                {maySend && <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[{ label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
+                {maySend && <SplitButton variant="primary" icon="send" loading={preparing} disabled={locked && !preparing} menuLabel="More ways to send" onClick={() => void send({ sendAt: null })} items={[...(inline ? [{ label: "Send and archive", icon: "archive", onSelect: () => void send({ sendAt: null, done: true }) } as const] : []), { label: "Send later…", icon: "clock", onSelect: () => setScheduling(true) }]}>
                   {sendLabel}
                 </SplitButton>}
                 <Button onClick={() => void saveAndClose()} disabled={locked}>Save and close</Button>
@@ -276,9 +264,9 @@ export function Composer({ initial, onLeave }: { initial: ComposerInitial; /** G
             <li>“Send later” holds an email for up to 24 hours.</li>
             <li>There is no Bcc: the mailbox connection this app uses has no field for it yet.</li>
             <li>{`Up to ${ATTACHMENT_LIMITS.filesPerEmail} files, ${formatBytes(ATTACHMENT_LIMITS.email)} together. Programs and scripts are refused. A forward takes the original’s files along; remove the ones you do not want to pass on.`}</li>
-            <li>The text is plain (no bold, links or images).</li>
+            <li>Bold, italic, links and lists are sent as you see them. Pictures go along as files.</li>
             <li>Replies go to the sender’s address; a separate “reply to” address set by the sender is not read yet.</li>
-            <li>{sandbox ? "This account is the sandbox mailbox: drafts and sent mail are stored in this app only, and nothing is delivered to anyone." : "Sending through a connected Gmail account is written from the provider’s documentation and has not been tried against a live mailbox yet. Check your Sent folder after your first email."}</li>
+            {sandbox && <li>{"This account is the sandbox mailbox: drafts and sent mail are stored in this app only, and nothing is delivered to anyone."}</li>}
           </ul>
         </Stack>
       </Collapsible>}

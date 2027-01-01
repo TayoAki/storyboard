@@ -138,7 +138,7 @@ describe("open conversation", () => {
   });
 
   it("describes a finished change", () => {
-    expect(describeChange({ op: "archive" }, 1)).toBe("Archived 1 conversation");
+    expect(describeChange({ op: "archive" }, 1)).toBe("Archived");
     expect(describeChange({ op: "add_label", label: "Work" }, 1200)).toBe("Labelled 1,200 conversations “Work”");
   });
 });

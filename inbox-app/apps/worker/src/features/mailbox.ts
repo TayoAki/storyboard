@@ -1,4 +1,4 @@
-import { getAccount, MAILBOX_JOBS, type Db, type Job, type MailAccount } from "@app/db";
+import { getAccount, MAILBOX_JOBS, requestMailboxOps, type Db, type Job, type MailAccount } from "@app/db";
 import { applyMailOp, DraftNotFound, inverseOf, MAIL_OP_NAMES, type Inverse, type MailOp, type MailOpName, type SaveDraftInput } from "@app/mail";
 import { registerHandler } from "../hooks";
 
@@ -224,4 +224,7 @@ registerHandler(MAILBOX_JOBS.sendDraft, async (engine, job) => {
   }
   // If this write fails the job runs again, finds the request still "sending" and marks it "unknown": it is not sent twice.
   await endSend(db, send.id, "sent", { result });
+  // "Send and archive": an ordinary change of its own, so it is listed under Recent changes and can be undone.
+  const [after] = await db.query<{ archive_thread: string | null }>("select archive_thread from compose_sends where send_id = $1", [send.id]);
+  if (after?.archive_thread) await requestMailboxOps(db, { accountId: account.id, ops: [{ op: "archive", threadId: after.archive_thread }], label: "Archived 1 conversation" });
 });

@@ -12,7 +12,7 @@ export type Writing = { kind: "reply" | "replyAll" | "forward" | "draft"; id: st
 const NAMES: Record<Writing["kind"], string> = { reply: "Reply", replyAll: "Reply to all", forward: "Forward", draft: "Draft" };
 
 /** An answer written where the conversation is read. The same editor as on the writing page, with the less used parts folded away. */
-export function InlineComposer({ writing, threadId, onDone }: { writing: Writing; threadId: string; /** Sent, saved, discarded or closed. */ onDone: () => void }) {
+export function InlineComposer({ writing, threadId, onDone }: { writing: Writing; threadId: string; /** Sent, saved, discarded or closed. */ onDone: (sentAndDone?: boolean) => void }) {
   const [start, setStart] = useState<{ initial: ComposerInitial; warning: ComposeWarning | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLElement>(null);
@@ -34,7 +34,7 @@ export function InlineComposer({ writing, threadId, onDone }: { writing: Writing
   return (
     <section ref={box} className="mail-inline-compose" aria-label={NAMES[kind]}>
       {error ? (
-        <ErrorState title="This cannot be written here" message={error} action={<Button onClick={onDone}>Close</Button>} />
+        <ErrorState title="This cannot be written here" message={error} action={<Button onClick={() => onDone()}>Close</Button>} />
       ) : !start ? (
         <div aria-busy="true"><Skeleton lines={5} /></div>
       ) : (

@@ -44,17 +44,17 @@ Untick “Sender passes authentication” to see how a rule treats a forged send
 
 ## Get a full mailbox
 
-On the [Mail](/mail) screen, “Fill with sample mail” adds 300 invented conversations. On [Clean up](/cleanup), “Fill with old mail” adds a few thousand older ones. Rules do not run on either.
+On the [Mail](/mail) screen, “Fill with sample mail” adds 300 invented conversations. On [Bulk archive](/cleanup), “Fill with old mail” adds a few thousand older ones. Rules do not run on either.
 `,
     related: ["guided-setup", "test-your-rules", "connect-gmail"],
   },
   {
     slug: "connect-gmail", title: "Connect a Gmail account", topic: "start",
-    summary: "Gmail connects through a separate service called Composio. This has not been tried on a live mailbox yet.",
+    summary: "Gmail connects through a separate service called Composio.",
     words: "google real mailbox composio link account outlook imap microsoft",
     screens: [{ href: "/accounts", label: "Mailboxes" }],
     body: `
-**Read this first.** The connection is written from Composio’s documentation and tested against a stand-in. Nobody has run it on a real mailbox yet. Start with rules set to “Ask me first”.
+Start with rules set to “Ask me first”. You see what they would do, and say yes or no.
 
 ## Connect
 

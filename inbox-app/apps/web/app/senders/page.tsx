@@ -1,5 +1,6 @@
 import { ensureCategories, getBlockRuleState, getDb, listArchiveBatches, listCategories, listSenders, MAX_BLOCKED_SENDERS, MAX_SENDERS_LISTED } from "@app/db";
 import { HelpLink } from "@/components/help/HelpLink";
+import { IntroCard } from "@/components/IntroCard";
 import { ApiButton } from "@/components/Buttons";
 import { ArchiveBatches } from "@/components/senders/ArchiveBatches";
 import { SendersView } from "@/components/senders/SendersView";
@@ -23,10 +24,11 @@ export default async function SendersPage() {
   return (
     <>
       <PageHeader
-        title="Senders"
+        title="Bulk unsubscribe"
         description="Who fills your inbox, and a way to stop the ones you do not want."
-        actions={<><HelpLink article="unsubscribe-and-stop-senders" /><LinkButton href="/categories">Categories</LinkButton><LinkButton href="/rules">Rules</LinkButton></>}
+        actions={<><HelpLink article="unsubscribe-and-stop-senders" /><LinkButton href="/categories">Categories</LinkButton></>}
       />
+      <IntroCard id="senders" icon="mail" title="Get rid of the mail you never read" href="/help/unsubscribe-and-stop-senders">Go down the list and keep or stop each sender. Their old emails can go with them.</IntroCard>
       <Stack gap={5}>
         {ruleBroken && (
           <Alert

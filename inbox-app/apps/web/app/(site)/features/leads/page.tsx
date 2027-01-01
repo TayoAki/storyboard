@@ -24,7 +24,6 @@ export default function LeadsPage() {
         { term: "Anyone can type any address into a form", detail: "So your reply may reach someone who never wrote to you. Keep it harmless to a stranger, and leave out prices and private links." },
         { term: "The form must send you an email", detail: "The app reads notifications in your mailbox. It does not connect to your form tool." },
         { term: "One first reply", detail: "This rule writes to each person once. Follow-ups are a separate thing you write and switch on, and they end at the first answer." },
-        { term: "Not yet proven on real mail", detail: "The checks are tested automatically and in the practice mailbox. The Gmail connection has not been tried on a live mailbox." },
       ]}
       help={["answer-website-leads", "trust-levels", "review-queue"]}
     />

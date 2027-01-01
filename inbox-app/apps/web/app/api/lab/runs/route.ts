@@ -18,6 +18,7 @@ const schema = z.discriminatedUnion("kind", [
       authPass: z.boolean(),
     }),
   }),
+  z.object({ kind: z.literal("message"), ruleId, messageId: z.string().min(1).max(300) }),
   z.object({
     kind: z.literal("recent"),
     ruleId,

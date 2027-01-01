@@ -1,5 +1,6 @@
 import { calendarMark } from "./calendar";
 import { isValidEmail } from "./lead";
+import { withoutMarks } from "./rich-text";
 import type { Message, MessageHeaders } from "./types";
 
 /**
@@ -91,6 +92,7 @@ export function makeSnippet(bodyText: string | null | undefined, max = 140): str
     .slice(0, 4000)
     .split(/\r?\n/)
     .filter((line) => !/^\s*>/.test(line))
+    .map(withoutMarks)
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();

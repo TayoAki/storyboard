@@ -137,9 +137,13 @@ export function threadState(data: ThreadData) {
   };
 }
 
-/** Words for a finished change: "Archived 3 conversations". */
+/** Words for a finished change: "Archived", "Archived 3 conversations". */
 export function describeChange(action: MailAction, count: number): string {
-  const what = count === 1 ? "1 conversation" : `${count.toLocaleString("en")} conversations`;
+  if (count === 1) {
+    const one = { archive: "Archived", unarchive: "Moved to the inbox", mark_read: "Marked read", mark_unread: "Marked unread", star: "Starred", unstar: "Star removed", add_label: `Labelled “${action.label}”`, remove_label: `Removed “${action.label}”` };
+    return one[action.op];
+  }
+  const what = `${count.toLocaleString("en")} conversations`;
   switch (action.op) {
     case "archive": return `Archived ${what}`;
     case "unarchive": return `Moved ${what} to the inbox`;

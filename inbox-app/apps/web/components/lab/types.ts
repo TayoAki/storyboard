@@ -69,6 +69,7 @@ export function rulesLabel(run: RunSummary): string {
 
 export function whatLabel(run: RunSummary): string {
   if (run.kind === "custom") return `One email: ${run.customEmail?.subject || "(no subject)"}`;
+  if (run.messageId) return "One email from your mailbox";
   return `Last ${run.messageLimit ?? run.total} emails`;
 }
 
