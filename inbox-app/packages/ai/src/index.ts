@@ -12,3 +12,4 @@ export * from "./meeting-brief";
 export * from "./translate";
 export * from "./task-suggest";
 export * from "./browse";
+export * from "./projects";

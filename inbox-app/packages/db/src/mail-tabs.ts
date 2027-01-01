@@ -4,6 +4,7 @@ import type { MailReader } from "@app/mail";
 import type { Db, Queryable } from "./db";
 import { mailCategories, type MailCategory } from "./mail-categories";
 import { listMailThreads, type MailListInput, type MailThreadPage } from "./mail-client";
+import { pinnedProjects, type SidebarProject } from "./project-mail";
 import { mailReaderFor } from "./mail-reader";
 import type { MailAccount } from "./repo";
 import { getAccountSettings } from "./settings";
@@ -123,7 +124,7 @@ function asFilter(search: SearchFields, timezone: string) {
 /** Counted to here; a larger number shows as "99+". */
 const COUNT_LIMIT = 100;
 /** `tabs` is by tab id, "other" included. `unreadByLabel` counts the inbox only. */
-export type MailOverviewCounts = { labels: string[]; all: number; unread: number; tabs: Record<string, number>; unreadByLabel: Record<string, number>; categories: MailCategory[] };
+export type MailOverviewCounts = { labels: string[]; all: number; unread: number; tabs: Record<string, number>; unreadByLabel: Record<string, number>; categories: MailCategory[]; projects: SidebarProject[] };
 
 /** The labels and sender categories, and how many conversations are in the inbox, in each of its tabs, and unread under each label and category. */
 export async function mailOverview(db: Queryable, account: MailAccount, reader: MailReader = mailReaderFor(db, account)): Promise<MailOverviewCounts> {
@@ -144,5 +145,6 @@ export async function mailOverview(db: Queryable, account: MailAccount, reader: 
     tabs: Object.fromEntries(pages.map((page, index) => [tabs[index]?.id ?? OTHER_TAB, page.threads.length])),
     unreadByLabel,
     categories: await mailCategories(db, account.id, unread),
+    projects: await pinnedProjects(db, account.id, unread),
   };
 }

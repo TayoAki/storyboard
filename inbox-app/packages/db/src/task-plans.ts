@@ -8,14 +8,14 @@ import { canHoldTask, dropHeldReminders, getTaskSettings, queueReminder, recordT
 
 /** The calendar's colours, 1 to 6. */
 export const PROJECT_COLORS = 6;
-export type TaskProject = { id: string; name: string; notes: string; color: number; dueDay: string | null; archived: boolean; open: number; done: number; overdue: number; nextDue: string | null };
+export type TaskProject = { id: string; name: string; notes: string; color: number; dueDay: string | null; archived: boolean; /** In the mail sidebar. */ pinned: boolean; open: number; done: number; overdue: number; nextDue: string | null };
 const PROJECTS = `select p.*, count(t.id) filter (where t.status <> 'done')::int as open, count(t.id) filter (where t.status = 'done' and not t.skipped)::int as done,
     count(t.id) filter (where t.status <> 'done' and t.due_day < $2)::int as overdue, min(t.due_day) filter (where t.status <> 'done') as next_due
   from task_projects p left join tasks t on t.project_id = p.id where p.mail_account_id = $1`;
-const toProject = (row: any): TaskProject => ({ id: row.id, name: row.name, notes: row.notes, color: row.color, dueDay: row.due_day, archived: row.archived_at !== null, open: row.open, done: row.done, overdue: row.overdue, nextDue: row.next_due });
+const toProject = (row: any): TaskProject => ({ id: row.id, name: row.name, notes: row.notes, color: row.color, dueDay: row.due_day, archived: row.archived_at !== null, pinned: row.pinned_at !== null, open: row.open, done: row.done, overdue: row.overdue, nextDue: row.next_due });
 
 export async function listTaskProjects(db: Queryable, accountId: string, today: string): Promise<TaskProject[]> {
-  return (await db.query(`${PROJECTS} group by p.id order by (p.archived_at is not null), lower(p.name)`, [accountId, today])).map(toProject);
+  return (await db.query(`${PROJECTS} group by p.id order by (p.archived_at is not null), p.position, lower(p.name)`, [accountId, today])).map(toProject);
 }
 export async function getTaskProject(db: Queryable, accountId: string, id: string, today: string): Promise<TaskProject | null> {
   const [row] = await db.query(`${PROJECTS} and p.id = $3 group by p.id`, [accountId, today, id]);
@@ -37,7 +37,7 @@ export async function saveTaskProject(db: Queryable, accountId: string, input: P
       return rows.length ? { ok: true, id } : taskRefuse("That project was not found.");
     }
     const made = `tpr_${randomUUID()}`;
-    const rows = await db.query("insert into task_projects (id, mail_account_id, name, notes, color, due_day) select $1, $2, $3, $4, $5, $6 where (select count(*) from task_projects where mail_account_id = $2) < $7 returning id", [made, accountId, name, input.notes.trim(), color, input.dueDay, MAX_PROJECTS]);
+    const rows = await db.query("insert into task_projects (id, mail_account_id, name, notes, color, due_day, position) select $1, $2, $3, $4, $5, $6, (select coalesce(max(position), -1) + 1 from task_projects where mail_account_id = $2) where (select count(*) from task_projects where mail_account_id = $2) < $7 returning id", [made, accountId, name, input.notes.trim(), color, input.dueDay, MAX_PROJECTS]);
     return rows.length ? { ok: true, id: made } : taskRefuse(`There can be at most ${MAX_PROJECTS} projects.`);
   } catch (error) {
     if (duplicate(error)) return taskRefuse("There is already a project with that name.");
@@ -45,10 +45,10 @@ export async function saveTaskProject(db: Queryable, accountId: string, input: P
   }
 }
 export async function archiveTaskProject(db: Queryable, accountId: string, id: string, archived: boolean): Promise<TaskResult> {
-  const rows = await db.query("update task_projects set archived_at = case when $3 then coalesce(archived_at, now()) end, updated_at = now() where id = $1 and mail_account_id = $2 returning id", [id, accountId, archived]);
+  const rows = await db.query("update task_projects set archived_at = case when $3 then coalesce(archived_at, now()) end, pinned_at = case when $3 then null else pinned_at end, updated_at = now() where id = $1 and mail_account_id = $2 returning id", [id, accountId, archived]);
   return rows.length ? { ok: true } : taskRefuse("That project was not found.");
 }
-/** The project goes; its tasks stay, without a project. */
+/** The project goes; its tasks stay, without a project, and its conversations stay in the mailbox. */
 export async function deleteTaskProject(db: Queryable, accountId: string, id: string): Promise<TaskResult> {
   return (await db.query("delete from task_projects where id = $1 and mail_account_id = $2 returning id", [id, accountId])).length ? { ok: true } : taskRefuse("That project was not found.");
 }

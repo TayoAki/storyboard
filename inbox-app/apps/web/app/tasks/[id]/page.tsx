@@ -42,7 +42,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             ...(task.planDay ? [{ term: "Planned for", detail: dayLabel(task.planDay) }] : []),
             ...(task.remind !== "none" ? [{ term: "Reminder", detail: <>{taskReminderLabel(task.remind, settings.remindTime)}{task.remindAt && <div className="ui-muted"><DateTime value={task.remindAt} />{task.reminded ? ", passed" : ""}</div>}</> }] : []),
             ...(task.repeat ? [{ term: "Repeats", detail: repeatText(task.repeat) }] : []),
-            { term: "Project", detail: task.projectId ? <Link href={`/tasks/projects/${task.projectId}`}>{task.projectName}</Link> : "None" },
+            { term: "Project", detail: task.projectId ? <Link href={`/projects/${task.projectId}`}>{task.projectName}</Link> : "None" },
             { term: "Who does it", detail: task.assigneeName ?? (task.wasWith ? `Nobody. It was ${task.wasWith}’s, who no longer works in this mailbox` : "Nobody yet") },
             { term: "Priority", detail: TASK_PRIORITY_LABEL[task.priority] },
             ...(task.minutes ? [{ term: "Takes about", detail: minutesText(task.minutes) }] : []),

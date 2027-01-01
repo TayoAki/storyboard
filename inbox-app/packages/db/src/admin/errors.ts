@@ -31,6 +31,7 @@ const SOURCES = `
   union all select 'ai', null, p.error_class, p.mail_account_id, p.created_at from drafting_playground_runs p where p.error_class is not null
   union all select 'ai', null, s.error_class, s.mail_account_id, s.created_at from style_learning_runs s where s.error_class is not null
   union all select 'ai', null, c.error_class, c.mail_account_id, c.created_at from category_runs c where c.error_class is not null
+  union all select 'ai', null, j.error_class, j.mail_account_id, j.created_at from project_runs j where j.error_class is not null
   union all select 'ai', null, x.error_class, t.mail_account_id, x.created_at from assistant_messages x join assistant_threads t on t.id = x.thread_id where x.error_class is not null
   union all select 'ai', null, w.error_class, w.mail_account_id, w.created_at from companion_turns w where w.error_class is not null`;
 

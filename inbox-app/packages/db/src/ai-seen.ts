@@ -6,7 +6,7 @@ import type { Queryable } from "./db";
  * Nothing is estimated: a feature that does not record a model is not listed,
  * and AI_NOT_LISTED says which those are.
  */
-export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "tasks" | "playground" | "style" | "categories" | "assistant" | "authoring" | "meetings" | "companion" | "browser";
+export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "tasks" | "playground" | "style" | "categories" | "projects" | "assistant" | "authoring" | "meetings" | "companion" | "browser";
 
 /** What was sent, in plain words. Must stay true to packages/ai/src (emailBlock and the callers of it). */
 export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boolean }> = {
@@ -20,6 +20,7 @@ export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boo
   playground: { title: "Drafting try-out", sent: "The email you typed or pasted, and your writing notes.", perEmail: false },
   style: { title: "Learning your writing style", sent: "Short excerpts of emails you sent, without the names of the people you wrote to.", perEmail: false },
   categories: { title: "Sorting senders", sent: "Senders’ names and addresses with up to five recent subjects each. No text of emails.", perEmail: false },
+  projects: { title: "Filing into projects", sent: "The sender’s name and address, the subject and the first 600 characters of the newest email, with your projects’ names and descriptions. For a first list of projects: sender, subject and preview of up to 200 conversations. No attachments or file names. Only if you asked for a list, or switched filing on.", perEmail: false },
   assistant: { title: "Assistant", sent: "Your questions and what the app looked up to answer them: rules, counts, and senders and subjects from the log.", perEmail: false },
   authoring: { title: "Writing a rule from your words", sent: "Your description and the names of your rules. No email.", perEmail: false },
   meetings: { title: "Preparing a meeting", sent: "The meeting’s title, and up to 24 emails between you and the people in it: names, subject, date and the first 2,000 characters of each.", perEmail: false },
@@ -47,6 +48,7 @@ const OTHERS = `
   select 'playground' as use, model, tokens_in, tokens_out, created_at as at from drafting_playground_runs where mail_account_id = $1 and model is not null
   union all select 'style', model, tokens_in, tokens_out, created_at from style_learning_runs where mail_account_id = $1 and model is not null
   union all select 'categories', model, tokens_in, tokens_out, created_at from category_runs where mail_account_id = $1 and model is not null
+  union all select 'projects', model, tokens_in, tokens_out, created_at from project_runs where mail_account_id = $1 and model is not null
   union all select 'authoring', model, tokens_in, tokens_out, created_at from rule_drafts where mail_account_id = $1 and model is not null
   union all select 'meetings', model, tokens_in, tokens_out, created_at from meeting_briefs where mail_account_id = $1 and model is not null
   union all select 'assistant', m.model, m.tokens_in, m.tokens_out, m.created_at from assistant_messages m join assistant_threads t on t.id = m.thread_id where t.mail_account_id = $1 and m.model is not null

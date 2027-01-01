@@ -44,6 +44,7 @@ export const ADMIN_COLUMNS = {
   drafting_playground_runs: MODEL_ROW,
   style_learning_runs: MODEL_ROW,
   category_runs: MODEL_ROW,
+  project_runs: MODEL_ROW,
   companion_turns: MODEL_ROW,
   browser_steps: MODEL_ROW,
   assistant_messages: ["thread_id", "created_at", "model", "tokens_in", "tokens_out", errorClass],

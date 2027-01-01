@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { badgeText, Icon, Kbd, Tooltip, useNavBadges, useShell, type IconName } from "@/components/ui";
+import { ColorDot } from "@/components/calendar/Views";
 import { CategoryDot, LabelDot } from "./LabelChip";
 import { useMailOverview } from "./mail-overview";
 import { COMPOSE, filtersFromParams, mailHref, VIEWS, type MailFilters } from "./types";
 import "./mail.css";
 
-type Part = "more" | "categories" | "labels";
+type Part = "more" | "projects" | "categories" | "labels";
 const FOLDED = "mail-sidebar";
 const OTHER_SCREENS = [
   { href: "/mail/snoozed", label: "Snoozed", icon: "clock" },
@@ -18,7 +19,7 @@ const OTHER_SCREENS = [
   { href: "/mail/all", label: "All mailboxes", icon: "grid" },
 ] as const;
 
-/** The mailbox's side of the sidebar: write, the inbox, the other folders, the categories of senders, the labels, and its settings. Every entry is a real link. */
+/** The mailbox's side of the sidebar: write, the inbox, the other folders, the pinned projects, the categories of senders, the labels, and its settings. Every entry is a real link. */
 export function MailSidebar({ canWrite }: { canWrite: boolean }) {
   const pathname = usePathname() ?? "";
   const params = useSearchParams();
@@ -27,7 +28,7 @@ export function MailSidebar({ canWrite }: { canWrite: boolean }) {
   const overview = useMailOverview();
   const inList = pathname === "/mail";
   const filters = inList ? filtersFromParams(params) : null;
-  const [open, setOpen] = useState<Record<Part, boolean>>({ more: false, categories: true, labels: true });
+  const [open, setOpen] = useState<Record<Part, boolean>>({ more: false, projects: true, categories: true, labels: true });
   useEffect(() => {
     try {
       setOpen((current) => ({ ...current, ...(JSON.parse(localStorage.getItem(FOLDED) ?? "{}") as Partial<Record<Part, boolean>>) }));
@@ -69,6 +70,7 @@ export function MailSidebar({ canWrite }: { canWrite: boolean }) {
   const inMore = (filters && filters.view !== "inbox" && !filters.label && !filters.category) || OTHER_SCREENS.some((entry) => pathname === entry.href);
   const showMore = open.more || rail || inMore;
   const labels = overview?.labels ?? [];
+  const projects = overview?.projects ?? [];
   const categories = overview?.categories ?? [];
   const heading = (part: Part, text: string, shown: boolean, extra?: ReactNode) => (
     <div className="mail-side-heading">
@@ -94,6 +96,14 @@ export function MailSidebar({ canWrite }: { canWrite: boolean }) {
           </ul>
         )}
       </div>
+      {!rail && (
+        <div>
+          {heading("projects", "Projects", open.projects, <Link href="/projects" onClick={closeMenu}>See all<span className="ui-sr-only"> projects</span></Link>)}
+          {open.projects && (projects.length === 0
+            ? overview && <p className="ui-muted mail-side-none">None pinned. <Link href="/projects" onClick={closeMenu}>Choose some</Link></p>
+            : <ul>{projects.map((project) => link(`/projects/${encodeURIComponent(project.id)}`, project.name, <span className="mail-project-dot"><ColorDot color={project.color} /></span>, pathname === `/projects/${project.id}`, { count: project.unread }))}</ul>)}
+        </div>
+      )}
       {!rail && (
         <div>
           {heading("categories", "Categories", open.categories, <Link href="/categories" onClick={closeMenu}>Edit<span className="ui-sr-only"> the categories</span></Link>)}

@@ -6,7 +6,7 @@ export const TASK_LINKS: SectionLink[] = [
   { href: "/tasks/upcoming", label: "Upcoming" },
   { href: "/tasks/week", label: "Week plan" },
   { href: "/tasks/board", label: "Board" },
-  { href: "/tasks/projects", label: "Projects" },
+  { href: "/projects", label: "Projects" },
   { href: "/tasks/people", label: "People" },
   { href: "/tasks/suggestions", label: "Suggestions" },
   { href: "/tasks/repeating", label: "Repeating" },

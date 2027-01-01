@@ -111,7 +111,7 @@ describe("lib/nav.ts", () => {
   });
 
   it("keeps the everyday list short", () => {
-    expect(NAV.filter((item) => MAIN_GROUPS.some((group) => group === item.group)).map((item) => item.label)).toEqual(["Today", "Chat", "Rules", "Review queue", "Replies", "Channels", "Bulk unsubscribe", "Bulk archive", "Analytics"]);
+    expect(NAV.filter((item) => MAIN_GROUPS.some((group) => group === item.group)).map((item) => item.label)).toEqual(["Today", "Chat", "Rules", "Review queue", "Replies", "Channels", "Projects", "Bulk unsubscribe", "Bulk archive", "Analytics"]);
     expect(NAV.filter((item) => item.pinned).map((item) => item.label)).toEqual(["Settings"]);
   });
 

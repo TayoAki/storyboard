@@ -64,3 +64,4 @@ export * from "./qr";
 export * from "./plans";
 export * from "./browse";
 export * from "./rich-text";
+export * from "./project-files";

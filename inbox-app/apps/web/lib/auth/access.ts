@@ -141,6 +141,10 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/calendar/**", "act"),
   on("WRITE", "/api/tasks/settings", "mailbox"), // whether the AI reads mail for suggestions, and where reminders go
   on("WRITE", "/api/tasks/**", "act"),
+  on("PUT", "/api/projects/settings", "mailbox"), // whether the AI reads mail to file it
+  on("WRITE", "/api/projects/setup/**", "mailbox"),
+  on("POST", "/api/projects/files/keep", "replies"), // adds to the files rules attach
+  on("WRITE", "/api/projects/**", "act"),
   on("PUT", "/api/booking/page", "mailbox"),
   on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
   on("POST", "/api/booking/emails/*", "send"),

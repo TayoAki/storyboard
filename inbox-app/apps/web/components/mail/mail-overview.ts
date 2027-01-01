@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { apiRequest } from "@/components/ui";
 
 /** The numbers and labels around the list: for the sidebar and the inbox tabs, which both show them. Read once for both. */
-export type MailOverview = { mailbox: string; labels: string[]; /** The most that is counted; more shows as "99+". */ all: number; unread: number; tabs: Record<string, number>; /** Unread conversations in the inbox, by label. */ unreadByLabel: Record<string, number>; /** The categories that have senders. */ categories: { id: string; name: string; color: string; unread: number }[] };
+export type MailOverview = { mailbox: string; labels: string[]; /** The most that is counted; more shows as "99+". */ all: number; unread: number; tabs: Record<string, number>; /** Unread conversations in the inbox, by label. */ unreadByLabel: Record<string, number>; /** The categories that have senders. */ categories: { id: string; name: string; color: string; unread: number }[]; /** The pinned ones. */ projects: { id: string; name: string; color: number; unread: number }[] };
 
 const EVERY_MS = 60_000;
 let value: MailOverview | null = null;

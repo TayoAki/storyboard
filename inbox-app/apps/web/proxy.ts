@@ -2,6 +2,7 @@ import { isAdminPath } from "@app/core";
 import { billingSetup, findSession, getDb, memberAccess, operatorFor, renewSession, ruleLockProblem, type SessionView } from "@app/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { accessProblem, classifyRequest, NEED_HEADER, ruleTouched } from "@/lib/auth/access";
+import { previewRefusal } from "@/lib/auth/preview";
 import { classifyPath, crossSiteProblem, gatedPage, isApiPath, isSitePath, loginPath, safeNextPath, sessionCookieName, sessionCookieOptions } from "@/lib/auth/policy";
 import { devPagesEnabled } from "@/lib/nav";
 import { sitePageExists } from "@/lib/site/exists";
@@ -32,6 +33,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const kind = classifyPath(pathname);
   if (kind === "exempt") return NextResponse.next();
+  const locked = previewRefusal(request.headers.get("authorization"));
+  if (locked) return locked;
   const api = isApiPath(pathname);
   const admin = isAdminPath(pathname);
   // Asked about as an address nobody listed, so not even a refusal by role tells that it exists.

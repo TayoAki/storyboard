@@ -7,6 +7,7 @@ import { TeamBar } from "@/components/team/Presence";
 import { AppDecisions } from "./AppDecisions";
 import { threadState } from "./list-state";
 import { MessageCard } from "./MessageCard";
+import { ProjectPicker } from "@/components/projects/ProjectPicker";
 import { RichBody } from "./RichBody";
 import { useMailRights } from "./Rights";
 import { LabelChip } from "./LabelChip";
@@ -59,6 +60,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
       {!alone && <IconButton icon={split ? "close" : "arrow-left"} label={split ? "Close the email" : "Back to the list"} onClick={onClose} />}
       <div className="mail-reader-title">
         {data && <h2>{data.thread.subject || "(no subject)"}</h2>}
+        {data && <ProjectPicker threadId={threadId} mark={String(data.thread.messages.length)} />}
         {state?.labels.map((label) => <LabelChip key={label} name={label} />)}
         {state?.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
       </div>

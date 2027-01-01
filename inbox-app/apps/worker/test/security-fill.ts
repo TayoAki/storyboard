@@ -29,7 +29,8 @@ export async function readSchema(db: Db): Promise<Schema> {
   )) columns.set(row.table, [...(columns.get(row.table) ?? []), row]);
   const keys = await db.query<Key>(
     `select k.conrelid::regclass::text as table, a.attname as column, k.confrelid::regclass::text as parent, p.attname as "parentColumn"
-     from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] join pg_attribute p on p.attrelid = k.confrelid and p.attnum = k.confkey[1]
+     from pg_constraint k cross join lateral unnest(k.conkey, k.confkey) as pair(mine, theirs)
+       join pg_attribute a on a.attrelid = k.conrelid and a.attnum = pair.mine join pg_attribute p on p.attrelid = k.confrelid and p.attnum = pair.theirs
      where k.contype = 'f' and k.connamespace = 'public'::regnamespace`,
   );
   const checks = new Map<string, string[]>();

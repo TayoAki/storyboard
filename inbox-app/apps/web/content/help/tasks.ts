@@ -2,6 +2,44 @@ import type { Article } from "./types";
 
 export const TASKS: readonly Article[] = [
   {
+    slug: "projects", title: "Keep everything about a project together", topic: "mail",
+    summary: "Conversations, files and tasks of one piece of work on one page. The AI can file new email into it.",
+    words: "project folder organise organize file filing automatic sort archive pin client deal document name naming rename attachment",
+    screens: [{ href: "/projects", label: "Projects" }, { href: "/projects/setup", label: "Suggest projects" }],
+    body: `
+A project is one piece of work, one client, one deal or one event. Filing only changes where you find things in this app. Nothing in your mailbox is moved, labelled or archived.
+
+## Start with a list
+
+1. On [Projects](/projects), press “Suggest projects”, then “Find my projects”. The owner or an admin can do this.
+2. Rename, merge or leave out what the AI found. Nothing is made yet.
+3. Press the button at the bottom to make them. That is the only step that changes anything.
+
+You can also press “New project” and add a line about what belongs in it. The AI goes by that line.
+
+## New email
+
+With “File new email by itself” on, the AI puts each new conversation in the project it is about. Later emails in that conversation follow without asking the AI again. When it is not sure, it asks you under “Where do these belong?”.
+
+To put a conversation somewhere else, use the button beside its subject, or the menu on the project. Your choice stands, and the AI learns from it. “Undo” takes a change back.
+
+## Files
+
+Files that came with the conversations are sorted by kind and get one clear name, such as 2027-01 Harbour Street invoice.pdf. Choose the pattern under “Names of files”, or rename a single file. The emails keep the sender’s names.
+
+## Keep the list short
+
+- Drag projects into the order you want. The menu on each has “Move up” and “Move down”.
+- Pin up to five. They show in the mail sidebar.
+- Archive a project when it is finished. Everything stays in it, and new email no longer goes there.
+
+## What the AI reads
+
+For a list: who wrote, the subject and the preview of your 200 most recent conversations, without mail that has an unsubscribe link. For filing: the sender, the subject and the first 600 characters of the newest email. Never the files or their names. It counts toward your [daily AI limit](/help/insights-and-usage).
+`,
+    related: ["tasks", "sender-categories", "what-the-ai-sees"],
+  },
+  {
     slug: "tasks", title: "Turn an email into a task", topic: "mail",
     summary: "By hand from the email, by a rule, or from a suggestion you accept. The task keeps a link to the email.",
     words: "to do todo list project assign board week plan template done",

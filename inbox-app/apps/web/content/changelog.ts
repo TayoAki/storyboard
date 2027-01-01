@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "projects", date: "2027-01-01", title: "Projects that fill themselves",
+    summary: "Everything about one piece of work in one place.",
+    added: [
+      { text: "A page for each project with its conversations, files and tasks", href: "/help/projects" },
+      { text: "A suggested list of projects from your recent email, approved in one go" },
+      { text: "New email filed by the AI, with a question when it is not sure and an undo for all of it" },
+      { text: "One clear name for every file, pinned projects in the mail sidebar, and an archive for finished ones" },
+    ],
+  },
+  {
     id: "tasks", date: "2026-12-31", title: "Tasks from your email",
     summary: "Turn an email into something to do, and see it through.",
     added: [

@@ -33,4 +33,5 @@ import "./meetings";
 import "./security";
 import "./billing";
 import "./browser";
+import "./projects";
 export {};

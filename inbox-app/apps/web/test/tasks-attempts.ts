@@ -1,5 +1,6 @@
 import { createTask, EMPTY_TASK, saveTaskProject, saveTaskTemplate, type Db } from "@app/db";
 import * as oneProject from "@/app/api/tasks/projects/[id]/route";
+import * as pin from "@/app/api/projects/[id]/pin/route";
 import * as oneTask from "@/app/api/tasks/[id]/route";
 import * as taskEmail from "@/app/api/tasks/[id]/email/route";
 import * as taskStatus from "@/app/api/tasks/[id]/status/route";
@@ -22,6 +23,7 @@ export async function tasksFixtures(db: Db, put: (table: string, values: Record<
 }
 
 export const TASK_ATTEMPTS = [
+  { name: "pin a project", module: pin, method: "PUT", id: "taskProject", body: { pinned: true } },
   { name: "task change", module: oneTask, method: "PATCH", id: "task", body: { title: "Taken over" } },
   { name: "task steps", module: taskSteps, method: "POST", id: "task", body: { add: "Taken over" } },
   { name: "finish a task", module: taskStatus, method: "POST", id: "task", body: { status: "done" } },
