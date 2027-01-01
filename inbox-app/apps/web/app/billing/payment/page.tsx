@@ -17,7 +17,7 @@ export default async function PaymentPage() {
     return (
       <>
         <BillingHeader page={page} title="Payment" />
-        {subscription ? <EmptyState icon="lock" title="Shown to the owner, admins and whoever pays" /> : <EmptyState icon="check-circle" title="There is nothing to pay" description={`This mailbox is on ${base}.`} action={page.admin ? <LinkButton href="/billing/plans">See the plans</LinkButton> : undefined} />}
+        {subscription ? <EmptyState icon="lock" title="Shown to the owner, admins and whoever pays" /> : <EmptyState icon="check-circle" title="There is nothing to pay" description={`This company is on ${base}.`} action={page.admin ? <LinkButton href="/billing/plans">See the plans</LinkButton> : undefined} />}
       </>
     );
   }

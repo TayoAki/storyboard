@@ -8,8 +8,14 @@ import { stripeHttp } from "./stripe-http";
  */
 export type StripePrice = { id: string; active: boolean; amount: number | null; currency: string; interval: string; intervalCount: number; taxBehavior: string };
 export type StripeDiscount = { name: string; percentOff: number | null; amountOff: number | null; currency: string | null; duration: string; endsAt: Date | null };
+/** One thing that is charged for, and how many of it. */
+export type StripeItem = { id: string; priceId: string; quantity: number };
+/** A change to one of them: without an id it is new, 'deleted' takes it away. */
+export type StripeItemChange = { id?: string; price: string; quantity: number } | { id: string; deleted: true };
 export type StripeSubscription = {
   id: string; customerId: string; status: string; createdAt: Date;
+  items: StripeItem[];
+  /** The first of them, which is the plan itself once seats.ts has put it there. */
   itemId: string | null; priceId: string | null; periodEnd: Date | null;
   /** When it is going to end, or ended. Null while it goes on. */
   endsAt: Date | null;
@@ -33,7 +39,7 @@ export interface Stripe {
   price(id: string): Promise<StripePrice>;
   createCustomer(input: { email: string; installation: string; key: string }): Promise<string>;
   customerDetails(customerId: string): Promise<StripeDetails>;
-  startCheckout(input: { customerId: string; priceId: string; promotionId?: string | null; successUrl: string; cancelUrl: string; installation: string; automaticTax: boolean; key: string }): Promise<{ id: string; url: string }>;
+  startCheckout(input: { customerId: string; items: { price: string; quantity: number }[]; trialDays?: number | null; promotionId?: string | null; successUrl: string; cancelUrl: string; installation: string; automaticTax: boolean; key: string }): Promise<{ id: string; url: string }>;
   /** Makes a started purchase impossible to finish. False when it had been finished already. */
   expireCheckout(checkoutId: string): Promise<boolean>;
   checkoutSubscription(checkoutId: string): Promise<string | null>;
@@ -42,8 +48,10 @@ export interface Stripe {
   subscriptions(customerId: string): Promise<StripeSubscription[]>;
   /** Null when Stripe does not know it. */
   subscription(id: string): Promise<StripeSubscription | null>;
-  previewChange(input: { subscription: StripeSubscription; priceId: string; at: Date }): Promise<StripePreview>;
-  changePrice(input: { subscription: StripeSubscription; priceId: string; at: Date; key: string }): Promise<void>;
+  previewChange(input: { subscription: StripeSubscription; items: StripeItemChange[]; at: Date }): Promise<StripePreview>;
+  changeItems(input: { subscription: StripeSubscription; items: StripeItemChange[]; at: Date; key: string }): Promise<void>;
+  /** More or fewer of what is paid for already. The difference for the rest of the period is on the next invoice. */
+  countItems(id: string, items: StripeItemChange[]): Promise<void>;
   /** true: ends with the paid period. false: goes on. */
   endWithPeriod(id: string, end: boolean): Promise<void>;
   /** Ends now. Open invoices are not collected any more. Fine when it has ended already. */

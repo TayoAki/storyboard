@@ -35,11 +35,15 @@ export async function buildPersonalExport(db: Queryable, userId: string, now = n
   const [person] = await db.query("select * from users where id = $1", [userId]);
   if (!person) return null;
   const tables: PersonalExport["tables"] = {};
-  for (const { table, column } of await discoverPersonTables(db)) {
-    const rows = await db.query(`select * from ${quote(table)} where ${quote(column)} = $1`, [userId]);
+  // A table can name a person twice (who invited, who came): each row goes in once.
+  const named = new Map<string, string[]>();
+  for (const { table, column } of await discoverPersonTables(db)) named.set(table, [...(named.get(table) ?? []), column]);
+  for (const [table, columns] of named) {
+    const rows = await db.query(`select * from ${quote(table)} where ${columns.map((column) => `${quote(column)} = $1`).join(" or ")}`, [userId]);
     const clean = rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value !== null && HIDDEN.test(key) ? REDACTED : value])));
-    tables[table] = [...(tables[table] ?? []), ...clean];
+    tables[table] = clean;
   }
+  tables.organizations = await db.query("select o.* from organizations o join organization_members m on m.organization_id = o.id where m.user_id = $1 order by o.created_at, o.id", [userId]);
   const mailboxes: AccountExport[] = [];
   const notExported: PersonalExport["notExported"] = [];
   for (const mailbox of await listMailboxes(db, userId)) {

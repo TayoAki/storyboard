@@ -1,4 +1,4 @@
-import { memberAccess, syncMailboxBilling, type Db } from "@app/db";
+import { memberAccess, syncCompanyBilling, type Db } from "@app/db";
 import * as invoice from "@/app/api/billing/invoices/[id]/route";
 import { setBillingStripe } from "@/lib/billing";
 import { billingEnv, buy, clientOf, contextFor, newFake } from "../../../packages/db/test/billing-world";
@@ -14,7 +14,7 @@ export async function billingFixtures(db: Db) {
     if (!(await memberAccess(db, user, mailbox))) continue;
     const context = await contextFor(db, fake, user, mailbox);
     await buy(context, fake);
-    await syncMailboxBilling(db, context.stripe, context.setup, mailbox);
+    await syncCompanyBilling(db, context.stripe, context.setup, mailbox);
   }
   const [mine] = [...fake.invoices.values()];
   return { invoice: mine!.id as string };

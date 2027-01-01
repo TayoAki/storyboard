@@ -75,3 +75,16 @@ export function grantableRoles(role: string): Role[] {
 }
 /** Whether `actor` may change or remove a person with role `target`. The owner is out of reach for everyone. */
 export const mayManage = (actor: Access | null | undefined, target: string): boolean => may(actor, "team") && target !== "owner";
+
+// ---- the company ------------------------------------------------------------
+// Apart from the roles above on purpose: running the company is about people, mailboxes as such and the bill. It opens nobody's mail.
+
+export const COMPANY_ROLES = ["member", "admin", "owner"] as const;
+export type CompanyRole = (typeof COMPANY_ROLES)[number];
+/** May look after people, mailboxes and the plan. */
+export const runsCompany = (role: string | null | undefined): boolean => role === "owner" || role === "admin";
+export const COMPANY_ROLE_WORDS: Record<CompanyRole, { label: string; about: string }> = {
+  owner: { label: "Owner", about: "Does everything an admin does, and can hand the company over. There is always one." },
+  admin: { label: "Admin", about: "Invites and removes people, adds mailboxes, and looks after the plan and the bill." },
+  member: { label: "Member", about: "Works in their own mailboxes and in those shared with them." },
+};

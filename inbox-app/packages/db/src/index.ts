@@ -146,6 +146,8 @@ export * from "./security-checkup";
 export * from "./security-sample";
 export * from "./totp";
 export * from "./billing";
+export * from "./companies";
+export * from "./company-invitations";
 export * from "./companion";
 export * from "./voice-words";
 export * from "./browser-runs";

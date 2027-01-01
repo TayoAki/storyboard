@@ -1,5 +1,5 @@
 import { may } from "@app/core";
-import { appsFromEnv, countCompanionUse, failCompanionTurn, getAccountSettings, getDb, listConnections, loadEngineSettings, startCompanionTurn } from "@app/db";
+import { appsFromEnv, assistantLimitProblem, countCompanionUse, failCompanionTurn, getAccountSettings, getDb, listConnections, loadEngineSettings, startCompanionTurn } from "@app/db";
 import { NextResponse } from "next/server";
 import { devAccessDenied, requireMember } from "@/lib/account";
 import { browserAvailable } from "@/lib/companion/browser";
@@ -43,6 +43,8 @@ export async function POST(request: Request, { params }: Params) {
   const standard = companionModel();
   const settings = await loadEngineSettings(db, account.id, { classifyModel: standard, draftModel: standard });
   if (settings.overBudgetWhy) return no(429, `${settings.overBudgetWhy}.`);
+  const full = await assistantLimitProblem(db, account.id);
+  if (full) return no(429, full);
   const turn = await startCompanionTurn(db, account.id, user.id);
   if (!turn) return no(429, "You have reached today’s limit for the assistant. It is back tomorrow.");
 

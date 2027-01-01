@@ -80,6 +80,7 @@ export const NAV: NavItem[] = [
   { href: "/reports", label: "Email reports", group: "Reports", icon: "chart", sub: true },
   { href: "/security/account", label: "Security", group: "Account", icon: "shield", sub: true },
   { href: "/privacy-choices", label: "Privacy choices", group: "Account", icon: "eye", sub: true },
+  { href: "/company", label: "Company", group: "Account", icon: "users", sub: true },
   { href: "/billing", label: "Plan and billing", group: "Account", icon: "star", badge: "billing", sub: true },
 ];
 

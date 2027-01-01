@@ -165,10 +165,9 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/team/conversations/**", "act"),
   on("WRITE", "/api/team/comments/*", "act"),
   on("WRITE", "/api/team/**", "team"),
-  // The plan. Whoever pays keeps these two whatever their role is by now: the routes check who it is.
-  on("POST", "/api/billing/cancel", "self"),
-  on("POST", "/api/billing/portal", "self"),
-  on("WRITE", "/api/billing/**", "mailbox"),
+  // The company and its plan. What counts is the role in the company, not in the mailbox in use: packages/db/src/companies.ts and billing/ check it.
+  on("ANY", "/api/company/**", "self"),
+  on("ANY", "/api/billing/**", "self"),
   on("ANY", "/api/admin/**", "owner"), // Running the service. No role opens it: proxy.ts lets only the operators named in ADMIN_EMAILS through and answers 404 to everyone else.
 ];
 

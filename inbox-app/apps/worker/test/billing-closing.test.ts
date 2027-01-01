@@ -1,5 +1,5 @@
 import {
-  billingHistory, cancelClosure, cancelPlan, changeRole, createInvitation, deleteAccountData, endingsWaiting, getBillingInvoice, leaveTeam, listBillingInvoices, liveSubscription, memberAccess, openPortal, paidByPerson, previewPlanChange, removeMailbox, removeMember, requestClosure, resumePlan, runBillingEndings, runClosure, runUntilEmpty, startCheckout, transferOwnership, type BillingContext, type Db,
+  billingHistory, cancelClosure, cancelPlan, changeCompanyRole, companyOfMailbox, createInvitation, deleteAccountData, endingsWaiting, getBillingInvoice, leaveCompany, listBillingInvoices, liveSubscription, memberAccess, openPortal, paidByPerson, previewPlanChange, removeFromCompany, removeMailbox, requestClosure, resumePlan, runBillingEndings, runClosure, runUntilEmpty, startCheckout, transferCompany, type BillingContext, type Db,
 } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { billingEnv, buy, clientOf, contextFor, deliverEvents, newFake } from "../../../packages/db/test/billing-world";
@@ -13,6 +13,7 @@ let db: Db;
 let fake: FakeStripe;
 const ME = "user_test";
 beforeAll(async () => { db = await setupDb(); Object.assign(process.env, billingEnv()); vi.spyOn(console, "error").mockImplementation(() => {}); });
+let COMPANY = "";
 beforeEach(async () => {
   await reset(db);
   for (const table of ["billing_events", "billing_endings", "jobs", "audit_events"]) await db.query(`delete from ${table}`);
@@ -20,14 +21,19 @@ beforeEach(async () => {
   setStripe(() => clientOf(fake));
   await db.query("insert into users (id, email) values ('user_mate', 'mate@elsewhere.test')");
   await db.query("insert into mailbox_members (user_id, mailbox_id, role) values ('user_mate', $1, 'admin')", [ACCOUNT]);
+  COMPANY = (await companyOfMailbox(db, ACCOUNT))!;
+  await admin();
 });
+/** Runs the company with its owner. */
+const admin = () => db.query("insert into organization_members (organization_id, user_id, role) values ($1, 'user_mate', 'admin') on conflict (organization_id, user_id) do update set role = 'admin'", [COMPANY]);
+const by = (userId: string) => ({ companyId: COMPANY, userId, name: userId });
 afterAll(async () => { setStripe(null); vi.restoreAllMocks(); for (const key of Object.keys(billingEnv())) delete process.env[key]; await db.close(); });
 
 const drain = () => runUntilEmpty(db, handlersFor(engineFor(db, fakePlanner())), { backoffSeconds: 0 });
 const as = (userId: string) => contextFor(db, fake, userId, ACCOUNT);
 const actor = async (userId: string) => (await memberAccess(db, userId, ACCOUNT))!;
 const atStripe = (id: string) => { const held = fake.subscriptions.get(id)!; return held.status === "canceled" ? "ended" : held.cancel_at_period_end ? "ending" : held.status; };
-const alone = () => db.query("delete from mailbox_members where user_id = 'user_mate'");
+const alone = async () => { await db.query("delete from mailbox_members where user_id = 'user_mate'"); await db.query("delete from organization_members where user_id = 'user_mate'"); };
 const overdue = () => db.query("update account_closures set delete_after = now() - interval '1 minute'");
 async function paidBy(context: BillingContext): Promise<string> {
   const { id } = await buy(context, fake);
@@ -40,7 +46,7 @@ describe("closing the account of whoever pays", () => {
   it("stops the renewal at once, and ends the subscription when the account is deleted", async () => {
     const id = await paidBy(await as(ME));
     await alone();
-    expect(await paidByPerson(db, ME)).toMatchObject([{ planName: "Test small", mailboxId: ACCOUNT }]);
+    expect(await paidByPerson(db, ME)).toMatchObject([{ planName: "Test small", companyId: COMPANY }]);
     expect((await requestClosure(db, ME)).ok).toBe(true);
     await drain();
     expect(atStripe(id)).toBe("ending");
@@ -128,14 +134,14 @@ describe("closing the account of whoever pays", () => {
   });
 });
 
-describe("the mailbox goes on without whoever paid", () => {
+describe("the company goes on without whoever paid", () => {
   it("handing it over ends the old owner's payments with the period; the plan stays until then", async () => {
     const id = await paidBy(await as(ME));
-    expect(await transferOwnership(db, await actor(ME), "user_mate")).toEqual({ ok: true });
+    expect(await transferCompany(db, by(ME), "user_mate")).toEqual({ ok: true });
     await drain();
     expect(atStripe(id)).toBe("ending");
-    expect((await liveSubscription(db, ACCOUNT))!.status).toBe("active");
-    expect((await billingHistory(db, ACCOUNT)).entries[0]).toMatchObject({ kind: "ending", actor: null, detail: { why: "handed_over" } });
+    expect((await liveSubscription(db, COMPANY))!.status).toBe("active");
+    expect((await billingHistory(db, COMPANY)).entries[0]).toMatchObject({ kind: "ending", actor: null, detail: { why: "handed_over" } });
     // The new owner cannot spend on the old owner's card, and buys when it has ended.
     const next = await as("user_mate");
     expect(await resumePlan(next)).toMatchObject({ code: "not_allowed" });
@@ -148,15 +154,16 @@ describe("the mailbox goes on without whoever paid", () => {
 
   it("an admin who paid and leaves, or is removed, stops paying", async () => {
     const first = await paidBy(await as("user_mate"));
-    expect(await leaveTeam(db, await actor("user_mate"))).toEqual({ ok: true });
+    expect(await leaveCompany(db, by("user_mate"))).toEqual({ ok: true });
     await drain();
     expect(atStripe(first)).toBe("ending");
     fake.renew(first);
     await deliverEvents(db, fake);
     await drain();
     await db.query("insert into mailbox_members (user_id, mailbox_id, role) values ('user_mate', $1, 'admin')", [ACCOUNT]);
+    await admin();
     const second = await paidBy(await as("user_mate"));
-    expect(await removeMember(db, await actor(ME), "user_mate")).toEqual({ ok: true });
+    expect(await removeFromCompany(db, by(ME), "user_mate")).toEqual({ ok: true });
     fake.down = true;
     await drain();
     expect(atStripe(second)).toBe("active");
@@ -165,15 +172,17 @@ describe("the mailbox goes on without whoever paid", () => {
     expect(atStripe(second)).toBe("ending");
   });
 
-  it("removing the mailbox ends it at once; emptying it does not touch it", async () => {
+  it("removing or emptying a mailbox does not touch it; with the company's last person it ends at once", async () => {
     const id = await paidBy(await as(ME));
     await deleteAccountData(db, ACCOUNT);
-    await drain();
-    expect([atStripe(id), (await liveSubscription(db, ACCOUNT))?.id]).toEqual(["active", id]);
+    await alone();
     expect((await removeMailbox(db, { userId: ME, mailboxId: ACCOUNT })).removed).toBe(true);
     await drain();
+    expect([atStripe(id), (await liveSubscription(db, COMPANY))?.id]).toEqual(["active", id]);
+    expect(await leaveCompany(db, by(ME))).toEqual({ ok: true });
+    await drain();
     expect(atStripe(id)).toBe("ended");
-    expect(await db.query("select 1 from billing_customers")).toHaveLength(0);
+    expect(await db.query("select 1 from billing_customers union all select 1 from organizations where id = $1", [COMPANY])).toHaveLength(0);
   });
 });
 
@@ -190,9 +199,9 @@ describe("who may do what", () => {
     expect(atStripe(id)).toBe("ending");
   });
 
-  it("whoever pays can stop paying and see their invoices even as a viewer, and nothing more", async () => {
+  it("whoever pays can stop paying and see their invoices even when they do not run the company any more, and nothing else", async () => {
     const id = await paidBy(await as("user_mate"));
-    await changeRole(db, await actor(ME), "user_mate", "viewer");
+    await changeCompanyRole(db, by(ME), "user_mate", "member");
     const payer = await as("user_mate");
     expect(await previewPlanChange(payer, "big")).toMatchObject({ code: "not_allowed" });
     expect(await startCheckout(payer, { planId: "big" })).toMatchObject({ code: "not_allowed" });
@@ -205,7 +214,7 @@ describe("who may do what", () => {
 
   it("a member who does not pay can end nothing and sees no invoice", async () => {
     const id = await paidBy(await as(ME));
-    await changeRole(db, await actor(ME), "user_mate", "member");
+    await changeCompanyRole(db, by(ME), "user_mate", "member");
     const mate = await as("user_mate");
     expect(await cancelPlan(mate)).toMatchObject({ code: "not_allowed" });
     expect(await listBillingInvoices(mate)).toMatchObject({ invoices: [] });
@@ -219,13 +228,13 @@ describe("who may do what", () => {
     fake.now += 5;
     // The other purchase had been started before the first was finished.
     const other = await clientOf(fake).createCustomer({ email: "mate@elsewhere.test", installation: "https://app.example", key: "k" });
-    await db.query("insert into billing_customers (id, mailbox_id, payer_user_id, stripe_customer_id) values ('bcu_mate', $1, 'user_mate', $2)", [ACCOUNT, other]);
-    const session = await clientOf(fake).startCheckout({ customerId: other, priceId: "price_big", successUrl: "x", cancelUrl: "y", installation: "https://app.example", automaticTax: false, key: "k2" });
+    await db.query("insert into billing_customers (id, organization_id, payer_user_id, stripe_customer_id) values ('bcu_mate', $1, 'user_mate', $2)", [COMPANY, other]);
+    const session = await clientOf(fake).startCheckout({ customerId: other, items: [{ price: "price_big", quantity: 1 }], successUrl: "x", cancelUrl: "y", installation: "https://app.example", automaticTax: false, key: "k2" });
     const second = fake.pay(session.id);
     await deliverEvents(db, fake, (events) => events.reverse());
     await drain();
     expect([atStripe(id), atStripe(second.id)]).toEqual(["active", "ended"]);
-    expect((await billingHistory(db, ACCOUNT)).entries.map((entry) => entry.kind)).toContain("duplicate_ended");
+    expect((await billingHistory(db, COMPANY)).entries.map((entry) => entry.kind)).toContain("duplicate_ended");
   });
 });
 

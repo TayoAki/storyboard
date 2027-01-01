@@ -5,6 +5,7 @@ import { hashSessionToken, normalizeEmail, policyOf, type AuthUser } from "./aut
 import type { Actor } from "./actor";
 import type { Db, Queryable } from "./db";
 import type { MailAccount } from "./repo";
+import { myCompanies, newMailboxProblem } from "./companies";
 
 /**
  * Which mailboxes a person may use, and which one a session is looking at.
@@ -108,7 +109,7 @@ export const memberMay = async (db: Queryable, userId: string, mailboxId: string
 /** Point a session at one of its user's mailboxes. False when the mailbox is not theirs. */
 export async function selectMailbox(db: Queryable, input: { sessionId: string; userId: string; mailboxId: string }): Promise<boolean> {
   const rows = await db.query(
-    `update sessions s set selected_mailbox_id = $3
+    `update sessions s set selected_mailbox_id = $3, selected_organization_id = null
      where s.id = $1 and s.user_id = $2
        and exists (select 1 from mailbox_members m join mail_accounts a on a.id = m.mailbox_id where m.user_id = $2 and a.id = $3)
      returning s.id`,
@@ -143,12 +144,25 @@ export async function renameMailbox(db: Queryable, input: { userId: string; mail
 export type AddMailboxResult = { ok: true; mailbox: Mailbox } | { ok: false; error: string };
 
 /** A new built-in test mailbox for the user. The address only has to be unique among sandbox mailboxes. */
-export async function addSandboxMailbox(db: Queryable, input: { userId: string; email: string }): Promise<AddMailboxResult> {
+export async function addSandboxMailbox(db: Db, input: { userId: string; email: string; companyId?: string | null }): Promise<AddMailboxResult> {
   const email = normalizeEmail(input.email);
+  return db.tx(async (tx) => {
+    const place = await placeForMailbox(tx, input);
+    return place.ok ? putSandboxMailbox(tx, { userId: input.userId, email, companyId: place.companyId }) : place;
+  });
+}
+/** The company a new mailbox goes to, if it may. Null: the person has none yet, and the database starts one. */
+async function placeForMailbox(tx: Queryable, input: { userId: string; companyId?: string | null }): Promise<{ ok: true; companyId: string | null } | { ok: false; error: string }> {
+  const companyId = input.companyId ?? (await myCompanies(tx, input.userId))[0]?.id ?? null;
+  const problem = companyId ? await newMailboxProblem(tx, { userId: input.userId, companyId }) : null;
+  return problem ? { ok: false, error: problem } : { ok: true, companyId };
+}
+async function putSandboxMailbox(db: Queryable, input: { userId: string; email: string; companyId: string | null }): Promise<AddMailboxResult> {
+  const { email } = input;
   const id = `acct_${randomUUID()}`;
   const made = await db.query(
-    "insert into mail_accounts (id, user_id, provider, email) values ($1, $2, 'sandbox', $3) on conflict (provider, email) do nothing returning id",
-    [id, input.userId, email],
+    "insert into mail_accounts (id, user_id, provider, email, organization_id) values ($1, $2, 'sandbox', $3, $4) on conflict (provider, email) do nothing returning id",
+    [id, input.userId, email, input.companyId],
   );
   if (!made.length) return { ok: false, error: "A test mailbox with that address already exists. Choose another address." };
   return { ok: true, mailbox: (await getMailboxForUser(db, input.userId, id))! };
@@ -246,14 +260,14 @@ export async function latestConnections(db: Queryable, userId: string): Promise<
   return Object.fromEntries(rows.map((row) => [row.mailbox_id, toAttempt(row)]));
 }
 
-export type ConnectedMailboxResult = { ok: true; mailboxId: string; created: boolean } | { ok: false; error: string };
+export type ConnectedMailboxResult = { ok: true; mailboxId: string; created: boolean } | { ok: false; error: string; /** The plan has no room for it. */ full?: boolean };
 
 /**
  * Record a mailbox the user has just connected at a provider. Connecting the
  * same address again refreshes the stored connection id. An address already
  * connected by a different person is refused.
  */
-export async function upsertConnectedMailbox(db: Db, input: { userId: string; provider: string; email: string; externalId: string }): Promise<ConnectedMailboxResult> {
+export async function upsertConnectedMailbox(db: Db, input: { userId: string; provider: string; email: string; externalId: string; companyId?: string | null }): Promise<ConnectedMailboxResult> {
   const email = normalizeEmail(input.email);
   return db.tx(async (tx) => {
     const [existing] = await tx.query<MailAccount>("select * from mail_accounts where provider = $1 and email = $2 for update", [input.provider, email]);
@@ -263,8 +277,10 @@ export async function upsertConnectedMailbox(db: Db, input: { userId: string; pr
       await tx.query("update mail_accounts set external_id = $2, status = 'active' where id = $1", [existing.id, input.externalId]);
       return { ok: true, mailboxId: existing.id, created: false };
     }
+    const place = await placeForMailbox(tx, input);
+    if (!place.ok) return { ok: false, error: place.error, full: true };
     const id = `acct_${randomUUID()}`;
-    await tx.query("insert into mail_accounts (id, user_id, provider, email, external_id) values ($1, $2, $3, $4, $5)", [id, input.userId, input.provider, email, input.externalId]);
+    await tx.query("insert into mail_accounts (id, user_id, provider, email, external_id, organization_id) values ($1, $2, $3, $4, $5, $6)", [id, input.userId, input.provider, email, input.externalId, place.companyId]);
     return { ok: true, mailboxId: id, created: true };
   });
 }

@@ -19,7 +19,7 @@ export async function beginConnection(db: Db, connector: MailboxConnector, input
 
 export type ConnectionOutcome =
   | { ok: true; mailboxId: string; email: string; created: boolean; trigger: { type: string | null; fallbackReason: string | null } | null; warning: string | null }
-  | { ok: false; reason: "attempt" | "mismatch" | "declined" | "inactive" | "address" | "taken" | "provider" };
+  | { ok: false; reason: "attempt" | "mismatch" | "declined" | "inactive" | "address" | "taken" | "full" | "provider" };
 
 /**
  * Step 2: the browser is back. The query string proves nothing by itself
@@ -32,7 +32,7 @@ export type ConnectionOutcome =
 export async function completeConnection(
   db: Db,
   connector: MailboxConnector,
-  input: { userId: string; attemptId: string | null; status: string | null; connectedAccountId: string | null },
+  input: { userId: string; attemptId: string | null; status: string | null; connectedAccountId: string | null; /** Where a new mailbox goes. */ companyId?: string },
 ): Promise<ConnectionOutcome> {
   const attempt = input.attemptId ? await claimConnectAttempt(db, { id: input.attemptId, userId: input.userId }) : null;
   if (!attempt) return { ok: false, reason: "attempt" };
@@ -55,11 +55,11 @@ export async function completeConnection(
   }
   if (!email) return fail("address", "The provider did not say which address was connected.");
 
-  const saved = await upsertConnectedMailbox(db, { userId: input.userId, provider: "composio", email, externalId: attempt.connectedAccountId });
+  const saved = await upsertConnectedMailbox(db, { userId: input.userId, provider: "composio", email, externalId: attempt.connectedAccountId, companyId: input.companyId });
   if (!saved.ok) {
     // Access was granted but will not be used: give it back rather than leave it open at Composio.
     const left = await connector.removeConnection(attempt.connectedAccountId).then(() => "", (error) => ` The unused connection could not be removed: ${error instanceof Error ? error.message : "unknown error"}`);
-    return fail("taken", `${saved.error}${left}`);
+    return fail(saved.full ? "full" : "taken", `${saved.error}${left}`);
   }
 
   let trigger: { triggerId: string; type: string | null; fallbackReason: string | null } | null = null;

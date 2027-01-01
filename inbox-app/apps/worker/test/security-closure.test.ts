@@ -227,9 +227,9 @@ describe("the deletion", () => {
     // Giving the access to their apps back comes after: it names only the connection, which is gone here, and the account at Composio.
     await db.query("delete from jobs where type = any($1)", [[SECURITY_TICK, BILLING_ENDINGS_JOB, APP_JOBS.disconnect]]);
     expect(await findText(db, texts)).toEqual({});
-    // Its own rows aside: mail_accounts, mailbox_members and users had one for this person before the filling.
+    // Its own rows aside: mail_accounts, mailbox_members, users and the company had one for this person before the filling.
     // Two are meant to stay until Stripe confirms: the ids of the subscription and of the open purchase, without which nobody could stop a charge.
-    expect(await countRows(db)).toEqual({ ...before, users: 1, mail_accounts: 1, mailbox_members: 1, billing_endings: before.billing_endings! + 2 });
+    expect(await countRows(db)).toEqual({ ...before, users: 1, mail_accounts: 1, mailbox_members: 1, organizations: before.organizations! - 1, organization_members: before.organization_members! - 1, billing_endings: before.billing_endings! + 2 });
     expect(await runClosure(db, USER, nothing)).toBe("gone");
   });
 
@@ -241,8 +241,8 @@ describe("the deletion", () => {
       size = reached.size;
       for (const { child, parent } of cascades) if (reached.has(parent)) reached.add(child);
     }
-    // audit_events and jobs are deleted by name in account-closure.ts.
-    expect([...columns.keys()].filter((table) => !reached.has(table)).sort()).toEqual(["audit_events", "jobs", ...NOT_PERSONAL].sort());
+    // audit_events and jobs are deleted by name in account-closure.ts. A company goes, with its invitations and the history of its plan, when nobody and no mailbox is left in it.
+    expect([...columns.keys()].filter((table) => !reached.has(table)).sort()).toEqual(["audit_events", "jobs", "organizations", "organization_invitations", "billing_history", ...NOT_PERSONAL].sort());
   });
 
   it("carries on after an interruption, and asks the provider again until it answers", async () => {

@@ -136,7 +136,10 @@ describe("the whole surface, role by role, through the proxy", () => {
       "POST /api/activity/live", "POST /api/team/invitations/accept", "POST /api/team/leave", "POST /api/team/mentions/seen",
       // Their own sign-in, export and account. The two that name a key or a connection check the role in the route.
       ...["DELETE apps/*", "DELETE keys/*", "DELETE two-step", "POST two-step", "POST recovery-codes", "POST confirm", "POST sign-ins/*", "POST export", "POST closure"].map((line) => line.replace(" ", " /api/security/")),
-      "POST /api/billing/cancel", "POST /api/billing/portal", // for whoever pays, whatever their role: the route refuses everyone else
+      // The company and its plan: the role in the company counts there, and each route checks it (company.test.ts, billing.test.ts).
+      ...["cancel", "change", "checkout", "discount", "portal", "refresh", "resume"].map((what) => `POST /api/billing/${what}`),
+      "POST /api/company", "POST /api/company/invitations/accept", "PATCH /api/company/*", "PATCH /api/company/*/people/*", "DELETE /api/company/*/people/*", "DELETE /api/company/*/invitations/*",
+      ...["invitations", "leave", "select", "transfer"].map((what) => `POST /api/company/*/${what}`),
       "PUT /api/mail/preferences", // how this person reads mail, their own row
     ].sort());
     expect(refused.length).toBeGreaterThan(110);

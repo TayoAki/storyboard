@@ -1,4 +1,4 @@
-import { billingHistory, createSession, liveSubscription, syncMailboxBilling, type Db } from "@app/db";
+import { billingHistory, companyOfMailbox, createSession, liveSubscription, syncCompanyBilling, type Db } from "@app/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as cancel from "@/app/api/billing/cancel/route";
 import * as change from "@/app/api/billing/change/route";
@@ -31,11 +31,17 @@ beforeEach(async () => {
 });
 afterAll(async () => { off(); setBillingStripe(null); await db.close(); });
 
-const share = (role: string) => db.query("insert into mailbox_members (user_id, mailbox_id, role) values ($1, $2, $3) on conflict (user_id, mailbox_id) do update set role = excluded.role", [OTHER_USER, ACCOUNT, role]).then(() => db.query("update sessions set selected_mailbox_id = $1 where user_id = $2", [ACCOUNT, OTHER_USER]));
+const company = async (mailboxId: string) => (await companyOfMailbox(db, mailboxId))!;
+/** Puts the second person into the first one's mailbox with a role, and into its company: whoever is an admin in one is so in the other. */
+async function share(role: string) {
+  await db.query("insert into mailbox_members (user_id, mailbox_id, role) values ($1, $2, $3) on conflict (user_id, mailbox_id) do update set role = excluded.role", [OTHER_USER, ACCOUNT, role]);
+  await db.query("update organization_members set role = $3 where organization_id = $1 and user_id = $2", [await company(ACCOUNT), OTHER_USER, role === "admin" ? "admin" : "member"]);
+  await db.query("update sessions set selected_mailbox_id = $1 where user_id = $2", [ACCOUNT, OTHER_USER]);
+}
 async function bought(userId = USER, mailboxId = ACCOUNT) {
   const context = await contextFor(db, fake, userId, mailboxId);
   const subscription = await buy(context, fake);
-  await syncMailboxBilling(db, context.stripe, context.setup, mailboxId);
+  await syncCompanyBilling(db, context.stripe, context.setup, await company(mailboxId));
   return subscription;
 }
 
@@ -87,7 +93,7 @@ describe("the routes", () => {
     fake.down = true;
     const answer = await call(cancel.POST, { body: {} });
     expect([answer.status, answer.json.error]).toEqual([503, expect.stringContaining("cannot be reached")]);
-    expect((await liveSubscription(db, ACCOUNT))!.endsAt).toBeNull();
+    expect((await liveSubscription(db, await company(ACCOUNT)))!.endsAt).toBeNull();
   });
 
   it("open an invoice for the payer only", async () => {
@@ -116,7 +122,7 @@ describe("roles", () => {
       // As if the proxy had let them pass: the rules underneath say no as well.
       for (const { path, module, body } of ROUTES.filter((route) => /checkout|change|resume|discount|cancel/.test(route.path))) expect((await call(module.POST, { body, as: "other", need: "self" })).status, `${role} ${path}`).toBe(403);
     }
-    expect((await liveSubscription(db, ACCOUNT))!.endsAt).toBeNull();
+    expect((await liveSubscription(db, await company(ACCOUNT)))!.endsAt).toBeNull();
   });
 
   it("someone who pays can still cancel as a viewer", async () => {
@@ -125,16 +131,16 @@ describe("roles", () => {
     await share("viewer");
     const done = await callThroughProxy(cancel.POST, { path: "/api/billing/cancel", method: "POST", body: {}, as: "other" });
     expect(done.status).toBe(200);
-    expect((await liveSubscription(db, ACCOUNT))!.endsAt).not.toBeNull();
+    expect((await liveSubscription(db, await company(ACCOUNT)))!.endsAt).not.toBeNull();
   });
 
   it("another person's mailbox is never touched", async () => {
     await bought();
     for (const { path, module, body } of ROUTES.filter((route) => !/checkout|refresh/.test(route.path))) expect([404, 409], path).toContain((await call(module.POST, { body, as: "other" })).status);
     await call(refresh.POST, { body: {}, as: "other" });
-    expect(await liveSubscription(db, OTHER)).toBeNull();
-    expect((await billingHistory(db, OTHER)).entries).toEqual([]);
-    expect((await liveSubscription(db, ACCOUNT))!.endsAt).toBeNull();
+    expect(await liveSubscription(db, await company(OTHER))).toBeNull();
+    expect((await billingHistory(db, await company(OTHER))).entries).toEqual([]);
+    expect((await liveSubscription(db, await company(ACCOUNT)))!.endsAt).toBeNull();
   });
 });
 

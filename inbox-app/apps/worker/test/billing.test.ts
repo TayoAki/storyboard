@@ -25,7 +25,7 @@ afterAll(async () => { setStripe(null); for (const key of Object.keys(billingEnv
 
 const drain = () => runUntilEmpty(db, handlersFor(engineFor(db, fakePlanner())), { backoffSeconds: 0 });
 const plan = async (now?: Date) => { const held = await mailboxPlan(db, ACCOUNT, setup, now); return [held.plan.id, held.standing]; };
-const kinds = async () => (await billingHistory(db, ACCOUNT)).entries.map((entry) => entry.kind).reverse();
+const kinds = async () => (await billingHistory(db, me.actor.companyId)).entries.map((entry) => entry.kind).reverse();
 
 describe("buying", () => {
   it("starts the plan when Stripe says it was paid, not before", async () => {
@@ -123,7 +123,7 @@ describe("events from Stripe", () => {
     fake.subscriptions.get(subscription.id)!.cancel_at_period_end = true;
     await second;
     await syncBilling(db, me.stripe, setup, customer!.id);
-    expect((await liveSubscription(db, ACCOUNT))!.endsAt).not.toBeNull();
+    expect((await liveSubscription(db, me.actor.companyId))!.endsAt).not.toBeNull();
   });
 
   it("wait and are tried again when Stripe cannot be read", async () => {
@@ -224,12 +224,12 @@ describe("changing, cancelling and keeping", () => {
     expect(await plan()).toEqual(["small", "paid"]);
     expect(await previewPlanChange(me, "big")).toMatchObject({ code: "conflict", error: expect.stringContaining("going to end") });
     expect(await resumePlan(me)).toEqual({ ok: true });
-    expect((await liveSubscription(db, ACCOUNT))!.endsAt).toBeNull();
+    expect((await liveSubscription(db, me.actor.companyId))!.endsAt).toBeNull();
     await cancelPlan(me);
     await deliverEvents(db, fake);
     await drain();
     expect(await kinds()).toEqual(["started", "cancelled", "resumed", "cancelled"]);
-    fake.renew((await liveSubscription(db, ACCOUNT))!.id);
+    fake.renew((await liveSubscription(db, me.actor.companyId))!.id);
     await deliverEvents(db, fake);
     await drain();
     expect(await plan()).toEqual(["free", null]);
@@ -238,7 +238,7 @@ describe("changing, cancelling and keeping", () => {
   });
 
   it("notices what was done on Stripe's own pages", async () => {
-    const live = (await liveSubscription(db, ACCOUNT))!;
+    const live = (await liveSubscription(db, me.actor.companyId))!;
     await me.stripe.endWithPeriod(live.id, true);
     await deliverEvents(db, fake);
     await drain();

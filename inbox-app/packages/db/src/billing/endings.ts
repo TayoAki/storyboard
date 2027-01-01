@@ -12,7 +12,7 @@ export { BILLING_ENDINGS_JOB };
 /**
  * Ends at Stripe what must not be charged any more: subscriptions of people
  * who left, handed over or are closing their account, and those whose records
- * are gone from here. Nothing waits for this: the account closes, the mailbox
+ * are gone from here. Nothing waits for this: the account closes, the company
  * goes, and this keeps trying on its own, every hour for three days and then
  * once a day, until Stripe confirms. Giving up would mean charging somebody
  * who left.
@@ -24,7 +24,7 @@ export async function runBillingEndings(db: Db, stripe: Stripe, setup: BillingSe
   for (const row of await db.query("select * from billing_subscriptions where end_wanted is not null order by end_wanted_at limit 200")) {
     const wanted = toSubscription(row);
     try {
-      await endWanted(db, stripe, setup, wanted.id, wanted.customerId, wanted.mailboxId, wanted.endWanted!, wanted.planName);
+      await endWanted(db, stripe, setup, wanted.id, wanted.customerId, wanted.companyId, wanted.endWanted!, wanted.planName);
       result.done++;
     } catch (error) {
       result.waiting++;
@@ -49,7 +49,7 @@ export async function runBillingEndings(db: Db, stripe: Stripe, setup: BillingSe
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
 /** With an overdue payment Stripe goes on trying the card for the open invoice, even when the subscription is to end with its period. So that one ends now. */
-async function endWanted(db: Db, stripe: Stripe, setup: BillingSetup, id: string, customerId: string, mailboxId: string, why: EndReason, planName: string | null): Promise<void> {
+async function endWanted(db: Db, stripe: Stripe, setup: BillingSetup, id: string, customerId: string, companyId: string, why: EndReason, planName: string | null): Promise<void> {
   await withCustomer(db, customerId, async (tx) => {
     // Read again under the lock: the payer may have decided to stay in the meantime.
     const [row] = await tx.query("select end_wanted from billing_subscriptions where stripe_subscription_id = $1 for update", [id]);
@@ -59,7 +59,7 @@ async function endWanted(db: Db, stripe: Stripe, setup: BillingSetup, id: string
       const now = why === "duplicate" || !["active", "trialing"].includes(current.status);
       if (now) await stripe.endNow(id);
       else if (!current.endsAt) await stripe.endWithPeriod(id, true);
-      await noteBilling(tx, { mailboxId, kind: why === "duplicate" ? "duplicate_ended" : "ending", planName, detail: { why, ...(now ? {} : { endsAt: (current.endsAt ?? current.periodEnd)?.toISOString() }) } });
+      await noteBilling(tx, { companyId, kind: why === "duplicate" ? "duplicate_ended" : "ending", planName, detail: { why, ...(now ? {} : { endsAt: (current.endsAt ?? current.periodEnd)?.toISOString() }) } });
     }
     await tx.query("update billing_subscriptions set end_wanted = null, end_wanted_at = null where stripe_subscription_id = $1", [id]);
   });

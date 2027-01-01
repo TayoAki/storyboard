@@ -1,4 +1,4 @@
-import { limitLines, parsePlans, type BillingPlan } from "@app/core";
+import { planLines, parsePlans, type BillingPlan } from "@app/core";
 import { billingSetup } from "@app/db";
 import type { Metadata } from "next";
 import { z } from "zod";
@@ -27,10 +27,10 @@ export function sitePlans(env: Env = process.env): SitePlan[] {
   return plans.map(({ name, price, period, summary, includes }) => ({ name, price, ...(period !== undefined ? { period } : {}), ...(summary !== undefined ? { summary } : {}), includes }));
 }
 
-/** What each shown plan allows, by name. Null where nothing is sold: limits are not applied there, so the page must not name any. */
+/** What each shown plan gives, by name. Null where nothing is sold: limits are not applied there, so the page must not name any. */
 export function planLimitLines(env: Env = process.env): Record<string, string[]> | null {
   const setup = billingSetup(env);
-  return setup.on ? Object.fromEntries(setup.plans.map((plan) => [plan.name, limitLines(plan.limits)])) : null;
+  return setup.on ? Object.fromEntries(setup.plans.map((plan) => [plan.name, [...(plan.trialDays ? [`${plan.trialDays} days free to begin with`] : []), ...planLines(plan)]])) : null;
 }
 
 /** Title, description, address and robots for one public page. `index: false` keeps drafts and result pages out of search engines. */

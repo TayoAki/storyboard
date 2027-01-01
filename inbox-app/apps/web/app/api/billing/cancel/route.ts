@@ -13,6 +13,6 @@ export async function POST() {
   const unconfirmed = await needsConfirmation(caller);
   if (unconfirmed) return unconfirmed;
   const result = await cancelPlan(caller.context);
-  if (result.ok) await audit(caller, "billing_cancelled", { mailbox: caller.account.email });
+  if (result.ok) await audit(caller, "billing_cancelled", { mailbox: caller.company.name });
   return billingReply(result);
 }

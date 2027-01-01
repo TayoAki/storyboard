@@ -1,6 +1,6 @@
 import { aiConfigFromEnv, fileIntoProjects, suggestProjects, type MailGlance } from "@app/ai";
 import {
-  applyFiling, bulkSenders, FILE_BATCH, finishProjectRun, getAccount, glanceAt, listFiledThreadIds, loadEngineSettings, noteFilingProblem, noteProjectMail, PROJECT_FILE_JOB, PROJECT_SCAN, PROJECT_SUGGEST_JOB, projectChoices, queueProjectWork,
+  applyFiling, bulkSenders, FILE_BATCH, finishProjectRun, getAccount, glanceAt, listFiledThreadIds, loadEngineSettings, mailboxHas, noteFilingProblem, noteProjectMail, PROJECT_FILE_JOB, PROJECT_SCAN, PROJECT_SUGGEST_JOB, projectChoices, queueProjectWork,
   recordThread, startProjectRun, unreadProjectThreads, waitingProjectThreads,
 } from "@app/db";
 import { onMessage, registerHandler } from "../hooks";
@@ -75,7 +75,7 @@ registerHandler(PROJECT_FILE_JOB, async (engine, job) => {
   const { db } = engine;
   const accountId = String(job.payload.accountId);
   const account = await getAccount(db, accountId);
-  if (!account || account.status !== "active") return;
+  if (!account || account.status !== "active" || !(await mailboxHas(db, accountId, "filing"))) return;
   // One at a time for a mailbox, or two workers would ask the AI about the same conversations.
   const busy = await db.query("select 1 from jobs where type = $1 and status = 'running' and id < $2 and payload->>'accountId' = $3", [PROJECT_FILE_JOB, job.id, accountId]);
   if (busy.length > 0) return queueProjectWork(db, accountId, 30);

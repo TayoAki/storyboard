@@ -1,6 +1,7 @@
-import { may, overAfterChange, type LimitUse } from "@app/core";
+import { limitsFor, overAfterChange, runsCompany, type BillingPlan, type LimitUse } from "@app/core";
 import { createHash } from "node:crypto";
-import { planUsage } from "./limits";
+import { companyUsage } from "./limits";
+import { changeItems, companySeats, planItemFirst } from "./seats";
 import { billingRefused, CODE_UNKNOWN, findPromotion, planForSale, billingAnswer, type BillingContext, type BillingResult } from "./purchase";
 import { StripeProblem, type StripeDiscount, type StripePreview, type StripeSubscription } from "./stripe";
 import { liveSubscription, noteBilling, type StoredSubscription } from "./store";
@@ -8,13 +9,13 @@ import { syncBilling, withCustomer } from "./sync";
 
 /** Changing, ending and keeping a plan. Who may do which is explained in index.ts. */
 
-const NOTHING = billingRefused("conflict", "This mailbox has no paid plan.");
+const NOTHING = billingRefused("conflict", "This company has no paid plan.");
 const ONLY_PAYER = "Somebody else pays for this plan, so only they can do this. You can end it, and buy one of your own when it has ended.";
 
-/** What is running, if this person pays for it and may still decide for the mailbox. */
+/** What is running, if this person pays for it and may still decide for the company. */
 async function own({ db, actor }: BillingContext): Promise<BillingResult<{ live: StoredSubscription }>> {
-  if (!may(actor, "mailbox")) return billingRefused("not_allowed", "Only the owner and admins can change the plan.");
-  const live = await liveSubscription(db, actor.accountId);
+  if (!runsCompany(actor.role)) return billingRefused("not_allowed", "Only the owner and admins can change the plan.");
+  const live = await liveSubscription(db, actor.companyId);
   if (!live) return NOTHING;
   return live.payerId === actor.userId ? { ok: true, live } : billingRefused("not_allowed", ONLY_PAYER);
 }
@@ -23,16 +24,17 @@ async function own({ db, actor }: BillingContext): Promise<BillingResult<{ live:
 export const PREVIEW_MINUTES = 15;
 export type PlanChangePreview = { planId: string; at: string; preview: StripePreview; /** Uses the new plan has no room for. */ over: LimitUse[] };
 
-async function changeable(context: BillingContext, planId: string): Promise<BillingResult<{ live: StoredSubscription; current: StripeSubscription; priceId: string; planName: string }>> {
+async function changeable(context: BillingContext, planId: string): Promise<BillingResult<{ live: StoredSubscription; current: StripeSubscription; plan: BillingPlan }>> {
   const mine = await own(context);
   if (!mine.ok) return mine;
   const plan = planForSale(context.setup, planId);
   if (!plan) return billingRefused("not_found", "That plan is not offered.");
   if (mine.live.priceId === plan.stripePrice) return billingRefused("conflict", "This is the plan you have now.");
-  const current = await context.stripe.subscription(mine.live.id);
+  const read = await context.stripe.subscription(mine.live.id);
+  const current = read && planItemFirst(context.setup.plans, read);
   if (!current?.itemId || !["active", "trialing"].includes(current.status)) return billingRefused("conflict", "A payment is open. Settle it first, then change the plan.");
   if (current.endsAt) return billingRefused("conflict", "Your plan is going to end. Keep it first, then change it.");
-  return { ok: true, live: mine.live, current, priceId: plan.stripePrice, planName: plan.name };
+  return { ok: true, live: mine.live, current, plan };
 }
 
 /** What Stripe would charge now for the change. Changes nothing. */
@@ -41,9 +43,9 @@ export const previewPlanChange = (context: BillingContext, planId: string, now =
     const found = await changeable(context, planId);
     if (!found.ok) return found;
     const at = new Date(Math.floor(now.getTime() / 1000) * 1000);
-    const preview = await context.stripe.previewChange({ subscription: found.current, priceId: found.priceId, at });
-    const limits = planForSale(context.setup, planId)!.limits;
-    return { ok: true as const, planId, at: at.toISOString(), preview, over: overAfterChange(limits, await planUsage(context.db, context.actor.accountId)) };
+    const seats = await companySeats(context.db, context.actor.companyId);
+    const preview = await context.stripe.previewChange({ subscription: found.current, items: changeItems(found.plan, seats, found.current), at });
+    return { ok: true as const, planId, at: at.toISOString(), preview, over: overAfterChange(limitsFor(found.plan, seats), await companyUsage(context.db, context.actor.companyId)) };
   });
 
 /** Changes the plan for exactly the cost that was shown, or not at all. */
@@ -57,13 +59,16 @@ export const changePlan = (context: BillingContext, input: { planId: string; at:
     if (!found.ok) return found;
     const { db, stripe, setup, actor } = context;
     const done = await withCustomer(db, found.live.customerId, async (tx) => {
-      const current = await stripe.subscription(found.live.id);
+      const read = await stripe.subscription(found.live.id);
+      const current = read && planItemFirst(setup.plans, read);
       if (!current || current.priceId !== found.current.priceId) return stale;
-      const again = await stripe.previewChange({ subscription: current, priceId: found.priceId, at });
+      // Counted again too: somebody who joined since then changes what it costs.
+      const items = changeItems(found.plan, await companySeats(tx, actor.companyId), current);
+      const again = await stripe.previewChange({ subscription: current, items, at });
       if (again.dueNow !== input.dueNow) return stale;
-      const key = createHash("sha256").update(`${current.id}:${current.priceId}:${found.priceId}:${at.toISOString()}`).digest("hex");
-      await stripe.changePrice({ subscription: current, priceId: found.priceId, at, key: `change-${key}` });
-      await noteBilling(tx, { mailboxId: actor.accountId, kind: "changed", planName: found.planName, actorId: actor.userId, detail: { from: found.live.planName } });
+      const key = createHash("sha256").update(`${current.id}:${current.priceId}:${found.plan.stripePrice}:${JSON.stringify(items)}:${at.toISOString()}`).digest("hex");
+      await stripe.changeItems({ subscription: current, items, at, key: `change-${key}` });
+      await noteBilling(tx, { companyId: actor.companyId, kind: "changed", planName: found.plan.name, actorId: actor.userId, detail: { from: found.live.planName } });
       return { ok: true as const };
     });
     if (done?.ok) await catchUp(context, found.live.customerId);
@@ -83,8 +88,8 @@ async function catchUp({ db, stripe, setup }: BillingContext, customerId: string
 /** Any admin may end it, and the payer always, whatever their role is by now. Paid time stays usable; with a payment open there is none, so it ends at once. */
 export async function cancelPlan(context: BillingContext): Promise<BillingResult<{ endsAt: string | null }>> {
   const { db, stripe, actor } = context;
-  const live = await liveSubscription(db, actor.accountId);
-  if (!may(actor, "mailbox") && live?.payerId !== actor.userId) return billingRefused("not_allowed", "Only the owner, admins and whoever pays can end the plan.");
+  const live = await liveSubscription(db, actor.companyId);
+  if (!runsCompany(actor.role) && live?.payerId !== actor.userId) return billingRefused("not_allowed", "Only the owner, admins and whoever pays can end the plan.");
   if (!live) return NOTHING;
   return billingAnswer(async () => {
     const ended = await withCustomer(db, live.customerId, async (tx) => {
@@ -93,7 +98,7 @@ export async function cancelPlan(context: BillingContext): Promise<BillingResult
       if (working && !current.endsAt) await stripe.endWithPeriod(live.id, true);
       if (current && !working) await stripe.endNow(live.id);
       const endsAt = working ? (current.endsAt ?? current.periodEnd)?.toISOString() ?? null : null;
-      if (!current?.endsAt) await noteBilling(tx, { mailboxId: actor.accountId, kind: "cancelled", planName: live.planName, actorId: actor.userId, detail: { endsAt } });
+      if (!current?.endsAt) await noteBilling(tx, { companyId: actor.companyId, kind: "cancelled", planName: live.planName, actorId: actor.userId, detail: { endsAt } });
       return { endsAt };
     });
     await catchUp(context, live.customerId);
@@ -113,7 +118,7 @@ export const resumePlan = (context: BillingContext): Promise<BillingResult> =>
       await tx.query("update billing_subscriptions set end_wanted = null, end_wanted_at = null where stripe_subscription_id = $1", [current.id]);
       if (current.endsAt) {
         await stripe.endWithPeriod(current.id, false);
-        await noteBilling(tx, { mailboxId: actor.accountId, kind: "resumed", planName: mine.live.planName, actorId: actor.userId });
+        await noteBilling(tx, { companyId: actor.companyId, kind: "resumed", planName: mine.live.planName, actorId: actor.userId });
       }
       return { ok: true as const };
     });
@@ -124,7 +129,7 @@ export const resumePlan = (context: BillingContext): Promise<BillingResult> =>
 /** The discounts on the running plan. */
 export const currentDiscounts = (context: BillingContext): Promise<BillingResult<{ discounts: StripeDiscount[] }>> =>
   billingAnswer(async () => {
-    const live = await liveSubscription(context.db, context.actor.accountId);
+    const live = await liveSubscription(context.db, context.actor.companyId);
     return { ok: true as const, discounts: (live && (await context.stripe.subscription(live.id))?.discounts) || [] };
   });
 
@@ -138,7 +143,7 @@ export const applyDiscountCode = (context: BillingContext, code: string): Promis
       const promotion = await findPromotion(stripe, code.trim(), customer.stripeCustomerId);
       if (!promotion) return billingRefused("invalid", CODE_UNKNOWN);
       await stripe.applyPromotion(mine.live.id, promotion.id);
-      await noteBilling(tx, { mailboxId: actor.accountId, kind: "discount_added", planName: mine.live.planName, actorId: actor.userId, detail: { discount: promotion.discount.name } });
+      await noteBilling(tx, { companyId: actor.companyId, kind: "discount_added", planName: mine.live.planName, actorId: actor.userId, detail: { discount: promotion.discount.name } });
       return { ok: true as const, discount: promotion.discount };
     });
     return done ?? NOTHING;

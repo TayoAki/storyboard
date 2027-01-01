@@ -15,11 +15,12 @@ export function discountOf(raw: unknown): StripeDiscount | null {
 
 export function subscriptionOf(raw: Raw): StripeSubscription {
   const item = raw.items?.data?.[0] as Raw | undefined;
+  const items = ((raw.items?.data ?? []) as Raw[]).map((entry) => ({ id: String(entry.id), priceId: idOf(entry.price) ?? "", quantity: Number(entry.quantity ?? 1) }));
   const invoice = typeof raw.latest_invoice === "object" ? (raw.latest_invoice as Raw | null) : null;
   const periodEnd = time(item?.current_period_end); // on the item since 2025, no longer on the subscription
   return {
     id: raw.id, customerId: idOf(raw.customer) ?? "", status: raw.status, createdAt: time(raw.created) ?? new Date(0),
-    itemId: item?.id ?? null, priceId: idOf(item?.price), periodEnd,
+    items, itemId: item?.id ?? null, priceId: idOf(item?.price), periodEnd,
     endsAt: time(raw.ended_at) ?? time(raw.cancel_at) ?? (raw.cancel_at_period_end ? periodEnd : null),
     // Counted from the unpaid invoice itself, so it is the same whichever event made us look.
     pastDueSince: raw.status === "past_due" ? (time(invoice?.status_transitions?.finalized_at) ?? time(invoice?.created) ?? null) : null,

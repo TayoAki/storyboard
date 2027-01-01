@@ -2,7 +2,7 @@ import { overAfterChange } from "@app/core";
 import { currentDiscounts, usageResetsAt } from "@app/db";
 import { ResumeButton } from "@/components/billing/Actions";
 import { BillingHeader, OverList, PlanLines, StripeProblemNote, UseBar } from "@/components/billing/Parts";
-import { discountText } from "@/components/billing/words";
+import { chargedText, discountText } from "@/components/billing/words";
 import { Alert, Badge, Card, DateTime, DescriptionList, Grid, LinkButton, Row, Stack } from "@/components/ui";
 import { billingPage } from "@/lib/billing";
 
@@ -19,7 +19,7 @@ export default async function BillingOverview() {
   const mayPay = page.admin && page.pays;
   return (
     <>
-      <BillingHeader page={page} title="Plan and billing" description={`The plan of ${page.account.email}, for everyone who uses it.`} actions={context && page.admin && <LinkButton href="/billing/plans" variant={subscription ? "secondary" : "primary"}>{subscription ? "Change plan" : "See the plans"}</LinkButton>} />
+      <BillingHeader page={page} title="Plan and billing" description={`The plan of ${page.company.name}, for its people and mailboxes.`} actions={context && page.admin && <LinkButton href="/billing/plans" variant={subscription ? "secondary" : "primary"}>{subscription ? "Change plan" : "See the plans"}</LinkButton>} />
       <Stack gap={5}>
         {standing === "grace" && (
           <Alert tone="warn" title="A payment did not go through" actions={(page.admin || page.pays) && <LinkButton size="sm" href="/billing/payment">See what to do</LinkButton>}>
@@ -38,7 +38,7 @@ export default async function BillingOverview() {
         )}
         {ending && <OverList over={overAfterChange(context!.setup.defaultPlan.limits, used)} plan={context!.setup.defaultPlan.name} />}
         <Grid min={300}>
-          <Card title={plan.name} description={plan.summary} actions={context ? <Badge tone={standing === "grace" ? "warn" : standing === "paid" ? "good" : "neutral"}>{standing === "grace" ? "Payment open" : standing === "paid" ? "Active" : "Not paid for"}</Badge> : <Badge>No plans are sold here</Badge>}>
+          <Card title={plan.name} description={plan.summary} actions={context ? <Badge tone={standing === "grace" ? "warn" : standing === "paid" ? "good" : "neutral"}>{standing === "grace" ? "Payment open" : subscription?.status === "trialing" ? "Free trial" : standing === "paid" ? "Active" : "Not paid for"}</Badge> : <Badge>No plans are sold here</Badge>}>
             <Stack gap={4}>
               {plan.price && <p style={{ margin: 0 }}><strong style={{ fontSize: "1.25rem" }}>{plan.price}</strong> <span className="ui-muted">{plan.period}</span></p>}
               <PlanLines plan={plan} />
@@ -48,7 +48,7 @@ export default async function BillingOverview() {
           <Card title="What is used" actions={<LinkButton size="sm" href="/billing/usage">Details</LinkButton>}>
             <Stack gap={4}>
               {uses.map((use) => <UseBar key={use.key} use={use} />)}
-              <p className="ui-muted" style={{ margin: 0 }}>The count of emails starts again on <DateTime value={usageResetsAt()} dateOnly />.</p>
+              <p className="ui-muted" style={{ margin: 0 }}>The monthly counts start again on <DateTime value={usageResetsAt()} dateOnly />.</p>
             </Stack>
           </Card>
         </Grid>
@@ -63,7 +63,8 @@ export default async function BillingOverview() {
             <Stack gap={3}>
               <DescriptionList items={[
                 { term: "Paid by", detail: page.payerName },
-                ...(subscription.endsAt ? [{ term: "Ends", detail: <DateTime value={subscription.endsAt} dateOnly /> }] : standing === "paid" && subscription.periodEnd ? [{ term: "Next payment", detail: <DateTime value={subscription.periodEnd} dateOnly /> }] : []),
+                ...(bought!.perPerson ? [{ term: "Paid for", detail: chargedText(subscription) }] : []),
+                ...(subscription.endsAt ? [{ term: "Ends", detail: <DateTime value={subscription.endsAt} dateOnly /> }] : standing === "paid" && subscription.periodEnd ? [{ term: subscription.status === "trialing" ? "First payment" : "Next payment", detail: <DateTime value={subscription.periodEnd} dateOnly /> }] : []),
                 ...(discounts?.ok && discounts.discounts.length ? [{ term: "Discount", detail: discounts.discounts.map((entry) => `${entry.name}: ${discountText(entry)}`).join("; ") }] : []),
               ]} />
               {discounts && !discounts.ok && <StripeProblemNote error={discounts.error} />}
@@ -71,7 +72,7 @@ export default async function BillingOverview() {
             </Stack>
           </Card>
         )}
-        {context && !subscription && !page.admin && <Alert tone="info">Only the owner and admins of this mailbox can buy a plan.</Alert>}
+        {context && !subscription && !page.admin && <Alert tone="info">Only the owner and admins of the company can buy a plan.</Alert>}
       </Stack>
     </>
   );

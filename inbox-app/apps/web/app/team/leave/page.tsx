@@ -1,5 +1,4 @@
 import { getDb, leavingWork } from "@app/db";
-import { PaidNote } from "@/components/billing/PaidNote";
 import { LeaveButton } from "@/components/team/Forms";
 import { LeavingList } from "@/components/team/MemberActions";
 import { TeamHeader } from "@/components/team/TeamHeader";
@@ -24,7 +23,6 @@ export default async function LeavePage() {
         <Stack gap={4}>
           <LeavingList work={work} />
           {work.conversations > 0 && <p style={{ margin: 0 }}>Your {plural(work.conversations, "open conversation")} will be assigned to nobody. Your comments stay.</p>}
-          <PaidNote userId={page.user.id} mailboxId={page.account.id} when="leave" />
           <LeaveButton mailbox={page.account.email} />
         </Stack>
       </Card>

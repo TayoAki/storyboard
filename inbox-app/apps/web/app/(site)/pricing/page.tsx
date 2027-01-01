@@ -11,7 +11,7 @@ export default function PricingPage() {
   const limits = planLimitLines();
   return (
     <>
-      <Hero title={plans.length ? "What it costs" : "No plans, no price list"} lead={limits ? "These plans are set by whoever runs this installation. A plan is for one mailbox and everyone who uses it." : plans.length ? "These plans are set by whoever runs this installation. They cannot be bought in the app: ask them." : "This installation does not sell plans, and the app takes no payments. Whoever runs it pays for the server and the AI service."} />
+      <Hero title={plans.length ? "What it costs" : "No plans, no price list"} lead={limits ? "These plans are set by whoever runs this installation. A plan is for a whole company, with all its people and mailboxes." : plans.length ? "These plans are set by whoever runs this installation. They cannot be bought in the app: ask them." : "This installation does not sell plans, and the app takes no payments. Whoever runs it pays for the server and the AI service."} />
       {plans.length > 0 && (
         <div className="site-wrap" style={{ paddingBottom: "clamp(40px, 6vw, 72px)" }}>
           <div className="site-help-cols">
@@ -20,7 +20,7 @@ export default function PricingPage() {
                 <h2 className="site-h3">{plan.name}</h2>
                 <p style={{ margin: "var(--s-2) 0" }}><span className="site-h2">{plan.price}</span> {plan.period && <span className="site-small">{plan.period}</span>}</p>
                 {plan.summary && <p className="site-small">{plan.summary}</p>}
-                {(limits || plan.includes.length > 0) && <div className="site-promise" style={{ padding: 0 }}><TickList items={[...(limits?.[plan.name] ?? []), ...plan.includes]} /></div>}
+                {(limits || plan.includes.length > 0) && <div className="site-promise" style={{ padding: 0 }}><TickList items={limits?.[plan.name] ?? plan.includes} /></div>}
               </section>
             ))}
           </div>

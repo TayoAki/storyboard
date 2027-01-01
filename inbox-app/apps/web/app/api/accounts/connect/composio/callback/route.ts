@@ -1,4 +1,4 @@
-import { getDb, selectMailbox } from "@app/db";
+import { currentCompany, getDb, selectMailbox } from "@app/db";
 import type { NextRequest } from "next/server";
 import { currentSession, devAccessDenied } from "@/lib/account";
 import { loginPath } from "@/lib/auth/policy";
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 
   const query = new URL(request.url).searchParams;
   const outcome = await completeConnection(getDb(), connector, {
-    userId: session.user.id, attemptId: query.get("attempt"), status: query.get("status"), connectedAccountId: query.get("connected_account_id"),
+    userId: session.user.id, companyId: (await currentCompany(getDb(), session))?.id, attemptId: query.get("attempt"), status: query.get("status"), connectedAccountId: query.get("connected_account_id"),
   });
   if (!outcome.ok) return to(`/accounts?connect=${outcome.reason}`);
   await selectMailbox(getDb(), { sessionId: session.id, userId: session.user.id, mailboxId: outcome.mailboxId });

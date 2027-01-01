@@ -54,6 +54,7 @@ export function AccountSwitcher({ user, mailboxes, currentId }: { user: { email:
     })),
     { type: "separator" },
     { label: "Manage mailboxes", icon: "inbox", href: "/accounts" },
+    { label: "Company and plan", icon: "users", href: "/company" },
     { label: "Signed-in devices", icon: "shield", href: "/accounts/sessions" },
     { type: "separator" },
     { type: "label", label: `Signed in as ${user.email}` },

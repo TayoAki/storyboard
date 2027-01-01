@@ -10,7 +10,6 @@ export type MailboxRow = {
   /** How new mail reaches the app for a connected mailbox, or what went wrong setting that up. */
   delivery: { type: string | null; note: string | null } | null;
   /** The plan somebody pays for, which ends when the mailbox is removed. */
-  paidPlan?: string | null;
 };
 
 const STATUS: Record<string, { text: string; tone: "good" | "warn" | "bad"; icon: "check" | "alert" }> = {
@@ -131,7 +130,6 @@ function RemoveDialog({ mailbox, onClose, wasCurrent }: { mailbox: MailboxRow | 
             Its rules, activity, settings and everything else stored for it here are deleted.
             {mailbox?.provider === "sandbox" ? " The test mailbox and its emails are deleted too." : " Your real mailbox keeps all its email; this app's access to it is removed."}
           </Alert>
-          {mailbox?.paidPlan && <Alert tone="warn" title={`${mailbox.paidPlan} ends at once`}>Nobody is charged for it again. The app does not pay back time that is paid but not used.</Alert>}
           <Field label={`Type ${mailbox?.email ?? ""} to confirm`}>
             <Input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" data-autofocus />
           </Field>

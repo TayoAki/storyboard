@@ -91,12 +91,12 @@ export function stripeHttp(options: { secretKey: string; base: string; fetcher?:
     },
     async startCheckout(input) {
       const raw = await ask("POST", "/checkout/sessions", {
-        mode: "subscription", customer: input.customerId, line_items: [{ price: input.priceId, quantity: 1 }], success_url: input.successUrl, cancel_url: input.cancelUrl,
+        mode: "subscription", customer: input.customerId, line_items: input.items, success_url: input.successUrl, cancel_url: input.cancelUrl,
         // Stripe takes either a discount that is set or the field to type one in, not both.
         ...(input.promotionId ? { discounts: [{ promotion_code: input.promotionId }] } : { allow_promotion_codes: true }),
         billing_address_collection: "required", tax_id_collection: { enabled: true }, customer_update: { name: "auto", address: "auto" },
         ...(input.automaticTax ? { automatic_tax: { enabled: true } } : {}),
-        subscription_data: { metadata: { installation: input.installation } }, metadata: { installation: input.installation },
+        subscription_data: { metadata: { installation: input.installation }, ...(input.trialDays ? { trial_period_days: input.trialDays } : {}) }, metadata: { installation: input.installation },
       }, input.key);
       if (typeof raw.url !== "string") throw new StripeProblem("unavailable", "Stripe gave no address to pay at.");
       return { id: raw.id, url: raw.url };
@@ -130,20 +130,23 @@ export function stripeHttp(options: { secretKey: string; base: string; fetcher?:
       }
     },
     subscription: readSubscription,
-    async previewChange({ subscription, priceId, at }) {
+    async previewChange({ subscription, items, at }) {
       const raw = await ask("POST", "/invoices/create_preview", {
         customer: subscription.customerId, subscription: subscription.id,
-        subscription_details: { items: [{ id: subscription.itemId, price: priceId }], proration_behavior: "always_invoice", proration_date: seconds(at) },
+        subscription_details: { items, proration_behavior: "always_invoice", proration_date: seconds(at) },
       });
       const invoice = invoiceOf(raw);
       return { dueNow: invoice.due, currency: invoice.currency, lines: invoice.lines, tax: invoice.tax, discount: invoice.discount, credit: Math.max(0, -invoice.total) };
     },
-    async changePrice({ subscription, priceId, at, key }) {
+    async changeItems({ subscription, items, at, key }) {
       await ask("POST", `/subscriptions/${id(subscription.id)}`, {
-        items: [{ id: subscription.itemId, price: priceId }], proration_behavior: "always_invoice", proration_date: seconds(at),
+        items, proration_behavior: "always_invoice", proration_date: seconds(at),
         // The plan changes only if the payment works; otherwise everything stays as it is.
         payment_behavior: "error_if_incomplete",
       }, key);
+    },
+    async countItems(subscriptionId, items) {
+      await ask("POST", `/subscriptions/${id(subscriptionId)}`, { items, proration_behavior: "create_prorations" });
     },
     async endWithPeriod(subscriptionId, end) {
       await ask("POST", `/subscriptions/${id(subscriptionId)}`, { cancel_at_period_end: end });

@@ -1,4 +1,4 @@
-import { limitLines, LIMIT_WORDS, moneyText, type BillingPlan, type LimitUse } from "@app/core";
+import { LIMIT_WORDS, moneyText, planLines, type BillingPlan, type LimitUse } from "@app/core";
 import type { StripeInvoiceLine } from "@app/db";
 import type { ReactNode } from "react";
 import { HelpLink } from "@/components/help/HelpLink";
@@ -30,7 +30,7 @@ const TONE = { unlimited: "accent", fine: "accent", near: "warn", reached: "bad"
 /** One limit: how much is used, and what happens at the end of it. */
 export function UseBar({ use, explain = false }: { use: LimitUse; explain?: boolean }) {
   const words = LIMIT_WORDS[use.key];
-  const full = use.level === "reached" && use.limit !== 0 && !(use.key === "people" && use.used === 1);
+  const full = use.level === "reached" && use.limit !== 0 && !((use.key === "people" || use.key === "mailboxes") && use.used === 1);
   return (
     <Stack gap={2}>
       <div className="ui-row" style={{ justifyContent: "space-between" }}>
@@ -43,10 +43,10 @@ export function UseBar({ use, explain = false }: { use: LimitUse; explain?: bool
   );
 }
 
-export function PlanLines({ plan }: { plan: Pick<BillingPlan, "includes" | "limits"> }) {
+export function PlanLines({ plan }: { plan: BillingPlan }) {
   return (
     <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: "var(--s-2)" }}>
-      {[...limitLines(plan.limits), ...plan.includes].map((line) => <li key={line} className="ui-row ui-row-nowrap" style={{ alignItems: "flex-start" }}><Icon name="check" size={16} /><span>{line}</span></li>)}
+      {planLines(plan).map((line) => <li key={line} className="ui-row ui-row-nowrap" style={{ alignItems: "flex-start" }}><Icon name="check" size={16} /><span>{line}</span></li>)}
     </ul>
   );
 }

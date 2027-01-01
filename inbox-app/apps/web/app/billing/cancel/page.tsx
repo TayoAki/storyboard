@@ -17,13 +17,13 @@ export default async function CancelPage() {
   return (
     <>
       <BillingHeader page={page} title="Cancel the plan" />
-      {!subscription ? <EmptyState icon="info" title="There is no paid plan to cancel" description={`This mailbox is on ${base.name}.`} action={<LinkButton href="/billing">Overview</LinkButton>} />
+      {!subscription ? <EmptyState icon="info" title="There is no paid plan to cancel" description={`This company is on ${base.name}.`} action={<LinkButton href="/billing">Overview</LinkButton>} />
         : !(page.admin || page.pays) ? <EmptyState icon="lock" title="Only the owner, admins and whoever pays can cancel" />
         : subscription.endsAt && working ? (
           <Card title={<>{bought!.name} is cancelled and ends on <DateTime value={subscription.endsAt} dateOnly /></>}>
             <Stack gap={4}>
               <p style={{ margin: 0 }}>It is not charged again.</p>
-              {page.pays && page.admin ? <><p style={{ margin: 0 }}>Changed your mind? Then it renews on that day as before, and is charged then.</p><ResumeButton /></> : <p className="ui-muted" style={{ margin: 0 }}>{page.pays ? "Only an admin of the mailbox can take this back." : `Only ${page.payerName} can take this back.`}</p>}
+              {page.pays && page.admin ? <><p style={{ margin: 0 }}>Changed your mind? Then it renews on that day as before, and is charged then.</p><ResumeButton /></> : <p className="ui-muted" style={{ margin: 0 }}>{page.pays ? "Only the owner or an admin of the company can take this back." : `Only ${page.payerName} can take this back.`}</p>}
             </Stack>
           </Card>
         ) : (
@@ -34,7 +34,7 @@ export default async function CancelPage() {
                 <ul style={{ margin: 0, paddingLeft: "1.2em", display: "grid", gap: "var(--s-2)" }}>
                   {working ? <><li>It stays as it is until {subscription.periodEnd ? <DateTime value={subscription.periodEnd} dateOnly /> : "the end of the time already paid"}, because that is paid already. It is not renewed.</li><li>Until then {page.pays ? "you" : "whoever pays"} can take it back.</li></>
                     : <li>It ends now, because a payment is open. Stripe stops trying to collect it. The invoice itself stays on record at Stripe.</li>}
-                  <li>Afterwards the limits of {base.name} apply. Nothing is deleted and nobody is removed from the team.</li>
+                  <li>Afterwards the limits of {base.name} apply. Nothing is deleted and nobody is removed.</li>
                 </ul>
                 <CancelButton atOnce={!working} />
               </Stack>

@@ -1,6 +1,6 @@
 import { addDays, localDay } from "@app/core";
 import {
-  addDigestItem, claimTestDigest, composeDigest, DIGEST_JOB, DIGEST_TEST_JOB, finishDigest, getAccount, getDigestDefinition, getDigestRun, removeDigestItem,
+  addDigestItem, claimTestDigest, composeDigest, DIGEST_JOB, DIGEST_TEST_JOB, finishDigest, getAccount, getDigestDefinition, getDigestRun, mailboxHas, removeDigestItem,
   reserveDailyDigest, scheduleNextDigest, type MailAccount,
 } from "@app/db";
 import { registerAction, registerHandler } from "../hooks";
@@ -39,6 +39,7 @@ export async function sendDailyDigest(engine: Engine, payload: { accountId?: unk
   if (!definition?.enabled) return; // turning it back on schedules the next one
 
   try {
+    if (!(await mailboxHas(db, account.id, "digests"))) return; // kept as it is, for a plan that has digests
     if (account.status !== "active") return; // nothing can be sent from it now; the next day's is still scheduled below
     // A job that surfaces late (a manual retry days later) must not send an old day's digest.
     const today = localDay(now, definition.timezone);

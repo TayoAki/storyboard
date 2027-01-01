@@ -1,0 +1,105 @@
+[
+  {
+    "id": "free",
+    "name": "Free",
+    "price": "$0",
+    "summary": "Look around with one mailbox.",
+    "default": true,
+    "limits": {
+      "people": 1,
+      "mailboxes": 1,
+      "aiEmailsPerMonth": 100,
+      "assistantPerMonth": 20,
+      "apps": 1,
+      "apiKeys": 0,
+      "webhooks": 0
+    },
+    "features": [],
+    "includes": [
+      "Rules, drafts and clean-up"
+    ]
+  },
+  {
+    "id": "starter",
+    "name": "Starter",
+    "price": "$25",
+    "period": "for each person a month",
+    "summary": "For one person who wants a calm inbox.",
+    "stripePrice": "price_starter",
+    "perPerson": true,
+    "mailboxesPerPerson": 2,
+    "extraMailboxPrice": "price_starter_mailbox",
+    "extraMailboxText": "$12.50 a month",
+    "trialDays": 7,
+    "limits": {
+      "aiEmailsPerMonth": 3000,
+      "assistantPerMonth": 300,
+      "apps": 3,
+      "apiKeys": 1,
+      "webhooks": 1
+    },
+    "features": [],
+    "includes": [
+      "Rules, drafts and clean-up",
+      "The assistant in the app"
+    ]
+  },
+  {
+    "id": "plus",
+    "name": "Plus",
+    "price": "$35",
+    "period": "for each person a month",
+    "summary": "For people who work across many apps.",
+    "stripePrice": "price_plus",
+    "perPerson": true,
+    "mailboxesPerPerson": 2,
+    "extraMailboxPrice": "price_plus_mailbox",
+    "extraMailboxText": "$17.50 a month",
+    "trialDays": 7,
+    "limits": {
+      "aiEmailsPerMonth": 10000,
+      "assistantPerMonth": 1000,
+      "apiKeys": 5,
+      "webhooks": 10
+    },
+    "features": [
+      "recorder",
+      "voice",
+      "digests",
+      "chat",
+      "filing"
+    ],
+    "includes": [
+      "Everything in Starter"
+    ]
+  },
+  {
+    "id": "professional",
+    "name": "Professional",
+    "price": "$50",
+    "period": "for each person a month",
+    "summary": "For teams that share the work.",
+    "stripePrice": "price_professional",
+    "perPerson": true,
+    "mailboxesPerPerson": 2,
+    "extraMailboxPrice": "price_professional_mailbox",
+    "extraMailboxText": "$25 a month",
+    "trialDays": 7,
+    "limits": {
+      "aiEmailsPerMonth": 25000,
+      "assistantPerMonth": 3000
+    },
+    "features": [
+      "recorder",
+      "voice",
+      "digests",
+      "chat",
+      "filing",
+      "companyReports"
+    ],
+    "includes": [
+      "Everything in Plus",
+      "Priority support"
+    ]
+  }
+]

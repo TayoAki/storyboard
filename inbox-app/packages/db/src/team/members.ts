@@ -97,7 +97,8 @@ export async function handOver(db: Db, actor: Actor, input: { from: string; to: 
   });
 }
 
-async function dropMember(tx: Queryable, accountId: string, userId: string) {
+/** Without a check: for those that have made theirs (also companies.ts). */
+export async function dropMember(tx: Queryable, accountId: string, userId: string) {
   await tx.query("delete from mailbox_members where user_id = $1 and mailbox_id = $2", [userId, accountId]);
   await keepOneDefault(tx, userId);
 }

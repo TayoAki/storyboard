@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { parsePublicUrl, planDelivery, quietUntil, slackMessage, telegramMessage, type NotifyItem, type TelegramMessage } from "@app/core";
 import {
-  announceReviews, callbackOrigin, callSlack, callTelegram, channelRow, channelSecrets, ensureTick, getReplyThreadById, issueButtons, NOTIFY_JOBS, PAUSE_AFTER, purgeKeptDrafts,
+  announceReviews, callbackOrigin, callSlack, callTelegram, channelRow, channelSecrets, ensureTick, getReplyThreadById, issueButtons, mailboxHas, NOTIFY_JOBS, PAUSE_AFTER, purgeKeptDrafts,
   queueNotification, queueReminders, quietHoursFor, requestFlush, reviewCard, type ChannelRow, type Db, type NotificationContent, type NotificationKind, type NotifyResult,
 } from "@app/db";
 import { onMessage, registerAction, registerHandler } from "../hooks";
@@ -162,6 +162,12 @@ export async function flush(engine: Engine, payload: { accountId: string; channe
       }
       if (channel.status !== "active" || !ready) {
         await db.query("update notifications set hold_reason = $2 where channel_id = $1 and status = 'queued'", [channel.id, channel.status === "paused" ? "The channel is paused" : "Not connected yet"]);
+        return;
+      }
+
+      // Told nowhere is better than told weeks late, all at once, when the plan has chat again. Everything is in the app.
+      if (!(await mailboxHas(db, channel.mail_account_id, "chat"))) {
+        await db.query("update notifications set status = 'cancelled', hold_reason = 'Not in your plan', finished_at = now() where channel_id = $1 and status = 'queued' and kind <> 'test'", [channel.id]);
         return;
       }
 

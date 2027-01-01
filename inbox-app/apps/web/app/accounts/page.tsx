@@ -1,4 +1,4 @@
-import { getDb, latestConnections, liveSubscription, listMailboxes } from "@app/db";
+import { currentCompany, getDb, latestConnections, listMailboxes, myCompanies } from "@app/db";
 import { redirect } from "next/navigation";
 import { HelpLink } from "@/components/help/HelpLink";
 import { AddMailbox } from "@/components/accounts/AddMailbox";
@@ -20,6 +20,7 @@ const CONNECT_NOTES: Record<string, { tone: "good" | "warn" | "bad"; title: stri
   declined: { tone: "warn", title: "The mailbox was not connected", text: "Access was not granted. Nothing was saved." },
   inactive: { tone: "bad", title: "The mailbox was not connected", text: "Composio reports that the connection is not active. Try again." },
   address: { tone: "bad", title: "The mailbox was not connected", text: "Its address could not be read, so nothing was saved. Try again." },
+  full: { tone: "warn", title: "The mailbox was not connected", text: "Your company’s plan has no room for another mailbox, or only its owner and admins may add one. See the Company screen." },
   taken: { tone: "bad", title: "The mailbox was not connected", text: "That mailbox is already connected by someone else." },
   provider: { tone: "bad", title: "The mailbox was not connected", text: "Composio could not be reached. Try again in a moment." },
   unavailable: { tone: "bad", title: "Connecting is not set up", text: "This server has no Composio API key." },
@@ -30,12 +31,14 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   if (!session) redirect("/login?next=%2Faccounts");
   const db = getDb();
   const [mailboxes, connections, query] = await Promise.all([listMailboxes(db, session.user.id), latestConnections(db, session.user.id), searchParams]);
-  const paid = new Map(await Promise.all(mailboxes.map(async (mailbox) => { const live = await liveSubscription(db, mailbox.id); return [mailbox.id, live ? (live.planName ?? "The paid plan") : null] as const; })));
+  const [current, own] = await Promise.all([currentCompany(db, session), myCompanies(db, session.user.id)]);
+  // The one in use first: that is where a new mailbox goes unless another is chosen.
+  const companies = own.map(({ id, name }) => ({ id, name })).sort((a, b) => Number(b.id === current?.id) - Number(a.id === current?.id));
   const rows: MailboxRow[] = mailboxes.map((mailbox) => {
     const connection = connections[mailbox.id];
     return {
       id: mailbox.id, email: mailbox.email, provider: mailbox.provider, status: mailbox.status, label: mailbox.label, isDefault: mailbox.isDefault,
-      delivery: connection ? { type: connection.triggerType, note: connection.error } : null, paidPlan: paid.get(mailbox.id),
+      delivery: connection ? { type: connection.triggerType, note: connection.error } : null,
     };
   });
   const note = typeof query.connect === "string" ? CONNECT_NOTES[query.connect] : undefined;
@@ -60,7 +63,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           <MailboxList mailboxes={rows} currentId={session.mailbox?.id ?? null} composioReady={composioConfigured()} />
         )}
         <Section title="Add a mailbox" description="You can have several and switch between them. Each has its own rules, activity and settings.">
-          <AddMailbox sandbox={sandboxMailboxesEnabled()} composio={composioConfigured()} suggestion={suggestion} />
+          <AddMailbox sandbox={sandboxMailboxesEnabled()} composio={composioConfigured()} suggestion={suggestion} companies={companies} />
         </Section>
       </Stack>
     </>

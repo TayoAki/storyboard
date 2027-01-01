@@ -18,6 +18,6 @@ export async function POST(request: Request) {
   const unconfirmed = await needsConfirmation(caller);
   if (unconfirmed) return unconfirmed;
   const result = await startCheckout(caller.context, parsed.data);
-  if (result.ok) await audit(caller, "billing_checkout", { mailbox: caller.account.email, plan: caller.context.setup.plans.find((plan) => plan.id === parsed.data.planId)?.name });
+  if (result.ok) await audit(caller, "billing_checkout", { mailbox: caller.company.name, plan: caller.context.setup.plans.find((plan) => plan.id === parsed.data.planId)?.name });
   return billingReply(result);
 }

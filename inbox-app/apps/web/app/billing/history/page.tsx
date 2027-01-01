@@ -12,10 +12,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   if (!page) return null;
   const asked = (await searchParams).before;
   const before = typeof asked === "string" && /^\d{1,18}$/.test(asked) ? asked : undefined;
-  const { entries, more } = page.admin || page.customer ? await billingHistory(page.context.db, page.account.id, { limit: 30, before }) : { entries: [], more: false };
+  const { entries, more } = page.admin || page.customer ? await billingHistory(page.context.db, page.company.id, { limit: 30, before }) : { entries: [], more: false };
   return (
     <>
-      <BillingHeader page={page} title="Billing history" description="What happened to the plan of this mailbox, and who did it." actions={before && <LinkButton href="/billing/history">Newest</LinkButton>} />
+      <BillingHeader page={page} title="Billing history" description="What happened to the plan of this company, and who did it." actions={before && <LinkButton href="/billing/history">Newest</LinkButton>} />
       {!entries.length ? <EmptyState icon="clock" title={!(page.admin || page.customer) ? "Shown to the owner, admins and whoever pays" : before ? "Nothing older" : "Nothing yet"} description={page.admin || page.customer ? "Buying, changing and cancelling a plan are listed here." : undefined} /> : (
         <Stack gap={4}>
           <Card>

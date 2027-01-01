@@ -12,11 +12,11 @@ export default async function PlansPage() {
   const currentId = subscription ? bought!.id : context.setup.defaultPlan.id;
   return (
     <>
-      <BillingHeader page={page} title="Plans" description="A plan is for one mailbox and everyone who uses it. One person pays." />
+      <BillingHeader page={page} title="Plans" description="A plan is for the whole company, with all its people and mailboxes. One person pays." />
       <Stack gap={5}>
-        {!page.admin && <Alert tone="info">Only the owner and admins of this mailbox can buy or change a plan.</Alert>}
+        {!page.admin && <Alert tone="info">Only the owner and admins of the company can buy or change a plan.</Alert>}
         {page.admin && subscription && !page.pays && <Alert tone="info" title={`${page.payerName} pays for ${bought!.name}`}>Only they can change it. You can <a href="/billing/cancel">cancel it</a> and buy a plan of your own when it has ended.</Alert>}
-        <Grid min={260}>
+        <Grid min={220}>
           {context.setup.plans.map((plan) => {
             const current = plan.id === currentId;
             return (

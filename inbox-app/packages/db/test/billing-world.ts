@@ -1,4 +1,4 @@
-import { billingSetup, billingCustomer, memberAccess, readBillingEvent, receiveBillingEvent, startCheckout, type BillingContext, type BillingSetup, type Db, type Stripe } from "../src";
+import { billingSetup, billingCustomer, companyOf, companyOfMailbox, readBillingEvent, receiveBillingEvent, startCheckout, type BillingContext, type BillingSetup, type Db, type Stripe } from "../src";
 import { stripeHttp } from "../src/billing/stripe-http";
 import { FakeStripe } from "./fake-stripe";
 
@@ -16,10 +16,12 @@ export const billingEnv = (plans: unknown = TEST_PLANS): Record<string, string> 
 export const newFake = () => new FakeStripe({ price_small: { amount: 1000 }, price_big: { amount: 3000 }, price_gone: { amount: 500, active: false } });
 export const clientOf = (fake: FakeStripe): Stripe => stripeHttp({ secretKey: "only-for-tests", base: "https://stripe.example", fetcher: fake.fetch });
 
-export async function contextFor(db: Db, fake: FakeStripe, userId: string, mailboxId: string): Promise<BillingContext> {
-  const actor = await memberAccess(db, userId, mailboxId);
-  if (!actor) throw new Error("not in this mailbox");
-  return { db, stripe: clientOf(fake), setup: billingSetup(billingEnv()) as Extract<BillingSetup, { on: true }>, actor };
+export async function contextFor(db: Db, fake: FakeStripe, userId: string, mailboxId: string, plans?: unknown): Promise<BillingContext> {
+  const company = await companyOf(db, userId, (await companyOfMailbox(db, mailboxId))!);
+  const [user] = await db.query<{ email: string }>("select email from users where id = $1", [userId]);
+  if (!company || !user) throw new Error("not in this company");
+  const actor = { userId, email: user.email, companyId: company.id, role: company.role };
+  return { db, stripe: clientOf(fake), setup: billingSetup(billingEnv(plans)) as Extract<BillingSetup, { on: true }>, actor };
 }
 
 /** Everything Stripe has to say and has not said yet. Returns the events, for delivering them again. */
@@ -33,6 +35,6 @@ export async function deliverEvents(db: Db, fake: FakeStripe, order: (events: an
 export async function buy(context: BillingContext, fake: FakeStripe, planId = "small") {
   const started = await startCheckout(context, { planId });
   if (!started.ok) throw new Error(started.error);
-  const customer = (await billingCustomer(context.db, context.actor.accountId, context.actor.userId))!;
+  const customer = (await billingCustomer(context.db, context.actor.companyId, context.actor.userId))!;
   return fake.pay(customer.openCheckoutId!);
 }

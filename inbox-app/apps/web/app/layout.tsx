@@ -9,7 +9,7 @@ import { FirstRunBanner } from "@/components/onboarding/FirstRunBanner";
 import { SiteFrame } from "@/components/site/SiteFrame";
 import { Alert, AppShell, NAV_PREFS_COOKIE, parseNavPrefs, THEME_SCRIPT } from "@/components/ui";
 import { VoiceControl } from "@/components/voice/VoiceControl";
-import { getDb, getMailPreferences, listMailboxes, setupSteps } from "@app/db";
+import { getDb, getMailPreferences, listMailboxes, mailboxHas, setupSteps } from "@app/db";
 import { ServiceNotices } from "@/components/admin/ServiceNotices";
 import { ViewerBanner } from "@/components/team/ViewerBanner";
 import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
@@ -70,7 +70,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [badges, cookieStore] = await Promise.all([account ? navBadges(account.id).catch(() => ({})) : {}, cookies()]);
   const setUp = account && session?.mailbox?.role !== "viewer" ? await setupSteps(getDb(), account.id).then(setupCount).catch(() => SETUP.length) : SETUP.length;
   const mayAct = account !== null && session?.mailbox?.role !== "viewer";
-  const talks = mayAct && (await getMailPreferences(getDb(), session!.user.id).then((own) => own.voiceOn).catch(() => false));
+  const talks = mayAct && (await getMailPreferences(getDb(), session!.user.id).then((own) => own.voiceOn).catch(() => false)) && (await mailboxHas(getDb(), account.id, "voice").catch(() => true));
   const nav = visibleNav(NAV, { devPages: devPagesEnabled(), sandboxAccount: account?.provider === "sandbox" });
   return (
     // The theme script sets data-theme on <html> before React loads, hence suppressHydrationWarning.

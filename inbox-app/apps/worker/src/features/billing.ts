@@ -1,5 +1,5 @@
 import {
-  BILLING_DAILY_JOB, BILLING_ENDINGS_JOB, BILLING_EVENT_JOB, BILLING_SYNC_JOB, billingSetup, checkEverybodyWhoPays, endingsWaiting, processBillingEvent, pruneBillingEvents, queueNextEndings, runBillingEndings, stripeAccess, stripeFor, syncBilling, type Stripe, type StripeAccess,
+  BILLING_DAILY_JOB, BILLING_ENDINGS_JOB, BILLING_EVENT_JOB, BILLING_SEATS_JOB, BILLING_SYNC_JOB, billingSetup, checkEverybodyWhoPays, endingsWaiting, processBillingEvent, pruneBillingEvents, queueNextEndings, runBillingEndings, stripeAccess, stripeFor, syncBilling, updateSeats, type Stripe, type StripeAccess,
 } from "@app/db";
 import { registerHandler } from "../hooks";
 
@@ -25,6 +25,12 @@ registerHandler(BILLING_EVENT_JOB, async ({ db }, job) => {
 registerHandler(BILLING_SYNC_JOB, async ({ db }, job) => {
   const setup = billingSetup();
   if (setup.on) await syncBilling(db, make(setup), setup, (job.payload as { customerId: string }).customerId);
+});
+
+// Somebody joined or left, or a mailbox came or went. Read fresh here, so ten changes in a row end in the right number whatever their order.
+registerHandler(BILLING_SEATS_JOB, async ({ db }, job) => {
+  const setup = billingSetup();
+  if (setup.on) await updateSeats(db, make(setup), setup, (job.payload as { companyId: string }).companyId);
 });
 
 registerHandler(BILLING_DAILY_JOB, async ({ db }) => { await checkEverybodyWhoPays(db); });

@@ -70,7 +70,12 @@ Keep this open while editing. When you add or move something, change its line he
 
 | What | Where |
 |---|---|
+| The plans themselves: names, prices, limits, features | `SITE_PLANS_JSON` (no code). Start from `docs/plans.example.json` |
 | What plans can limit | `packages/core/src/plans.ts`, counted in `packages/db/src/billing/limits.ts` |
+| Features a plan can leave out | `FEATURE_KEYS` in `packages/core/src/plans.ts`, refused in `apps/web/lib/auth/features.ts`, the note on the screen is `apps/web/components/company/FeatureNote.tsx` |
+| Counting people and mailboxes for the bill | `packages/db/src/billing/seats.ts` |
+| Companies, their people and invitations | `packages/db/src/companies.ts`, `packages/db/src/company-invitations.ts` |
+| The Company screens | `apps/web/app/company`, `apps/web/components/company`, `apps/web/lib/company.ts` |
 | Payments (Stripe) | `packages/db/src/billing`, `apps/web/lib/billing.ts` |
 | Who may do what (owner, admin, member, viewer) | `packages/core/src/access.ts`, and per address in `apps/web/lib/auth/access.ts` |
 | Signing in | `apps/web/lib/auth`, the gate in front of everything is `apps/web/proxy.ts` |
@@ -89,7 +94,15 @@ Keep this open while editing. When you add or move something, change its line he
 
 **Add a job.** Make `apps/worker/src/features/<name>.ts` with `registerHandler("<job>", …)`, import it in `apps/worker/src/features/index.ts`, and start it from the web with `enqueue(...)`.
 
+**Add a feature plans can leave out.** Add it to `FEATURE_KEYS` and `FEATURE_WORDS` in `packages/core/src/plans.ts`, its addresses to `apps/web/lib/auth/features.ts`, and a `<FeatureNote>` to its screen. If the worker does it by itself, ask `mailboxHas` there.
+
 **Add something plans can limit.** Add it to `LIMIT_KEYS` in `packages/core/src/plans.ts` and count it in `packages/db/src/billing/limits.ts`.
+
+## Who owns what
+
+- A **company** (table `organizations`; `companies` is about the people one writes to) has people, mailboxes and one plan. A mailbox is in exactly one.
+- A **mailbox** has its own people (`mailbox_members`). Only they can read it. Running the company opens no mail.
+- So two roles exist: in the mailbox (owner, admin, member, viewer) and in the company (owner, admin, member).
 
 ## Rules that the checks enforce
 

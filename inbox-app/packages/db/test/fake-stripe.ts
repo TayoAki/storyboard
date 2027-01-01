@@ -109,12 +109,15 @@ export class FakeStripe {
     if (session.status !== "open") throw new Error("This page has expired");
     const promo = session.discounts?.[0]?.promotion_code;
     const code = [...this.codes.values()].find((entry) => entry.id === promo);
+    const trial = Number(session.subscription_data?.trial_period_days ?? 0) * DAY;
+    const end = this.now + (trial || MONTH);
+    const wanted = Object.values(session.line_items) as Raw[];
     const subscription: Raw = {
-      id: this.id("sub"), object: "subscription", customer: session.customer, status: "active", created: this.now, metadata: session.subscription_data?.metadata ?? {}, cancel_at: null, cancel_at_period_end: false, canceled_at: null, ended_at: null,
-      items: { data: [{ id: this.id("si"), price: this.priceOf(session.line_items[0].price), current_period_start: this.now, current_period_end: this.now + MONTH }] }, discounts: code ? [{ id: this.id("di"), source: code.promotion, end: null }] : [], latest_invoice: null,
+      id: this.id("sub"), object: "subscription", customer: session.customer, status: trial ? "trialing" : "active", created: this.now, metadata: session.subscription_data?.metadata ?? {}, cancel_at: null, cancel_at_period_end: false, canceled_at: null, ended_at: null,
+      items: { data: wanted.map((item) => ({ id: this.id("si"), price: this.priceOf(item.price), quantity: Number(item.quantity ?? 1), current_period_start: this.now, current_period_end: end })) }, discounts: code ? [{ id: this.id("di"), source: code.promotion, end: null }] : [], latest_invoice: null,
     };
     this.subscriptions.set(subscription.id, subscription);
-    const invoice = this.invoiceFor(subscription, [{ text: "Subscription", amount: this.prices[session.line_items[0].price]!.amount }], "subscription_create");
+    const invoice = this.invoiceFor(subscription, [{ text: "Subscription", amount: trial ? 0 : this.charge(subscription) }], "subscription_create");
     this.invoices.set(invoice.id, invoice);
     subscription.latest_invoice = invoice.id;
     Object.assign(session, { status: "complete", subscription: subscription.id });
@@ -123,14 +126,17 @@ export class FakeStripe {
     this.emit("checkout.session.completed", session);
     return subscription;
   }
+  private charge = (subscription: Raw): number => subscription.items.data.reduce((sum: number, item: Raw) => sum + item.price.unit_amount * item.quantity, 0);
   /** The period is over: a new invoice, paid or not, or the planned ending. */
   renew(subscriptionId: string) {
     const subscription = this.subscriptions.get(subscriptionId)!;
     const item = subscription.items.data[0];
     this.now = Math.max(this.now, item.current_period_end);
     if (subscription.cancel_at_period_end) return this.end(subscription);
-    Object.assign(item, { current_period_start: item.current_period_end, current_period_end: item.current_period_end + MONTH });
-    const invoice = this.invoiceFor(subscription, [{ text: "Subscription", amount: item.price.unit_amount }], "subscription_cycle");
+    const from = item.current_period_end;
+    for (const each of subscription.items.data) Object.assign(each, { current_period_start: from, current_period_end: from + MONTH });
+    if (subscription.status === "trialing") subscription.status = "active";
+    const invoice = this.invoiceFor(subscription, [{ text: "Subscription", amount: this.charge(subscription) }], "subscription_cycle");
     this.invoices.set(invoice.id, invoice);
     subscription.latest_invoice = invoice.id;
     if (this.cardWorks) this.settle(invoice);
@@ -163,13 +169,26 @@ export class FakeStripe {
   private shown(subscription: Raw): Raw {
     return { ...subscription, latest_invoice: this.invoices.get(subscription.latest_invoice) ?? null };
   }
-  private change(subscription: Raw, body: Raw): { invoice: Raw; price: Raw } | null {
-    const price = this.priceOf(body.items[0].price);
-    if (!price) return null;
+  /** The items after a change: known by id, added without one, gone with "deleted". */
+  private itemsAfter(subscription: Raw, body: Raw): Raw[] | null {
+    const items = subscription.items.data.map((item: Raw) => ({ ...item }));
+    for (const change of Object.values(body.items) as Raw[]) {
+      const at = items.findIndex((item: Raw) => item.id === change.id);
+      if (change.deleted === "true") { items.splice(at, 1); continue; }
+      const price = this.priceOf(change.price);
+      if (!price || (change.id && at < 0)) return null;
+      const next = { ...(at < 0 ? { ...items[0], id: this.id("si") } : items[at]), price, quantity: Number(change.quantity ?? 1) };
+      if (at < 0) items.push(next); else items[at] = next;
+    }
+    return items;
+  }
+  private change(subscription: Raw, body: Raw): { invoice: Raw; items: Raw[] } | null {
+    const items = this.itemsAfter(subscription, body);
+    if (!items) return null;
     const item = subscription.items.data[0];
     const left = (item.current_period_end - Number(body.proration_date)) / (item.current_period_end - item.current_period_start);
-    const lines = [{ text: "Unused time on the earlier plan", amount: -Math.round(item.price.unit_amount * left), proration: true }, { text: "Remaining time on the new plan", amount: Math.round(price.unit_amount * left), proration: true }];
-    return { price, invoice: this.invoiceFor(subscription, lines, "subscription_update") };
+    const lines = [{ text: "Unused time on the earlier plan", amount: -Math.round(this.charge(subscription) * left), proration: true }, { text: "Remaining time on the new plan", amount: Math.round(this.charge({ items: { data: items } }) * left), proration: true }];
+    return { items, invoice: this.invoiceFor(subscription, lines, "subscription_update") };
   }
 
   private answer(method: string, path: string, body: Raw): Raw | Response {
@@ -183,7 +202,7 @@ export class FakeStripe {
     }
     if (kind === "customers") return this.customers.get(id!) ?? missing();
     if (kind === "checkout" && !more) {
-      if (!this.customers.has(body.customer) || !this.priceOf(body.line_items[0].price)) return missing();
+      if (!this.customers.has(body.customer) || (Object.values(body.line_items) as Raw[]).some((item) => !this.priceOf(item.price))) return missing();
       const sessionId = this.id("cs");
       const session = { ...body, id: sessionId, object: "checkout.session", status: "open", subscription: null, url: `${this.pageBase}/pay/${sessionId}` };
       this.sessions.set(sessionId, session);
@@ -220,13 +239,17 @@ export class FakeStripe {
     if (subscription.status === "canceled") return missing();
     if (method === "DELETE") this.end(subscription);
     else {
-      if (body.items) {
+      if (body.items && body.proration_behavior === "create_prorations") {
+        const items = this.itemsAfter(subscription, body);
+        if (!items) return missing();
+        subscription.items.data = items; // what it costs for the rest of the period is on the next invoice
+      } else if (body.items) {
         const changed = this.change(subscription, body);
         if (!changed) return missing();
         if (!this.cardWorks && changed.invoice.amount_due > 0) return this.no(402, "card_declined");
         this.invoices.set(changed.invoice.id, changed.invoice);
         this.settle(changed.invoice);
-        subscription.items.data[0].price = changed.price;
+        subscription.items.data = changed.items;
         subscription.latest_invoice = changed.invoice.id;
       }
       if (body.cancel_at_period_end) subscription.cancel_at_period_end = body.cancel_at_period_end === "true";

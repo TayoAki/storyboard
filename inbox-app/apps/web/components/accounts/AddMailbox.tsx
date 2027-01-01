@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Card, Field, FormActions, Grid, Input, Stack, useApi, useToast } from "@/components/ui";
+import { Alert, Button, Card, Field, FormActions, Grid, Input, Select, Stack, useApi, useToast } from "@/components/ui";
 
+export type OwnerCompany = { id: string; name: string };
 /** Add a built-in test mailbox. Shown only where the server allows test mailboxes. */
-export function AddSandboxMailbox({ suggestion }: { suggestion: string }) {
+export function AddSandboxMailbox({ suggestion, companies }: { suggestion: string; companies: OwnerCompany[] }) {
   const api = useApi();
   const toast = useToast();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const result = await api.run("/api/accounts", { body: { email: String(new FormData(form).get("email") ?? "") }, refresh: false });
+    const fields = new FormData(form);
+    const result = await api.run("/api/accounts", { body: { email: String(fields.get("email") ?? ""), companyId: fields.get("companyId") || null }, refresh: false });
     if (!result.ok) return;
     toast.success("Test mailbox added");
     // The new mailbox is now the one in use: load afresh, and go straight to its setup.
@@ -23,6 +25,7 @@ export function AddSandboxMailbox({ suggestion }: { suggestion: string }) {
           <Field label="Address for the test mailbox" hint="Any address: it only names the mailbox.">
             <Input name="email" type="email" defaultValue={suggestion} autoComplete="off" required />
           </Field>
+          {companies.length > 1 && <Field label="Company" hint="Its plan pays for this mailbox."><Select name="companyId" options={companies.map(({ id, name }) => ({ value: id, label: name }))} /></Field>}
           <FormActions error={api.error}>
             <Button type="submit" icon="plus" loading={api.busy}>Add test mailbox</Button>
           </FormActions>
@@ -61,7 +64,7 @@ export function ConnectGmail() {
   );
 }
 
-export function AddMailbox({ sandbox, composio, suggestion }: { sandbox: boolean; composio: boolean; suggestion: string }) {
+export function AddMailbox({ sandbox, composio, suggestion, companies }: { sandbox: boolean; composio: boolean; suggestion: string; companies: OwnerCompany[] }) {
   if (!sandbox && !composio) {
     return (
       <Alert tone="warn" title="No way to add a mailbox is set up on this server">
@@ -72,7 +75,7 @@ export function AddMailbox({ sandbox, composio, suggestion }: { sandbox: boolean
   return (
     <Grid min={300}>
       {composio && <ConnectGmail />}
-      {sandbox && <AddSandboxMailbox suggestion={suggestion} />}
+      {sandbox && <AddSandboxMailbox suggestion={suggestion} companies={companies} />}
     </Grid>
   );
 }

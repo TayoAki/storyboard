@@ -1,7 +1,8 @@
 import { isAdminPath } from "@app/core";
-import { billingSetup, findSession, getDb, memberAccess, operatorFor, renewSession, ruleLockProblem, type SessionView } from "@app/db";
+import { billingSetup, featureProblem, findSession, getDb, memberAccess, operatorFor, renewSession, ruleLockProblem, type SessionView } from "@app/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { accessProblem, classifyRequest, NEED_HEADER, ruleTouched } from "@/lib/auth/access";
+import { featureUsed } from "@/lib/auth/features";
 import { previewRefusal } from "@/lib/auth/preview";
 import { classifyPath, crossSiteProblem, gatedPage, isApiPath, isSitePath, loginPath, safeNextPath, sessionCookieName, sessionCookieOptions } from "@/lib/auth/policy";
 import { devPagesEnabled } from "@/lib/nav";
@@ -23,6 +24,7 @@ import { SITE_FRAME_HEADER, wantsSiteHome } from "@/lib/site/frame";
  *    The operator's screens (/admin) exist for the people named in ADMIN_EMAILS
  *    only. Anyone else gets, at every step, the answer an address that does not
  *    exist would get, and at the end the same 404.
+ *    So does a change to something the company's plan does not include (lib/auth/features.ts), with 402.
  * 5. A session in use has its expiry pushed out (sliding renewal).
  *
  * The paths this does not guard are listed in lib/auth/policy.ts (classifyPath).
@@ -93,6 +95,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (locked) return NextResponse.json({ error: locked }, { status: 403 });
   }
 
+  // What the company's plan does not include is refused in one place. Looking at what is there, and taking it away, always works.
+  const feature = session.mailbox ? featureUsed(request.method, pathname) : null;
+  const without = feature && (await featureProblem(getDb(), mailboxInPath || session.mailbox!.id, feature));
+  if (without) return NextResponse.json({ error: without, upgrade: feature }, { status: 402 });
+
   return signedIn(admin ? notFound() : forward());
 }
 
@@ -105,6 +112,7 @@ async function renewed(response: NextResponse, session: SessionView, token: stri
 
 /** What a signed-in person can use before they have a mailbox. */
 const MAILBOX_FREE = ["/accounts", "/api/accounts", "/api/auth", "/invite", "/api/team/invitations/accept"];
+MAILBOX_FREE.push("/company", "/api/company", "/billing", "/api/billing"); // a company has people and a plan before it has mail
 MAILBOX_FREE.push("/security", "/privacy-choices", "/api/security"); // about the person; the parts about a mailbox say so when there is none
 
 /** Lets the request through, telling the route what was checked and the root layout which frame to draw. Values the caller sent for either are always replaced. */

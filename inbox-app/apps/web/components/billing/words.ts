@@ -18,8 +18,12 @@ export function discountText(discount: StripeDiscount): string {
   return `${off}${time}`;
 }
 
+const many = (n: number, one: string, more: string) => `${n.toLocaleString("en")} ${n === 1 ? one : more}`;
+/** What a plan paid per person is charged for. */
+export const chargedText = (seats: { people: number; extraMailboxes: number }) => [many(seats.people, "person", "people"), ...(seats.extraMailboxes ? [many(seats.extraMailboxes, "extra mailbox", "extra mailboxes")] : [])].join(" and ");
+
 const when = (value: unknown) => (typeof value === "string" && !Number.isNaN(Date.parse(value)) ? day(new Date(value)) : null);
-const WHY: Record<string, string> = { handed_over: "The mailbox was handed over, and whoever paid does not go on paying for it.", left: "Whoever paid is not in the team any more.", closing: "Whoever paid is closing their account." };
+const WHY: Record<string, string> = { handed_over: "The company was handed over, and whoever paid does not go on paying for it.", left: "Whoever paid is not in the company any more.", closing: "Whoever paid is closing their account." };
 
 export function historyWords(kind: BillingEventKind, planName: string | null, detail: Record<string, unknown>): { title: string; detail?: string; tone: Tone; icon: IconName } {
   const plan = planName ?? "The plan";
