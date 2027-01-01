@@ -96,6 +96,16 @@ export default function Companion({ accountId, name, nav, place, onClose }: { /*
     void chat.send(value);
   };
   // Asked aloud, from any screen: taken as soon as the conversation is ready.
+  // A chat named in the address: that is how an answer in Slack opens here.
+  const wanted = place ? query.get("chat") : null;
+  const { open: openChat, ready } = chat;
+  const opening = useRef(openChat);
+  opening.current = openChat;
+  useEffect(() => {
+    if (!wanted || !ready) return;
+    router.replace("/assistant");
+    void opening.current(wanted);
+  }, [wanted, ready, router]);
   const asking = useRef(send);
   asking.current = send;
   const free = chat.ready && !chat.busy;

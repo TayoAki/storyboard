@@ -35,7 +35,7 @@ export const PUBLIC_API_ROUTES = [...PUBLIC_PATHS].filter((path) => path.startsW
  * provider's signature or secret itself: nothing else protects it. Anything a
  * signed-in person uses (such as /api/ingest/sandbox) does not belong here.
  */
-export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram"];
+export const SIGNED_WEBHOOKS = ["/api/ingest/composio", "/api/telegram", "/api/slack/events", "/api/slack/actions"];
 
 /**
  * This app as a tool server for other AI tools. No browser session counts

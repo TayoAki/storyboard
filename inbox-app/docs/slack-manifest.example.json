@@ -1,0 +1,47 @@
+{
+  "display_information": {
+    "name": "Inbox app",
+    "description": "Your email assistant"
+  },
+  "features": {
+    "app_home": {
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false,
+      "home_tab_enabled": false
+    },
+    "bot_user": {
+      "display_name": "Inbox assistant",
+      "always_online": true
+    }
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://YOUR-ADDRESS/api/slack-connect/callback"
+    ],
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "chat:write",
+        "im:history"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://YOUR-ADDRESS/api/slack/events",
+      "bot_events": [
+        "app_mention",
+        "app_uninstalled",
+        "message.im",
+        "tokens_revoked"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://YOUR-ADDRESS/api/slack/actions"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

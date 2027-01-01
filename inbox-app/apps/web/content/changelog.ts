@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "companies", date: "2027-01-01", title: "For whole companies, and in Slack",
+    summary: "Bring your colleagues, pay for everybody in one place, and ask the assistant where you already talk.",
+    added: [
+      { text: "A company with its people and mailboxes, where running it opens nobody’s mail", href: "/help/your-company" },
+      { text: "One plan for all of them, with a bill that follows when somebody joins or leaves", href: "/help/plans-and-billing" },
+      { text: "The assistant in Slack, with the same buttons as in the app", href: "/help/assistant-in-slack" },
+      { text: "Figures for the whole company, mailbox by mailbox" },
+    ],
+  },
+  {
     id: "recorder", date: "2027-01-01", title: "Meetings that write their own notes",
     summary: "Record a call or a talk in the room, and read what was decided.",
     added: [

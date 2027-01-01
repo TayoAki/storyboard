@@ -7,6 +7,19 @@
 import type { CleanupAction, CleanupCriteria } from "@app/core";
 
 export type MailChange = "archive" | "unarchive" | "mark_read" | "mark_unread" | "star" | "unstar" | "add_label" | "remove_label";
+/** What a change of mail is called before, on the button, and after. In the app and in Slack. */
+export const CHANGE_WORDS: Record<MailChange, { title: (n: string, label?: string) => string; button: string; done: string }> = {
+  archive: { title: (n) => `Archive ${n}`, button: "Archive", done: "Archived." },
+  unarchive: { title: (n) => `Move ${n} back to the inbox`, button: "Move to inbox", done: "Moved to the inbox." },
+  mark_read: { title: (n) => `Mark ${n} as read`, button: "Mark read", done: "Marked read." },
+  mark_unread: { title: (n) => `Mark ${n} as unread`, button: "Mark unread", done: "Marked unread." },
+  star: { title: (n) => `Star ${n}`, button: "Star", done: "Starred." },
+  unstar: { title: (n) => `Remove the star from ${n}`, button: "Remove star", done: "Star removed." },
+  add_label: { title: (n, label) => `Label ${n} “${label}”`, button: "Add label", done: "Labelled." },
+  remove_label: { title: (n, label) => `Remove “${label}” from ${n}`, button: "Remove label", done: "Label removed." },
+};
+export const conversations = (n: number) => (n === 1 ? "1 conversation" : `${n} conversations`);
+
 export type CompanionCard =
   | { kind: "mail"; action: MailChange; label?: string; threads: { id: string; subject: string; from: string }[] }
   | { kind: "task"; title: string; notes: string; dueDay: string | null; priority: "low" | "normal" | "high"; message: { id: string; subject: string; from: string } | null }

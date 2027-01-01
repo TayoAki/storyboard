@@ -90,6 +90,40 @@ In our own test, answers of 90% or more were right 142 of 153 times. Between 80%
     related: ["trust-levels", "review-queue", "insights-and-usage"],
   },
   {
+    slug: "assistant-in-slack", title: "Ask the assistant in Slack", topic: "control",
+    summary: "Connect your Slack account and ask about your mail there, with the same buttons as in the app.",
+    words: "slack bot chat message mention workspace connect code assistant teams",
+    screens: [{ href: "/channels/slack", label: "Assistant in Slack" }],
+    body: `
+## Connect
+
+1. Open [Assistant in Slack](/channels/slack) and press “Add to Slack”.
+2. Allow it on the page of Slack that opens.
+3. Find the app in Slack and write to it.
+
+If a colleague has added it to your workspace already, press “Get a code” instead and send the code to the app in a private message. Show the code to nobody.
+
+Everybody connects their own account. The assistant answers each person about their own mailbox only.
+
+## Ask
+
+Write as you would on the [Chat](/assistant) screen: “what needs an answer?”, “archive the newsletters”, “tell Ana that Friday works”. To go on with a subject, answer in the same thread.
+
+When something should change, a card with a button appears. Nothing happens until you press it. An email is saved as a draft, and you send it from the app.
+
+If you mention the assistant in a channel, only you see its answer.
+
+Your chats in Slack are also under “Earlier chats” in the app, where you can go on with them.
+
+## Good to know
+
+- Your answers are then in Slack too, and Slack keeps them by the rules of your workspace.
+- Answers count towards the month’s limit of your plan, like those in the app.
+- Press “Disconnect” to stop. Your chats stay in the app.
+`,
+    related: ["notifications", "plans-and-billing"],
+  },
+  {
     slug: "notifications", title: "Be told in Slack or Telegram", topic: "control",
     summary: "Connect your own Slack address or Telegram bot to hear about approvals, chosen emails, late replies and tasks.",
     words: "alert message bot webhook channel quiet hours phone push notify",

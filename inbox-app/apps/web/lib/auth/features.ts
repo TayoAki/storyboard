@@ -10,7 +10,7 @@ import { isStateChanging } from "./policy";
 const FEATURES: [RegExp, FeatureKey][] = [
   [/^\/api\/voice(\/|$)/, "voice"],
   [/^\/api\/digest(\/|$)/, "digests"],
-  [/^\/api\/channels(\/|$)/, "chat"],
+  [/^\/api\/(channels|slack-connect)(\/|$)/, "chat"],
   [/^\/api\/projects\/(setup|scan|settings)(\/|$)/, "filing"],
   // Finishing a recording that is running is let through: what was said is not thrown away.
   [/^\/api\/meetings\/(recordings|[^/]+\/record)\/?$/, "recorder"],

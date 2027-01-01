@@ -242,7 +242,7 @@ describe("the deletion", () => {
       for (const { child, parent } of cascades) if (reached.has(parent)) reached.add(child);
     }
     // audit_events and jobs are deleted by name in account-closure.ts. A company goes, with its invitations and the history of its plan, when nobody and no mailbox is left in it.
-    expect([...columns.keys()].filter((table) => !reached.has(table)).sort()).toEqual(["audit_events", "jobs", "organizations", "organization_invitations", "billing_history", ...NOT_PERSONAL].sort());
+    expect([...columns.keys()].filter((table) => !reached.has(table)).sort()).toEqual(["audit_events", "jobs", "organizations", "organization_invitations", "billing_history", "slack_workspaces", ...NOT_PERSONAL].sort());
   });
 
   it("carries on after an interruption, and asks the provider again until it answers", async () => {

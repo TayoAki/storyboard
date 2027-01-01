@@ -2,6 +2,7 @@ import { getDb, MAX_MAILBOX_OPS, OPENED_CAPTION, requestMailboxOps, type Mailbox
 import { MAIL_OP_NAMES, type MailOpName } from "@app/mail";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { caption } from "@/lib/mail/caption";
 import { devAccessDenied, requireAccount } from "@/lib/account";
 
 const schema = z.object({
@@ -11,21 +12,6 @@ const schema = z.object({
   /** True for the "mark read" that opening a conversation makes: it is kept out of the recent changes list. */
   opened: z.boolean().optional(),
 });
-
-/** Words for the recent changes list: "Archived 3 conversations". */
-function caption(action: MailOpName, count: number, label?: string): string {
-  const what = count === 1 ? "1 conversation" : `${count.toLocaleString("en")} conversations`;
-  switch (action) {
-    case "archive": return `Archived ${what}`;
-    case "unarchive": return `Moved ${what} to the inbox`;
-    case "mark_read": return `Marked ${what} read`;
-    case "mark_unread": return `Marked ${what} unread`;
-    case "star": return `Starred ${what}`;
-    case "unstar": return `Removed the star from ${what}`;
-    case "add_label": return `Labelled ${what} “${label}”`;
-    case "remove_label": return `Removed “${label}” from ${what}`;
-  }
-}
 
 /**
  * Queue one change for a set of conversations. Nothing is changed here: the

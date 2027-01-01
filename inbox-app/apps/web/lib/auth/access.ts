@@ -108,6 +108,7 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/developers/keys/**", "act"),
   on("PUT", "/api/channels/*/rules", "rules"),
   on("WRITE", "/api/channels/**", "mailbox"),
+  on("ANY", "/api/slack-connect/**", "act"), // one's own account in Slack, and the assistant that answers there
   on("POST", "/api/notifications/*/cancel", "act"),
   on("WRITE", "/api/notifications/**", "mailbox"),
   // Security and privacy. The two that name a connection or a key check the role themselves.

@@ -42,6 +42,7 @@ export * from "./rule-history";
 export * from "./rule-sets";
 export * from "./rule-insight";
 export * from "./notify";
+export * from "./slack";
 export * from "./reply-history";
 export * from "./status-labels";
 export * from "./reminders";

@@ -1,6 +1,6 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { AgentRunner, BuiltInAgent, CopilotRuntime, createCopilotRuntimeHandler, defineTool, type AgentRunnerRunRequest } from "@copilotkit/runtime/v2";
-import { wrapLanguageModel } from "ai";
+import { stepCountIs, streamText, tool, wrapLanguageModel, type ToolSet } from "ai";
 import type { CompanionTool } from "./tools";
 
 /**
@@ -33,10 +33,17 @@ class PassingRunner extends AgentRunner {
 
 export type Use = { model: string; tokensIn: number; tokensOut: number };
 
-export function companionHandler(options: { prompt: string; model: string; tools: CompanionTool[]; onUse: (use: Use) => void; env?: Record<string, string | undefined> }): (request: Request) => Promise<Response> {
+type Options = { prompt: string; model: string; tools: CompanionTool[]; onUse: (use: Use) => void; env?: Record<string, string | undefined> };
+const LIMITS = { steps: 8, maxOutputTokens: 2000, temperature: 0.2 } as const;
+const carefully = ({ name, execute }: CompanionTool) => (input: unknown) => execute(input).catch((error) => {
+  console.error(`[companion] ${name}`, error);
+  return { error: "That could not be looked up right now." };
+});
+
+function countedModel(options: Options) {
   const env = options.env ?? process.env;
   const gateway = createOpenAI({ apiKey: env.LLM_API_KEY || "none", baseURL: env.LLM_BASE_URL || "https://openrouter.ai/api/v1" });
-  const model = wrapLanguageModel({
+  return wrapLanguageModel({
     model: gateway.chat(options.model),
     middleware: {
       specificationVersion: "v3",
@@ -55,15 +62,33 @@ export function companionHandler(options: { prompt: string; model: string; tools
       },
     },
   });
+}
+
+export function companionHandler(options: Options): (request: Request) => Promise<Response> {
   const agent = new BuiltInAgent({
-    model, prompt: options.prompt, maxSteps: 8, maxOutputTokens: 2000, temperature: 0.2,
-    tools: options.tools.map(({ name, description, parameters, execute }) => defineTool({
-      name, description, parameters,
-      execute: (input) => execute(input).catch((error) => {
-        console.error(`[companion] ${name}`, error);
-        return { error: "That could not be looked up right now." };
-      }),
-    })),
+    model: countedModel(options), prompt: options.prompt, maxSteps: LIMITS.steps, maxOutputTokens: LIMITS.maxOutputTokens, temperature: LIMITS.temperature,
+    tools: options.tools.map((entry) => defineTool({ name: entry.name, description: entry.description, parameters: entry.parameters, execute: carefully(entry) })),
   });
   return createCopilotRuntimeHandler({ runtime: new CopilotRuntime({ agents: { default: agent }, runner: new PassingRunner() }), basePath: "/api/copilotkit", activateChannels: false });
+}
+
+export type Said = { role: "user" | "assistant"; content: string };
+/** One answer in full, for a place that cannot show it growing (Slack). `onTool` sees what each tool gave, which is where the cards are. */
+export async function companionAnswer(options: Options & { said: Said[]; onTool: (name: string, output: unknown) => void; signal?: AbortSignal }): Promise<string> {
+  const tools: ToolSet = Object.fromEntries(options.tools.map((entry) => [entry.name, tool({
+    description: entry.description, inputSchema: entry.parameters,
+    execute: async (input: unknown) => {
+      const output = await carefully(entry)(input);
+      options.onTool(entry.name, output);
+      return output;
+    },
+  })]));
+  let failed: unknown = null;
+  const result = streamText({
+    model: countedModel(options), system: options.prompt, messages: options.said, tools, stopWhen: stepCountIs(LIMITS.steps), maxOutputTokens: LIMITS.maxOutputTokens, temperature: LIMITS.temperature, maxRetries: 1,
+    ...(options.signal ? { abortSignal: options.signal } : {}), onError: ({ error }) => void (failed = error),
+  });
+  await result.consumeStream();
+  if (failed) throw failed;
+  return (await result.text).trim();
 }

@@ -75,6 +75,10 @@ Keep this open while editing. When you add or move something, change its line he
 | Features a plan can leave out | `FEATURE_KEYS` in `packages/core/src/plans.ts`, refused in `apps/web/lib/auth/features.ts`, the note on the screen is `apps/web/components/company/FeatureNote.tsx` |
 | Counting people and mailboxes for the bill | `packages/db/src/billing/seats.ts` |
 | Companies, their people and invitations | `packages/db/src/companies.ts`, `packages/db/src/company-invitations.ts` |
+| The assistant in Slack: what it hears and answers | `apps/web/lib/slack/talk.ts` |
+| The assistant in Slack: its cards, and what a press does | `apps/web/lib/slack/blocks.ts`, `apps/web/lib/slack/press.ts` |
+| Who in Slack is who here, and the calls to Slack | `packages/db/src/slack/store.ts`, `packages/db/src/slack/client.ts` |
+| Setting up the Slack app | `docs/slack-manifest.example.json`, three `SLACK_` values in `.env.example` |
 | The Company screens | `apps/web/app/company`, `apps/web/components/company`, `apps/web/lib/company.ts` |
 | Payments (Stripe) | `packages/db/src/billing`, `apps/web/lib/billing.ts` |
 | Who may do what (owner, admin, member, viewer) | `packages/core/src/access.ts`, and per address in `apps/web/lib/auth/access.ts` |
@@ -90,7 +94,7 @@ Keep this open while editing. When you add or move something, change its line he
 
 **Add a table or column.** Make a new file in `packages/db/migrations` with the next free number. Never edit an old one. Then `pnpm migrate`.
 
-**Teach the assistant something.** Add a `tool(...)` in `apps/web/lib/companion/tools.ts`. If it changes anything, it must return a `card(...)`: add the kind to `cards.ts`, its looks and its press to `Cards.tsx`, and its waiting words to `words.ts`.
+**Teach the assistant something.** Add a `tool(...)` in `apps/web/lib/companion/tools.ts`. If it changes anything, it must return a `card(...)`: add the kind to `cards.ts`, its looks and its press to `Cards.tsx` (and, for Slack, to `apps/web/lib/slack/blocks.ts` and `press.ts`), and its waiting words to `words.ts`.
 
 **Add a job.** Make `apps/worker/src/features/<name>.ts` with `registerHandler("<job>", …)`, import it in `apps/worker/src/features/index.ts`, and start it from the web with `enqueue(...)`.
 

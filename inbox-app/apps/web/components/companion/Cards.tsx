@@ -3,7 +3,7 @@
 import { describeCleanupAction, formatDay, visibleJson } from "@app/core";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type ReactNode } from "react";
-import type { CompanionCard, MailChange } from "@/lib/companion/cards";
+import { CHANGE_WORDS, conversations, type CompanionCard, type MailChange } from "@/lib/companion/cards";
 import { Badge, Button, Icon, apiRequest, useShell, type IconName } from "@/components/ui";
 import type { Batch } from "@/components/mail/types";
 import { AppLogo } from "@/components/apps/AppLogo";
@@ -18,17 +18,7 @@ import { BrowserView } from "./BrowserView";
 export type Outcome = { status: "done" | "dismissed"; text: string; href?: string; link?: string; /** The batch of mail changes this made, while it can be undone. */ batchId?: string; /** What an app answered, as text. */ answer?: string };
 export type CardNote = (change: { outcome?: Outcome; runId?: string; result?: string }) => void;
 
-const CHANGE: Record<MailChange, { title: (n: string, label?: string) => string; button: string; done: string; icon: IconName }> = {
-  archive: { title: (n) => `Archive ${n}`, button: "Archive", done: "Archived.", icon: "archive" },
-  unarchive: { title: (n) => `Move ${n} back to the inbox`, button: "Move to inbox", done: "Moved to the inbox.", icon: "inbox" },
-  mark_read: { title: (n) => `Mark ${n} as read`, button: "Mark read", done: "Marked read.", icon: "check" },
-  mark_unread: { title: (n) => `Mark ${n} as unread`, button: "Mark unread", done: "Marked unread.", icon: "mail" },
-  star: { title: (n) => `Star ${n}`, button: "Star", done: "Starred.", icon: "star" },
-  unstar: { title: (n) => `Remove the star from ${n}`, button: "Remove star", done: "Star removed.", icon: "star" },
-  add_label: { title: (n, label) => `Label ${n} “${label}”`, button: "Add label", done: "Labelled.", icon: "tag" },
-  remove_label: { title: (n, label) => `Remove “${label}” from ${n}`, button: "Remove label", done: "Label removed.", icon: "tag" },
-};
-const conversations = (n: number) => (n === 1 ? "1 conversation" : `${n} conversations`);
+const CHANGE_ICON: Record<MailChange, IconName> = { archive: "archive", unarchive: "inbox", mark_read: "check", mark_unread: "mail", star: "star", unstar: "star", add_label: "tag", remove_label: "tag" };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** What a spoken yes may accept: changes that can be undone, a draft, a preview. Rules and the web browser need a press. */
 const BY_VOICE = new Set<CompanionCard["kind"]>(["mail", "task", "email", "cleanup"]);
@@ -52,7 +42,7 @@ async function carryOut(card: CompanionCard): Promise<Result> {
     const made = await follow<{ batch: Batch }>(`/api/mail/batches/${encodeURIComponent(batchId)}`, ({ batch }) => {
       if (batch.status !== "done") return null;
       if (batch.failed) return batch.done ? { ok: true, outcome: { status: "done", text: `${batch.done} done, ${batch.failed} failed.`, batchId } } : { ok: false, error: "The mailbox did not accept this change." };
-      return { ok: true, outcome: { status: "done", text: batch.done ? CHANGE[card.action].done : "It was like that already.", ...(batch.undoable ? { batchId } : {}) } };
+      return { ok: true, outcome: { status: "done", text: batch.done ? CHANGE_WORDS[card.action].done : "It was like that already.", ...(batch.undoable ? { batchId } : {}) } };
     });
     return made ?? { ok: true, outcome: { status: "done", text: "Queued. It is taking longer than usual.", batchId } };
   }
@@ -176,9 +166,9 @@ export function CompanionCardView({ card, outcome, runId, onNote }: { card: Comp
 function look(card: CompanionCard): { title: string; icon: IconName; button: string; body: ReactNode } {
   switch (card.kind) {
     case "mail": {
-      const change = CHANGE[card.action];
+      const change = CHANGE_WORDS[card.action];
       return {
-        title: change.title(conversations(card.threads.length), card.label), icon: change.icon, button: change.button,
+        title: change.title(conversations(card.threads.length), card.label), icon: CHANGE_ICON[card.action], button: change.button,
         body: <ul>{card.threads.map((thread) => <li key={thread.id}><strong>{thread.subject}</strong><span>{thread.from}</span></li>)}</ul>,
       };
     }

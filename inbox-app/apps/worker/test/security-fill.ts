@@ -17,7 +17,7 @@ type Schema = { columns: Map<string, Column[]>; keys: Key[]; checks: Map<string,
  * the operator's records about the service. Those can name somebody; migration 351
  * takes the name out, which admin-forget.test.ts proves.
  */
-export const NOT_PERSONAL = ["schema_migrations", "help_votes", "billing_events", "billing_endings", "admin_log", "admin_workers", "admin_flags", "admin_announcements", "admin_incidents", "admin_incident_notes", "admin_model_prices", "admin_mailbox_pauses", "app_catalog", "app_auth_configs"];
+export const NOT_PERSONAL = ["schema_migrations", "help_votes", "billing_events", "billing_endings", "admin_log", "admin_workers", "admin_flags", "admin_announcements", "admin_incidents", "admin_incident_notes", "admin_model_prices", "admin_mailbox_pauses", "app_catalog", "app_auth_configs", "slack_events"];
 const quote = (name: string) => `"${name}"`;
 
 export async function readSchema(db: Db): Promise<Schema> {
