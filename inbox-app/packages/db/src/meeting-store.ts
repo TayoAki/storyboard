@@ -23,7 +23,7 @@ export type MeetingState =
   | "gone";
 export type MeetingRow = {
   id: string; origin: "calendar" | "own"; eventId: string | null; key: string; seriesRef: string | null; title: string; location: string; allDay: boolean;
-  start: Date; end: Date; startDate: string | null; endDate: string | null; people: MeetingWho[]; notes: number; agenda: number; decisions: number; openActions: number; actions: number; briefed: boolean;
+  start: Date; end: Date; startDate: string | null; endDate: string | null; people: MeetingWho[]; notes: number; agenda: number; decisions: number; openActions: number; actions: number; briefed: boolean; recorded: boolean; record: boolean | null;
 };
 export type Meeting = {
   /** What to put in an address. */
@@ -46,7 +46,9 @@ export type Meeting = {
   event: { id: string; on: string | null; description: string } | null;
   /** The repeating event it belongs or belonged to. */
   seriesRef: string | null;
-  counts: { notes: number; agenda: number; decisions: number; actions: number; openActions: number; briefed: boolean };
+  counts: { notes: number; agenda: number; decisions: number; actions: number; openActions: number; briefed: boolean; recorded: boolean };
+  /** Chosen by hand for this one: offer to record it when it starts, or not. Null: as the settings say. */
+  record: boolean | null;
 };
 
 const ROW = `select m.*, to_char(m.start_date, 'YYYY-MM-DD') as start_day, to_char(m.end_date, 'YYYY-MM-DD') as end_day,
@@ -56,11 +58,12 @@ const ROW = `select m.*, to_char(m.start_date, 'YYYY-MM-DD') as start_day, to_ch
     (select count(*)::int from meeting_decisions d where d.meeting_id = m.id) as decisions,
     (select count(*)::int from meeting_actions a where a.meeting_id = m.id) as actions,
     (select count(*)::int from meeting_actions a where a.meeting_id = m.id and a.done_at is null) as open_actions,
-    exists (select 1 from meeting_briefs b where b.meeting_id = m.id and b.status = 'done') as briefed
+    exists (select 1 from meeting_briefs b where b.meeting_id = m.id and b.status = 'done') as briefed,
+    exists (select 1 from meeting_recordings r where r.meeting_id = m.id) as recorded
   from meetings m`;
 const toRow = (row: any): MeetingRow => ({
   id: row.id, origin: row.origin, eventId: row.event_id, key: row.occurrence_key, seriesRef: row.series_ref, title: row.title, location: row.location, allDay: row.all_day, start: row.starts_at, end: row.ends_at,
-  startDate: row.start_day, endDate: row.end_day, people: row.people, notes: row.notes, agenda: row.agenda, decisions: row.decisions, actions: row.actions, openActions: row.open_actions, briefed: row.briefed,
+  startDate: row.start_day, endDate: row.end_day, people: row.people, notes: row.notes, agenda: row.agenda, decisions: row.decisions, actions: row.actions, openActions: row.open_actions, briefed: row.briefed, recorded: row.recorded, record: row.record,
 });
 
 type Family = { event: CalendarEvent; changed: CalendarEvent[] };
@@ -123,8 +126,8 @@ async function resolve(db: Queryable, accountId: string, rows: MeetingRow[], zon
   return out;
 }
 
-const NO_COUNTS = { notes: 0, agenda: 0, decisions: 0, actions: 0, openActions: 0, briefed: false };
-const countsOf = (row: MeetingRow) => ({ notes: row.notes, agenda: row.agenda, decisions: row.decisions, actions: row.actions, openActions: row.openActions, briefed: row.briefed });
+const NO_COUNTS = { notes: 0, agenda: 0, decisions: 0, actions: 0, openActions: 0, briefed: false, recorded: false };
+const countsOf = (row: MeetingRow) => ({ notes: row.notes, agenda: row.agenda, decisions: row.decisions, actions: row.actions, openActions: row.openActions, briefed: row.briefed, recorded: row.recorded });
 const canonical = (event: CalendarEvent, one: Occurrence) => ({ eventId: event.seriesId ?? event.id, key: event.seriesId ? event.occurrenceKey! : event.repeat ? one.key : "" });
 
 function fromEvent(found: Found, people: MeetingWho[], row: MeetingRow | null, state: MeetingState): Meeting {
@@ -132,12 +135,12 @@ function fromEvent(found: Found, people: MeetingWho[], row: MeetingRow | null, s
   const eventId = event.seriesId ?? event.id;
   return {
     ref: row?.id ?? eventMeetingRef(eventId, found.key), id: row?.id ?? null, origin: "calendar", state, title: event.title, location: event.location, allDay: event.allDay, start: one.start, end: one.end, startDate: one.startDate, endDate: one.endDate,
-    people, event: { id: event.id, on: event.repeat ? one.key : null, description: event.description }, seriesRef: event.seriesId ?? (event.repeat ? event.id : (row?.seriesRef ?? null)), counts: row ? countsOf(row) : NO_COUNTS,
+    people, event: { id: event.id, on: event.repeat ? one.key : null, description: event.description }, seriesRef: event.seriesId ?? (event.repeat ? event.id : (row?.seriesRef ?? null)), counts: row ? countsOf(row) : NO_COUNTS, record: row?.record ?? null,
   };
 }
 const fromRow = (row: MeetingRow, state: MeetingState, owner: string): Meeting => ({
   ref: row.id, id: row.id, origin: row.origin, state, title: row.title, location: row.location, allDay: row.allDay, start: row.start, end: row.end, startDate: row.startDate, endDate: row.endDate,
-  people: row.people.filter((person) => person.email !== owner), event: null, seriesRef: row.seriesRef, counts: countsOf(row),
+  people: row.people.filter((person) => person.email !== owner), event: null, seriesRef: row.seriesRef, counts: countsOf(row), record: row.record,
 });
 async function ownerOf(db: Queryable, accountId: string): Promise<string> {
   return (await db.query<{ email: string }>("select lower(email) as email from mail_accounts where id = $1", [accountId]))[0]?.email ?? "";
@@ -313,7 +316,7 @@ export async function attachMeeting(db: Db, accountId: string, fromId: string, t
     if (target.id === fromId) return calRefuse("Choose another meeting.");
     await tx.query("update meeting_agenda_items set position = position + (select coalesce(max(position), -1) + 1 from meeting_agenda_items where meeting_id = $2) where meeting_id = $1", [fromId, target.id]);
     // Preparations stay behind: they were written for the people of the other meeting. The rest moves.
-    for (const table of ["meeting_agenda_items", "meeting_notes", "meeting_decisions", "meeting_actions", "meeting_followups"]) await tx.query(`update ${table} set meeting_id = $2 where meeting_id = $1`, [fromId, target.id]);
+    for (const table of ["meeting_agenda_items", "meeting_notes", "meeting_decisions", "meeting_actions", "meeting_followups", "meeting_recordings"]) await tx.query(`update ${table} set meeting_id = $2 where meeting_id = $1`, [fromId, target.id]);
     await tx.query("delete from meetings where id = $1", [fromId]);
     return { ok: true as const, ref: target.id! };
   });

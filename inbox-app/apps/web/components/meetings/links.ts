@@ -4,6 +4,7 @@ import type { SectionLink } from "@/components/ui";
 export const MEETING_LINKS: SectionLink[] = [
   { href: "/meetings", label: "Coming up" },
   { href: "/meetings/past", label: "Past" },
+  { href: "/meetings/recorded", label: "Recorded" },
   { href: "/meetings/actions", label: "Action items" },
   { href: "/meetings/decisions", label: "Decisions" },
   { href: "/meetings/notes", label: "Notes" },

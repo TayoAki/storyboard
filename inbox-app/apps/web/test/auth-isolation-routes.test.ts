@@ -211,7 +211,7 @@ const reportsOn = <T>(made: Promise<T>): Promise<T> =>
   db.query("insert into report_state (mail_account_id, caught_up_at) values ($1, now()) on conflict do nothing", [ACCOUNT]).then(() => made);
 
 type Ids = Awaited<ReturnType<typeof fixtures>>;
-type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; /** Further route parameters. */ params?: Record<string, string>; body?: unknown };
+type Attempt = { name: string; module: object; method: string; id: keyof Ids; param?: string; /** Further route parameters. */ params?: Record<string, string>; body?: unknown; url?: string };
 const EDIT = { ...VALID_RULE, name: "Taken over" };
 const DIGEST = { name: "Taken over", enabled: true, sendTime: "09:00", weekdays: [1], timezone: "UTC", sections: ["items"], sendWhenEmpty: false, ruleScope: "all", ruleIds: [] };
 // Reads and refusable changes first, deletions last, so the owner's turn still finds each thing.
@@ -333,7 +333,7 @@ describe("another person's ids", () => {
   it("are treated like invented ones on every route that takes one, and nothing changes; the owner's same call works", async () => {
     const ids = await fixtures();
     const run = (attempt: Attempt, as: "web" | "other" | "nobody", id: string = ids[attempt.id]) =>
-      call((attempt.module as Record<string, any>)[attempt.method], { as, method: attempt.method, params: { ...attempt.params, [attempt.param ?? "id"]: id }, body: attempt.body });
+      call((attempt.module as Record<string, any>)[attempt.method], { as, method: attempt.method, params: { ...attempt.params, [attempt.param ?? "id"]: id }, body: attempt.body, url: attempt.url });
 
     const before = await snapshot();
     const reached: string[] = [];

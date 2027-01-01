@@ -6,7 +6,7 @@ import type { Queryable } from "./db";
  * Nothing is estimated: a feature that does not record a model is not listed,
  * and AI_NOT_LISTED says which those are.
  */
-export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "tasks" | "playground" | "style" | "categories" | "projects" | "assistant" | "authoring" | "meetings" | "companion" | "voice" | "browser";
+export type AiUse = "rules" | "cold" | "followup" | "lab" | "tools" | "translate" | "tasks" | "playground" | "style" | "categories" | "projects" | "assistant" | "authoring" | "meetings" | "recordings" | "companion" | "voice" | "browser";
 
 /** What was sent, in plain words. Must stay true to packages/ai/src (emailBlock and the callers of it). */
 export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boolean }> = {
@@ -24,6 +24,7 @@ export const AI_USES: Record<AiUse, { title: string; sent: string; perEmail: boo
   assistant: { title: "Assistant", sent: "Your questions and what the app looked up to answer them: rules, counts, and senders and subjects from the log.", perEmail: false },
   authoring: { title: "Writing a rule from your words", sent: "Your description and the names of your rules. No email.", perEmail: false },
   meetings: { title: "Preparing a meeting", sent: "The meeting’s title, and up to 24 emails between you and the people in it: names, subject, date and the first 2,000 characters of each.", perEmail: false },
+  recordings: { title: "Recording a meeting", sent: "The sound of a meeting you recorded, in pieces of up to 30 seconds, with the names of the people in it. Then the written words, to make the notes. The sound is not kept. If you chose to listen on this computer only, no sound is sent.", perEmail: false },
   companion: { title: "Assistant beside the screens", sent: "What you typed or said, the names of the buttons and headings on the screen you were on, and what it looked up for you: emails it found or read (up to 6,000 characters each), leads, tasks, rules and the review queue.", perEmail: false },
   voice: { title: "Talking to the app", sent: "The recording of what you said and the names of up to 60 people you write with, so that they are spelled right. Dictated text goes once more to be tidied. For a spoken answer: the newest email of that conversation (up to 4,000 characters) and your writing notes. For reading your inbox aloud: the sender, subject and first 1,500 characters of each email. Recordings are not kept.", perEmail: false },
   browser: { title: "Browsing the web for you", sent: "The task you started, and the text of the web pages it opened. Nothing from your mailbox.", perEmail: false },
@@ -52,8 +53,9 @@ const OTHERS = `
   union all select 'projects', model, tokens_in, tokens_out, created_at from project_runs where mail_account_id = $1 and model is not null
   union all select 'authoring', model, tokens_in, tokens_out, created_at from rule_drafts where mail_account_id = $1 and model is not null
   union all select 'meetings', model, tokens_in, tokens_out, created_at from meeting_briefs where mail_account_id = $1 and model is not null
+  union all select 'recordings', model, tokens_in, tokens_out, coalesce(ended_at, created_at) from meeting_recordings where mail_account_id = $1 and model is not null
   union all select 'assistant', m.model, m.tokens_in, m.tokens_out, m.created_at from assistant_messages m join assistant_threads t on t.id = m.thread_id where t.mail_account_id = $1 and m.model is not null
-  union all select case when kind = 'chat' then 'companion' else 'voice' end, model, tokens_in, tokens_out, created_at from companion_turns where mail_account_id = $1 and model is not null
+  union all select case kind when 'chat' then 'companion' when 'meeting' then 'recordings' else 'voice' end, model, tokens_in, tokens_out, created_at from companion_turns where mail_account_id = $1 and model is not null
   union all select 'browser', model, tokens_in, tokens_out, created_at from browser_steps where mail_account_id = $1 and model is not null`;
 
 export type AiSeenEmail = { use: AiUse; ref: string; messageId: string | null; from: string; subject: string; model: string; tokensIn: number | null; tokensOut: number | null; at: Date };

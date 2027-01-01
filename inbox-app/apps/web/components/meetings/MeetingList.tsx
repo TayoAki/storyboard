@@ -13,6 +13,7 @@ export function MeetingBadges({ meeting }: { meeting: Meeting }) {
   return (
     <>
       {meeting.state === "gone" && <Badge tone="warn">Not in your calendar any more</Badge>}
+      {counts.recorded && <Badge tone="info">Recorded</Badge>}
       {counts.notes > 0 && <Badge>{plural(counts.notes, "note")}</Badge>}
       {counts.agenda > 0 && <Badge>Agenda</Badge>}
       {counts.decisions > 0 && <Badge>{plural(counts.decisions, "decision")}</Badge>}

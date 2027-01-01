@@ -3,6 +3,17 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "recorder", date: "2027-01-01", title: "Meetings that write their own notes",
+    summary: "Record a call or a talk in the room, and read what was decided.",
+    added: [
+      { text: "A recorder in the app for online calls, for a room, and for recordings you already have", href: "/help/record-a-meeting" },
+      { text: "A reminder when a call starts, and a bar that stays with you while you go on working", href: "/meetings" },
+      { text: "Summary, decisions, action items and open questions, each linked to the moment it was said" },
+      { text: "A follow-up email drafted for the others, and the notes emailed to you if you want", href: "/meetings/settings" },
+      { text: "A search through everything that was said in any meeting", href: "/meetings/recorded" },
+    ],
+  },
+  {
     id: "voice", date: "2027-01-01", title: "Talk to your inbox",
     summary: "Hold a button, say what should happen, and it happens.",
     added: [

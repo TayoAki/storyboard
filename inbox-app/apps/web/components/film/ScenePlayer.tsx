@@ -28,7 +28,7 @@ export function ScenePlayer({ scene, controls = false }: { scene: SceneName | "f
   const film = scene === "film";
   const { component, frames } = film ? { component: Film, frames: FILM.frames } : SCENES[scene];
   const size = film ? FILM : SCENE;
-  const says = film ? "A short film: email is sorted, answered, tidied and stopped, and a rule is written in plain words." : SCENES[scene].says;
+  const says = film ? "A short film: email is sorted, answered, tidied and stopped, a call becomes notes, and a rule is written in plain words." : SCENES[scene].says;
   return (
     <div ref={box} className="film-player" role={controls ? undefined : "img"} aria-label={says} style={film ? { maxWidth: "none", aspectRatio: `${FILM.width} / ${FILM.height}` } : undefined}>
       {moves !== null && (

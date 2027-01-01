@@ -8,6 +8,7 @@ const PARTS: { scene: SceneName; title: string; text: string }[] = [
   { scene: "draft", title: "The answer is already written", text: "In your words, waiting for your yes." },
   { scene: "chat", title: "Ask, and it is done", text: "One sentence instead of an afternoon." },
   { scene: "voice", title: "Or just say it", text: "Hold a button, talk, and it happens." },
+  { scene: "meeting", title: "Talk. The notes write themselves", text: "What was decided, and who does what." },
   { scene: "unsubscribe", title: "Stop what you never read", text: "The app asks the senders. You press once." },
   { scene: "rule", title: "Your own rules, in plain words", text: "Say it. Read it back. Change it any time." },
 ];

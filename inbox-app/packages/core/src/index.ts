@@ -61,6 +61,7 @@ export * from "./service-config";
 export * from "./meeting-mail";
 export * from "./meeting-brief";
 export * from "./meetings";
+export * from "./recording";
 export * from "./qr";
 export * from "./plans";
 export * from "./browse";

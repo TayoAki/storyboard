@@ -159,5 +159,5 @@ export function MeetingSettingsForm({ initial }: { initial: { monthsBack: number
 export function SampleMeetings() {
   const api = useApi();
   const toast = useToast();
-  return <Row><Button icon="flask" loading={api.busy} onClick={async () => { const result = await api.run<{ meetings: number; emails: number }>("/api/meetings/sample"); if (result.ok) toast.success("Sample data added", `${result.data.meetings} meetings and ${result.data.emails} emails.`); else toast.error("Could not add sample data", result.error); }}>Fill with sample data</Button></Row>;
+  return <Row><Button icon="flask" loading={api.busy} onClick={async () => { const result = await api.run<{ meetings: number; emails: number }>("/api/meetings/sample"); if (result.ok) toast.success("Sample data added", `${result.data.meetings} meetings, one of them recorded, and ${result.data.emails} emails.`); else toast.error("Could not add sample data", result.error); }}>Fill with sample data</Button></Row>;
 }

@@ -77,7 +77,7 @@ async function samples(sound: Blob): Promise<Float32Array> {
 let worker: Worker | null = null;
 let asked = 0;
 /** Words from a model that runs on this computer. It is fetched once and kept by the browser. */
-function onThisComputer(sound: Float32Array, language: string, onWorking: (note?: string) => void): Promise<string> {
+export function onThisComputer(sound: Float32Array, language: string, onWorking: (note?: string) => void): Promise<string> {
   worker ??= new Worker(new URL("./device.worker.ts", import.meta.url), { type: "module" });
   const mine = worker;
   const id = ++asked;

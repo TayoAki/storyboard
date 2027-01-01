@@ -8,17 +8,20 @@ import { ensureMeeting, MEETING_NOT_FOUND } from "./meeting-store";
 
 export type MeetingNote = { id: string; meetingId: string; body: string; version: number; author: string; createdAt: Date; updatedAt: Date; deletedAt: Date | null };
 export type AgendaItem = { id: string; text: string; minutes: number | null; done: boolean };
-export type Decision = { id: string; meetingId: string; text: string; reversedAt: Date | null; createdAt: Date };
+/** Where a line came from, when the AI took it from a recording. */
+export type FromRecording = { recordingId: string; atMs: number } | null;
+export type Decision = { id: string; meetingId: string; text: string; reversedAt: Date | null; createdAt: Date; from: FromRecording };
 export type ActionItem = {
   id: string; meetingId: string; text: string;
   /** Null email and empty name: the mailbox's own side. */
-  ownerEmail: string | null; ownerName: string; dueOn: string | null; doneAt: Date | null; createdAt: Date;
+  ownerEmail: string | null; ownerName: string; dueOn: string | null; doneAt: Date | null; createdAt: Date; from: FromRecording;
 };
 export type Writer = { id: string; name: string };
 
 const toNote = (row: any): MeetingNote => ({ id: row.id, meetingId: row.meeting_id, body: row.body, version: row.version, author: row.author, createdAt: row.created_at, updatedAt: row.updated_at, deletedAt: row.deleted_at });
-const toDecision = (row: any): Decision => ({ id: row.id, meetingId: row.meeting_id, text: row.text, reversedAt: row.reversed_at, createdAt: row.created_at });
-const toAction = (row: any): ActionItem => ({ id: row.id, meetingId: row.meeting_id, text: row.text, ownerEmail: row.owner_email, ownerName: row.owner_name, dueOn: row.due_day, doneAt: row.done_at, createdAt: row.created_at });
+const fromOf = (row: any): FromRecording => (row.recording_id && row.at_ms !== null ? { recordingId: row.recording_id, atMs: row.at_ms } : null);
+const toDecision = (row: any): Decision => ({ id: row.id, meetingId: row.meeting_id, text: row.text, reversedAt: row.reversed_at, createdAt: row.created_at, from: fromOf(row) });
+const toAction = (row: any): ActionItem => ({ id: row.id, meetingId: row.meeting_id, text: row.text, ownerEmail: row.owner_email, ownerName: row.owner_name, dueOn: row.due_day, doneAt: row.done_at, createdAt: row.created_at, from: fromOf(row) });
 const ACTION = "select a.*, to_char(a.due_on, 'YYYY-MM-DD') as due_day from meeting_actions a join meetings m on m.id = a.meeting_id where m.mail_account_id = $1";
 const NOTE = "select n.* from meeting_notes n join meetings m on m.id = n.meeting_id where m.mail_account_id = $1";
 const DECISION = "select d.* from meeting_decisions d join meetings m on m.id = d.meeting_id where m.mail_account_id = $1";
@@ -29,8 +32,8 @@ export async function meetingContent(db: Queryable, accountId: string, meetingId
   const args = [accountId, meetingId];
   const notes = await db.query(`${NOTE} and n.meeting_id = $2 and n.deleted_at is null order by n.created_at, n.id`, args);
   const agenda = await db.query("select i.* from meeting_agenda_items i join meetings m on m.id = i.meeting_id where m.mail_account_id = $1 and i.meeting_id = $2 order by i.position, i.id", args);
-  const decisions = await db.query(`${DECISION} and d.meeting_id = $2 order by d.created_at, d.id`, args);
-  const actions = await db.query(`${ACTION} and a.meeting_id = $2 order by a.created_at, a.id`, args);
+  const decisions = await db.query(`${DECISION} and d.meeting_id = $2 order by d.created_at, d.at_ms, d.id`, args);
+  const actions = await db.query(`${ACTION} and a.meeting_id = $2 order by a.created_at, a.at_ms, a.id`, args);
   return { notes: notes.map(toNote), agenda: agenda.map((row) => ({ id: row.id, text: row.text, minutes: row.minutes, done: row.done })), decisions: decisions.map(toDecision), actions: actions.map(toAction) };
 }
 
@@ -156,7 +159,7 @@ export async function changeDecision(db: Db, accountId: string, id: string, patc
   const line = patch.text === undefined ? null : plainLine(patch.text, MEETING_LIMITS.line);
   if (line === "") return calRefuse("Write what was decided.");
   const rows = await db.query(
-    `update meeting_decisions d set text = coalesce($3, d.text), reversed_at = case when $4::boolean is null then d.reversed_at when $4 then coalesce(d.reversed_at, now()) end
+    `update meeting_decisions d set touched = true, text = coalesce($3, d.text), reversed_at = case when $4::boolean is null then d.reversed_at when $4 then coalesce(d.reversed_at, now()) end
      from meetings m where m.id = d.meeting_id and m.mail_account_id = $1 and d.id = $2 returning d.id`,
     [accountId, id, line, patch.reversed ?? null],
   );
@@ -208,12 +211,12 @@ export async function changeAction(db: Db, accountId: string, id: string, patch:
     const [row] = await tx.query("select a.meeting_id from meeting_actions a join meetings m on m.id = a.meeting_id where m.mail_account_id = $1 and a.id = $2 for update of a", [accountId, id]);
     if (!row) return calRefuse(ACTION_NOT_FOUND);
     if ("done" in patch) {
-      await tx.query("update meeting_actions set done_at = case when $2 then coalesce(done_at, now()) end where id = $1", [id, patch.done]);
+      await tx.query("update meeting_actions set touched = true, done_at = case when $2 then coalesce(done_at, now()) end where id = $1", [id, patch.done]);
       return { ok: true as const };
     }
     const ready = await actionFields(tx, row.meeting_id, patch);
     if (!ready.ok) return ready;
-    await tx.query("update meeting_actions set text = $2, owner_email = $3, owner_name = $4, due_on = $5 where id = $1", [id, ready.text, ready.email, ready.name, patch.dueOn]);
+    await tx.query("update meeting_actions set touched = true, text = $2, owner_email = $3, owner_name = $4, due_on = $5 where id = $1", [id, ready.text, ready.email, ready.name, patch.dueOn]);
     return { ok: true as const };
   });
 }

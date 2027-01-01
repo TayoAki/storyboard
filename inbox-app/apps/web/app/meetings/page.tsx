@@ -6,6 +6,7 @@ import { MeetingList } from "@/components/meetings/MeetingList";
 import { SampleMeetings } from "@/components/meetings/forms";
 import { MEETING_LINKS } from "@/components/meetings/links";
 import { isOver, loadAccount, oneParam, type Search } from "@/components/meetings/load";
+import { RecorderCards } from "@/components/recorder/RecorderCards";
 import { EmptyState, LinkButton, PageHeader, Row, SectionNav, Stack } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +23,10 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Sea
   const [over, coming] = [all.filter(isOver), all.filter((meeting) => !isOver(meeting) && meeting.state !== "gone")];
   return (
     <>
-      <PageHeader title="Meetings" description="Prepare from your own emails, take notes, and keep what was decided and who does what." actions={<><HelpLink article="meetings" /><LinkButton variant="primary" icon="plus" href="/meetings/new">Add a meeting</LinkButton></>} />
+      <PageHeader title="Meetings" description="Record the call, get the notes, and keep what was decided and who does what." actions={<><HelpLink article="meetings" /><LinkButton variant="primary" icon="plus" href="/meetings/new">Add a meeting</LinkButton></>} />
       <SectionNav label="Meetings" links={MEETING_LINKS} />
       <Stack gap={5}>
+        <RecorderCards db={db} accountId={account.id} zone={zone} today={today} />
         <Row><span className="ui-muted">Show the next</span>{SPANS.map((span) => <LinkButton key={span} size="sm" variant={span === days ? "primary" : "secondary"} aria-current={span === days ? "true" : undefined} href={`/meetings?days=${span}`}>{span} days</LinkButton>)}</Row>
         {coming.length > 0 ? <MeetingList meetings={coming} zone={zone} today={today} /> : (
           <EmptyState icon="calendar" title={`No meetings in the next ${days} days`} description={<>Events in <Link href="/calendar">your calendar</Link> appear here when someone else is in them. For anything else, add a meeting by hand.</>} action={account.provider === "sandbox" ? <SampleMeetings /> : undefined} />

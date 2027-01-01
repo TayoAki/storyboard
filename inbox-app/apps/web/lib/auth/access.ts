@@ -154,6 +154,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/booking/bookings/*", "act"), // moving and cancelling email the guest: the route asks for "send" too
   // Meetings. A follow-up is saved as a draft; sending it is the mail screens' business.
   on("WRITE", "/api/meetings/settings", "mailbox"), // whose mail a preparation may read
+  on("WRITE", "/api/meetings/record-settings", "mailbox"), // which calls are offered, and whether notes are emailed
   on("WRITE", "/api/meetings/**", "act"),
   // The team.
   on("POST", "/api/team/invitations/accept", "self"),

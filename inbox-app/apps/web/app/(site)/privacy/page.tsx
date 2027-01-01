@@ -31,7 +31,7 @@ export default function PrivacyPage() {
         <li>Your tasks: what you write in them, and for a task about an email its sender, its subject and, if the AI suggested it, the sentence it rests on. The same for suggestions.</li>
         <li>What was sent to a tool you connected, and its answer.</li>
         <li>Your calendar: events you add or import, and copies of events from outside calendars you connect.</li>
-        <li>Your meetings: notes with their earlier versions, agendas, decisions and action items, and who they are about. For a meeting you prepared, also the sentences quoted from your emails.</li>
+        <li>Your meetings: notes with their earlier versions, agendas, decisions and action items, and who they are about. For a meeting you prepared, also the sentences quoted from your emails. For a meeting you recorded: what was said, in writing, and a summary. The sound is not stored.</li>
         <li>For each booking: the guest’s name, address, time zone, note and time, and which emails about it were sent.</li>
         <li>A log of account events, such as a mailbox being added or removed, and of your sign-ins with the kind of browser. The log stays after a mailbox is gone, for 12 months.</li>
         <li>If you turn on two-step sign-in: its key, encrypted, and a fingerprint of each recovery code.</li>
@@ -54,7 +54,7 @@ export default function PrivacyPage() {
 
       <h2>Who else receives data</h2>
       <ul>
-        <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. When you prepare a meeting: the beginning of up to 24 emails with the people in it. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
+        <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. When you prepare a meeting: the beginning of up to 24 emails with the people in it. When you record a meeting: its sound in short pieces, unless you chose to have it written down on your own computer, and then the text, for the notes. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
         {billingSetup().on && <li><strong>Stripe.</strong> If you buy a plan, you give Stripe your payment details on its own page. This app tells Stripe your email address, and keeps only which plan you pay for and until when. <Blank>Contract, country and safeguards</Blank></li>}
         <li><strong>Composio.</strong> If you connect Gmail, your email passes through it and it holds the access. <Blank>Contract, country and safeguards</Blank></li>
         <li><strong>Google.</strong> For signing in and as your mail provider.</li>

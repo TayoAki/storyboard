@@ -84,6 +84,11 @@ const KINDS = [
     from: "meeting_briefs r", at: "r.created_at", where: "r.mail_account_id = $1 and r.status in ('done', 'failed')",
   },
   {
+    id: "recordings", title: "Recorded meetings", table: "meeting_recordings",
+    what: "What was said in a meeting you recorded, word for word, with its summary.", keeps: "The meeting, your notes, decisions and action items stay. The sound was never kept.",
+    from: "meeting_recordings r", at: "r.started_at", where: "r.mail_account_id = $1 and r.status in ('done', 'failed')",
+  },
+  {
     id: "notices", title: "New-mail notices", table: "inbound_events",
     what: "The messages your mail provider sends the app when an email arrives.", keeps: "A notice whose email is still being worked on stays.",
     from: "inbound_events r", at: "r.received_at",

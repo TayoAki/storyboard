@@ -23,6 +23,7 @@ import { firstName } from "@/lib/first-name";
 import { navBadges } from "@/lib/nav-badges";
 import { companionReady } from "@/lib/companion/ready";
 import { SITE_FRAME_HEADER } from "@/lib/site/frame";
+import { RecorderBar } from "@/components/recorder/RecorderBar";
 import "./globals.css";
 import "@/components/ui/styles/index.css";
 
@@ -87,7 +88,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           mailSide={account ? <Suspense><MailSidebar canWrite={session.mailbox?.role !== "viewer"} /></Suspense> : undefined}
           assistantTop={setUp < SETUP.length ? <SetupCard done={setUp} total={SETUP.length} /> : undefined}
           navPrefs={parseNavPrefs(cookieStore.get(NAV_PREFS_COOKIE)?.value)}
-          topbarActions={<><JumpButton />{talks && <VoiceControl nav={nav} assistant={companionReady()} />}{mayAct && companionReady() && <CompanionLauncher accountId={account.id} name={firstName(session.user)} nav={nav} />}</>}
+          topbarActions={<><JumpButton />{talks && <VoiceControl nav={nav} assistant={companionReady()} />}{mayAct && <RecorderBar accountId={account.id} />}{mayAct && companionReady() && <CompanionLauncher accountId={account.id} name={firstName(session.user)} nav={nav} />}</>}
           badges={badges}
           badgesUrl={account ? "/api/nav/badges" : undefined}
           account={account ? { email: account.email, provider: account.provider } : null}

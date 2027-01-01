@@ -5,6 +5,7 @@ import { calRefuse, getCalendarSettings, type CalResult } from "./calendar-store
 import type { Db } from "./db";
 import { addAction, addDecision, addNote, saveAgenda, type Writer } from "./meeting-content";
 import { createTemplate, listTemplates, STARTER_TEMPLATES } from "./meeting-templates";
+import { addRecordingSample } from "./recording-sample";
 import { getAccount } from "./repo";
 import { createSandboxStore } from "./sandbox-store";
 
@@ -16,7 +17,10 @@ import { createSandboxStore } from "./sandbox-store";
 export async function addMeetingSamples(db: Db, accountId: string, by: Writer, now = new Date()): Promise<CalResult<{ meetings: number; emails: number }>> {
   const account = await getAccount(db, accountId);
   if (account?.provider !== "sandbox") return calRefuse("Sample data can only be added to a sandbox mailbox.");
-  if ((await db.query("select 1 from calendar_events where mail_account_id = $1 and title = 'Shop fitting: Fernhill Books' limit 1", [accountId])).length) return calRefuse("The sample data is already here.");
+  if ((await db.query("select 1 from calendar_events where mail_account_id = $1 and title = 'Shop fitting: Fernhill Books' limit 1", [accountId])).length) {
+    // Sample data from before meetings could be recorded gets that part now.
+    return (await addRecordingSample(db, accountId, by.id, now)) ? { ok: true, meetings: 1, emails: 0 } : calRefuse("The sample data is already here.");
+  }
   const { timezone } = await getCalendarSettings(db, accountId);
   const today = wallParts(now, timezone).day;
   const event = async (title: string, day: number, from: string, to: string, people: string[], extra: { repeat?: string; location?: string } = {}) => {
@@ -26,7 +30,7 @@ export async function addMeetingSamples(db: Db, accountId: string, by: Writer, n
     return made.ok ? made.id : null;
   };
   const kickoff = await event("First visit: Fernhill Books", -9, "10:00", "11:00", ["nora@fernhill.example"], { location: "Fernhill Books, back room" });
-  const next = await event("Shop fitting: Fernhill Books", 1, "14:00", "15:00", ["nora@fernhill.example", "theo@fernhill.example"], { location: "Video call" });
+  const next = await event("Shop fitting: Fernhill Books", 1, "14:00", "15:00", ["nora@fernhill.example", "theo@fernhill.example"], { location: "https://meet.google.com/fhb-demo-xyz" });
   await event("Monthly numbers", 2, "09:30", "10:00", ["ivo@ledgerly.example"], { repeat: "FREQ=WEEKLY;INTERVAL=4", location: "Phone" });
   const catchUp = await event("Catch-up with Ivo", -6, "16:00", "16:30", ["ivo@ledgerly.example"], { repeat: "FREQ=WEEKLY" });
 
@@ -60,5 +64,6 @@ export async function addMeetingSamples(db: Db, accountId: string, by: Writer, n
       authPass: true, createdAt: new Date(now.getTime() - one.days * 86_400_000),
     });
   }
-  return { ok: true, meetings: 4, emails: mail.length };
+  await addRecordingSample(db, accountId, by.id, now);
+  return { ok: true, meetings: 5, emails: mail.length };
 }

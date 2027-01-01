@@ -1,5 +1,5 @@
-import { describeRepeat, meetingHref, parseRepeat } from "@app/core";
-import { getCalendarEvent, latestFinishedBrief, listMeetingFollowUps, listTemplates, meetingContent, meetingsOfSeries } from "@app/db";
+import { callLink, describeRepeat, lengthLabel, meetingHref, parseRepeat } from "@app/core";
+import { getCalendarEvent, latestFinishedBrief, listMeetingFollowUps, listTemplates, meetingContent, meetingsOfSeries, recordingsOfMeeting } from "@app/db";
 import Link from "next/link";
 import { HelpLink } from "@/components/help/HelpLink";
 import { AgendaCard } from "@/components/meetings/Agenda";
@@ -9,6 +9,7 @@ import { isOver, loadMeeting, personName, whenLabel } from "@/components/meeting
 import { MeetingBadges } from "@/components/meetings/MeetingList";
 import { NotesCard } from "@/components/meetings/Notes";
 import { ActionsCard, DecisionsCard } from "@/components/meetings/Outcomes";
+import { RecordButton } from "@/components/recorder/buttons";
 import { Alert, Card, CodeBlock, DateTime, DescriptionList, LinkButton, PageHeader, Row, Stack } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   const templates = await listTemplates(db, account.id);
   const brief = meeting.id ? await latestFinishedBrief(db, account.id, meeting.id) : null;
   const followUps = meeting.id ? await listMeetingFollowUps(db, account.id, meeting.id) : [];
+  const recordings = meeting.id ? await recordingsOfMeeting(db, account.id, meeting.id) : [];
   const event = meeting.event ? await getCalendarEvent(db, account.id, meeting.event.id) : null;
   const rule = event?.repeat ? parseRepeat(event.repeat) : null;
   const before = meeting.seriesRef ? (await meetingsOfSeries(db, account.id, meeting.seriesRef)).filter((one) => one.start < meeting.start && one.ref !== meeting.ref).at(-1) : undefined;
@@ -33,6 +35,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     <>
       <PageHeader eyebrow="Meetings" title={meeting.title} description={whenLabel(meeting, zone)} actions={<>
         <HelpLink article="meeting-notes" />
+        <RecordButton meeting={{ ref: meeting.ref, title: meeting.title, link: callLink(meeting.location, meeting.event?.description) }}>Record</RecordButton>
         <LinkButton icon="reply" variant={over ? "primary" : "secondary"} href={meetingHref(meeting.ref, "follow-up")}>Write a follow-up</LinkButton>
         <LinkButton icon="zap" variant={over ? "secondary" : "primary"} href={meetingHref(meeting.ref, "prepare")}>{brief ? "Open the preparation" : "Prepare"}</LinkButton>
       </>} />
@@ -49,6 +52,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
             { term: "People", detail: meeting.people.length === 0 ? "Nobody else" : <Stack gap={1}>{meeting.people.map((person) => <span key={person.email}><Link href={`/meetings/people/${encodeURIComponent(person.email)}`}>{personName(person)}</Link>{person.name && <span className="ui-muted"> {person.email}</span>}</span>)}</Stack> },
             ...(meeting.location ? [{ term: "Place", detail: meeting.location }] : []),
             { term: "Kept in", detail: calendarHref ? <Link href={calendarHref}>Your calendar</Link> : meeting.origin === "own" ? <>Here only, <Link href={meetingHref(meeting.ref, "edit")}>change it</Link></> : "Here only" },
+            ...(recordings.length ? [{ term: "Recorded", detail: <Stack gap={1}>{recordings.map((one) => <span key={one.id}><Link href={`/meetings/recorded/${one.id}`}>{one.overview ? "Summary and transcript" : "Transcript"}</Link>, {lengthLabel(one.seconds)}</span>)}</Stack> }] : []),
             ...(brief ? [{ term: "Prepared", detail: <><Link href={meetingHref(meeting.ref, "prepare")}>{brief.items.length} {brief.items.length === 1 ? "line" : "lines"} from {brief.coverage?.emails ?? 0} {brief.coverage?.emails === 1 ? "email" : "emails"}</Link>, <DateTime value={brief.finishedAt ?? brief.createdAt} /></> }] : []),
           ]} />
         </Card>

@@ -32,6 +32,7 @@ import "./reports";
 import "./tasks";
 import "./admin";
 import "./meetings";
+import "./recordings";
 import "./security";
 import "./billing";
 import "./browser";

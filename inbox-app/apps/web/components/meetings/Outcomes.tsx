@@ -1,7 +1,7 @@
 "use client";
 
-import { dueLabel, MEETING_LIMITS, meetingHref } from "@app/core";
-import type { ActionItem, Decision, MeetingWho } from "@app/db";
+import { clock, dueLabel, MEETING_LIMITS, meetingHref } from "@app/core";
+import type { ActionItem, Decision, FromRecording, MeetingWho } from "@app/db";
 import Link from "next/link";
 import { useState } from "react";
 import { Badge, Button, Card, Checkbox, Field, FormActions, Grid, Input, Row, Select, Stack, useApi, useConfirm, useToast } from "@/components/ui";
@@ -11,6 +11,8 @@ import styles from "./meetings.module.css";
 
 type Source = { ref: string; title: string; when: string };
 const SourceLink = ({ source }: { source?: Source }) => (source ? <span className="ui-muted"><Link href={meetingHref(source.ref)}>{source.title}</Link>, {source.when}</span> : null);
+
+const Said = ({ from }: { from: FromRecording }) => (from ? <Link className="ui-muted" href={`/meetings/recorded/${from.recordingId}#at-${from.atMs}`} title="Go to where this was said">said at {clock(from.atMs)}</Link> : null);
 
 function useLine(kind: "decisions" | "actions", id: string) {
   const api = useApi();
@@ -43,7 +45,7 @@ export function DecisionLine({ decision, source }: { decision: Decision; source?
   }
   return (
     <Stack gap={1}>
-      <div><span className={decision.reversedAt ? styles.done : undefined}>{decision.text}</span> {decision.reversedAt && <Badge tone="warn">Taken back</Badge>}</div>
+      <div><span className={decision.reversedAt ? styles.done : undefined}>{decision.text}</span> {decision.reversedAt && <Badge tone="warn">Taken back</Badge>} <Said from={decision.from} /></div>
       <SourceLink source={source} />
       <Row>
         <Button size="sm" variant="ghost" icon="edit" onClick={() => setText(decision.text)}>Edit</Button>
@@ -111,6 +113,7 @@ export function ActionLine({ action, today, people, source }: { action: ActionIt
       <Row>
         <Badge>{action.ownerName || action.ownerEmail || "Me"}</Badge>
         {due && !action.doneAt && <Badge tone={due.late ? "bad" : due.soon ? "warn" : "neutral"}>{due.text}</Badge>}
+        <Said from={action.from} />
         <SourceLink source={source} />
         <Button size="sm" variant="ghost" icon="edit" onClick={() => setForm(formOf(action))}>Edit</Button>
         <Button size="sm" variant="ghost" icon="trash" onClick={() => line.remove(action.text)}>Delete</Button>

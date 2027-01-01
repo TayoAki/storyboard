@@ -103,9 +103,58 @@ Open [Find a time](/calendar/find-time), pick some free times, and press “Save
 
 ## What it does not do
 
-It does not record, listen or write minutes for you. It does not look people up outside your own mail and calendar.
+It does not join a call by itself: you press Record, as described in [Record a meeting](/help/record-a-meeting). It does not look people up outside your own mail and calendar.
 `,
-    related: ["prepare-a-meeting", "meeting-notes", "calendar"],
+    related: ["record-a-meeting", "prepare-a-meeting", "meeting-notes"],
+  },
+  {
+    slug: "record-a-meeting", title: "Record a meeting and get the notes", topic: "calendar",
+    summary: "Record a call or a talk in the room. You get a transcript, a summary, the action items and a follow-up draft.",
+    words: "recorder recording transcript transcription notetaker minutes summary call zoom meet teams microphone audio file upload speaker",
+    screens: [{ href: "/meetings", label: "Meetings" }, { href: "/meetings/recorded", label: "Recorded" }, { href: "/meetings/settings", label: "Meeting settings" }],
+    body: `
+## Set it up
+
+Open [Meetings](/meetings), choose which calls should be offered and press “Start”. The calls of the next two days stand under “Up next”, each with a switch. When one that is switched on begins, the app asks you once.
+
+## Record an online call
+
+Use Chrome or Edge on a computer.
+
+1. Tell everyone that you want to record, and ask if they agree. In many places the law asks for this.
+2. Join the call in another tab, then press “Record” beside the meeting.
+3. Press “Start”. Choose the tab of the call and switch on “Also share tab audio”. Only the sound is used. Nobody in the call sees your screen.
+4. A bar at the bottom shows that it is recording. You can go on using the app.
+5. Press “Finish”. If the call is closed first, the app finishes by itself after a moment.
+
+Wear headphones if you can: the two sides are then kept apart best.
+
+## Record in the room, or use a file
+
+Choose “In the same room” and put the device in the middle. The app cannot tell the voices apart there. For a recording you already have, choose “In a recording I already have”.
+
+## What you get
+
+- **Summary**, **Decided**, **Action items** and **Still open**. Each point leads to the moment it was said. What the AI claims and nobody said is left out.
+- **Transcript.** Search it, copy it or download it. Press a name to say who is speaking.
+- **A follow-up draft** to the other people. It is never sent by itself. You can also have the notes emailed to you.
+- **Better replies.** When the AI drafts a reply to people who were all in a meeting of the last 30 days, it knows what was agreed.
+
+[Recorded](/meetings/recorded) searches everything that was said in any meeting.
+
+## If something goes wrong
+
+- **The page was closed.** What was said is safe. Open the app in the same browser and press “Go on recording” or “Finish”.
+- **No connection.** The recording goes on and is written down later.
+- **Nothing is heard from the call.** The sound was not shared. Finish, start again, and switch on “Also share tab audio”.
+
+## What is kept
+
+The words, and never the sound. If you chose “This computer only” under [Voice](/mail/settings/voice), no sound leaves your computer. “Delete notes” removes the summary and the transcript for good.
+
+The app does not join a call without you.
+`,
+    related: ["meeting-notes", "meetings", "voice"],
   },
   {
     slug: "prepare-a-meeting", title: "Prepare for a meeting", topic: "calendar",
@@ -164,7 +213,7 @@ If two people change the same note at once, the second is told and nothing is ov
 3. Tick what goes in. Notes are left out until you tick them, as they may be meant only for you.
 4. Press “Save as a draft”, then open the draft, read it and send it yourself.
 
-The follow-up is put together from what you wrote. The AI does not write it.
+The follow-up is put together from what stands with the meeting: what you wrote, and what came from a [recording](/help/record-a-meeting).
 `,
     related: ["meetings", "prepare-a-meeting", "write-and-send"],
   },
