@@ -93,17 +93,17 @@ export async function attachmentContent(data: any, maxBytes: number): Promise<Bu
 }
 
 /** Hand a file to Composio's storage and return how a tool refers to it. */
-export async function uploadFile(base: string, apiKey: string, toolSlug: string, file: Omit<OutgoingFile, "id">): Promise<{ name: string; mimetype: string; s3key: string }> {
-  const response = await fetch(`${base}/files/upload/request`, {
+export async function uploadFile(base: string, apiKey: string, toolSlug: string, file: Omit<OutgoingFile, "id">, toolkit = "gmail", send: (url: string, init: RequestInit) => Promise<Response> = fetch): Promise<{ name: string; mimetype: string; s3key: string }> {
+  const response = await send(`${base}/files/upload/request`, {
     method: "POST",
     headers: { "x-api-key": apiKey, "content-type": "application/json" },
-    body: JSON.stringify({ toolkit_slug: "gmail", tool_slug: toolSlug, filename: file.name, mimetype: file.type, md5: createHash("md5").update(file.content).digest("hex") }),
+    body: JSON.stringify({ toolkit_slug: toolkit, tool_slug: toolSlug, filename: file.name, mimetype: file.type, md5: createHash("md5").update(file.content).digest("hex") }),
   });
   const json: any = await response.json().catch(() => ({}));
   const url = json.new_presigned_url ?? json.newPresignedUrl;
   if (!response.ok || !json.key || typeof url !== "string") throw new Error(`Composio did not accept the file “${file.name}” (${response.status})`);
   if (!isFileHost(url)) throw new Error("Composio returned an upload link on an unknown host");
-  const stored = await fetch(url, {
+  const stored = await send(url, {
     method: "PUT",
     headers: { "content-type": file.type, ...(json.metadata?.storage_backend === "azure_blob_storage" ? { "x-ms-blob-type": "BlockBlob" } : {}) },
     body: new Uint8Array(file.content),

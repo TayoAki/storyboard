@@ -1,20 +1,20 @@
 "use client";
 
 import type { AppWay } from "@app/core";
-import type { Connection } from "@app/db";
+import type { AppBack, Connection } from "@app/db";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, Row, SearchInput, Select, Stack, Switch, useApi, useConfirm, useToast, type ButtonSize, type ButtonVariant } from "@/components/ui";
 
 /** Goes to the service's sign-in, or connects at once when there is none. */
-export function ConnectApp({ slug, name, way, again, size = "sm", variant = "primary", children }: { slug: string; name: string; way: AppWay; again?: string; size?: ButtonSize; variant?: ButtonVariant; children?: string }) {
+export function ConnectApp({ slug, name, way, again, back, size = "sm", variant = "primary", children }: { slug: string; name: string; way: AppWay; again?: string; /** The screen to come back to. Otherwise the app's own. */ back?: AppBack; size?: ButtonSize; variant?: ButtonVariant; children?: string }) {
   const api = useApi();
   const toast = useToast();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   return (
     <Button size={size} variant={variant} loading={api.busy || leaving} aria-label={children ? undefined : `Connect ${name}`} onClick={async () => {
-      const result = await api.run<{ url?: string; connectionId?: string }>(`/api/apps/${encodeURIComponent(slug)}/connect`, { body: again ? { again } : {}, refresh: false });
+      const result = await api.run<{ url?: string; connectionId?: string }>(`/api/apps/${encodeURIComponent(slug)}/connect`, { body: { ...(again ? { again } : {}), ...(back ? { back } : {}) }, refresh: false });
       if (!result.ok) return void toast.error(`${name} was not connected`, result.error);
       if (result.data.url) {
         setLeaving(true);

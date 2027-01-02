@@ -2,6 +2,42 @@ import type { Article } from "./types";
 
 export const TASKS: readonly Article[] = [
   {
+    slug: "attachments", title: "Save attachments in Google Drive or OneDrive", topic: "mail",
+    summary: "The files people send you go to the right folder of your own drive, by themselves or when you press a button.",
+    words: "attachment file google drive onedrive folder save upload filing auto invoice document sharepoint",
+    screens: [{ href: "/attachments", label: "Attachments" }],
+    body: `
+## Set it up
+
+1. Open [Attachments](/attachments) and connect Google Drive or OneDrive. You sign in on a page of theirs.
+2. Press “Add a folder”. Open one of your own folders, or write a new one such as Finance/Invoices.
+3. Say under “In your words” what belongs where, and what to leave alone.
+4. Press “Try it on recent email”. You see where your latest attachments would go. Nothing is saved until you say so.
+5. Switch on “Save the attachments of new email”.
+
+The owner or an admin of the mailbox can do this.
+
+## What happens then
+
+When the AI is sure, the file goes to its folder. When it is not, it asks you under “Where do these belong?”. With “Ask me every time” it always asks. Logos, calendar invitations, programs and files above 25 MB are left out.
+
+Your answers teach it. So does moving a file: open the menu beside it under “Lately”. “Take it out of the drive” puts it in the trash of your drive, where you can get it back.
+
+## Save one yourself
+
+Under the files of an email, press “Save to drive” and choose the folder.
+
+## Good to know
+
+- Files only go to folders on your list, and are never shared with anybody. Who can open a folder is up to you, in your drive.
+- Your email stays as it is.
+- Your drive is connected through Composio, which passes the file on.
+- If the drive gives no clear answer, the file is not sent a second time by itself. Look in your drive, then save it again.
+- The AI sees the name of the file and the beginning of the email, never what is in the file.
+`,
+    related: ["projects", "connect-apps", "what-the-ai-sees"],
+  },
+  {
     slug: "projects", title: "Keep everything about a project together", topic: "mail",
     summary: "Conversations, files and tasks of one piece of work on one page. The AI can file new email into it.",
     words: "project folder organise organize file filing automatic sort archive pin client deal document name naming rename attachment",
@@ -37,7 +73,7 @@ Files that came with the conversations are sorted by kind and get one clear name
 
 For a list: who wrote, the subject and the preview of your 200 most recent conversations, without mail that has an unsubscribe link. For filing: the sender, the subject and the first 600 characters of the newest email. Never the files or their names. It counts toward your [daily AI limit](/help/insights-and-usage).
 `,
-    related: ["tasks", "sender-categories", "what-the-ai-sees"],
+    related: ["attachments", "tasks", "sender-categories", "what-the-ai-sees"],
   },
   {
     slug: "tasks", title: "Turn an email into a task", topic: "mail",

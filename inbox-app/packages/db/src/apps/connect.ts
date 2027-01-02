@@ -16,6 +16,9 @@ import { appAddress, AppsError, appUser, type AppsClient } from "./client";
 export const APP_JOBS = { disconnect: "app-disconnect", leftover: "app-leftover" } as const;
 export const APP_CALLBACK = "/api/apps/callback";
 const ATTEMPT_MINUTES = 30;
+/** Screens of the app, other than the one of the connected app itself, that a sign-in can start from and comes back to. */
+export const APP_BACKS = ["/attachments", "/channels/teams"] as const;
+export type AppBack = (typeof APP_BACKS)[number];
 
 type Started = ToolResult<{ url?: string; connectionId?: string }>;
 const problemOf = (error: unknown) => (error instanceof AppsError ? error.message : "The app could not be reached. Try again in a moment.");
@@ -36,7 +39,7 @@ async function save(tx: Queryable, input: { id: string; accountId: string; app: 
 }
 
 /** `again`: sign in once more for a connection that stopped working. */
-export async function startApp(db: Db, client: AppsClient, input: { accountId: string; userId: string; slug: string; origin: string; again?: string }): Promise<Started> {
+export async function startApp(db: Db, client: AppsClient, input: { accountId: string; userId: string; slug: string; origin: string; again?: string; back?: AppBack }): Promise<Started> {
   const app = await getApp(db, input.slug);
   if (!app) return { ok: false, error: "That app is not in the list." };
   const before = input.again ? await getConnection(db, input.accountId, input.again) : null;
@@ -64,7 +67,7 @@ export async function startApp(db: Db, client: AppsClient, input: { accountId: s
   try {
     const link = await client.link({ configId: await signInConfig(db, client, app), connectionId, returnTo: `${input.origin}${APP_CALLBACK}?attempt=${id}` });
     await db.tx(async (tx) => {
-      await tx.query(`insert into app_connect_attempts (id, connection_id, mail_account_id, user_id, app, app_account_id, expires_at) values ($1,$2,$3,$4,$5,$6, now() + interval '${ATTEMPT_MINUTES} minutes')`, [id, connectionId, input.accountId, input.userId, app.slug, link.appAccountId]);
+      await tx.query(`insert into app_connect_attempts (id, connection_id, mail_account_id, user_id, app, app_account_id, back, expires_at) values ($1,$2,$3,$4,$5,$6,$7, now() + interval '${ATTEMPT_MINUTES} minutes')`, [id, connectionId, input.accountId, input.userId, app.slug, link.appAccountId, input.back ?? null]);
       // Somebody who closes the page half way leaves an account behind at Composio. It is cleared away.
       await enqueue(tx, { type: APP_JOBS.leftover, key: `${APP_JOBS.leftover}:${id}`, payload: { connectionId, appAccountId: link.appAccountId }, runAt: new Date(Date.now() + (ATTEMPT_MINUTES + 30) * 60_000) });
     });
@@ -78,7 +81,7 @@ export async function startApp(db: Db, client: AppsClient, input: { accountId: s
  * The browser is back. What the address says proves nothing: the attempt must
  * be this person's, unused and in time, and Composio is asked about the account.
  */
-export async function finishApp(db: Db, client: AppsClient, input: { attemptId: string | null; userId: string }): Promise<{ ok: true; app: string; connectionId: string; accountId: string } | { ok: false; app: string | null; error: string }> {
+export async function finishApp(db: Db, client: AppsClient, input: { attemptId: string | null; userId: string }): Promise<{ ok: true; app: string; connectionId: string; accountId: string; back: AppBack | null } | { ok: false; app: string | null; error: string; back?: AppBack | null }> {
   const [attempt] = input.attemptId
     ? await db.query("update app_connect_attempts set status = 'completing' where id = $1 and user_id = $2 and status = 'pending' and expires_at > now() returning *", [input.attemptId, input.userId]) : [];
   if (!attempt) return { ok: false, app: null, error: "That sign-in was used already, took too long, or was started by somebody else. Start it again." };
@@ -86,7 +89,7 @@ export async function finishApp(db: Db, client: AppsClient, input: { attemptId: 
   const fail = async (error: string) => {
     await end("failed", error);
     await client.disconnect(attempt.connection_id, attempt.app_account_id).catch(() => {}); // the leftover job tries again
-    return { ok: false as const, app: attempt.app as string, error };
+    return { ok: false as const, app: attempt.app as string, error, back: attempt.back as AppBack | null };
   };
   try {
     const account = await client.account(attempt.app_account_id);
@@ -113,7 +116,7 @@ export async function finishApp(db: Db, client: AppsClient, input: { attemptId: 
   if (problem) return fail(problem);
   await end("connected", null);
   await recordAudit(db, { userId: input.userId, kind: "app_connected", detail: { mailboxId: attempt.mail_account_id, app: attempt.app, connectionId: attempt.connection_id } });
-  return { ok: true, app: attempt.app, connectionId: attempt.connection_id, accountId: attempt.mail_account_id };
+  return { ok: true, app: attempt.app, connectionId: attempt.connection_id, accountId: attempt.mail_account_id, back: attempt.back };
 }
 
 /** Whether a connection still stands on this account at Composio. Then it is not a leftover. */

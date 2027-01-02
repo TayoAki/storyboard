@@ -1,5 +1,5 @@
 import { aiConfigFromEnv, createPlannerDeps } from "@app/ai";
-import { createDb, requeueStale, runOne } from "@app/db";
+import { createDb, requeueStale, runOne, sweepTeams } from "@app/db";
 import { createHandlers, defaultProviderFor } from "./pipeline";
 
 const db = createDb();
@@ -22,6 +22,7 @@ while (running) {
   if (Date.now() - lastSweep > 60_000) {
     const requeued = await requeueStale(db);
     if (requeued) console.log(`[worker] requeued ${requeued} stale job(s)`);
+    await sweepTeams(db).catch((error) => console.error("[worker] teams", error));
     lastSweep = Date.now();
   }
   const worked = await runOne(db, handlers).catch((error) => {

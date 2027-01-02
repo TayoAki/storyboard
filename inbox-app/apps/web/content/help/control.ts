@@ -121,7 +121,46 @@ Your chats in Slack are also under “Earlier chats” in the app, where you can
 - Answers count towards the month’s limit of your plan, like those in the app.
 - Press “Disconnect” to stop. Your chats stay in the app.
 `,
-    related: ["assistant-in-telegram", "notifications", "plans-and-billing"],
+    related: ["assistant-in-teams", "assistant-in-telegram", "notifications", "plans-and-billing"],
+  },
+  {
+    slug: "assistant-in-teams", title: "Ask the assistant in Microsoft Teams", topic: "control",
+    summary: "Write to it in the chat you have with yourself in Teams, and it answers about your mail.",
+    words: "microsoft teams bot chat message assistant office 365 work",
+    screens: [{ href: "/channels/teams", label: "Assistant in Teams" }],
+    body: `
+## Connect
+
+1. Open [Assistant in Teams](/channels/teams) and press “Connect Microsoft Teams”. Sign in with the account of your work or school.
+2. Switch on “Answer me in Teams”.
+3. In Teams, open the chat with yourself: it has your own name, with “(You)” behind it. The assistant says hello there.
+
+Your company may have to allow the connection first. Microsoft then says so when you sign in.
+
+## Ask
+
+Start with the word Inbox: “Inbox, what needs an answer?”, “Inbox, archive the newsletters”, “Inbox, tell Ana that Friday works”. For ten minutes after that you can go on without the word. Your other notes in that chat are left alone.
+
+If you keep no notes there, choose “Everything I write there”.
+
+When something should change, it shows you first what it is. Answer yes or no. When there are several, add the number: “yes 2”. Only these words count, and nothing happens without them. An email is saved as a draft, and you send it from the app.
+
+Write “Inbox, new” to start a new conversation. Your chats in Teams are also under “Earlier chats” in the app.
+
+## How fast it answers
+
+Microsoft can tell the app when you write something, but does not allow that for every account. Without it, the app looks every five minutes, and every few seconds while you are talking. The page says which of the two it is for you.
+
+## Good to know
+
+- It reads and writes only in the chat with yourself. Nobody else sees it, and it stays out of your other chats and channels.
+- To find what is meant for it, the app reads that whole chat. Notes that are not for it are not kept.
+- Your questions and its answers are then in Teams too, and your company’s rules for Teams apply to them.
+- Teams is connected through Composio, which passes the messages on.
+- Answers count towards the month’s limit of your plan.
+- To stop, switch it off on the same page.
+`,
+    related: ["assistant-in-slack", "assistant-in-telegram", "plans-and-billing"],
   },
   {
     slug: "assistant-in-telegram", title: "Ask the assistant in Telegram", topic: "control",

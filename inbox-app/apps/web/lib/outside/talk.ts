@@ -8,8 +8,8 @@ import { cardWords } from "./words";
 
 /**
  * The assistant where there is no screen of ours: one question and its answer,
- * and one press on a card. Slack and Telegram differ only in how they bring
- * the words (lib/slack, lib/telegram). The chats are kept with the others on
+ * and one press on a card. Slack, Telegram and Teams differ only in how they bring
+ * the words (lib/slack, lib/telegram, lib/teams). The chats are kept with the others on
  * the Chat screen.
  */
 const KEPT = 40;

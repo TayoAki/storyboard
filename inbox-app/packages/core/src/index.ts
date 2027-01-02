@@ -30,6 +30,8 @@ export * from "./fill";
 export * from "./filler";
 export * from "./template-words";
 export * from "./attachments";
+export * from "./drive";
+export * from "./teams";
 export * from "./sign-in-code";
 export * from "./quiet-mail";
 export * from "./outbound-url";

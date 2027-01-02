@@ -10,3 +10,4 @@ export * from "./sandbox-memory";
 export * from "./filter";
 export * from "./pictures";
 export * from "./public-address";
+export { uploadFile } from "./composio-files";

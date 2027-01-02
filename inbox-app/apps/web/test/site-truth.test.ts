@@ -84,7 +84,7 @@ describe("links on the public site", () => {
 
 describe("words an article puts in quotes", () => {
   // Quoted on purpose without being on a screen: what a person might write, and words given as examples.
-  const EXAMPLES = new Set(["Clients/{{the client’s company name}}", "sends", "Bill", "billing", "Rechnung", "invoice", "archive", "token", "always match", "never match", "Customers asking when their order arrives", "Star anything from my accountant", "Offer a call next week", "archive the newsletters", "tell Ana that Friday works"]);
+  const EXAMPLES = new Set(["Clients/{{the client’s company name}}", "sends", "Bill", "billing", "Rechnung", "invoice", "archive", "token", "always match", "never match", "Customers asking when their order arrives", "Star anything from my accountant", "Offer a call next week", "archive the newsletters", "tell Ana that Friday works", "yes 2"]);
   it("are on a real screen", () => {
     const source = [...files(join(web, "app")), ...files(join(web, "components")), ...files(join(web, "lib")), ...files(join(repo, "packages/core/src"))]
       .filter((path) => !isPublic(path)).map((path) => readFileSync(path, "utf8")).join("\n").replaceAll("&apos;", "'").replaceAll("’", "'");

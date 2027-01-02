@@ -282,7 +282,7 @@ describe("every API route is guarded", () => {
 
   it("exempts only what the contracts name", () => {
     const exempt = routes.filter((route) => classifyPath(route.url) === "exempt").map((route) => route.url);
-    for (const url of exempt) expect(url === "/api/health" || url.startsWith("/api/v1/") || url === "/api/v1" || url === "/api/ingest/composio" || url === "/api/mcp" || url === "/api/billing/webhook" || url === "/api/slack/events" || url === "/api/slack/actions" || url.startsWith("/api/telegram/"), url).toBe(true);
+    for (const url of exempt) expect(url === "/api/health" || url.startsWith("/api/v1/") || url === "/api/v1" || url === "/api/ingest/composio" || url === "/api/mcp" || url === "/api/billing/webhook" || url === "/api/slack/events" || url === "/api/slack/actions" || url.startsWith("/api/telegram/") || url === "/api/teams/heard" || url === "/api/teams/notify", url).toBe(true);
     expect(exempt).toEqual(expect.arrayContaining(["/api/health", "/api/ingest/composio", "/api/billing/webhook"]));
     expect(exempt).not.toContain("/api/ingest/sandbox");
   });

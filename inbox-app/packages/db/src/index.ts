@@ -68,6 +68,8 @@ export * from "./file-library";
 export * from "./outbound";
 export * from "./tools";
 export * from "./apps";
+export * from "./drive";
+export * from "./teams";
 export * from "./webhooks";
 export * from "./people";
 export * from "./people-query";

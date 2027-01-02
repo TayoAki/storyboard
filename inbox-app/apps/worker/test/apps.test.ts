@@ -48,7 +48,7 @@ async function send(actionId: string, values: object) {
 
 describe("the list of apps", () => {
   it("holds what can be connected, leaves out Composio's own tools, and takes pictures from one place only", async () => {
-    expect(await catalogueFacts(db)).toMatchObject({ total: 4, ready: 3 });
+    expect(await catalogueFacts(db)).toMatchObject({ total: 7, ready: 6 });
     expect(await getApp(db, "composio")).toBeNull();
     expect((await getApp(db, "slack"))!.logo).toContain("logos.composio.dev");
     expect((await getApp(db, "stripe"))!.logo).toBeNull();
@@ -59,7 +59,7 @@ describe("the list of apps", () => {
     expect(await refreshCatalogue(db, new Date())).toBe(false);
     expect(await refreshCatalogue(db, new Date(Date.now() - 25 * 3_600_000))).toBe(true);
     await expect(saveCatalogue(db, [])).rejects.toThrow(/old list is kept/);
-    expect((await catalogueFacts(db)).total).toBe(4);
+    expect((await catalogueFacts(db)).total).toBe(7);
   });
 });
 

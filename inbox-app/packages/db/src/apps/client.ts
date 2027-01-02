@@ -1,4 +1,5 @@
 import { actionWords, appIsBlocked, cleanText, signInFor, type SignIn } from "@app/core";
+import { uploadFile } from "@app/mail";
 import { sha256 } from "../tools/digest";
 import type { CallOutcome, Discovery, ListedTool } from "../tools/protocol";
 
@@ -33,6 +34,13 @@ export class AppsError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
     this.name = "AppsError";
+  }
+}
+
+export class AppCallError extends AppsError {
+  constructor(message: string, status: number, readonly unclear: boolean) {
+    super(message, status);
+    this.name = "AppCallError";
   }
 }
 
@@ -76,6 +84,10 @@ export function composioApps(options: { apiKey: string; fetch?: Fetch }) {
       if (error instanceof AppsError && error.status === 404) return null;
       throw error;
     }
+  };
+  const execute = (target: AppTarget, call: { name: string; argumentsText: string; version: string | null }, timeoutMs: number) => {
+    const about = { user_id: appUser(target.connectionId), ...(target.appAccountId ? { connected_account_id: target.appAccountId } : {}), ...(call.version ? { version: call.version } : {}) };
+    return raw("POST", `/tools/execute/${encodeURIComponent(call.name)}`, `${JSON.stringify(about).slice(0, -1)},"arguments":${call.argumentsText}}`, timeoutMs).catch(() => ({ status: 0, json: null }));
   };
 
   return {
@@ -163,14 +175,28 @@ export function composioApps(options: { apiKey: string; fetch?: Fetch }) {
       const values: unknown = JSON.parse(call.argumentsText);
       if (typeof values !== "object" || values === null || Array.isArray(values)) return { outcome: "failed", text: null, error: "The values could not be sent as they were shown.", httpStatus: null, ms: 0 };
       const say = (outcome: CallOutcome["outcome"], answer: string | null, error: string | null, httpStatus: number | null): CallOutcome => ({ outcome, text: answer, error, httpStatus, ms: Date.now() - started });
-      const about = { user_id: appUser(target.connectionId), ...(target.appAccountId ? { connected_account_id: target.appAccountId } : {}), ...(call.version ? { version: call.version } : {}) };
-      const { status, json } = await raw("POST", `/tools/execute/${encodeURIComponent(call.name)}`, `${JSON.stringify(about).slice(0, -1)},"arguments":${call.argumentsText}}`, timeoutMs).catch(() => ({ status: 0, json: null }));
+      const { status, json } = await execute(target, call, timeoutMs);
       if (status === 0 || status >= 500 || (status < 300 && !json)) return say("unknown", null, "No clear answer came back. It may or may not have been done: look in the app before you try again.", status || null);
       if (status >= 300) return say("failed", null, text(json?.error?.message, 400) || `Composio refused it (${status}).`, status);
       const answer = cleanText(json.data === undefined || json.data === null ? "" : typeof json.data === "string" ? json.data : JSON.stringify(json.data, null, 1), MAX_ANSWER);
       if (json.successful === false) return say("tool_error", answer, text(json.error, 600) || "The app reported a problem.", status);
       return say("done", answer, null, status);
     },
+
+    /**
+     * An action the app itself needs for something the person switched on
+     * (saving files, the assistant in Teams). Answers with the data, or throws:
+     * `unclear` says that it may have been done all the same.
+     */
+    async call(target: AppTarget, name: string, values: object, timeoutMs = 60_000): Promise<any> {
+      const { status, json } = await execute(target, { name, argumentsText: JSON.stringify(values), version: null }, timeoutMs);
+      if (status === 0 || status >= 500 || (status < 300 && !json)) throw new AppCallError("No clear answer came back.", status, true);
+      if (status >= 300) throw new AppCallError(text(json?.error?.message, 400) || `Composio refused it (${status}).`, status, false);
+      if (json.successful === false) throw new AppCallError(text(json.error, 400) || "The app reported a problem.", status, false);
+      return json.data?.response_data ?? json.data ?? {};
+    },
+    /** Hand a file to Composio, for an action that takes one. */
+    upload: (app: string, action: string, file: { name: string; type: string; content: Buffer }) => uploadFile(COMPOSIO_API, options.apiKey, action, file, app, send),
   };
 }
 

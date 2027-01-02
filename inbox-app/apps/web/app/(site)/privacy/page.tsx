@@ -64,6 +64,8 @@ export default function PrivacyPage() {
         <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>
         <li><strong>Your guests.</strong> Your booking page shows the name you chose and your free times.</li>
         <li><strong>Slack or Telegram.</strong> Only if you connect them: the sender, the subject and the reason for a notification, or the title of a task you want to be reminded of. If you ask the assistant there, also your questions and its answers, which can quote your email. Telegram keeps a voice message you send to your bot; we listen to it once and keep only the words.</li>
+        <li><strong>Google Drive or OneDrive.</strong> Only if you connect one: the attachments you save there, or let the app save there, pass through Composio on the way.</li>
+        <li><strong>Microsoft Teams.</strong> Only if you switch the assistant on there: your questions and its answers, which can quote your email, pass through Composio. To find what is meant for it, the app reads the chat you have with yourself. Notes that are not for it are not kept.</li>
         <li><strong>Services you connect as tools.</strong> Only if you connect them: the values you approve, one call at a time. They can include a sender, a subject or words the AI wrote from an email. Webhooks you make send ids, states and names of rules, and nothing from an email.</li>
         <li><strong>AI tools you give a key.</strong> They can read senders, subjects and what your rules did.</li>
         <li><strong>Hosting.</strong> <Blank>Provider and country</Blank></li>

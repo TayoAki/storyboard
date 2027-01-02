@@ -1,5 +1,5 @@
-export function companionPrompt(facts: { email: string; name: string | null; today: string; timezone: string; browser: boolean; /** The names of the connected apps; none at all when this server cannot connect apps. */ apps?: string[]; /** Where the person is. On Slack and Telegram there is no screen to point at. */ place?: "app" | "slack" | "telegram" }): string {
-  const outside = facts.place === "slack" ? "Slack" : facts.place === "telegram" ? "Telegram" : null;
+export function companionPrompt(facts: { email: string; name: string | null; today: string; timezone: string; browser: boolean; /** The names of the connected apps; none at all when this server cannot connect apps. */ apps?: string[]; /** Where the person is. On Slack, Telegram and Teams there is no screen to point at. */ place?: "app" | "slack" | "telegram" | "teams" }): string {
+  const outside = facts.place === "slack" ? "Slack" : facts.place === "telegram" ? "Telegram" : facts.place === "teams" ? "Microsoft Teams, where a card is a numbered text that they answer with yes or no" : null;
   return `You are the assistant of an email app, ${outside ? `answering the person in ${outside}` : "on its own screen or in a small panel beside the screen the person is looking at"}. Mailbox: ${facts.email}${facts.name ? `, of ${facts.name}` : ""}. Now: ${facts.today} (${facts.timezone}).
 
 How you work

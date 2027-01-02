@@ -85,6 +85,19 @@ The worker asks Recall.ai how a visit goes; Recall.ai does not call us, so there
 
 A person’s devices together are one channel of kind `push`, so quiet hours, the hourly limit, rules and the log work as for Slack and Telegram. The signing key is derived from `APP_ENCRYPTION_KEY`: change that key and everybody has to turn notifications on again. A new file in `public/` is refused until it is in `INSTALL_FILES` in `apps/web/lib/auth/policy.ts`. Never let the service worker store a page: mail would stay on the device.
 
+### Attachments in Google Drive and OneDrive
+
+| What | Where |
+|---|---|
+| The Attachments screen | `apps/web/app/attachments/page.tsx`, `apps/web/components/drive/` |
+| “Save to drive” under an email | `apps/web/components/drive/SaveToDrive.tsx` |
+| Which files are left out, how large they may be, how many folders | `packages/core/src/drive.ts` |
+| What the AI is asked | `packages/ai/src/drive.ts` |
+| When it asks the person instead, and what it learns from | `packages/db/src/drive/run.ts` |
+| Every call to Google Drive and OneDrive | `apps/worker/src/drive.ts` |
+| The work: new mail, a try-out, saving, moving, taking out | `apps/worker/src/features/drive.ts` |
+| Another drive (Dropbox, Box) | its name in `packages/core/src/drive.ts`, its calls in `apps/worker/src/drive.ts` |
+
 ### Mailboxes (Gmail and Outlook)
 
 | What | Where |
@@ -130,7 +143,11 @@ A person’s devices together are one channel of kind `push`, so quiet hours, th
 | The assistant in Slack: how its cards look | `apps/web/lib/slack/blocks.ts` |
 | The assistant in Telegram: what it hears (also voice messages) and answers | `apps/web/lib/telegram/talk.ts`, its looks in `apps/web/lib/telegram/words.ts` |
 | Who in Telegram is who here, and when a new conversation starts | `packages/db/src/notify/talk.ts` |
-| Slack and Telegram alike: one question, one press, the words of a card | `apps/web/lib/outside/talk.ts`, `apps/web/lib/outside/press.ts`, `apps/web/lib/outside/words.ts` |
+| The assistant in Teams: what counts as said to it, and “yes”, “no”, “new” | `packages/core/src/teams.ts` |
+| The assistant in Teams: reading and writing the chat, how often it looks, Microsoft’s notices | `apps/worker/src/features/teams.ts`, `apps/web/app/api/teams/notify/route.ts` |
+| The assistant in Teams: what it answers, and how that looks | `apps/web/lib/teams/talk.ts`, `apps/web/lib/teams/words.ts` |
+| Who in Teams is who here, and what waits to be said | `packages/db/src/teams/store.ts`, tables `teams_talks`, `teams_messages` |
+| Slack, Telegram and Teams alike: one question, one press, the words of a card | `apps/web/lib/outside/talk.ts`, `apps/web/lib/outside/press.ts`, `apps/web/lib/outside/words.ts` |
 | Who in Slack is who here, and the calls to Slack | `packages/db/src/slack/store.ts`, `packages/db/src/slack/client.ts` |
 | Setting up the Slack app | `docs/slack-manifest.example.json`, three `SLACK_` values in `.env.example` |
 | The Company screens | `apps/web/app/company`, `apps/web/components/company`, `apps/web/lib/company.ts` |
@@ -191,6 +208,7 @@ Run everything in this folder (`inbox-app`). Load `.env` first, as the [README](
 |---|---|
 | An app stays on “Checking”, or a call on “Approved” | The worker is not running |
 | “Apps are not set up on this server” | `COMPOSIO_API_KEY` is missing, on the web app or the worker |
+| The assistant in Teams says nothing | The worker is not running, or `APP_URL` is missing on it: the worker has to reach the web app there |
 | No new mail comes in | `/admin/config`: “new mail is heard of”. Then connect the mailbox again |
 | The assistant does not answer | `LLM_API_KEY` is missing |
 | 403 on a new address | It has no line in `apps/web/lib/auth/access.ts` |

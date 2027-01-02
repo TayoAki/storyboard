@@ -51,6 +51,7 @@ export const ADMIN_COLUMNS = {
   assistant_threads: ["id", "mail_account_id"],
   mail_translations: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
   tool_calls: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
+  drive_checks: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
   task_checks: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
   meeting_briefs: ["mail_account_id", "created_at", "model", "tokens_in", "tokens_out"],
   notetaker_visits: ["mail_account_id", "starts_at", "seconds"],

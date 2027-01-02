@@ -3,6 +3,7 @@
 import { formatBytes } from "@app/core";
 import { useState } from "react";
 import { Button, DownloadButton, Grow, Row, Stack } from "@/components/ui";
+import { SaveToDrive } from "@/components/drive/SaveToDrive";
 import { canPreview, fileHref, FilePreview } from "./FilePreview";
 import type { MailAttachment } from "./types";
 
@@ -28,6 +29,7 @@ export function AttachmentList({ messageId, files }: { messageId: string; files?
             </Row>
           </li>
         ))}
+        <li><SaveToDrive messageId={messageId} files={files} /></li>
       </Stack>
       {at !== null && shown[at] && <FilePreview messageId={messageId} files={shown} at={at} onMove={setAt} onClose={() => setAt(null)} />}
     </section>

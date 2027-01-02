@@ -40,6 +40,7 @@ export const COUNTERS = {
   mentions: { label: "comments that mention you", tone: "info", count: countMyMentions },
   tasks: { label: "tasks due today or overdue", tone: "info", count: sql("select count(*)::int as n from tasks t where t.mail_account_id = $1 and t.status <> 'done' and t.due_day <= to_char(now() at time zone coalesce((select s.timezone from account_settings s where s.mail_account_id = $1), 'UTC'), 'YYYY-MM-DD')") },
   projects: { label: "conversations to put in a project", tone: "info", count: sql("select count(*)::int as n from project_threads t join task_projects p on p.id = t.project_id where t.mail_account_id = $1 and t.state = 'asking' and p.archived_at is null") },
+  attachments: { label: "attachments to put in a folder", tone: "info", count: sql("select count(*)::int as n from drive_files where mail_account_id = $1 and state = 'asking'") },
   billing: { label: "plan limits or payments that need a look", tone: "warn", count: countPlanProblems },
   meetingActions: { label: "of your action items due", tone: "warn", count: sql("select count(*)::int as n from meeting_actions a join meetings m on m.id = a.meeting_id left join account_settings s on s.mail_account_id = m.mail_account_id where m.mail_account_id = $1 and a.done_at is null and a.owner_email is null and a.owner_name = '' and a.due_on <= (now() at time zone coalesce(s.timezone, 'UTC'))::date") },
 } satisfies Record<string, Counter>;

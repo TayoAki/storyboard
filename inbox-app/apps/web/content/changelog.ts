@@ -3,6 +3,15 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "drive-and-teams", date: "2027-01-02", title: "Your files in your drive, the assistant in Teams",
+    summary: "Attachments go where you keep things, and you can ask about your mail in Microsoft Teams.",
+    added: [
+      { text: "Attachments saved in the right folder of Google Drive or OneDrive, by rules in your own words. When it is not sure, it asks", href: "/help/attachments" },
+      { text: "A button under every email to save its files in your drive", href: "/help/attachments" },
+      { text: "The assistant in Microsoft Teams, in the chat with yourself. You answer yes or no before anything changes", href: "/help/assistant-in-teams" },
+    ],
+  },
+  {
     id: "everyday", date: "2027-01-02", title: "Less to do for everyday email",
     summary: "Four small things you do many times a day now take one press.",
     added: [

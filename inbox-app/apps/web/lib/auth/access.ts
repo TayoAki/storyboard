@@ -112,6 +112,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/phone", "act"), // notifications on one's own device
   on("PUT", "/api/channels/*/rules", "rules"),
   on("WRITE", "/api/channels/**", "mailbox"),
+  on("WRITE", "/api/teams-connect", "act"), // the assistant in one's own Teams chat
   on("ANY", "/api/slack-connect/**", "act"), // one's own account in Slack, and the assistant that answers there
   on("POST", "/api/notifications/*/cancel", "act"),
   on("WRITE", "/api/notifications/**", "mailbox"),
@@ -122,6 +123,7 @@ export const ROUTES: Entry[] = [
   on("POST", "/api/security/sample", "mailbox"),
   on("ANY", "/api/security/**", "self"),
   // Connected tools: what leaves for another service is sending; which services there are is the mailbox's own business.
+  on("GET", "/api/apps/callback", "self"), // the way back from a sign-in page: what it may do is asked about the mailbox it was started for
   on("WRITE", "/api/apps/**", "mailbox"), // which apps are connected, and what the assistant may look up in them
   on("POST", "/api/tools/definitions/*/try", "send"),
   on("POST", "/api/tools/calls/*/decide", "send"),
@@ -154,6 +156,10 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/projects/setup/**", "mailbox"),
   on("POST", "/api/projects/files/keep", "replies"), // adds to the files rules attach
   on("WRITE", "/api/projects/**", "act"),
+  on("PUT", "/api/drive/settings", "mailbox"), // whether files leave the mailbox by themselves, and where to
+  on("WRITE", "/api/drive/folders/**", "mailbox"),
+  on("WRITE", "/api/drive/look", "mailbox"),
+  on("WRITE", "/api/drive/**", "act"),
   on("PUT", "/api/booking/page", "mailbox"),
   on("WRITE", "/api/booking/types/**", "send"), // a published type emails guests by itself
   on("POST", "/api/booking/emails/*", "send"),

@@ -10,13 +10,13 @@ import { CHANGE_WORDS, type CompanionCard } from "@/lib/companion/cards";
 import { caption } from "@/lib/mail/caption";
 
 /**
- * A press on a card in Slack or Telegram. It does what the same press in the app does
+ * A press on a card in Slack, Telegram or Teams. It does what the same press in the app does
  * (components/companion/Cards.tsx), through the same functions, and asks for
  * the same rights: there is no second way to do anything.
  */
 const NEEDS: Partial<Record<CompanionCard["kind"], RouteNeed>> = { mail: "act", task: "act", email: "act", cleanup: "act", rule: "act", switch: "rules", app: "send" };
-export type Place = "slack" | "telegram";
-export const PLACE_NAME: Record<Place, string> = { slack: "Slack", telegram: "Telegram" };
+export type Place = "slack" | "telegram" | "teams";
+export const PLACE_NAME: Record<Place, string> = { slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams" };
 export type Pressed = { ok: true; text: string; path?: string; link?: string } | { ok: false; error: string };
 
 async function until<T>(seconds: number, look: () => Promise<T | null>): Promise<T | null> {

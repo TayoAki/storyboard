@@ -15,6 +15,11 @@ import { currentMember } from "@/lib/account";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "App · Inbox app" };
 const PAGE = 25;
+/** What the app does by itself with some of them. */
+const OWN_USE: Record<string, { title: string; text: string; href: string; label: string }> = {
+  microsoft_teams: { title: "The assistant can answer you in Teams", text: "In the chat you have with yourself.", href: "/channels/teams", label: "Assistant in Teams" },
+  ...Object.fromEntries(["googledrive", "one_drive"].map((slug) => [slug, { title: "Attachments can go here by themselves", text: "You choose the folders and say what belongs where.", href: "/attachments", label: "Attachments" }])),
+};
 const HOW = { open: "There is nothing to sign in to.", sign_in: "You sign in on its own page and choose what to allow. Your password never reaches this app.", key: "You paste a key from its settings on a page of Composio, which keeps it. The key never reaches this app.", setup: "" };
 
 export default async function AppPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -58,6 +63,7 @@ export default async function AppPage({ params, searchParams }: { params: Promis
             </ul>
           </Card>
         )}
+        {OWN_USE[slug] && (chosen || app?.ready) && <Alert tone="info" title={OWN_USE[slug].title} actions={<LinkButton size="sm" href={OWN_USE[slug].href}>{OWN_USE[slug].label}</LinkButton>}>{OWN_USE[slug].text}</Alert>}
         {yours.length > 1 && <Row gap={1}>{yours.map((entry) => <LinkButton key={entry.id} size="sm" href={`/apps/${slug}?account=${entry.id}`} variant={entry.id === chosen?.id ? "secondary" : "ghost"} aria-current={entry.id === chosen?.id ? "true" : undefined}>{entry.name}</LinkButton>)}</Row>}
         {chosen?.error && <Alert tone="bad" title="It is not working"><Stack gap={3}><span>{chosen.error}</span>{connect && chosen.appAccountId && <div><ConnectApp slug={slug} name={name} way={app.way} again={chosen.id}>Sign in again</ConnectApp></div>}</Stack></Alert>}
         {chosen && found && (
