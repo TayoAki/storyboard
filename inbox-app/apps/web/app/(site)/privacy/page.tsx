@@ -1,3 +1,4 @@
+import { notetakerReady } from "@app/core";
 import { billingSetup } from "@app/db";
 import Link from "next/link";
 import { Blank, LegalDraft } from "@/components/site/LegalDraft";
@@ -57,6 +58,8 @@ export default function PrivacyPage() {
         <li><strong>The AI service.</strong> For emails that need the AI: the sender, the subject and the beginning of the text, up to 4,000 characters. For drafts also your writing profile and the facts that fit. When you prepare a meeting: the beginning of up to 24 emails with the people in it. When you record a meeting: its sound in short pieces, unless you chose to have it written down on your own computer, and then the text, for the notes. <Link href="/help/what-the-ai-sees">The full list</Link>. This installation uses <Blank>name of the AI service, its country, and whether it may keep or train on the data</Blank>.</li>
         {billingSetup().on && <li><strong>Stripe.</strong> If you buy a plan, you give Stripe your payment details on its own page. This app tells Stripe your email address, and keeps only which plan you pay for and until when. <Blank>Contract, country and safeguards</Blank></li>}
         <li><strong>Composio.</strong> If you connect Gmail or Outlook, your email passes through it and it holds the access. <Blank>Contract, country and safeguards</Blank></li>
+        {notetakerReady(process.env) && <li><strong>Recall.ai.</strong> If you let the notetaker join your calls: the link of the call, your first name, and the sound and picture of the call, from which it writes down the words. Everything is deleted there once we have the words, at the latest after a day. <Blank>Contract, country and safeguards</Blank></li>}
+        <li><strong>Your browser’s maker.</strong> If you turn on notifications on a phone or computer: Google, Apple, Mozilla or Microsoft carries them to the device. They are encrypted for that device and cannot be read on the way.</li>
         <li><strong>Google.</strong> For signing in and as your mail provider.</li>
         <li><strong>Google or Microsoft calendar.</strong> Only if you connect one. The app reads events and sends nothing about you.</li>
         <li><strong>Your guests.</strong> Your booking page shows the name you chose and your free times.</li>

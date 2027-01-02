@@ -64,6 +64,7 @@
     },
     "features": [
       "recorder",
+      "notetaker",
       "voice",
       "digests",
       "chat",
@@ -91,6 +92,7 @@
     },
     "features": [
       "recorder",
+      "notetaker",
       "voice",
       "digests",
       "chat",

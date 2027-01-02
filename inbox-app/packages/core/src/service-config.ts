@@ -1,3 +1,5 @@
+import { NOTETAKER, NOTETAKER_REGIONS } from "./notetaker";
+
 /**
  * The configuration check. It says whether each setting is there and looks
  * right, and what depends on it. It never returns a value, or any part of one.
@@ -34,12 +36,15 @@ const CHECKS: Check[] = [
   { name: "CONFIDENCE_THRESHOLD", affects: "How sure the AI must be before a reversible action runs by itself.", needed: () => false, off: "Not set. The built-in 0.7 is used.", problem: (value) => (Number(value) >= 0 && Number(value) <= 1 ? null : "It must be a number from 0 to 1.") },
   { name: "COMPOSIO_API_KEY", affects: "Connecting Gmail and Outlook, and every app on the Apps screen.", needed: (env) => env.MAIL_PROVIDER === "composio" },
   { name: "COMPOSIO_WEBHOOK_SECRET", affects: "Being told about new mail.", needed: () => false, off: "Not set. It is read from Composio with the key above." },
-  { name: "APP_ENCRYPTION_KEY", affects: "Slack and Telegram channels, and keys of tool servers.", needed: () => false, off: "Not set. Channels cannot be saved.", problem: (value) => (is32Bytes(value) ? null : "It is not 32 bytes in base64 or hex.") },
+  { name: "APP_ENCRYPTION_KEY", affects: "Notifications on phones, Slack and Telegram channels, and keys of tool servers.", needed: () => false, off: "Not set. Nobody can turn on notifications or connect a channel.", problem: (value) => (is32Bytes(value) ? null : "It is not 32 bytes in base64 or hex.") },
   { name: "SITE_CONTACT_EMAIL", affects: "The address on the public contact page.", needed: () => false, off: "Not set. The page says there is no address yet." },
   { name: "SITE_PLANS_JSON", affects: "The public pricing page.", needed: () => false, off: "Not set. The page shows no prices.", problem: (value) => { try { return Array.isArray(JSON.parse(value)) ? null : "It is not a JSON list."; } catch { return "It is not valid JSON."; } } },
   { name: "STRIPE_SECRET_KEY", affects: "Selling plans.", needed: (env) => set(env, "STRIPE_WEBHOOK_SECRET"), off: "Not set. Nobody can buy, and nothing is limited.", problem: (value) => (/^(sk|rk)_(test|live)_/.test(value.trim()) ? null : "It is not a Stripe secret key.") },
   { name: "STRIPE_WEBHOOK_SECRET", affects: "Hearing from Stripe that somebody paid or cancelled.", needed: (env) => set(env, "STRIPE_SECRET_KEY"), problem: (value) => (value.trim().startsWith("whsec_") ? null : "It is not a Stripe signing secret.") },
   ...["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_SIGNING_SECRET"].map((name): Check => ({ name, affects: "The assistant in Slack.", needed: slack })),
+  { name: "RECALL_API_KEY", affects: "The notetaker that joins video calls.", needed: (env) => set(env, "RECALL_REGION"), off: "Not set. People record their calls themselves." },
+  { name: "RECALL_REGION", affects: "Where the notetaker runs. It has to be the region the key is from.", needed: () => false, off: `Not set. ${NOTETAKER_REGIONS[0]} is used.`, problem: (value) => ((NOTETAKER_REGIONS as readonly string[]).includes(value.trim()) ? null : `It must be one of ${NOTETAKER_REGIONS.join(", ")}.`) },
+  { name: "NOTETAKER_HOURS", affects: "How many hours of calls the notetaker joins in a month, for each mailbox.", needed: () => false, off: `Not set. ${NOTETAKER.hoursPerMonth} hours are used.`, problem: (value) => (Number(value) >= 0 ? null : "It must be a number.") },
 ];
 /** Switches that are fine while developing and a danger on a public server. */
 const SWITCHES = [
@@ -64,5 +69,5 @@ export function checkConfig(env: Env): ConfigFinding[] {
 }
 
 /** The settings the worker uses too, so they have to be the same there. For a worker to report which it has: true or false, nothing else. */
-export const WORKER_SETTINGS = ["DATABASE_URL", "APP_URL", "LLM_API_KEY", "LLM_BASE_URL", "CONFIDENCE_THRESHOLD", "COMPOSIO_API_KEY", "APP_ENCRYPTION_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SITE_PLANS_JSON"];
+export const WORKER_SETTINGS = ["DATABASE_URL", "APP_URL", "LLM_API_KEY", "LLM_BASE_URL", "CONFIDENCE_THRESHOLD", "COMPOSIO_API_KEY", "APP_ENCRYPTION_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SITE_PLANS_JSON", "RECALL_API_KEY", "RECALL_REGION", "NOTETAKER_HOURS"];
 export const settingsPresent = (env: Env): Record<string, boolean> => Object.fromEntries(WORKER_SETTINGS.map((name) => [name, set(env, name)]));

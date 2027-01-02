@@ -68,6 +68,17 @@ Do this in Stripe's test mode first, then once more with live keys.
 
 **Check:** *Channels* → Slack → connect, then write to the assistant there.
 
+## 5b. The notetaker for video calls (optional)
+
+It joins Google Meet, Zoom, Teams and Webex by itself. Recall.ai runs it and charges for each hour it listens: about $0.65 when this was written, the first five hours free.
+
+1. Make an account at [recall.ai](https://www.recall.ai). Note the region you chose: the address of its dashboard begins with it, for example `us-west-2`.
+2. Under *Developers* → *API keys*, make a key.
+3. Set `RECALL_API_KEY` and `RECALL_REGION` on **both** services. Nothing else is needed: no notices to set up there.
+4. Decide who gets it. Add `"notetaker"` to the `features` of the plans that should have it. Each mailbox gets 40 hours a month unless you set `NOTETAKER_HOURS`.
+
+**Check:** *Meetings* → *Settings* → *The notetaker joins by itself*. Put a Google Meet link in a meeting that starts in 15 minutes, join it yourself, and let the notetaker in. Say a few sentences and leave. The notes are there some minutes later.
+
 ## 6. Your own address
 
 1. Buy a domain. In Railway, **inbox-web** → *Settings* → *Networking* → *Custom domain*. Add the record it shows at your domain's seller.

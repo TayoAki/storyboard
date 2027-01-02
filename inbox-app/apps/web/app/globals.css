@@ -95,8 +95,11 @@
   --sidebar-w: 248px;
   --rail-w: 64px;
   --topbar-h: 56px;
+  --tabs-h: 0px; /* the bar at the bottom of a phone */
   --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 }
+
+@media (max-width: 899px) { body:has(.ui-phone-tabs) { --tabs-h: calc(56px + env(safe-area-inset-bottom)); } }
 
 *,
 *::before,

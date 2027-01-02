@@ -55,6 +55,36 @@ Keep this open while editing. When you add or move something, change its line he
 | The guided setup | `apps/web/app/onboarding`, `packages/core/src/setup-categories.ts` |
 | Animated scenes | `apps/web/components/film` |
 
+### Meetings, the recorder and the notetaker
+
+| To change… | Open |
+|---|---|
+| Which calls are offered, and when the notetaker goes, moves or is called off | `packages/core/src/recording.ts` (`offersRecording`), `packages/core/src/notetaker.ts` (`planVisits`) |
+| Its name, its greeting, hours a month, longest call | the top of `packages/core/src/notetaker.ts` |
+| The reasons shown when it was not there | `REASONS` in the same file |
+| What is asked of Recall.ai (the only code that talks to it) | `apps/worker/src/notetaker/recall.ts` |
+| The minute-by-minute work: send, follow, fetch the words | `apps/worker/src/features/notetaker.ts` |
+| Where visits are kept | `packages/db/src/notetaker.ts`, table `notetaker_visits` |
+| How notes are written from the words, whoever recorded them | `packages/ai/src/recording-notes.ts`, `apps/worker/src/features/recordings.ts` |
+| The “Up next” list and the settings form | `apps/web/components/recorder/` |
+
+The worker asks Recall.ai how a visit goes; Recall.ai does not call us, so there is no webhook to set up. A visit is written down before it is asked for, and its id is the idempotency key: asking twice never sends two. Two people of one company with the same call each get their own notetaker.
+
+### The app on a phone, and notifications
+
+| To change… | Open |
+|---|---|
+| The name, colours and shortcuts on the home screen | `apps/web/app/manifest.ts` |
+| The icons | `apps/web/public/icons/` (512 and 192 with round corners, 180 for iPhones, `app-mask-512` with room around it, `badge-96` white on nothing) |
+| What works without a connection, and what a pressed notification opens | `apps/web/public/sw.js`, `apps/web/public/offline.html` |
+| The bar at the bottom of a phone | `apps/web/components/ui/PhoneTabs.tsx`, its look in `styles/shell.css` |
+| The “On your phone” screen | `apps/web/app/phone/page.tsx`, `apps/web/components/phone/` |
+| What a notification says | `packages/core/src/push.ts` (`pushMessage`) |
+| Which devices are switched on | `packages/db/src/notify/devices.ts`, table `push_devices` |
+| Encryption and signing (Web Push) | `packages/db/src/notify/web-push.ts` |
+
+A person’s devices together are one channel of kind `push`, so quiet hours, the hourly limit, rules and the log work as for Slack and Telegram. The signing key is derived from `APP_ENCRYPTION_KEY`: change that key and everybody has to turn notifications on again. A new file in `public/` is refused until it is in `INSTALL_FILES` in `apps/web/lib/auth/policy.ts`. Never let the service worker store a page: mail would stay on the device.
+
 ### Mailboxes (Gmail and Outlook)
 
 | What | Where |

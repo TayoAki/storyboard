@@ -1,5 +1,5 @@
 import { callLink, describeRepeat, lengthLabel, meetingHref, parseRepeat } from "@app/core";
-import { getCalendarEvent, latestFinishedBrief, listMeetingFollowUps, listTemplates, meetingContent, meetingsOfSeries, recordingsOfMeeting } from "@app/db";
+import { getCalendarEvent, latestFinishedBrief, listMeetingFollowUps, listTemplates, meetingContent, meetingsOfSeries, recentVisits, recordingsOfMeeting } from "@app/db";
 import Link from "next/link";
 import { HelpLink } from "@/components/help/HelpLink";
 import { AgendaCard } from "@/components/meetings/Agenda";
@@ -10,6 +10,7 @@ import { MeetingBadges } from "@/components/meetings/MeetingList";
 import { NotesCard } from "@/components/meetings/Notes";
 import { ActionsCard, DecisionsCard } from "@/components/meetings/Outcomes";
 import { RecordButton } from "@/components/recorder/buttons";
+import { VisitNow } from "@/components/recorder/NotetakerLine";
 import { Alert, Card, CodeBlock, DateTime, DescriptionList, LinkButton, PageHeader, Row, Stack } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   const brief = meeting.id ? await latestFinishedBrief(db, account.id, meeting.id) : null;
   const followUps = meeting.id ? await listMeetingFollowUps(db, account.id, meeting.id) : [];
   const recordings = meeting.id ? await recordingsOfMeeting(db, account.id, meeting.id) : [];
+  const visit = meeting.id ? (await recentVisits(db, account.id)).find((one) => one.meetingId === meeting.id && one.state !== "cancelled") : undefined;
   const event = meeting.event ? await getCalendarEvent(db, account.id, meeting.event.id) : null;
   const rule = event?.repeat ? parseRepeat(event.repeat) : null;
   const before = meeting.seriesRef ? (await meetingsOfSeries(db, account.id, meeting.seriesRef)).filter((one) => one.start < meeting.start && one.ref !== meeting.ref).at(-1) : undefined;
@@ -53,6 +55,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
             ...(meeting.location ? [{ term: "Place", detail: meeting.location }] : []),
             { term: "Kept in", detail: calendarHref ? <Link href={calendarHref}>Your calendar</Link> : meeting.origin === "own" ? <>Here only, <Link href={meetingHref(meeting.ref, "edit")}>change it</Link></> : "Here only" },
             ...(recordings.length ? [{ term: "Recorded", detail: <Stack gap={1}>{recordings.map((one) => <span key={one.id}><Link href={`/meetings/recorded/${one.id}`}>{one.overview ? "Summary and transcript" : "Transcript"}</Link>, {lengthLabel(one.seconds)}</span>)}</Stack> }] : []),
+            ...(visit && visit.state !== "done" ? [{ term: "Notetaker", detail: ["booking", "booked"].includes(visit.state) ? "Joins when the call starts" : <VisitNow visit={visit} /> }] : []),
             ...(brief ? [{ term: "Prepared", detail: <><Link href={meetingHref(meeting.ref, "prepare")}>{brief.items.length} {brief.items.length === 1 ? "line" : "lines"} from {brief.coverage?.emails ?? 0} {brief.coverage?.emails === 1 ? "email" : "emails"}</Link>, <DateTime value={brief.finishedAt ?? brief.createdAt} /></> }] : []),
           ]} />
         </Card>

@@ -69,7 +69,7 @@ describe("a recorded meeting", () => {
     expect(await listMeetingFollowUps(db, ACCOUNT, meetingId)).toHaveLength(1);
   });
   it("sends the notes to the owner only, once, when that is switched on", async () => {
-    await saveRecordSettings(db, ACCOUNT, { calls: "all", notes: true, email: true, draft: false });
+    await saveRecordSettings(db, ACCOUNT, { calls: "all", bot: false, notes: true, email: true, draft: false });
     model(NOTES);
     const { id, meetingId } = await recorded();
     await finishRecording(db, ACCOUNT, id, 61);
@@ -89,7 +89,7 @@ describe("a recorded meeting", () => {
     await run();
     expect(await getRecording(db, ACCOUNT, first.id)).toMatchObject({ status: "failed", error: expect.stringContaining("What was said is safe") });
     expect(await recordingLines(db, ACCOUNT, first.id)).toHaveLength(3);
-    await saveRecordSettings(db, ACCOUNT, { calls: null, notes: false, email: true, draft: true });
+    await saveRecordSettings(db, ACCOUNT, { calls: null, bot: false, notes: false, email: true, draft: true });
     await writeNotesAgain(db, ACCOUNT, first.id);
     await run();
     expect(await getRecording(db, ACCOUNT, first.id)).toMatchObject({ status: "done", overview: "", aiSkipped: expect.stringContaining("switched off") });
@@ -140,7 +140,7 @@ describe("calls coming up", () => {
     const made = await createCalendarEvent(db, ACCOUNT, { title: "Call", description: "https://meet.google.com/abc-defg-hij", location: "", allDay: false, startDay: day, startTime: time, endDay: end.toISOString().slice(0, 10), endTime: end.toISOString().slice(11, 16), timezone: "UTC", repeat: null, busy: true, people: [NORA] });
     if (!made.ok) throw new Error(made.error);
     expect(await comingCalls(db, ACCOUNT)).toMatchObject([{ offered: false, link: { name: "Google Meet" } }]);
-    await saveRecordSettings(db, ACCOUNT, { calls: "outside", notes: true, email: false, draft: true });
+    await saveRecordSettings(db, ACCOUNT, { calls: "outside", bot: false, notes: true, email: false, draft: true });
     expect(await comingCalls(db, ACCOUNT)).toMatchObject([{ offered: true }]);
     await chooseRecording(db, ACCOUNT, made.id, false);
     expect(await comingCalls(db, ACCOUNT)).toMatchObject([{ offered: false }]);

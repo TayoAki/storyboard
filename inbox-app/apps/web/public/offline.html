@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>No connection · Inbox app</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 24px; box-sizing: border-box; font: 17px/1.5 system-ui, sans-serif; text-align: center; background: light-dark(#f7f5f0, #151714); color: light-dark(#1d1f1c, #eceae4); }
+  h1 { margin: 16px 0 4px; font-size: 22px; }
+  p { margin: 0 0 20px; opacity: .75; }
+  img { border-radius: 14px; }
+  button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: #1f6f54; color: #fff; font: inherit; }
+</style>
+<main>
+  <img src="/icons/app-192.png" alt="" width="64" height="64" onerror="this.remove()">
+  <h1>No connection</h1>
+  <p>Your mail is there again as soon as you are online.</p>
+  <button onclick="location.reload()">Try again</button>
+</main>
+<script>addEventListener("online", () => location.reload());</script>
+</html>

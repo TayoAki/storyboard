@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, Field, FormActions, Input, NumberInput, Row, Stack, useApi, useConfirm, useToast } from "@/components/ui";
 
-export type ChannelView = { id: string; kind: "slack" | "telegram"; name: string; status: string; hint: string; hourlyCap: number; linked: boolean };
+export type ChannelView = { id: string; kind: "slack" | "telegram" | "push"; name: string; status: string; hint: string; hourlyCap: number; linked: boolean };
 
 export function ChannelSettings({ channel }: { channel: ChannelView }) {
   const api = useApi();

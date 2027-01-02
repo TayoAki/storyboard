@@ -124,7 +124,7 @@
 }
 
 /* The first visit */
-.mail-tour { position: fixed; right: var(--s-4); bottom: var(--s-4); z-index: var(--z-nav); display: grid; gap: var(--s-2); width: min(320px, calc(100vw - 2 * var(--s-4))); padding: var(--s-3) var(--s-4) var(--s-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg); }
+.mail-tour { position: fixed; right: var(--s-4); bottom: calc(var(--s-4) + var(--tabs-h)); z-index: var(--z-nav); display: grid; gap: var(--s-2); width: min(320px, calc(100vw - 2 * var(--s-4))); padding: var(--s-3) var(--s-4) var(--s-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg); }
 body[data-companion-open] .mail-tour { display: none; }
 .mail-tour header, .mail-tour footer { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .mail-tour footer { justify-content: flex-end; margin-top: var(--s-1); }

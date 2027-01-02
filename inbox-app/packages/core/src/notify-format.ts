@@ -45,7 +45,7 @@ export const BUNDLE_LINES = 12;
 export const TELEGRAM_MAX = 3900;
 
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
-const bundleHeading = (count: number) => `${plural(count, "notification")} from your inbox`;
+export const bundleHeading = (count: number) => `${plural(count, "notification")} from your inbox`;
 
 export type TelegramMessage = {
   text: string;

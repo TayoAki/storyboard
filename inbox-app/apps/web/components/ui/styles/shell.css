@@ -103,5 +103,19 @@
   .ui-topbar-brand { flex: 1; min-width: 0; }
   .ui-topbar-actions { flex: none; }
   .ui-main { margin-left: 0; }
-  .ui-main-inner { padding: var(--s-5) var(--s-4) 80px; }
+  .ui-main-inner { padding: var(--s-5) max(var(--s-4), env(safe-area-inset-right)) calc(var(--s-6) + var(--tabs-h)) max(var(--s-4), env(safe-area-inset-left)); }
+  .ui-topbar-brand { padding-left: var(--s-2); }
+  /* While an email is open the whole screen is for reading; the way back is at its top. */
+  body:has(.mail-stage-reader) { --tabs-h: 0px; }
+  body:has(.mail-stage-reader) .ui-phone-tabs { display: none; }
+}
+.ui-phone-tabs { display: none; }
+@media (max-width: 899px) {
+  .ui-phone-tabs { position: fixed; inset: auto 0 0; z-index: var(--z-nav); display: grid; grid-template-columns: repeat(5, 1fr); height: var(--tabs-h); padding-bottom: env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--line); }
+  .ui-phone-tabs > * { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 11px; line-height: 1.2; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .ui-phone-tabs > :is([aria-current], [data-here]) { color: var(--accent); font-weight: 600; }
+  .ui-phone-tabs > :focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  .ui-phone-tabs .ui-nav-count { position: absolute; top: 4px; left: calc(50% + 5px); margin: 0; }
+  /* A field with smaller letters makes an iPhone zoom in when it is touched. */
+  .ui-shell :is(input, select, textarea) { font-size: 16px; }
 }

@@ -34,6 +34,7 @@ import "./tasks";
 import "./admin";
 import "./meetings";
 import "./recordings";
+import "./notetaker";
 import "./security";
 import "./billing";
 import "./browser";

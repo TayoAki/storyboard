@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { parsePublicUrl, planDelivery, quietUntil, slackMessage, telegramMessage, type NotifyItem, type TelegramMessage } from "@app/core";
+import { parsePublicUrl, planDelivery, pushMessage, quietUntil, slackMessage, telegramMessage, type NotifyItem, type TelegramMessage } from "@app/core";
 import {
-  announceReviews, callbackOrigin, callSlack, callTelegram, channelRow, channelSecrets, ensureTick, getReplyThreadById, issueButtons, mailboxHas, NOTIFY_JOBS, PAUSE_AFTER, purgeKeptDrafts,
+  announceReviews, callbackOrigin, callSlack, callTelegram, channelRow, channelSecrets, deviceReached, dropDevice, ensureTick, getReplyThreadById, issueButtons, mailboxHas, NOTIFY_JOBS, PAUSE_AFTER, purgeKeptDrafts, pushTargets, sendPush,
   queueNotification, queueReminders, quietHoursFor, requestFlush, reviewCard, type ChannelRow, type Db, type NotificationContent, type NotificationKind, type NotifyResult,
 } from "@app/db";
 import { onMessage, registerAction, registerHandler } from "../hooks";
@@ -19,6 +19,7 @@ import { scanWhenDue } from "./draft-cleanup";
 const RETRY_SECONDS = [30, 120, 600, 1800];
 const MAX_PER_RUN = 15;
 const HOLD = { quiet: "Quiet hours", limit: "Hourly limit reached", later: null } as const;
+const NO_DEVICE = "No phone or computer is switched on";
 const LOST = "Interrupted while sending. Not sent again, to avoid telling you twice.";
 
 type Waiting = { id: string; kind: NotificationKind; content: NotificationContent; action_id: string | null; send_after: Date; bundled: boolean; hold_reason: string | null; attempts: number };
@@ -61,10 +62,21 @@ const publicLink = (path: string, label: string) => {
   return origin ? { label, url: `${origin}${path}` } : null;
 };
 export const toItem = ({ title, from, subject, why }: NotificationContent): NotifyItem => ({ title, from, subject, why });
-export const linkFor = (rows: Pick<Waiting, "kind" | "content">[]) => {
-  if (rows.every((row) => row.kind === "review")) return publicLink("/review", "Open the review page");
-  return rows.length === 1 ? publicLink(rows[0]!.content.path ?? "/", "Open in the app") : publicLink("/notifications", "Open in the app");
-};
+const pathFor = (rows: Pick<Waiting, "kind" | "content">[]) => (rows.every((row) => row.kind === "review") ? "/review" : rows.length === 1 ? (rows[0]!.content.path ?? "/") : "/notifications");
+export const linkFor = (rows: Pick<Waiting, "kind" | "content">[]) => publicLink(pathFor(rows), rows.every((row) => row.kind === "review") ? "Open the review page" : "Open in the app");
+
+/** To every device of the person. It got through when one of them has it. A browser that has switched it off is forgotten. */
+async function pushToDevices(db: Db, channel: ChannelRow, rows: Waiting[]): Promise<NotifyResult> {
+  const message = pushMessage(rows.map((row) => toItem(row.content)), pathFor(rows), rows[0]!.id);
+  const results = await Promise.all((await pushTargets(db, channel.id)).map(async ({ id, device }) => {
+    const result = await sendPush(device, message);
+    if (result.outcome === "ok") await deviceReached(db, id);
+    if (result.outcome === "refused" && result.gone) await dropDevice(db, id);
+    return result;
+  }));
+  // "Unknown" goes before a refusal: a message that may have arrived is not sent again.
+  return results.find((one) => one.outcome === "ok") ?? results.find((one) => one.outcome === "unknown") ?? results[0] ?? { outcome: "refused", temporary: false, error: NO_DEVICE };
+}
 
 async function telegramFor(db: Db, channel: ChannelRow, rows: Waiting[]): Promise<TelegramMessage> {
   const items = rows.map((row) => toItem(row.content));
@@ -81,9 +93,9 @@ async function telegramFor(db: Db, channel: ChannelRow, rows: Waiting[]): Promis
 async function sendMessage(db: Db, channel: ChannelRow, rows: Waiting[], kind: "single" | "bundle" | "test"): Promise<boolean> {
   const ids = rows.map((row) => row.id);
   const messageId = `nm_${randomUUID()}`;
-  let secrets: ReturnType<typeof channelSecrets>;
+  let secrets: ReturnType<typeof channelSecrets> | null;
   try {
-    secrets = channelSecrets(channel);
+    secrets = channel.kind === "push" ? null : channelSecrets(channel);
   } catch (error) {
     // The key is missing or has changed. Trying again cannot help until someone acts, so say so and stop.
     const reason = error instanceof Error ? error.message : String(error);
@@ -91,14 +103,14 @@ async function sendMessage(db: Db, channel: ChannelRow, rows: Waiting[], kind: "
     await db.query("update notifications set status = 'failed', error = $2, finished_at = now() where id = any($1) and kind = 'test'", [ids, reason]);
     return false;
   }
-  const payload = channel.kind === "slack" ? slackMessage({ items: rows.map((row) => toItem(row.content)), link: linkFor(rows) }) : await telegramFor(db, channel, rows);
+  const payload = channel.kind === "push" ? null : channel.kind === "slack" ? slackMessage({ items: rows.map((row) => toItem(row.content)), link: linkFor(rows) }) : await telegramFor(db, channel, rows);
 
   // Claimed before the request: these rows are never "queued" again unless the service said no.
   await db.tx(async (tx) => {
     await tx.query("insert into notify_messages (id, channel_id, mail_account_id, kind, items, status) values ($1,$2,$3,$4,$5,'sending')", [messageId, channel.id, channel.mail_account_id, kind, rows.length]);
     await tx.query("update notifications set status = 'sending', message_id = $2, attempts = attempts + 1, hold_reason = null where id = any($1)", [ids, messageId]);
   });
-  const result: NotifyResult = channel.kind === "slack"
+  const result: NotifyResult = !secrets ? await pushToDevices(db, channel, rows) : channel.kind === "slack"
     ? await callSlack(secrets.webhookUrl, payload)
     : await callTelegram(secrets.botToken, "sendMessage", { chat_id: channel.chat_id, ...payload });
 
@@ -154,7 +166,12 @@ export async function flush(engine: Engine, payload: { accountId: string; channe
     for (let round = 0; round < MAX_PER_RUN; round++) {
       const channel = await channelRow(db, payload.channelId);
       if (!channel || channel.status === "removing") return;
-      const ready = channel.kind === "slack" || channel.chat_id !== null;
+      if (channel.kind === "push" && (await pushTargets(db, channel.id)).length === 0) {
+        // Nothing piles up for a device that may never come back. Everything is in the app.
+        await db.query("update notifications set status = 'cancelled', hold_reason = $2, finished_at = now() where channel_id = $1 and status = 'queued'", [channel.id, NO_DEVICE]);
+        return;
+      }
+      const ready = channel.kind !== "telegram" || channel.chat_id !== null;
       const [test] = ready ? await db.query<Waiting>(`${WAITING} and kind = 'test' order by created_at limit 1`, [channel.id]) : [];
       if (test) {
         await sendMessage(db, channel, [test], "test");
@@ -166,7 +183,7 @@ export async function flush(engine: Engine, payload: { accountId: string; channe
       }
 
       // Told nowhere is better than told weeks late, all at once, when the plan has chat again. Everything is in the app.
-      if (!(await mailboxHas(db, channel.mail_account_id, "chat"))) {
+      if (channel.kind !== "push" && !(await mailboxHas(db, channel.mail_account_id, "chat"))) {
         await db.query("update notifications set status = 'cancelled', hold_reason = 'Not in your plan', finished_at = now() where channel_id = $1 and status = 'queued' and kind <> 'test'", [channel.id]);
         return;
       }

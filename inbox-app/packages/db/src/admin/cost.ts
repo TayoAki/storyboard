@@ -32,6 +32,8 @@ export type ServiceCost = {
   mailboxes: (CostLine & { mailboxId: string })[];
   days: { day: string; tokens: number; cost: number | null }[];
   prices: ServicePrice[];
+  /** What the notetaker has listened to. Paid to Recall.ai by the hour, not by tokens. */
+  notetaker: { calls: number; seconds: number };
 };
 
 type Row = { day: string; model: string; feature: string; mail_account_id: string; calls: number; tokens_in: number; tokens_out: number };
@@ -43,7 +45,7 @@ export async function servicePrices(db: Queryable): Promise<ServicePrice[]> {
 
 /** AI use across all mailboxes. Money only where the operator gave a price; nothing is guessed. Days are UTC. */
 export async function serviceCost(db: Queryable, days: number): Promise<ServiceCost> {
-  const [rows, prices, calendar] = await Promise.all([
+  const [rows, prices, calendar, [calls]] = await Promise.all([
     adminQuery<Row>(
       db,
       `select to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD') as day, u.model, u.feature, u.mail_account_id, count(*)::int as calls,
@@ -53,6 +55,7 @@ export async function serviceCost(db: Queryable, days: number): Promise<ServiceC
     ),
     servicePrices(db),
     adminQuery<{ day: string }>(db, "select to_char(g.d, 'YYYY-MM-DD') as day from generate_series((now() at time zone 'UTC')::date - ($1::int - 1), (now() at time zone 'UTC')::date, interval '1 day') g(d)", [days]),
+    adminQuery<{ calls: number; seconds: number }>(db, "select count(*)::int as calls, coalesce(sum(v.seconds), 0)::int as seconds from notetaker_visits v where v.seconds > 0 and (v.starts_at at time zone 'UTC')::date > (now() at time zone 'UTC')::date - $1::int", [days]),
   ]);
   const priceOf = new Map(prices.map((price) => [price.model, price]));
   const line = (part: Row[]): CostLine => {
@@ -70,7 +73,7 @@ export async function serviceCost(db: Queryable, days: number): Promise<ServiceC
   const by = (key: "model" | "feature" | "mail_account_id") => [...group(key)].map(([name, part]) => ({ name, ...line(part) })).sort((a, b) => b.tokensIn + b.tokensOut - a.tokensIn - a.tokensOut);
   const perDay = group("day");
   return {
-    total: line(rows), prices,
+    total: line(rows), prices, notetaker: calls ?? { calls: 0, seconds: 0 },
     models: by("model").map(({ name, ...rest }) => ({ model: name, price: priceOf.get(name) ?? null, ...rest })),
     features: by("feature"),
     mailboxes: by("mail_account_id").slice(0, 20).map(({ name, ...rest }) => ({ mailboxId: name, ...rest })),

@@ -23,12 +23,16 @@ import { firstName } from "@/lib/first-name";
 import { navBadges } from "@/lib/nav-badges";
 import { companionReady } from "@/lib/companion/ready";
 import { SITE_FRAME_HEADER } from "@/lib/site/frame";
+import { PhoneSetup } from "@/components/phone/PhoneSetup";
 import { RecorderBar } from "@/components/recorder/RecorderBar";
 import "./globals.css";
 import "@/components/ui/styles/index.css";
 
 export const metadata: Metadata = {
   title: "Inbox app",
+  // On a phone's home screen. The rest is in app/manifest.ts.
+  appleWebApp: { capable: true, title: "Inbox", statusBarStyle: "default" },
+  icons: { icon: "/icons/app-192.png", apple: "/icons/app-180.png" },
   description: "Email rules you can trust and undo",
   // A private tool: nothing here belongs in a search engine.
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
@@ -36,6 +40,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f7f5f0" },
     { media: "(prefers-color-scheme: dark)", color: "#151714" },
@@ -104,6 +109,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {session.mailbox?.role !== "viewer" && <FirstRunBanner />}
           {children}
           <CommandPalette nav={nav} />
+          <PhoneSetup />
         </AppShell>
         )}
       </body>

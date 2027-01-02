@@ -317,6 +317,8 @@ export async function attachMeeting(db: Db, accountId: string, fromId: string, t
     await tx.query("update meeting_agenda_items set position = position + (select coalesce(max(position), -1) + 1 from meeting_agenda_items where meeting_id = $2) where meeting_id = $1", [fromId, target.id]);
     // Preparations stay behind: they were written for the people of the other meeting. The rest moves.
     for (const table of ["meeting_agenda_items", "meeting_notes", "meeting_decisions", "meeting_actions", "meeting_followups", "meeting_recordings"]) await tx.query(`update ${table} set meeting_id = $2 where meeting_id = $1`, [fromId, target.id]);
+    // Only one notetaker may be on its way to a meeting. A second one goes with the row it belonged to, and is called off.
+    await tx.query("update notetaker_visits v set meeting_id = $2 where v.meeting_id = $1 and (v.state in ('done', 'missed', 'cancelled') or not exists (select 1 from notetaker_visits o where o.meeting_id = $2 and o.state not in ('done', 'missed', 'cancelled')))", [fromId, target.id]);
     await tx.query("delete from meetings where id = $1", [fromId]);
     return { ok: true as const, ref: target.id! };
   });

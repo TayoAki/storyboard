@@ -1,3 +1,4 @@
+import { lengthLabel } from "@app/core";
 import { getDb, serviceCost } from "@app/db";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { Lines } from "@/components/admin/Charts";
@@ -44,6 +45,7 @@ export default async function AdminCostPage({ searchParams }: { searchParams: Se
             <Section title="By mailbox" description="The 20 that used most."><SimpleTable caption="By mailbox" columns={[{ header: "Mailbox" }, ...USE]} rows={data.mailboxes.map((row) => ({ key: row.mailboxId, cells: [<MailboxLink key="m" id={row.mailboxId} />, ...cells(row)] }))} /></Section>
           </>
         )}
+        {data.notetaker.calls > 0 && <Section title="The notetaker" description="Paid to Recall.ai for each hour, on top of the above. See their price list."><Grid min={170}><StatCard label="Calls" value={count(data.notetaker.calls)} /><StatCard label="Time listened" value={lengthLabel(data.notetaker.seconds)} /></Grid></Section>}
         <Section title="Prices">
           <Stack gap={4}>
             <SimpleTable

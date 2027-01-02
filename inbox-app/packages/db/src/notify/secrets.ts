@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
  * Encryption for what the user pastes to connect a channel (AES-256-GCM).
@@ -37,6 +37,9 @@ export function canEncrypt(env: Env = process.env): boolean {
     return false;
   }
 }
+
+/** Another key for one purpose, always the same for the same APP_ENCRYPTION_KEY. */
+export const deriveKey = (purpose: string, env: Env = process.env): Buffer => Buffer.from(hkdfSync("sha256", loadKey(env), "", purpose, 32));
 
 export function encryptSecret(value: string, owner: string, env: Env = process.env): string {
   const iv = randomBytes(12);

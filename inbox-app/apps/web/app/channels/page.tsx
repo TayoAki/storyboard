@@ -16,11 +16,11 @@ export default async function ChannelsPage() {
       <AutoRefresh seconds={10} />
       <PageHeader
         title="Channels"
-        description="Your own Slack and Telegram, where this app can tell you things."
-        actions={<><HelpLink article="notifications" /><LinkButton href="/channels/slack" icon="chat">Assistant in Slack</LinkButton><LinkButton href="/notifications" icon="bell">What to send</LinkButton>{channels.length > 0 && channels.length < MAX_CHANNELS && <LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>}</>}
+        description="Your phone, Slack and Telegram: where this app can tell you things."
+        actions={<><HelpLink article="notifications" /><LinkButton href="/phone" icon="phone">On your phone</LinkButton><LinkButton href="/channels/slack" icon="chat">Assistant in Slack</LinkButton><LinkButton href="/notifications" icon="bell">What to send</LinkButton>{channels.length > 0 && channels.length < MAX_CHANNELS && <LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>}</>}
       />
       {channels.length === 0 ? (
-        <EmptyState icon="bell" title="No channels yet" description="Connect Slack or Telegram to hear about emails a rule picks out, things waiting for your approval, and conversations that have waited too long." action={<LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>} />
+        <EmptyState icon="bell" title="No channels yet" description="Turn on your phone, or connect Slack or Telegram, to hear about emails a rule picks out, things waiting for your approval, and conversations that have waited too long." action={<LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>} />
       ) : (
         <Stack gap={3}>
           {channels.map((channel) => (
@@ -29,12 +29,12 @@ export default async function ChannelsPage() {
                 <Grow style={{ flexBasis: 240 }}>
                   <Row gap={2}><strong>{channel.name}</strong><ChannelStatus channel={channel} /></Row>
                   <div className="ui-muted">
-                    {KIND_NAME[channel.kind]}{channel.botName ? ` · @${channel.botName}` : ` · ends in ${channel.hint}`}{channel.chatLabel ? ` · to ${channel.chatLabel}` : ""}
+                    {KIND_NAME[channel.kind]}{channel.botName ? ` · @${channel.botName}` : channel.hint ? ` · ends in ${channel.hint}` : ""}{channel.chatLabel ? ` · to ${channel.chatLabel}` : ""}
                     {channel.lastOkAt && <> · last delivery <RelativeTime value={channel.lastOkAt} /></>}
                   </div>
                   {(channel.pausedReason || channel.setupError) && <div>{channel.pausedReason ?? channel.setupError}</div>}
                 </Grow>
-                <LinkButton size="sm" href={`/channels/${channel.id}`} aria-label={`Open ${channel.name}`}>Open</LinkButton>
+                <LinkButton size="sm" href={channel.kind === "push" ? "/phone" : `/channels/${channel.id}`} aria-label={`Open ${channel.name}`}>Open</LinkButton>
               </Row>
             </Card>
           ))}

@@ -12,7 +12,8 @@ export const RECORDING_NOT_FOUND = "That recording was not found.";
 /** Nothing heard for this long: the page was closed and nobody came back. */
 const ABANDONED = "3 hours";
 
-export type RecordingSource = "call" | "room" | "file";
+/** bot: the notetaker was in the call. */
+export type RecordingSource = "call" | "room" | "file" | "bot";
 export type Recording = {
   id: string; meetingId: string; source: RecordingSource; status: "recording" | "queued" | "working" | "done" | "failed"; error: string | null;
   startedBy: string | null; startedAt: Date; endedAt: Date | null; heardAt: Date; seconds: number;
@@ -68,7 +69,7 @@ export async function addRecordingLine(db: Db, accountId: string, id: string, li
 }
 
 /** Have the worker write the notes: at the end, or again. */
-async function queueNotes(tx: Queryable, accountId: string, id: string): Promise<void> {
+export async function queueNotes(tx: Queryable, accountId: string, id: string): Promise<void> {
   await tx.query("update meeting_recordings set status = 'queued', error = null, ended_at = coalesce(ended_at, now()) where id = $1", [id]);
   await enqueue(tx, { type: NOTES_JOB, key: `${NOTES_JOB}:${id}:${randomUUID()}`, payload: { accountId, recordingId: id } });
 }

@@ -52,6 +52,7 @@ export function launchSteps(env: Env, facts: LaunchFacts): LaunchStep[] {
     step("test-sign-in", "The test sign-in is off", !on(env, "ALLOW_DEV_LOGIN"), "ALLOW_DEV_LOGIN is off.", "Remove ALLOW_DEV_LOGIN. While it is on, anyone who gets in can sign in as any address."),
     step("test-mailboxes", "Nobody can add test mailboxes", !on(env, "ALLOW_SANDBOX_MAILBOX"), "ALLOW_SANDBOX_MAILBOX is off.", "Remove ALLOW_SANDBOX_MAILBOX."),
     { id: "slack", title: "The assistant in Slack", state: slack ? "done" : "optional", says: slack ? "Slack is set up. Turn on public distribution there so that other companies can add it." : "Not set up. Everything else works without it." },
+    { id: "notetaker", title: "The notetaker for video calls", state: set(env, "RECALL_API_KEY") ? "done" : "optional", says: set(env, "RECALL_API_KEY") ? "Recall.ai is set up. Every hour it listens costs money there." : "Not set up. People record their calls themselves." },
     hand("trial", "One full run with real accounts", "Connect a Gmail and an Outlook mailbox, let a rule handle a real email, and buy a plan. docs/LAUNCH_GUIDE.md has the list."),
     hand("legal", "Terms and privacy", "Fill in what is marked as missing on both pages, and have a lawyer read them."),
     hand("alerts", "Somebody is told when it stops", "Have a monitoring service open /api/health and /api/health?strict=1 every few minutes."),

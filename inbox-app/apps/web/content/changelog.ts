@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "notetaker", date: "2027-01-02", title: "A notetaker in your calls, and the app on your phone",
+    summary: "It goes to the call for you, and your inbox goes with you.",
+    added: [
+      { text: "A notetaker that joins Google Meet, Zoom, Teams and Webex by itself and writes the notes", href: "/help/record-a-meeting" },
+      { text: "A switch beside each coming call, and what became of it: waiting to be let in, taking notes, notes ready", href: "/meetings" },
+      { text: "The app on your phone’s home screen, in a window of its own", href: "/help/on-your-phone" },
+      { text: "Notifications on your phone or computer, without Slack or Telegram", href: "/phone" },
+    ],
+  },
+  {
     id: "outlook", date: "2027-01-01", title: "Outlook, beside Gmail",
     summary: "Connect an Outlook.com or Microsoft 365 mailbox, and everything works on it.",
     added: [

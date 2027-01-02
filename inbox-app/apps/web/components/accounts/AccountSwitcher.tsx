@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetThisBrowser } from "@/components/phone/browser";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { mailService } from "@app/core";
@@ -41,6 +42,7 @@ export function AccountSwitcher({ user, mailboxes, currentId }: { user: { email:
   }
   async function signOut() {
     setBusy(true);
+    await forgetThisBrowser();
     await apiRequest("/api/auth/signout");
     window.location.assign("/login");
   }
@@ -55,6 +57,7 @@ export function AccountSwitcher({ user, mailboxes, currentId }: { user: { email:
     { type: "separator" },
     { label: "Manage mailboxes", icon: "inbox", href: "/accounts" },
     { label: "Company and plan", icon: "users", href: "/company" },
+    { label: "On your phone", icon: "phone", href: "/phone" },
     { label: "Signed-in devices", icon: "shield", href: "/accounts/sessions" },
     { type: "separator" },
     { type: "label", label: `Signed in as ${user.email}` },

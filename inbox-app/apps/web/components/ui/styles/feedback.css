@@ -41,7 +41,7 @@
 .ui-empty-error > svg { color: var(--bad); }
 
 /* Toasts */
-.ui-toasts { position: fixed; right: var(--s-4); bottom: var(--s-4); z-index: var(--z-toast); display: grid; gap: var(--s-2); width: min(380px, calc(100vw - 2 * var(--s-4))); pointer-events: none; }
+.ui-toasts { position: fixed; right: var(--s-4); bottom: calc(var(--s-4) + var(--tabs-h)); z-index: var(--z-toast); display: grid; gap: var(--s-2); width: min(380px, calc(100vw - 2 * var(--s-4))); pointer-events: none; }
 .ui-toast-list { display: grid; gap: var(--s-2); }
 .ui-toast-list:empty { display: none; }
 .ui-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-3); border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--field-line); box-shadow: var(--shadow-lg); font-size: 14px; animation: ui-rise 0.18s ease-out; }

@@ -1,5 +1,5 @@
-import { callbackOrigin, getChannel, getDb, listDeliveries, listNotifications, rulesForChannel } from "@app/db";
-import { notFound } from "next/navigation";
+import { callbackOrigin, deviceChannel, getChannel, getDb, listDeliveries, listNotifications, rulesForChannel } from "@app/db";
+import { notFound, redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/Buttons";
 import { ChannelSettings, TestButton } from "@/components/channels/ChannelSettings";
 import { LinkSteps } from "@/components/channels/LinkSteps";
@@ -7,7 +7,7 @@ import { RuleSwitches } from "@/components/channels/RuleSwitches";
 import { ChannelStatus, DeliveryBadge, KIND_NAME } from "@/components/channels/status";
 import { NotificationList } from "@/components/notifications/NotificationList";
 import { Alert, Card, DateTime, EmptyState, Grid, PageHeader, Section, SimpleTable, Stack } from "@/components/ui";
-import { currentAccount } from "@/lib/account";
+import { currentAccount, currentSession } from "@/lib/account";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,8 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
   const db = getDb();
   const channel = await getChannel(db, account.id, (await params).id);
   if (!channel) notFound();
+  const mine = channel.kind === "push" && (await deviceChannel(db, account.id, (await currentSession())?.user.id ?? ""))?.id === channel.id;
+  if (mine) redirect("/phone");
   const [rules, deliveries, waiting] = await Promise.all([
     rulesForChannel(db, account.id, channel.id), listDeliveries(db, account.id, channel.id), listNotifications(db, account.id, { channelId: channel.id, status: "queued", limit: 50 }),
   ]);
@@ -27,7 +29,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
       <AutoRefresh seconds={5} />
       <PageHeader
         eyebrow={KIND_NAME[channel.kind]} title={channel.name}
-        description={telegram ? `${channel.botName ? `Bot @${channel.botName}` : "Your bot"}${channel.chatLabel ? `, writing to ${channel.chatLabel}` : ""}.` : `Posts to the webhook that ends in ${channel.hint}.`}
+        description={telegram ? `${channel.botName ? `Bot @${channel.botName}` : "Your bot"}${channel.chatLabel ? `, writing to ${channel.chatLabel}` : ""}.` : channel.kind === "push" ? "The phones and computers this person switched on." : `Posts to the webhook that ends in ${channel.hint}.`}
         actions={<><ChannelStatus channel={channel} /><TestButton channelId={channel.id} disabled={!channel.linked} /></>}
       />
       <Stack gap={5}>
@@ -43,7 +45,7 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
           </Card>
         )}
         {telegram && channel.linked && !channel.receivesClicks && <Alert tone="info" title="No Approve and Reject buttons">Telegram cannot reach this app, because it has no public https address (APP_URL). Approve on the review page instead.</Alert>}
-        {!telegram && <Alert tone="info">Slack messages only link to the review page. This kind of Slack connection cannot take a click, so approving happens in the app.</Alert>}
+        {channel.kind === "slack" && <Alert tone="info">Slack messages only link to the review page. This kind of Slack connection cannot take a click, so approving happens in the app.</Alert>}
 
         <Grid min={320} gap={5}>
           <RuleSwitches channelId={channel.id} rules={rules} />

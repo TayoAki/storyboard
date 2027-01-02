@@ -1,0 +1,6 @@
+.phone-install { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-5); align-items: flex-start; }
+.phone-install > div { flex: 1 1 200px; }
+.phone-install h3 { margin: 0 0 var(--s-2); font-size: var(--text-md); }
+.phone-install p { margin: 0; overflow-wrap: anywhere; }
+.phone-qr { border-radius: var(--radius-sm); background: #fff; }
+.phone-steps { display: grid; gap: var(--s-1); margin: 0; padding-left: var(--s-4); }

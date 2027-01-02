@@ -69,6 +69,7 @@ export const NAV: NavItem[] = [
   { href: "/onboarding", label: "Guided setup", group: "Account", icon: "home", sub: true },
   { href: "/accounts", label: "Mailboxes", group: "Account", icon: "inbox", sub: true },
   { href: "/notifications", label: "Notifications", group: "Account", icon: "bell", sub: true },
+  { href: "/phone", label: "On your phone", group: "Account", icon: "phone", sub: true },
   { href: "/sandbox", label: "Sandbox inbox", group: "Developer", icon: "flask", only: "sandbox", sub: true },
   { href: "/kit", label: "UI kit", group: "Developer", icon: "grid", only: "dev", sub: true },
   { href: "/scheduled", label: "Scheduled", group: "Automation", icon: "clock", badge: "scheduled", sub: true },

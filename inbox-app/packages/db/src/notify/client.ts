@@ -1,8 +1,9 @@
-import { isNotifyUrl, NOTIFY_HOSTS, type NotifyService } from "@app/core";
+import { isNotifyUrl, isPushUrl, NOTIFY_HOSTS, type NotifyService } from "@app/core";
 
 /**
- * The only code in the app that talks to Slack or Telegram. It can reach
- * https://hooks.slack.com and https://api.telegram.org and nothing else, and
+ * The only code in the app that talks to Slack, Telegram or a browser's push
+ * service. It can reach https://hooks.slack.com, https://api.telegram.org and
+ * the push services listed in packages/core/src/push.ts and nothing else, and
  * it never follows a redirect. Errors never contain the address, because the
  * address is the credential.
  */
@@ -11,13 +12,13 @@ export type NotifyFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type NotifyResult =
   | { outcome: "ok"; data: any }
   /** The service answered no. Nothing was delivered. `retryAfter`: seconds to wait; `temporary`: worth another try. */
-  | { outcome: "refused"; error: string; temporary: boolean; retryAfter?: number }
+  | { outcome: "refused"; error: string; temporary: boolean; retryAfter?: number; /** Push: the browser has switched it off for good. */ gone?: boolean }
   /** The connection broke after the request may have arrived. It must not be sent again. */
   | { outcome: "unknown"; error: string };
 
 export class NotifyAddressRefused extends Error {
   constructor() {
-    super("Refused: notifications may only be sent to Slack and Telegram.");
+    super("Refused: notifications may only be sent to Slack, Telegram and browsers.");
     this.name = "NotifyAddressRefused";
   }
 }
@@ -26,7 +27,9 @@ const TIMEOUT_MS = 15_000;
 const MAX_ANSWER = 512 * 1024;
 /** Failures that happen before a request can leave this machine. */
 const NEVER_SENT = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
-const NAME: Record<NotifyService, string> = { slack: "Slack", telegram: "Telegram" };
+type Service = NotifyService | "push";
+const NAME: Record<Service, string> = { slack: "Slack", telegram: "Telegram", push: "the browser’s push service" };
+const JSON_TYPE = { "content-type": "application/json; charset=utf-8" };
 
 let override: NotifyFetch | null = null;
 /** Tests replace the network with a stub. Pass null to go back to the real one. */
@@ -57,14 +60,14 @@ function errorCode(error: unknown): string {
   return "";
 }
 
-async function request(service: NotifyService, url: string, body: unknown): Promise<NotifyResult> {
-  if (!isNotifyUrl(service, url)) throw new NotifyAddressRefused();
+async function request(service: Service, url: string, body: string | Uint8Array<ArrayBuffer>, headers: Record<string, string> = JSON_TYPE): Promise<NotifyResult> {
+  if (!(service === "push" ? isPushUrl(url) : isNotifyUrl(service, url))) throw new NotifyAddressRefused();
   let response: Response;
   try {
     response = await (override ?? fetch)(url, {
       method: "POST",
-      headers: { "content-type": "application/json; charset=utf-8" },
-      body: JSON.stringify(body),
+      headers,
+      body,
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -84,6 +87,10 @@ async function request(service: NotifyService, url: string, body: unknown): Prom
   const temporary = response.status === 429 || response.status === 503;
   const wait = Number(response.headers.get("retry-after"));
   const retryAfter = Number.isFinite(wait) && wait > 0 ? Math.min(wait, 3600) : undefined;
+  if (service === "push") {
+    if (response.ok) return { outcome: "ok", data: null };
+    return { outcome: "refused", temporary, retryAfter: response.status === 429 ? (retryAfter ?? 60) : undefined, gone: response.status === 404 || response.status === 410, error: `The browser’s push service refused it (status ${response.status}).` };
+  }
   if (service === "slack") {
     if (response.ok) return { outcome: "ok", data: null };
     const reason = /^[a-z_]{2,60}$/.test(text.trim()) ? text.trim() : `status ${response.status}`;
@@ -106,11 +113,13 @@ async function request(service: NotifyService, url: string, body: unknown): Prom
 }
 
 /** Post to the user's own incoming webhook. */
-export const callSlack = (webhookUrl: string, payload: unknown) => request("slack", webhookUrl, payload);
+export const callSlack = (webhookUrl: string, payload: unknown) => request("slack", webhookUrl, JSON.stringify(payload));
+/** An encrypted message for one browser; see web-push.ts. */
+export const callPush = (endpoint: string, body: Buffer, headers: Record<string, string>) => request("push", endpoint, new Uint8Array(body), headers);
 
 export type TelegramMethod = "getMe" | "setWebhook" | "deleteWebhook" | "getUpdates" | "sendMessage" | "editMessageText";
 /** Call one bot method. The token and method are placed in the path, so both are checked first. */
 export function callTelegram(token: string, method: TelegramMethod, body: Record<string, unknown> = {}): Promise<NotifyResult> {
   if (!/^\d{5,16}:[A-Za-z0-9_-]{30,64}$/.test(token) || !/^[A-Za-z]+$/.test(method)) throw new NotifyAddressRefused();
-  return request("telegram", `https://${NOTIFY_HOSTS.telegram}/bot${token}/${method}`, body);
+  return request("telegram", `https://${NOTIFY_HOSTS.telegram}/bot${token}/${method}`, JSON.stringify(body));
 }

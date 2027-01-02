@@ -1,6 +1,6 @@
 /* In the middle at the bottom while something is recorded. It makes way for the bar that shows what the voice button hears. */
 .rec-bar {
-  position: fixed; left: 50%; bottom: calc(var(--s-5) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: calc(var(--z-overlay) - 1); box-sizing: border-box;
+  position: fixed; left: 50%; bottom: calc(var(--s-5) + max(var(--tabs-h), env(safe-area-inset-bottom))); transform: translateX(-50%); z-index: calc(var(--z-overlay) - 1); box-sizing: border-box;
   width: max-content; max-width: min(620px, calc(100vw - 2 * var(--s-3))); padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lg);
 }
 .rec-main { display: flex; align-items: center; gap: var(--s-3); }
@@ -48,3 +48,4 @@ body:has(.voice-bar) .rec-bar { bottom: calc(var(--s-5) + 76px + env(safe-area-i
 @media (max-width: 600px) { .rec-list > li { flex-wrap: wrap; } .rec-turns > li { grid-template-columns: 1fr; gap: 2px; } }
 .rec-foot { padding: var(--s-2) var(--s-3); border-top: 1px solid var(--line); }
 @media (max-width: 600px) { body:has(.rec-bar) .ui-toasts { bottom: calc(var(--s-5) + 110px + env(safe-area-inset-bottom)); } }
+.rec-past { border-top: 1px solid var(--line); }

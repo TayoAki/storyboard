@@ -16,11 +16,12 @@ export type PlanLimits = Partial<Record<LimitKey, number>>;
 const MONTHLY: readonly LimitKey[] = ["aiEmailsPerMonth", "assistantPerMonth"];
 
 /** What a plan can have or not have. A plan that lists none has them all. */
-export const FEATURE_KEYS = ["recorder", "voice", "digests", "chat", "filing", "companyReports"] as const;
+export const FEATURE_KEYS = ["recorder", "notetaker", "voice", "digests", "chat", "filing", "companyReports"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 /** `without` ends the sentence "Your plan does not include …"; `stays` says what is not taken away. */
 export const FEATURE_WORDS: Record<FeatureKey, { label: string; without: string; what: string; stays: string }> = {
   recorder: { label: "Meeting notes", without: "meeting notes", what: "Record a call or a conversation and get the notes, the decisions and who does what.", stays: "Notes you have already stay where they are." },
+  notetaker: { label: "A notetaker that joins calls", without: "the notetaker", what: "It goes to your video calls by itself and writes the notes, also when you have no computer at hand.", stays: "You can go on recording calls yourself, if your plan has meeting notes." },
   voice: { label: "Talking to the app", without: "talking to the app", what: "Ask the assistant, answer and write by speaking.", stays: "Everything works with the keyboard as before." },
   digests: { label: "Email digests", without: "email digests", what: "One email that sums up what came in, as often as you like.", stays: "Digests you have set up are kept, and go out again with a plan that has them." },
   chat: { label: "Slack and Telegram", without: "Slack and Telegram", what: "Hear about what matters in your chat, approve from there, and ask the assistant in Slack.", stays: "Channels you have connected are kept. Nothing is sent to them until the plan has them again." },

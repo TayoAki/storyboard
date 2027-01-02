@@ -103,21 +103,35 @@ Open [Find a time](/calendar/find-time), pick some free times, and press “Save
 
 ## What it does not do
 
-It does not join a call by itself: you press Record, as described in [Record a meeting](/help/record-a-meeting). It does not look people up outside your own mail and calendar.
+How a call is recorded, by you or by the notetaker, stands in [Record a meeting](/help/record-a-meeting). The app does not look people up outside your own mail and calendar.
 `,
     related: ["record-a-meeting", "prepare-a-meeting", "meeting-notes"],
   },
   {
     slug: "record-a-meeting", title: "Record a meeting and get the notes", topic: "calendar",
-    summary: "Record a call or a talk in the room. You get a transcript, a summary, the action items and a follow-up draft.",
-    words: "recorder recording transcript transcription notetaker minutes summary call zoom meet teams microphone audio file upload speaker",
+    summary: "Send the notetaker to your calls, or record a call or a talk in the room yourself. You get a transcript, a summary, the action items and a follow-up draft.",
+    words: "bot robot join joins waiting room recorder recording transcript transcription notetaker minutes summary call zoom meet teams microphone audio file upload speaker",
     screens: [{ href: "/meetings", label: "Meetings" }, { href: "/meetings/recorded", label: "Recorded" }, { href: "/meetings/settings", label: "Meeting settings" }],
     body: `
 ## Set it up
 
-Open [Meetings](/meetings), choose which calls should be offered and press “Start”. The calls of the next two days stand under “Up next”, each with a switch. When one that is switched on begins, the app asks you once.
+Open [Meetings](/meetings), choose who records your calls and which ones, and press “Start”. The calls of the next two days stand under “Up next”, each with a switch.
 
-## Record an online call
+- **The notetaker joins by itself.** It goes to every call that is switched on, also when your computer is off. This choice is there if the app you use has a notetaker and your plan includes it.
+- **You press “Record”.** When a call that is switched on begins, the app asks you once.
+
+## When the notetaker comes
+
+It joins Google Meet, Zoom, Teams and Webex when the call starts, as a participant with your first name: “Dana’s notetaker”. In the chat it says what it is there for. Tell people beforehand all the same. In many places the law asks for it.
+
+- **It has to be let in.** If your call has a waiting room, admit it like a person. After ten minutes at the door it goes away.
+- **Send it away** by turning off the switch beside the call, or by removing it in the call. With the switch, nothing of that call is kept.
+- **After the call** it takes a few minutes until the notes are there.
+- **It was not there?** “Up next” says why for a day. Press “Record” if the call is still going on.
+
+It joins calls that stand in your calendar with their link. “Turn off” in the [meeting settings](/meetings/settings) calls off every visit.
+
+## Record an online call yourself
 
 Use Chrome or Edge on a computer.
 
@@ -153,7 +167,7 @@ Choose “In the same room” and put the device in the middle. The app cannot t
 
 The words, and never the sound. If you chose “This computer only” under [Voice](/mail/settings/voice), no sound leaves your computer. “Delete notes” removes the summary and the transcript for good.
 
-The app does not join a call without you.
+Where the notetaker was in the call, a service called Recall.ai heard it and wrote the words down. Once we have them, everything is deleted there, at the latest after a day.
 `,
     related: ["meeting-notes", "meetings", "voice"],
   },

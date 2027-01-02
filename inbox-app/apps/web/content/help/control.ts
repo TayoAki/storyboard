@@ -129,6 +129,8 @@ Your chats in Slack are also under “Earlier chats” in the app, where you can
     words: "alert message bot webhook channel quiet hours phone push notify",
     screens: [{ href: "/channels/new", label: "Add a channel" }, { href: "/notifications", label: "Notifications" }],
     body: `
+To be told on your phone or computer itself, see [The app on your phone](/help/on-your-phone).
+
 Messages carry the sender, the subject and the reason. They never carry the text of an email you received. A task reminder carries the title of the task.
 
 ## Slack
@@ -160,6 +162,43 @@ Set quiet hours to hold messages back. They arrive together afterwards.
 
 This installation needs an encryption key first. The page says so. Then press “Send a test” to check it.
 `,
-    related: ["review-queue", "reminders", "digests"],
+    related: ["on-your-phone", "review-queue", "reminders", "digests"],
+  },
+  {
+    slug: "on-your-phone", title: "The app on your phone", topic: "control",
+    summary: "Add it to your home screen, and get a notification when something needs you.",
+    words: "mobile iphone ipad android install home screen pwa push notification phone application download store offline",
+    screens: [{ href: "/phone", label: "On your phone" }, { href: "/notifications", label: "Notifications" }],
+    body: `
+There is nothing to download from a store. You add the app from your phone’s browser, and it then has an icon and a window of its own.
+
+## Install it
+
+Open [On your phone](/phone) on your computer and scan the code, or open the same page on the phone.
+
+- **iPhone and iPad:** in Safari, press the Share button and choose “Add to Home Screen”.
+- **Android:** in Chrome, press “Install”, or choose it in the browser’s menu.
+
+On a computer with Chrome or Edge you can install it too.
+
+## Notifications
+
+1. Open the app on the device that should tell you. On an iPhone or iPad, open it from the home screen: Apple allows notifications only there.
+2. Under [On your phone](/phone), turn on “On this device” and allow it when the phone asks.
+3. Press “Send a test”.
+
+Then choose what to be told: “When something waits for your approval”, and new emails by rule. A notification carries the sender, the subject and why, never the text of an email. It is encrypted for your device, so Google, Apple or Mozilla, who deliver it, cannot read it.
+
+All your devices get the same. Quiet hours and the most messages in an hour count for them too: see [Notifications](/notifications). Each mailbox is turned on by itself.
+
+## Stop them
+
+Turn the switch off, or press “Turn off” beside another device. Signing out stops them on that device, and so does ending its session under [Signed-in devices](/accounts/sessions).
+
+## Without a connection
+
+The app needs the internet. It keeps no mail on the phone, so a lost phone holds none.
+`,
+    related: ["notifications", "review-queue"],
   },
 ];

@@ -133,6 +133,7 @@ export * from "./meeting-briefs";
 export * from "./meeting-people";
 export * from "./recordings";
 export * from "./recording-notes";
+export * from "./notetaker";
 export * from "./recording-sample";
 export * from "./meeting-sample";
 export * from "./two-step";

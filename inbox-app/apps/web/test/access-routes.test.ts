@@ -140,6 +140,7 @@ describe("the whole surface, role by role, through the proxy", () => {
       ...["cancel", "change", "checkout", "discount", "portal", "refresh", "resume"].map((what) => `POST /api/billing/${what}`),
       "POST /api/company", "POST /api/company/invitations/accept", "PATCH /api/company/*", "PATCH /api/company/*/people/*", "DELETE /api/company/*/people/*", "DELETE /api/company/*/invitations/*",
       ...["invitations", "leave", "select", "transfer"].map((what) => `POST /api/company/*/${what}`),
+      "DELETE /api/phone", // notifications on their own device
       "PUT /api/mail/preferences", // how this person reads mail, their own row
     ].sort());
     expect(refused.length).toBeGreaterThan(110);

@@ -67,6 +67,7 @@
 
 /* On the Chat screen the same panel fills the screen's own place. */
 .companion-place { min-height: calc(100dvh - 130px); }
+@media (max-width: 899px) { .companion-place { min-height: calc(100dvh - var(--topbar-h) - var(--tabs-h) - var(--s-5) - var(--s-6)); } .companion[data-page][data-empty] { padding-bottom: var(--s-3); } }
 body:has(.companion-place) .companion[data-loading] { display: none; }
 .companion[data-page] { right: auto; bottom: auto; z-index: 1; border: 0; border-radius: 0; background: var(--bg); box-shadow: none; animation: none; }
 .companion[data-page] .companion-head { border-bottom: 0; }

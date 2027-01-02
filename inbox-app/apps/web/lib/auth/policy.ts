@@ -60,9 +60,13 @@ export function isSitePath(pathname: string): boolean {
   return SITE_PAGES.has(path) || SITE_SECTIONS.some((prefix) => under(path, prefix));
 }
 
+/** The files that make the app installable (public/, app/manifest.ts). A phone fetches them without signing in, and nobody's data is in them. */
+export const INSTALL_FILES = ["/manifest.webmanifest", "/sw.js", "/offline.html", "/icons/app-180.png", "/icons/app-192.png", "/icons/app-512.png", "/icons/app-mask-512.png", "/icons/badge-96.png"];
+
 export function classifyPath(pathname: string): PathKind {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
   if (path.startsWith("/_next/") || path.startsWith("/__nextjs")) return "exempt";
+  if (INSTALL_FILES.includes(pathname)) return "exempt";
   if (path === "/api/health" || under(path, "/api/v1") || API_KEY_ROUTES.includes(path) || path === PAYMENT_WEBHOOK || SIGNED_WEBHOOKS.some((prefix) => under(path, prefix))) return "exempt";
   if (BOOKING_PAGE.test(path)) return "public";
   if (isSitePath(path)) return "public";

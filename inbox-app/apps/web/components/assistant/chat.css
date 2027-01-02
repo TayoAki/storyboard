@@ -1,10 +1,10 @@
 /* The chat: a greeting and a box in the middle of the screen, and once something is said, the conversation with the box at the foot. */
-.chat { position: relative; display: flex; flex-direction: column; gap: var(--s-5); max-width: 760px; min-height: calc(100dvh - 130px); margin: 0 auto; }
+.chat { position: relative; display: flex; flex-direction: column; gap: var(--s-5); max-width: 760px; min-height: calc(100dvh - 130px - var(--tabs-h)); margin: 0 auto; }
 .chat[data-empty] { justify-content: center; padding-bottom: 12vh; }
 .chat-tools { display: flex; justify-content: flex-end; gap: var(--s-1); }
 .chat[data-empty] .chat-tools { position: absolute; top: 0; right: 0; }
 .chat-hello { margin: 0; font-size: 2.25rem; font-weight: 400; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
-.chat-ask { position: sticky; bottom: 0; display: grid; gap: var(--s-3); margin-top: auto; padding-block: var(--s-3); background: var(--bg); }
+.chat-ask { position: sticky; bottom: var(--tabs-h); display: grid; gap: var(--s-3); margin-top: auto; padding-block: var(--s-3); background: var(--bg); }
 .chat[data-empty] .chat-ask { position: static; margin-top: 0; }
 .chat-box { display: flex; align-items: flex-end; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-sm); }
 .chat-box:focus-within { border-color: var(--accent); }

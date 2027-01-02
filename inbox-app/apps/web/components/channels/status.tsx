@@ -2,7 +2,7 @@
 import type { Channel } from "@app/db";
 import { Badge, type Tone } from "@/components/ui";
 
-export const KIND_NAME = { slack: "Slack", telegram: "Telegram" } as const;
+export const KIND_NAME = { slack: "Slack", telegram: "Telegram", push: "Phones and computers" } as const;
 
 export function ChannelStatus({ channel }: { channel: Pick<Channel, "status" | "pausedBy"> }) {
   if (channel.status === "active") return <Badge tone="good" icon="check">Working</Badge>;

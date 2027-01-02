@@ -65,16 +65,18 @@ export async function memoryOf(db: Queryable, accountId: string, people: readonl
 
 // ---- settings ----
 
-export type RecordSettings = { /** Null: nobody has set it up. */ calls: RecordCalls | null; notes: boolean; email: boolean; draft: boolean };
+export type RecordSettings = { /** Null: nobody has set it up. */ calls: RecordCalls | null; /** The notetaker joins them by itself. Otherwise a person is reminded and presses a button. */ bot: boolean; notes: boolean; email: boolean; draft: boolean };
 export async function getRecordSettings(db: Queryable, accountId: string): Promise<RecordSettings> {
-  const [row] = await db.query("select record_calls, record_notes, record_email, record_draft from meeting_settings where mail_account_id = $1", [accountId]);
-  return { calls: row?.record_calls ?? null, notes: row?.record_notes ?? true, email: row?.record_email ?? false, draft: row?.record_draft ?? true };
+  const [row] = await db.query("select record_calls, record_bot, record_notes, record_email, record_draft from meeting_settings where mail_account_id = $1", [accountId]);
+  return { calls: row?.record_calls ?? null, bot: row?.record_bot ?? false, notes: row?.record_notes ?? true, email: row?.record_email ?? false, draft: row?.record_draft ?? true };
 }
-export async function saveRecordSettings(db: Queryable, accountId: string, input: RecordSettings): Promise<CalResult> {
+export async function saveRecordSettings(db: Queryable, accountId: string, input: RecordSettings, userId: string | null = null): Promise<CalResult> {
+  const bot = input.bot && input.calls !== null;
   await db.query(
-    `insert into meeting_settings (mail_account_id, record_calls, record_notes, record_email, record_draft) values ($1, $2, $3, $4, $5)
-     on conflict (mail_account_id) do update set record_calls = excluded.record_calls, record_notes = excluded.record_notes, record_email = excluded.record_email, record_draft = excluded.record_draft, updated_at = now()`,
-    [accountId, input.calls, input.notes, input.email, input.draft]);
+    `insert into meeting_settings (mail_account_id, record_calls, record_notes, record_email, record_draft, record_bot, record_bot_by) values ($1, $2, $3, $4, $5, $6, case when $6 then $7 end)
+     on conflict (mail_account_id) do update set record_calls = excluded.record_calls, record_notes = excluded.record_notes, record_email = excluded.record_email, record_draft = excluded.record_draft,
+       record_bot_by = case when excluded.record_bot and meeting_settings.record_bot then coalesce(meeting_settings.record_bot_by, excluded.record_bot_by) else excluded.record_bot_by end, record_bot = excluded.record_bot, updated_at = now()`,
+    [accountId, input.calls, input.notes, input.email, input.draft, bot, userId]);
   return { ok: true };
 }
 export async function chooseRecording(db: Db, accountId: string, ref: string, record: boolean): Promise<CalResult<{ ref: string }>> {

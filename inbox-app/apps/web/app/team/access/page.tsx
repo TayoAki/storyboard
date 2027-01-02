@@ -1,5 +1,6 @@
 import { accessReview, getDb } from "@app/db";
 import Link from "next/link";
+import { KIND_NAME } from "@/components/channels/status";
 import { TeamHeader } from "@/components/team/TeamHeader";
 import { Badge, Card, DateTime, EmptyState, RelativeTime, Row, Section, SimpleTable, Stack } from "@/components/ui";
 import { teamPage } from "@/lib/team";
@@ -29,7 +30,7 @@ export default async function AccessPage() {
         </Section>
         <Section title="Channels" description="Where notifications about this mailbox go. Approving from Telegram counts as the person whose chat it is.">
           {chats.length === 0 ? <EmptyState compact icon="bell" title="No channels" /> : (
-            <Card flush><SimpleTable caption="Channels" columns={[{ header: "Channel" }, { header: "Kind" }, { header: "Whose chat" }, { header: "State" }]} rows={chats.map((chat) => ({ key: chat.id, cells: [<Link key="c" href={`/channels/${encodeURIComponent(chat.id)}`}>{chat.name}</Link>, chat.kind === "slack" ? "Slack" : "Telegram", chat.person ?? (chat.kind === "slack" ? "A Slack channel" : "Nobody yet"), chat.status === "active" ? "On" : chat.status === "paused" ? "Paused" : "Not linked yet"] }))} /></Card>
+            <Card flush><SimpleTable caption="Channels" columns={[{ header: "Channel" }, { header: "Kind" }, { header: "Whose chat" }, { header: "State" }]} rows={chats.map((chat) => ({ key: chat.id, cells: [<Link key="c" href={`/channels/${encodeURIComponent(chat.id)}`}>{chat.name}</Link>, KIND_NAME[chat.kind as keyof typeof KIND_NAME], chat.person ?? (chat.kind === "slack" ? "A Slack channel" : "Nobody yet"), chat.status === "active" ? "On" : chat.status === "paused" ? "Paused" : "Not linked yet"] }))} /></Card>
           )}
         </Section>
         <Section title="Email waiting to be sent" description="Scheduled by hand. If the person loses the right to send, it is cancelled and the draft stays.">

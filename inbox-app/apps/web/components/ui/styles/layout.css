@@ -74,3 +74,8 @@
 .ui-intro > div { flex: 1; min-width: 0; }
 .ui-intro h2 { margin: 0; font-size: var(--text-lg); }
 .ui-intro p { margin: var(--s-1) 0 var(--s-3); color: var(--muted); }
+/* On a phone the links of an area are one line that slides, instead of three rows above the page. */
+@media (max-width: 899px) {
+  .ui-section-nav { margin-inline: calc(-1 * var(--s-4)); padding: 2px var(--s-4); overflow-x: auto; scrollbar-width: none; }
+  .ui-section-nav > .ui-row { flex-wrap: nowrap; width: max-content; }
+}

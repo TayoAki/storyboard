@@ -106,6 +106,10 @@ export const ROUTES: Entry[] = [
   on("WRITE", "/api/files/**", "replies"),
   // Ways in and out. A key is cut down to its maker's rights, so a member may make one.
   on("WRITE", "/api/developers/keys/**", "act"),
+  on("DELETE", "/api/phone", "read"), // one's own device
+  on("PUT", "/api/phone/rules", "rules"),
+  on("PUT", "/api/phone/approvals", "mailbox"),
+  on("POST", "/api/phone", "act"), // notifications on one's own device
   on("PUT", "/api/channels/*/rules", "rules"),
   on("WRITE", "/api/channels/**", "mailbox"),
   on("ANY", "/api/slack-connect/**", "act"), // one's own account in Slack, and the assistant that answers there

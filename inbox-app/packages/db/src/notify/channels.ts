@@ -8,7 +8,9 @@ import { canEncrypt, decryptSecret, encryptSecret, EncryptionKeyMissing, fingerp
 
 /** The user's own Slack and Telegram channels. Nothing here returns a secret or talks to the network: the worker does that. */
 
-export type ChannelKind = "slack" | "telegram";
+export type ChannelKind = "slack" | "telegram" | "push";
+/** The kinds a person connects by pasting something. Devices are switched on from the device itself (devices.ts). */
+export type PastedKind = Exclude<ChannelKind, "push">;
 export type ChannelStatus = "linking" | "active" | "paused" | "removing";
 /** What screens and routes may see. */
 export type Channel = {
@@ -35,7 +37,7 @@ const COLUMNS = `id, kind, name, status, paused_reason, paused_by, secret_hint, 
   case when link_secret_hash is not null then link_code_expires_at end as link_code_expires_at, setup_error, hourly_cap, failures, last_ok_at, created_at`;
 const toChannel = (row: any): Channel => ({
   id: row.id, kind: row.kind, name: row.name, status: row.status, pausedReason: row.paused_reason, pausedBy: row.paused_by, hint: row.secret_hint,
-  botName: row.bot_name, chatLabel: row.chat_label, linked: row.kind === "slack" || row.linked, receivesClicks: row.receives_clicks,
+  botName: row.bot_name, chatLabel: row.chat_label, linked: row.kind !== "telegram" || row.linked, receivesClicks: row.receives_clicks,
   codeExpiresAt: row.link_code_expires_at, setupError: row.setup_error, hourlyCap: row.hourly_cap, failures: row.failures, lastOkAt: row.last_ok_at, createdAt: row.created_at,
 });
 
@@ -68,7 +70,7 @@ function newCode() {
  * back with the one-time code the user must send to the bot; it is shown once
  * and only its fingerprint is stored.
  */
-export async function createChannel(db: Db, accountId: string, input: { kind: ChannelKind; name: string; secret: string; userId: string }): Promise<ChannelResult<{ id: string; code?: string }>> {
+export async function createChannel(db: Db, accountId: string, input: { kind: PastedKind; name: string; secret: string; userId: string }): Promise<ChannelResult<{ id: string; code?: string }>> {
   if (!canEncrypt()) return { ok: false, error: new EncryptionKeyMissing().message };
   const name = cleanName(input.name);
   if (!goodName(name)) return { ok: false, field: "name", error: NAME_PROBLEM };
@@ -223,7 +225,7 @@ export async function removeChannel(db: Db, accountId: string, id: string): Prom
   if (!channel) return { ok: false, error: "That channel was not found." };
   const using = (await rulesForChannel(db, accountId, id)).filter((rule) => rule.uses).map((rule) => `“${rule.name}”`);
   if (using.length > 0) return { ok: false, error: `Still used by ${using.join(", ")}. Take the channel out of ${using.length === 1 ? "that rule" : "those rules"} first.` };
-  if (channel.kind === "slack") {
+  if (channel.kind !== "telegram") {
     await db.query("delete from notify_channels where id = $1 and mail_account_id = $2", [id, accountId]);
     return { ok: true };
   }

@@ -33,7 +33,7 @@
 .act-preview-row > span:first-child { flex: none; width: 64px; color: var(--muted); }
 .act-preview-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .act-preview-body { margin: 0; padding: var(--s-3); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--text-sm); max-height: 280px; overflow: auto; }
-.act-bulkbar { position: sticky; bottom: calc(var(--s-4) + 52px); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); background: var(--panel); border: 1px solid var(--field-line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.act-bulkbar { position: sticky; bottom: calc(var(--s-4) + max(var(--tabs-h), 52px)); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4); background: var(--panel); border: 1px solid var(--field-line); border-radius: var(--radius); box-shadow: var(--shadow); }
 
 /* Command palette */
 .act-palette-list { list-style: none; margin: var(--s-3) 0 0; padding: 0; max-height: min(50vh, 380px); overflow: auto; }

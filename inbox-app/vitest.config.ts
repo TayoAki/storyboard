@@ -12,5 +12,7 @@ export default defineConfig({
     fileParallelism: false,
     // Generous: the longest tests take a few seconds alone, and several times that on a busy machine.
     testTimeout: 60000,
+    // The same for what runs before them: setting up the whole database.
+    hookTimeout: 60000,
   },
 });

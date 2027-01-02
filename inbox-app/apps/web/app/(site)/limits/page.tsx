@@ -1,3 +1,4 @@
+import { notetakerReady } from "@app/core";
 import Link from "next/link";
 import { Band, Hero, Ledger } from "@/components/site/parts";
 import { pageMeta } from "@/lib/site/config";
@@ -25,8 +26,8 @@ export default function LimitsPage() {
           rows={[
             { term: "Other mail services", detail: "Gmail and Outlook only. No Yahoo, iCloud or a mail server of your own." },
             { term: "Calendar invitations", detail: "There is a calendar and a booking page, but the app does not send invitations, answer them or remind you. It reads outside calendars about every 15 minutes and never changes them." },
-            { term: "A robot in your calls", detail: "You press Record, and the app listens from your own computer. It does not join a call by itself, and it does not record while you are not there. It reminds nobody else of an action item." },
-            { term: "Phone apps", detail: "The app works in a phone’s browser. There is nothing to install." },
+            { term: "Recorded calls", detail: notetakerReady(process.env) ? "The notetaker goes to Google Meet, Zoom, Teams and Webex. Somebody in the call has to let it in, and a host can refuse it. It reminds nobody else of an action item." : "You press Record, and the app listens from your own computer. It does not join a call by itself, and it does not record while you are not there. It reminds nobody else of an action item." },
+            { term: "Phone apps", detail: "You add the app to your phone from its browser. It then opens like any other app and sends notifications. It is not in the App Store or on Google Play." },
             { term: "Languages", detail: "The screens are in English only. Emails in Spanish, German and French are handled and tested. Other languages are not tested." },
             { term: "A way back in without codes", detail: "If you turn on two-step sign-in and lose both your phone and your recovery codes, the app cannot let you back in." },
             { term: "Emails about new sign-ins", detail: "A sign-in from a new device is pointed out inside the app only." },

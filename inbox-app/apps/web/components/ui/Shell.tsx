@@ -14,6 +14,7 @@ import { DropdownMenu } from "./Floating";
 import { Icon } from "./Icon";
 import { NavList } from "./Nav";
 import { DEFAULT_NAV_PREFS, NAV_PREFS_COOKIE, serializeNavPrefs, sideOf, type NavPrefs, type ShellBadges, type ShellNavItem } from "./nav-model";
+import { PhoneTabs } from "./PhoneTabs";
 import { ToastProvider } from "./Toast";
 
 export type ShellAccount = { email: string; provider: string } | null;
@@ -267,7 +268,6 @@ export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, a
               </div>
             </aside>
             <header className="ui-topbar" data-actions={topbarActions ? true : undefined}>
-              <IconButton className="ui-topbar-phone" icon="menu" label="Open menu" aria-haspopup="dialog" onClick={() => setMenuOpen(true)} />
               <span className="ui-topbar-phone ui-topbar-brand">{mark}</span>
               {topbarActions && <div className="ui-topbar-actions">{topbarActions}</div>}
               <span className="ui-topbar-phone">
@@ -277,6 +277,7 @@ export function AppShell({ nav, navGroups, mainGroups, mailSide, assistantTop, a
             <main id="main" className="ui-main" tabIndex={-1}>
               <div className="ui-main-inner">{children}</div>
             </main>
+            <PhoneTabs pathname={pathname} badges={badges} menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} />
           </div>
           <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} side="left" title={brand} className="ui-nav-drawer">
             <ShellContext.Provider value={{ ...state, rail: false }}>
