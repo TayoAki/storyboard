@@ -145,7 +145,7 @@ export async function linkChat(db: Queryable, channelId: string, attempt: LinkAt
     return "group";
   }
   const rows = await db.query(
-    `update notify_channels set chat_id = $3, chat_label = $4, linked_user_id = link_code_user_id, link_secret_hash = null, link_code_expires_at = null, link_code_tries = 0, setup_error = null,
+    `update notify_channels set chat_id = $3, chat_label = $4, linked_user_id = link_code_user_id, link_secret_hash = null, link_code_expires_at = null, link_code_tries = 0, setup_error = null, talk_chat = null, talk_at = null,
        status = case when status = 'linking' then 'active' else status end, updated_at = now()
      where id = $1 and link_secret_hash = $2 and link_code_expires_at > now() returning id`,
     [channelId, fingerprint(code), attempt.chatId, attempt.chatLabel.slice(0, 80)],
@@ -240,11 +240,11 @@ export type ChannelRow = {
   id: string; mail_account_id: string; kind: ChannelKind; name: string; status: ChannelStatus; chat_id: string | null; receives_clicks: boolean;
   hourly_cap: number; failures: number; secret_enc: string; callback_secret_hash: string | null;
 };
-/** Worker only: the full row, with the encrypted secret. */
+/** For the worker and the assistant in Telegram: the full row, with the encrypted secret. */
 export async function channelRow(db: Queryable, id: string): Promise<ChannelRow | null> {
   return (await db.query<ChannelRow>("select * from notify_channels where id = $1", [id]))[0] ?? null;
 }
-/** Worker only: the decrypted secret. Throws EncryptionKeyMissing or SecretUnreadable. */
+/** For the same two: the decrypted secret. Throws EncryptionKeyMissing or SecretUnreadable. */
 export const channelSecrets = (row: Pick<ChannelRow, "id" | "secret_enc">): { webhookUrl: string; botToken: string; callbackSecret: string } => JSON.parse(decryptSecret(row.secret_enc, row.id));
 
 /** Kept here so tests can make a valid key without knowing its format. */

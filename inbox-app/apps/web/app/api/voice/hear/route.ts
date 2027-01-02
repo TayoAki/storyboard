@@ -1,10 +1,8 @@
-import { isHintEcho, isNoise, namesHint } from "@app/core";
-import { getDb, getMailPreferences, voicePeople } from "@app/db";
-import { NextResponse } from "next/server";
+import { getDb } from "@app/db";
 import { refuse } from "@/components/compose/server";
 import { devAccessDenied, requireMember } from "@/lib/account";
-import { useModel } from "@/lib/voice/allowed";
-import { hear, HEAR_LIMITS, SOUND_TYPES } from "@/lib/voice/model";
+import { listen } from "@/lib/voice/listen";
+import { HEAR_LIMITS, SOUND_TYPES } from "@/lib/voice/model";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +23,5 @@ export async function POST(request: Request) {
   if (sound.length > HEAR_LIMITS.bytes) return refuse(413, tooLong);
   const language = /^[a-z]{2}$/.exec(query.get("language") ?? "")?.[0];
 
-  const db = getDb();
-  return useModel(db, member, "hear", seconds, async () => {
-    const [{ voiceWords }, people] = await Promise.all([getMailPreferences(db, member.user.id), voicePeople(db, member.account.id)]);
-    const names = [...voiceWords, ...people.known, ...people.others];
-    const { text, used } = await hear({ sound, format, hint: namesHint(names), language, signal: request.signal });
-    return { used, answer: NextResponse.json({ text: isNoise(text) || isHintEcho(text, names) ? "" : text.slice(0, 5000) }, { headers: { "cache-control": "no-store" } }) };
-  });
+  return listen(getDb(), member, { sound, format, seconds, language, signal: request.signal });
 }

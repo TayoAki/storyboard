@@ -26,6 +26,8 @@ async function setup(engine: Engine, job: Job): Promise<void> {
       ? await callTelegram(botToken, "setWebhook", { url: `${origin}/api/telegram/${channel.id}`, secret_token: callbackSecret, allowed_updates: ["message", "callback_query"], max_connections: 5 })
       : await callTelegram(botToken, "deleteWebhook");
     if (hook.outcome !== "ok") throw new Error(hook.error);
+    // The menu beside the box. Nothing depends on it.
+    if (origin) await callTelegram(botToken, "setMyCommands", { commands: [{ command: "new", description: "Start a new conversation" }, { command: "help", description: "What you can ask" }] });
     await db.query("update notify_channels set receives_clicks = $2, setup_error = null, updated_at = now() where id = $1", [channel.id, origin !== null]);
   } catch (error) {
     if (!final(job)) throw error;

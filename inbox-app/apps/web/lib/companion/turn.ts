@@ -8,9 +8,9 @@ import { companionTools } from "./tools";
 /**
  * What one question needs, wherever it is asked: whether it may be asked (the
  * budget, the plan, the day's limit), and then the model, the words and the
- * tools. `place` is where the person is: on Slack nobody sees the screens.
+ * tools. `place` is where the person is: on Slack and Telegram nobody sees the screens.
  */
-export async function beginTurn(db: Db, who: { account: MailAccount; actor: Actor }, options: { said: string; place: "app" | "slack" }) {
+export async function beginTurn(db: Db, who: { account: MailAccount; actor: Actor }, options: { said: string; place: "app" | "slack" | "telegram" }) {
   const { account, actor } = who;
   const no = (status: number, error: string) => ({ ok: false as const, status, error });
   if (!companionReady()) return no(503, "No AI is connected to this server yet (LLM_API_KEY).");

@@ -118,7 +118,10 @@ A person’s devices together are one channel of kind `push`, so quiet hours, th
 | Counting people and mailboxes for the bill | `packages/db/src/billing/seats.ts` |
 | Companies, their people and invitations | `packages/db/src/companies.ts`, `packages/db/src/company-invitations.ts` |
 | The assistant in Slack: what it hears and answers | `apps/web/lib/slack/talk.ts` |
-| The assistant in Slack: its cards, and what a press does | `apps/web/lib/slack/blocks.ts`, `apps/web/lib/slack/press.ts` |
+| The assistant in Slack: how its cards look | `apps/web/lib/slack/blocks.ts` |
+| The assistant in Telegram: what it hears (also voice messages) and answers | `apps/web/lib/telegram/talk.ts`, its looks in `apps/web/lib/telegram/words.ts` |
+| Who in Telegram is who here, and when a new conversation starts | `packages/db/src/notify/talk.ts` |
+| Slack and Telegram alike: one question, one press, the words of a card | `apps/web/lib/outside/talk.ts`, `apps/web/lib/outside/press.ts`, `apps/web/lib/outside/words.ts` |
 | Who in Slack is who here, and the calls to Slack | `packages/db/src/slack/store.ts`, `packages/db/src/slack/client.ts` |
 | Setting up the Slack app | `docs/slack-manifest.example.json`, three `SLACK_` values in `.env.example` |
 | The Company screens | `apps/web/app/company`, `apps/web/components/company`, `apps/web/lib/company.ts` |
@@ -139,7 +142,7 @@ A person’s devices together are one channel of kind `push`, so quiet hours, th
 
 **Add a table or column.** Make a new file in `packages/db/migrations` with the next free number. Never edit an old one. Then `pnpm migrate`.
 
-**Teach the assistant something.** Add a `tool(...)` in `apps/web/lib/companion/tools.ts`. If it changes anything, it must return a `card(...)`: add the kind to `cards.ts`, its looks and its press to `Cards.tsx` (and, for Slack, to `apps/web/lib/slack/blocks.ts` and `press.ts`), and its waiting words to `words.ts`.
+**Teach the assistant something.** Add a `tool(...)` in `apps/web/lib/companion/tools.ts`. If it changes anything, it must return a `card(...)`: add the kind to `cards.ts`, its looks and its press to `Cards.tsx` (and, for Slack and Telegram, to `words.ts` and `press.ts` in `apps/web/lib/outside`), and its waiting words to `words.ts`.
 
 **Add a job.** Make `apps/worker/src/features/<name>.ts` with `registerHandler("<job>", …)`, import it in `apps/worker/src/features/index.ts`, and start it from the web with `enqueue(...)`.
 

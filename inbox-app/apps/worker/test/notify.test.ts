@@ -287,7 +287,7 @@ describe("connecting Telegram", () => {
   it("checks the token and registers the callback with its own secret", async () => {
     const { id } = await bot();
     await drain();
-    expect(calls.map((call) => call.url.split("/").pop())).toEqual(["getMe", "setWebhook"]);
+    expect(calls.map((call) => call.url.split("/").pop())).toEqual(["getMe", "setWebhook", "setMyCommands"]);
     expect(calls[1]!.body).toMatchObject({ url: `https://inbox.example.com/api/telegram/${id}`, allowed_updates: ["message", "callback_query"] });
     expect(calls[1]!.body.secret_token).toMatch(/^[\w-]{43}$/);
     expect(await getChannel(db, ACCOUNT, id)).toMatchObject({ status: "linking", botName: "my_inbox_bot", receivesClicks: true, linked: false });

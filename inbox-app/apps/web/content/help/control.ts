@@ -121,7 +121,38 @@ Your chats in Slack are also under “Earlier chats” in the app, where you can
 - Answers count towards the month’s limit of your plan, like those in the app.
 - Press “Disconnect” to stop. Your chats stay in the app.
 `,
-    related: ["notifications", "plans-and-billing"],
+    related: ["assistant-in-telegram", "notifications", "plans-and-billing"],
+  },
+  {
+    slug: "assistant-in-telegram", title: "Ask the assistant in Telegram", topic: "control",
+    summary: "Write to your own Telegram bot, or send it a voice message, and it answers about your mail.",
+    words: "telegram bot chat message voice speak talk phone assistant",
+    screens: [{ href: "/channels/new", label: "Add a channel" }],
+    body: `
+## Connect
+
+1. Open [Add a channel](/channels/new) and choose Telegram.
+2. Follow the steps to make a bot, and paste its token.
+3. Send the bot the code the app shows you.
+
+If you have connected a bot for notifications already, there is nothing to do: write to it. The assistant needs a public https address for this installation. The page of the channel says when that is missing.
+
+## Ask
+
+Write as you would on the [Chat](/assistant) screen: “what needs an answer?”, “archive the newsletters”, “tell Ana that Friday works”. Or hold the microphone in Telegram and say it, for up to two minutes. You see the words it understood, and then the answer.
+
+When something should change, a card with a button appears. Nothing happens until you press it. An email is saved as a draft, and you send it from the app.
+
+Send /new to start a new conversation. After six quiet hours that happens by itself. Your chats in Telegram are also under “Earlier chats” in the app.
+
+## Good to know
+
+- The bot answers only the private chat that sent the code. It says nothing in groups and nothing to others.
+- Your questions and its answers are then in Telegram too.
+- Answers count towards the month’s limit of your plan, and voice messages need a plan with talking to the app.
+- To stop, remove the channel. Your chats stay in the app.
+`,
+    related: ["assistant-in-slack", "notifications", "voice"],
   },
   {
     slug: "notifications", title: "Be told in Slack or Telegram", topic: "control",
@@ -147,7 +178,7 @@ Slack can only receive messages. To approve something, follow the link to the re
 2. Paste the token it gives you.
 3. Send your bot the code the app shows you, so that it writes only to you.
 
-If this installation has a public https address, messages about a single item have Approve and Reject buttons.
+If this installation has a public https address, messages about a single item have Approve and Reject buttons, and you can [ask the assistant](/help/assistant-in-telegram) there too.
 
 ## What to be told
 

@@ -6,6 +6,7 @@ import { LinkSteps } from "@/components/channels/LinkSteps";
 import { RuleSwitches } from "@/components/channels/RuleSwitches";
 import { ChannelStatus, DeliveryBadge, KIND_NAME } from "@/components/channels/status";
 import { NotificationList } from "@/components/notifications/NotificationList";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Alert, Card, DateTime, EmptyState, Grid, PageHeader, Section, SimpleTable, Stack } from "@/components/ui";
 import { currentAccount, currentSession } from "@/lib/account";
 
@@ -44,7 +45,12 @@ export default async function ChannelPage({ params }: { params: Promise<{ id: st
             <LinkSteps channelId={channel.id} botName={channel.botName} code={null} canCallBack={callbackOrigin() !== null} linked={channel.linked} />
           </Card>
         )}
-        {telegram && channel.linked && !channel.receivesClicks && <Alert tone="info" title="No Approve and Reject buttons">Telegram cannot reach this app, because it has no public https address (APP_URL). Approve on the review page instead.</Alert>}
+        {telegram && channel.linked && channel.receivesClicks && (
+          <Card title="Ask the assistant" description="Write or send a voice message to your bot, as you would on the Chat screen." actions={<HelpLink article="assistant-in-telegram" />}>
+            <p style={{ margin: 0 }}>Try “What needs an answer today?” When something should change, a button appears, and nothing happens until you press it. Send <strong>/new</strong> to start a new conversation.</p>
+          </Card>
+        )}
+        {telegram && channel.linked && !channel.receivesClicks && <Alert tone="info" title="No assistant, and no Approve and Reject buttons">Telegram cannot reach this app, because it has no public https address (APP_URL). Approve on the review page instead.</Alert>}
         {channel.kind === "slack" && <Alert tone="info">Slack messages only link to the review page. This kind of Slack connection cannot take a click, so approving happens in the app.</Alert>}
 
         <Grid min={320} gap={5}>

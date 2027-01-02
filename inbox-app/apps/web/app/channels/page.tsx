@@ -16,7 +16,7 @@ export default async function ChannelsPage() {
       <AutoRefresh seconds={10} />
       <PageHeader
         title="Channels"
-        description="Your phone, Slack and Telegram: where this app can tell you things."
+        description="Your phone, Slack and Telegram: where this app can tell you things, and where you can ask it."
         actions={<><HelpLink article="notifications" /><LinkButton href="/phone" icon="phone">On your phone</LinkButton><LinkButton href="/channels/slack" icon="chat">Assistant in Slack</LinkButton><LinkButton href="/notifications" icon="bell">What to send</LinkButton>{channels.length > 0 && channels.length < MAX_CHANNELS && <LinkButton href="/channels/new" variant="primary" icon="plus">Add a channel</LinkButton>}</>}
       />
       {channels.length === 0 ? (

@@ -117,9 +117,29 @@ export const callSlack = (webhookUrl: string, payload: unknown) => request("slac
 /** An encrypted message for one browser; see web-push.ts. */
 export const callPush = (endpoint: string, body: Buffer, headers: Record<string, string>) => request("push", endpoint, new Uint8Array(body), headers);
 
-export type TelegramMethod = "getMe" | "setWebhook" | "deleteWebhook" | "getUpdates" | "sendMessage" | "editMessageText";
+export type TelegramMethod = "getMe" | "setWebhook" | "deleteWebhook" | "getUpdates" | "sendMessage" | "editMessageText" | "sendChatAction" | "setMyCommands" | "getFile";
 /** Call one bot method. The token and method are placed in the path, so both are checked first. */
 export function callTelegram(token: string, method: TelegramMethod, body: Record<string, unknown> = {}): Promise<NotifyResult> {
   if (!/^\d{5,16}:[A-Za-z0-9_-]{30,64}$/.test(token) || !/^[A-Za-z]+$/.test(method)) throw new NotifyAddressRefused();
   return request("telegram", `https://${NOTIFY_HOSTS.telegram}/bot${token}/${method}`, JSON.stringify(body));
+}
+
+/** A file somebody sent to the bot, such as a voice message. Null when it is too large or cannot be had. */
+export async function readTelegramFile(token: string, fileId: string, maxBytes: number): Promise<Uint8Array | null> {
+  const found = await callTelegram(token, "getFile", { file_id: fileId });
+  const path = found.outcome === "ok" ? found.data?.file_path : null;
+  if (typeof path !== "string" || !/^[\w-]+(?:[/.][\w-]+)*$/.test(path) || Number(found.outcome === "ok" && found.data?.file_size) > maxBytes) return null;
+  const url = `https://${NOTIFY_HOSTS.telegram}/file/bot${token}/${path}`;
+  if (!isNotifyUrl("telegram", url)) throw new NotifyAddressRefused();
+  try {
+    const response = await (override ?? fetch)(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!response.ok || Number(response.headers.get("content-length")) > maxBytes) {
+      await response.body?.cancel().catch(() => {});
+      return null;
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.length > 0 && bytes.length <= maxBytes ? bytes : null;
+  } catch {
+    return null;
+  }
 }

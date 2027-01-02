@@ -10,6 +10,7 @@ export const RELEASES: Release[] = [
       { text: "A switch beside each coming call, and what became of it: waiting to be let in, taking notes, notes ready", href: "/meetings" },
       { text: "The app on your phone’s home screen, in a window of its own", href: "/help/on-your-phone" },
       { text: "Notifications on your phone or computer, without Slack or Telegram", href: "/phone" },
+      { text: "The assistant in Telegram: write to your bot or send it a voice message, with the same buttons as in the app", href: "/help/assistant-in-telegram" },
     ],
   },
   {

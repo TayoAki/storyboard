@@ -6,3 +6,4 @@ export * from "./settings";
 export * from "./buttons";
 export * from "./web-push";
 export * from "./devices";
+export * from "./talk";

@@ -10,11 +10,13 @@ import { CHANGE_WORDS, type CompanionCard } from "@/lib/companion/cards";
 import { caption } from "@/lib/mail/caption";
 
 /**
- * A press on a card in Slack. It does what the same press in the app does
+ * A press on a card in Slack or Telegram. It does what the same press in the app does
  * (components/companion/Cards.tsx), through the same functions, and asks for
  * the same rights: there is no second way to do anything.
  */
 const NEEDS: Partial<Record<CompanionCard["kind"], RouteNeed>> = { mail: "act", task: "act", email: "act", cleanup: "act", rule: "act", switch: "rules", app: "send" };
+export type Place = "slack" | "telegram";
+export const PLACE_NAME: Record<Place, string> = { slack: "Slack", telegram: "Telegram" };
 export type Pressed = { ok: true; text: string; path?: string; link?: string } | { ok: false; error: string };
 
 async function until<T>(seconds: number, look: () => Promise<T | null>): Promise<T | null> {
@@ -25,7 +27,7 @@ async function until<T>(seconds: number, look: () => Promise<T | null>): Promise
   return null;
 }
 
-export async function pressCard(db: Db, { account, actor }: { account: MailAccount; actor: Actor }, card: CompanionCard): Promise<Pressed> {
+export async function pressCard(db: Db, { account, actor }: { account: MailAccount; actor: Actor }, card: CompanionCard, place: Place): Promise<Pressed> {
   const need = NEEDS[card.kind];
   if (!need) return { ok: false, error: "This is done in the app." };
   const problem = accessProblem(actor, need);
@@ -48,7 +50,7 @@ export async function pressCard(db: Db, { account, actor }: { account: MailAccou
     }
     case "email": {
       const { threadId, inReplyToMessageId, to, cc, subject, body } = card;
-      const saved = await saveComposerDraft(db, { accountId: account.id, composerId: `slack-${randomUUID()}`, revision: 1, draft: { threadId, inReplyToMessageId, to, cc, subject, body } });
+      const saved = await saveComposerDraft(db, { accountId: account.id, composerId: `${place}-${randomUUID()}`, revision: 1, draft: { threadId, inReplyToMessageId, to, cc, subject, body } });
       if (!saved.ok) return saved;
       const draft = await until(25, async () => { const now = await getComposerSave(db, account.id, saved.batchId); return now?.draftId || now?.status === "failed" ? now : null; });
       if (!draft) return { ok: false, error: "Saving takes longer than usual. Look under Drafts before you try again." };
@@ -71,7 +73,7 @@ export async function pressCard(db: Db, { account, actor }: { account: MailAccou
       return scan.ok ? { ok: true, text: "The preview is ready in a moment. Nothing changes until you start it there.", path: `/cleanup/new?scan=${encodeURIComponent(scan.scanId)}`, link: "Open the preview" } : scan;
     }
     case "app": {
-      const sent = await decideToolCall(db, account.id, card.callId, { decision: "approve", digest: card.digest, by: `${actor.email}, in Slack` });
+      const sent = await decideToolCall(db, account.id, card.callId, { decision: "approve", digest: card.digest, by: `${actor.email}, in ${PLACE_NAME[place]}` });
       if (!sent.ok) return sent;
       const details = { path: `/tools/calls/${card.callId}`, link: "Details" };
       const call = await until(55, async () => { const now = await getToolCall(db, account.id, card.callId); return now && !["waiting", "approved", "sending"].includes(now.status) ? now : null; });
@@ -81,7 +83,7 @@ export async function pressCard(db: Db, { account, actor }: { account: MailAccou
     default: return { ok: false, error: "This is done in the app." };
   }
 }
-export async function declineCard(db: Db, { account, actor }: { account: MailAccount; actor: Actor }, card: CompanionCard): Promise<void> {
+export async function declineCard(db: Db, { account, actor }: { account: MailAccount; actor: Actor }, card: CompanionCard, place: Place): Promise<void> {
   // It was written down to be approved. Said no to, it does not stay waiting.
-  if (card.kind === "app" && accessProblem(actor, "send") === null) await decideToolCall(db, account.id, card.callId, { decision: "reject", digest: card.digest, by: `${actor.email}, in Slack` });
+  if (card.kind === "app" && accessProblem(actor, "send") === null) await decideToolCall(db, account.id, card.callId, { decision: "reject", digest: card.digest, by: `${actor.email}, in ${PLACE_NAME[place]}` });
 }

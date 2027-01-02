@@ -24,7 +24,7 @@ export const FEATURE_WORDS: Record<FeatureKey, { label: string; without: string;
   notetaker: { label: "A notetaker that joins calls", without: "the notetaker", what: "It goes to your video calls by itself and writes the notes, also when you have no computer at hand.", stays: "You can go on recording calls yourself, if your plan has meeting notes." },
   voice: { label: "Talking to the app", without: "talking to the app", what: "Ask the assistant, answer and write by speaking.", stays: "Everything works with the keyboard as before." },
   digests: { label: "Email digests", without: "email digests", what: "One email that sums up what came in, as often as you like.", stays: "Digests you have set up are kept, and go out again with a plan that has them." },
-  chat: { label: "Slack and Telegram", without: "Slack and Telegram", what: "Hear about what matters in your chat, approve from there, and ask the assistant in Slack.", stays: "Channels you have connected are kept. Nothing is sent to them until the plan has them again." },
+  chat: { label: "Slack and Telegram", without: "Slack and Telegram", what: "Hear about what matters in your chat, approve from there, and ask the assistant there.", stays: "Channels you have connected are kept. Nothing is sent to them until the plan has them again." },
   filing: { label: "Filing into projects", without: "filing into projects", what: "New mail and its files go to the project they belong to.", stays: "What has been filed stays where it is." },
   companyReports: { label: "Company reports", without: "company reports", what: "How much mail the whole company gets and how much of it is taken care of, mailbox by mailbox.", stays: "Each mailbox keeps its own analytics." },
 };
