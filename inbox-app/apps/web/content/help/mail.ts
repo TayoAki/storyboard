@@ -103,7 +103,7 @@ In Gmail they are your Gmail labels. In Outlook they are your categories. A chan
   {
     slug: "voice", title: "Talk to the app", topic: "mail",
     summary: "Say what should happen to an email, talk instead of typing, or have your inbox read to you.",
-    words: "voice speech microphone dictate dictation talk speak hands free read aloud listen command",
+    words: "voice speech microphone dictate dictation talk speak conversation call hands free read aloud listen command",
     screens: [{ href: "/mail/settings/voice", label: "Voice" }, { href: "/mail", label: "Mail" }],
     related: ["keyboard-shortcuts", "reply-drafts"],
     body: `
@@ -127,6 +127,15 @@ Say “Send it”, and the app asks who it goes to. Only after your yes does it 
 
 Every box for an email has a microphone. In any other text box hold **Ctrl**, **Shift** and **Space**. Your words go where the cursor is, without the ums, and with your corrections followed: “Thursday, no wait, Friday” becomes Friday.
 
+## Talk with the assistant, hands-free
+
+Press “Just talk to me” under [Chat](/assistant), or “Talk hands-free” beside the box of the assistant on any screen. Then put the phone down and talk. It notices when you have finished, answers aloud, and listens again.
+
+- **Interrupt it:** just start talking. It stops at once. If that was only a noise, it goes on where it was. When your browser does the listening, press the round button instead.
+- **Say yes to a suggestion:** changes to mail, a task and a draft can be accepted by saying yes. You hear what came of it. Everything else still needs a press on its button, and a draft is never sent this way.
+- **Have a moment to yourself:** “Mute” switches the microphone off while the conversation stays open.
+- **End it:** say goodbye, say that’s all, or press “End”. It also ends when you leave the page, press **Escape**, or say nothing for a minute and a half.
+
 ## Have your inbox read to you
 
 Press “Read to me” under [Focus](/mail/focus), or say “Read my inbox”. Each email is told in a sentence or two. Then say archive, later, skip, what to answer, or “read it all”. Say “undo everything” to take back the whole round.
@@ -135,11 +144,11 @@ Press “Read to me” under [Focus](/mail/focus), or say “Read my inbox”. E
 
 - Delete mail, or switch rules. Blocking a sender still asks for a press.
 - Send after one sentence.
-- Listen while the app is talking, or while you are not pressing anything, except in the pauses when your inbox is read to you.
+- Listen while you are not pressing anything, except in the pauses when your inbox is read to you, and in a hands-free conversation from when you start it until it ends. The screen shows that it is listening for as long as it does.
 
 ## Who listens
 
-Choose under [Voice](/mail/settings/voice): the connected AI, your browser, or this computer only. Recordings are not kept. Add names that are often misheard on the same page.
+Choose under [Voice](/mail/settings/voice): the connected AI, your browser, or this computer only. Recordings are not kept. The answers in a hands-free conversation are said by the connected AI’s voice, or by your computer’s own when that cannot be reached. Add names that are often misheard on the same page.
 `,
   },
   {

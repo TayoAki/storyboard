@@ -10,7 +10,7 @@ import { ExamplesDialog } from "./Examples";
 import { report, runSentence, setUpVoice } from "./flow";
 import { pressProps, useHold } from "./MicButton";
 import { reach } from "./registry";
-import { cancel, hearOnce, isListening, loadVoiceInfo, useVoiceState } from "./session";
+import { cancel, endTalk, hearOnce, isListening, loadVoiceInfo, useVoiceState } from "./session";
 import { isSpeaking } from "./speech";
 import { VoiceBar } from "./VoiceBar";
 import "./voice.css";
@@ -48,6 +48,7 @@ export function VoiceControl({ nav, assistant }: { nav: ShellNavItem[]; assistan
     const overlay = () => document.querySelector('.ui-overlay:not([data-state="closing"])') !== null;
     const onDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (endTalk()) { event.preventDefault(); event.stopPropagation(); return; }
         // While somebody talks, or is read to, Escape ends that and nothing else. Otherwise it only takes the last message away.
         if (isListening() || isSpeaking()) { event.preventDefault(); event.stopPropagation(); }
         return cancel();

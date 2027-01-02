@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PUT as savePreferences } from "@/app/api/mail/preferences/route";
 import { GET as about } from "@/app/api/voice/route";
 import { POST as hear } from "@/app/api/voice/hear/route";
+import { POST as say } from "@/app/api/voice/say/route";
 import { POST as write } from "@/app/api/voice/write/route";
 import { classifyRequest } from "@/lib/auth/access";
 import { readGists } from "@/lib/voice/words";
@@ -20,6 +21,7 @@ beforeAll(async () => {
     let body = "";
     request.on("data", (chunk) => (body += chunk)).on("end", () => {
       asked.push({ path: request.url!, body: JSON.parse(body) });
+      if (request.url!.endsWith("/speech") && !fails) return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.alloc(500, 1));
       response.writeHead(fails ? 500 : 200, { "content-type": "application/json" });
       response.end(JSON.stringify(request.url!.endsWith("/transcriptions") ? { text: says, usage: { input_tokens: 30, output_tokens: 12 } } : { choices: [{ message: { content: says } }], usage: { prompt_tokens: 200, completion_tokens: 20 } }));
     });
@@ -157,5 +159,22 @@ describe("what the page is told", () => {
     const save = (body: object) => call(savePreferences, { method: "PUT", body, url: "/api/mail/preferences" });
     expect((await save({ voiceOn: false, voiceEngine: "device", voiceAloud: true, voiceWords: [" Northpeak ", "Northpeak"] })).json.preferences).toMatchObject({ voiceOn: false, voiceEngine: "device", voiceAloud: true, voiceWords: ["Northpeak"], shortcutsOn: true });
     for (const body of [{ voiceEngine: "spy" }, { voiceWords: ["x".repeat(61)] }, { voiceWords: Array.from({ length: 201 }, (_, at) => `w${at}`) }]) expect((await save(body)).status).toBe(400);
+  });
+});
+
+describe("saying an answer", () => {
+  const aloud = (body: object, as?: "other" | "nobody") => call(say, { body, url: "/api/voice/say", as });
+  it("gives sound, and keeps only how many letters it was", async () => {
+    expect((await aloud({ text: "You have three emails." })).status).toBe(200);
+    expect(asked[0]).toMatchObject({ path: "/v1/audio/speech", body: { input: "You have three emails.", response_format: "mp3" } });
+    expect(await turns()).toEqual([expect.objectContaining({ kind: "say", tokens_in: 22, error: null })]);
+    expect(JSON.stringify(await db.query("select * from companion_turns"))).not.toMatch(/three emails/);
+  });
+  it("refuses what is empty or too long, and says plainly when the service fails", async () => {
+    for (const body of [{ text: " " }, { text: "x".repeat(701) }, { text: "x", voice: "y" }]) expect((await aloud(body)).status).toBe(400);
+    fails = true;
+    expect((await aloud({ text: "Hello" })).status).toBe(502);
+    delete process.env.LLM_API_KEY;
+    expect((await aloud({ text: "Hello" })).status).toBe(503);
   });
 });

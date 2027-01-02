@@ -48,6 +48,15 @@ export function loadVoiceInfo(fresh = false): Promise<void> {
 }
 export const knowLabel = (label: string) => void (info.labels.includes(label) || (info = { ...info, labels: [...info.labels, label] }));
 
+/** A spoken conversation has the microphone. Whatever else wants to listen ends it first. */
+let conversation: (() => void) | null = null;
+export const holdTalk = (end: (() => void) | null) => { conversation = end; };
+export function endTalk(): boolean {
+  const end = conversation;
+  end?.();
+  return end !== null;
+}
+
 let current: Listening | null = null;
 let hiding: ReturnType<typeof setTimeout> | undefined;
 export const isListening = () => current !== null;
@@ -75,6 +84,7 @@ export const quiet = () => { clearTimeout(hiding); show(OFF); };
 /** Listens once and gives back the words, or null when it was cancelled or heard nothing (which the bar then says). With `onTrouble` the caller says it. */
 export async function hearOnce(options: { into: string; auto?: boolean; onTrouble?: (error: ListenError) => void }): Promise<string | null> {
   if (current) return null;
+  endTalk();
   clearTimeout(hiding);
   let dropped = false;
   // Takes the place of the real one until the settings are here, so that letting go at once is not lost.

@@ -75,3 +75,28 @@ body:has(.companion-place) .companion[data-loading] { display: none; }
 .companion[data-page] :is(.companion-log, .companion-form, .companion-starters) { width: 100%; max-width: 760px; margin-inline: auto; }
 .companion[data-page] .companion-form { border-top: 0; }
 .companion[data-page] .companion-empty h2 { font-size: 2.25rem; }
+
+/* A spoken conversation, where the text box was. */
+.talk { display: grid; justify-items: center; gap: var(--s-3); width: 100%; max-width: 760px; box-sizing: border-box; margin-inline: auto; padding: var(--s-4) var(--s-3); border-top: 1px solid var(--line); text-align: center; }
+.companion[data-page] .talk, .companion[data-empty] .talk { border-top: 0; }
+.talk-orb { --level: 0; position: relative; display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-solid); color: var(--accent-ink); cursor: pointer; }
+.talk-orb:disabled { cursor: default; }
+.talk-orb::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--accent); opacity: 0.25; transform: scale(calc(1.06 + 0.4 * var(--level))); transition: transform 90ms linear; }
+.talk { isolation: isolate; }
+.talk[data-muted][data-phase="listening"] .talk-orb, .talk[data-phase="opening"] .talk-orb { background: var(--panel-2); color: var(--muted); }
+.talk[data-muted] .talk-orb::before, .talk[data-phase="opening"] .talk-orb::before { opacity: 0; }
+.talk[data-phase="thinking"] .talk-orb::before { animation: talk-think 1.4s ease-in-out infinite; }
+.talk[data-phase="speaking"] .talk-orb::before { animation: talk-speak 0.7s ease-in-out infinite alternate; }
+@keyframes talk-think { 50% { transform: scale(1.22); opacity: 0.1; } }
+@keyframes talk-speak { from { transform: scale(1.06); } to { transform: scale(1.3); } }
+.talk-words { display: grid; gap: var(--s-1); min-height: 3em; max-width: 100%; overflow-wrap: anywhere; }
+.talk-words > span { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: 14px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.talk-words > .talk-note { color: var(--bad); }
+.talk-starter { display: inline-flex; align-items: center; gap: var(--s-2); border-color: var(--accent); color: var(--accent); }
+/* Beside another screen there is less room: everything in two rows. */
+.companion:not([data-page]) .talk { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; text-align: left; }
+.companion:not([data-page]) .talk-orb { width: 52px; height: 52px; }
+.companion:not([data-page]) .talk-buttons { grid-column: 1 / -1; justify-self: stretch; }
+.companion:not([data-page]) .talk-buttons > * { flex: 1; }
+.talk-buttons { display: flex; gap: var(--s-2); }
+@media (prefers-reduced-motion: reduce) { .talk .talk-orb::before { animation: none; transition: none; } }

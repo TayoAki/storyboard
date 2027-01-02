@@ -47,8 +47,11 @@ export function VoiceForm({ start, ai }: { start: Voice; ai: boolean }) {
               <Row><Button variant="primary" disabled={busy || list.join("\n") === voice.voiceWords.join("\n")} onClick={() => void change({ voiceWords: list }, "Your words are saved")}>Save the words</Button></Row>
             </Stack>
           </Card>
-          <Card title="Hands-free" description="Your unread email is read to you one at a time. Answer with archive, later, skip, or what to write back.">
-            <LinkButton href="/mail/focus?aloud=1" icon="volume">Read my inbox</LinkButton>
+          <Card title="Hands-free" description="Talk with the assistant: it answers aloud and listens again. Or have your unread email read to you one at a time, and answer with archive, later, skip, or what to write back.">
+            <Row>
+              <LinkButton href="/assistant" icon="wave">Talk with the assistant</LinkButton>
+              <LinkButton href="/mail/focus?aloud=1" icon="volume">Read my inbox</LinkButton>
+            </Row>
           </Card>
         </>
       )}

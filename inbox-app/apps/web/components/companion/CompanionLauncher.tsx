@@ -23,7 +23,7 @@ export function CompanionLauncher({ accountId, name, nav }: { accountId: string;
     document.body.toggleAttribute("data-companion-open", open && !place);
     return () => document.body.removeAttribute("data-companion-open");
   }, [open, place]);
-  // Leaving the Chat screen in the middle of a conversation: it goes on beside the next screen.
+  // Leaving the Chat screen in the middle of an answer, or of a spoken conversation: it goes on beside the next screen.
   const [held, setHeld] = useState(false);
   useEffect(() => {
     if (!place && held && document.querySelector(".companion[data-busy]")) openIt.current(true);

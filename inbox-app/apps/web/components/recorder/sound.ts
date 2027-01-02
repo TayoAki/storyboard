@@ -1,4 +1,5 @@
 import { createResampler, Cutter, type Piece, type Track } from "@app/core";
+import { loadTap } from "./tap";
 
 /** Opens the microphone and the sound of a call, and gives their stretches of talking as they end. */
 
@@ -19,20 +20,6 @@ export class SoundError extends Error {
 }
 export const canHearCalls = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
 
-// Runs beside the page, so that it goes on when the tab is in the background. It sends silence too: that keeps both sides in time.
-const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
-  constructor() { super(); this.out = new Float32Array(4096); this.at = 0; }
-  process([input]) {
-    const size = input[0] ? input[0].length : 128;
-    for (let i = 0; i < size; i++) {
-      let sum = 0;
-      for (const channel of input) sum += channel[i];
-      this.out[this.at++] = input.length ? sum / input.length : 0;
-      if (this.at === this.out.length) { this.port.postMessage(this.out, [this.out.buffer]); this.out = new Float32Array(4096); this.at = 0; }
-    }
-    return true;
-  }
-});`;
 
 export type OpenSound = { pause: () => void; resume: () => void; close: () => void; /** How much was recorded, without pauses. */ ms: () => number };
 type Options = {
@@ -77,8 +64,7 @@ export async function openSound(options: Options): Promise<OpenSound> {
 
     const context = new AudioContext();
     await context.resume();
-    const code = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
-    await context.audioWorklet.addModule(code).finally(() => URL.revokeObjectURL(code));
+    await loadTap(context);
     const mute = context.createGain();
     mute.gain.value = 0;
     mute.connect(context.destination);

@@ -56,7 +56,7 @@ export function engineFor(wanted: Engine, ai: boolean): Engine | null {
   return browser ?? (ai && canRecord() ? "best" : canRecord() ? "device" : null);
 }
 
-const fromMedia = (error: unknown): ListenError => {
+export const fromMedia = (error: unknown): ListenError => {
   if (typeof window !== "undefined" && !window.isSecureContext) return new ListenError("insecure");
   const name = error instanceof DOMException ? error.name : "";
   return new ListenError(name === "NotFoundError" || name === "OverconstrainedError" ? "no_mic" : name === "NotAllowedError" || name === "SecurityError" ? "refused" : "unsupported");
@@ -97,7 +97,7 @@ export function onThisComputer(sound: Float32Array, language: string, onWorking:
   });
 }
 
-async function byService(sound: Blob, seconds: number, language: string): Promise<string> {
+export async function byService(sound: Blob, seconds: number, language: string): Promise<string> {
   const answer = await fetch(`/api/voice/hear?${new URLSearchParams({ seconds: seconds.toFixed(1), ...(language ? { language } : {}) })}`, { method: "POST", body: sound, headers: { "content-type": sound.type || "audio/webm" } }).catch(() => null);
   if (!answer) throw new ListenError(navigator.onLine ? "service" : "offline");
   const data = (await answer.json().catch(() => ({}))) as { text?: string; error?: string };

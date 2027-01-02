@@ -6,6 +6,7 @@ export const RELEASES: Release[] = [
     id: "notetaker", date: "2027-01-02", title: "A notetaker in your calls, and the app on your phone",
     summary: "It goes to the call for you, and your inbox goes with you.",
     added: [
+      { text: "Talk with the assistant hands-free: it listens, answers aloud and listens again, and you can interrupt it", href: "/help/voice" },
       { text: "A notetaker that joins Google Meet, Zoom, Teams and Webex by itself and writes the notes", href: "/help/record-a-meeting" },
       { text: "A switch beside each coming call, and what became of it: waiting to be let in, taking notes, notes ready", href: "/meetings" },
       { text: "The app on your phone’s home screen, in a window of its own", href: "/help/on-your-phone" },

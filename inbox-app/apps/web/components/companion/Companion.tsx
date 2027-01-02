@@ -7,18 +7,22 @@ import { z } from "zod";
 import { cardFrom } from "@/lib/companion/cards";
 import { IconButton, Spinner, type ShellNavItem } from "@/components/ui";
 import { CompanionCardView, type Outcome } from "./Cards";
-import { useConversation, type Turn } from "./conversation";
+import { answerIn, useConversation, type Turn } from "./conversation";
 import { EarlierChats } from "./EarlierChats";
 import { lookAtPage, seenElement } from "./page-look";
 import { dismissPointer, pointAt } from "./Pointer";
 import { reachable, startersFor, WORKING } from "./words";
 import { RichText } from "./RichText";
+import { TalkBar, TalkButton, TalkStarter } from "./TalkBar";
+import { useTalk } from "./useTalk";
 import { MicButton } from "@/components/voice/MicButton";
 import { ASK_ASSISTANT, takeQuestion, useVoice } from "@/components/voice/registry";
 import { hush, say } from "@/components/voice/speech";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SPEAK = "companion-speak";
+/** Told to the assistant with each question of a spoken conversation. */
+const SPOKEN = "The person is talking with you by voice and hears your answer; their words came from speech recognition, so a name may be misspelt. Answer the way people talk: one or two short sentences, no lists, no links, no formatting. Name at most three things and offer to go on. When you show a card for a change to mail, a task or a draft, say in a few words what it does and ask whether to go ahead: a spoken yes presses it. Other cards need a press on their button.";
 
 /** The assistant's panel: what was said, its cards, and the box to type or talk in. Loaded when it is first opened. */
 export default function Companion({ accountId, name, nav, place, onClose }: { /** The Chat screen, when that is open: the assistant fills it. */ place: HTMLElement | null; accountId: string; name: string | null; nav: ShellNavItem[]; onClose: () => void }) {
@@ -81,17 +85,22 @@ export default function Companion({ accountId, name, nav, place, onClose }: { /*
     },
   ], [nav, router]);
 
-  const context = () => JSON.stringify({ address: pathname + (query.size ? `?${query}` : ""), title: document.querySelector("h1")?.textContent?.slice(0, 120), screens: nav.map((item) => `${item.label}: ${item.href}`) });
-  const chat = useConversation({ storageKey: `companion:${accountId}`, tools, context: typeof document === "undefined" ? "" : context(), onAnswer: (answer) => void (aloud && say(answer, 700)) });
+  const talking = useRef(false);
+  const context = () => JSON.stringify({ ...(talking.current ? { spoken: SPOKEN } : {}), address: pathname + (query.size ? `?${query}` : ""), title: document.querySelector("h1")?.textContent?.slice(0, 120), screens: nav.map((item) => `${item.label}: ${item.href}`) });
+  const chat = useConversation({ storageKey: `companion:${accountId}`, tools, context: typeof document === "undefined" ? "" : context(), onAnswer: (answer) => void (aloud && !talking.current && say(answer, 700)) });
+
+  const talk = useTalk(log, { send: chat.send, stop: chat.stop, answer: chat.busy ? answerIn(chat.messages) : "" });
+  talking.current = talk.state !== null;
 
   useEffect(() => {
     const box = log.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [chat.messages, chat.busy, chat.error]);
+  }, [chat.messages, chat.busy, chat.error, talk.state === null]);
 
   const send = (value: string) => {
     if (!value.trim() || chat.busy) return;
     hush();
+    talk.forget();
     setText("");
     void chat.send(value);
   };
@@ -129,10 +138,10 @@ export default function Companion({ accountId, name, nav, place, onClose }: { /*
   const working = chat.busy ? WORKING[last?.toolCalls?.at(-1)?.function.name ?? ""] ?? "Thinking" : null;
 
   return (
-    <aside ref={shell} className="companion" data-companion data-page={place ? "" : undefined} data-busy={chat.busy || undefined} data-empty={chat.messages.length === 0 || undefined} aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !place && !event.defaultPrevented && onClose()}>
+    <aside ref={shell} className="companion" data-companion data-page={place ? "" : undefined} data-busy={chat.busy || talk.state !== null || undefined} data-empty={chat.messages.length === 0 || undefined} aria-label="Assistant" onKeyDown={(event) => event.key === "Escape" && !place && !event.defaultPrevented && onClose()}>
       <header className="companion-head">
         <strong>Assistant</strong>
-        <IconButton size="sm" icon={aloud ? "volume" : "volume-off"} label={aloud ? "Stop reading answers aloud" : "Read answers aloud"} aria-pressed={aloud} onClick={() => { const next = !aloud; setAloud(next); localStorage.setItem(SPEAK, next ? "1" : "0"); if (!next) hush(); }} />
+        {!talk.state && <IconButton size="sm" icon={aloud ? "volume" : "volume-off"} label={aloud ? "Stop reading answers aloud" : "Read answers aloud"} aria-pressed={aloud} onClick={() => { const next = !aloud; setAloud(next); localStorage.setItem(SPEAK, next ? "1" : "0"); if (!next) hush(); }} />}
         {chat.messages.length > 0 && <IconButton size="sm" icon="plus" label="New chat" onClick={() => { hush(); dismissPointer(); chat.clear(); input.current?.focus(); }} />}
         <IconButton size="sm" icon="clock" label="Earlier chats" onClick={() => setEarlier(true)} />
         {!place && <IconButton size="sm" icon="close" label="Close the assistant" onClick={onClose} />}
@@ -149,7 +158,8 @@ export default function Companion({ accountId, name, nav, place, onClose }: { /*
         {chat.error && <p className="companion-error" role="alert">{chat.error}</p>}
       </div>
 
-      <form className="companion-form" onSubmit={(event) => { event.preventDefault(); send(text); }}>
+      {talk.state ? <TalkBar talk={talk} working={working} /> : <form className="companion-form" onSubmit={(event) => { event.preventDefault(); send(text); }}>
+        {talk.ended && <p className="ui-muted" role="status">{talk.ended}</p>}
         <div>
           <textarea
             ref={input} rows={2} value={text} maxLength={4000} aria-label="Message to the assistant" placeholder="Ask me anything"
@@ -157,11 +167,13 @@ export default function Companion({ accountId, name, nav, place, onClose }: { /*
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text); } }}
           />
           <MicButton box={input} disabled={chat.busy} onWords={send} />
+          <TalkButton talk={talk} disabled={chat.busy} />
           {chat.busy ? <IconButton icon="stop" label="Stop" onClick={chat.stop} /> : <IconButton type="submit" icon="send" variant="primary" label="Send" disabled={!text.trim()} />}
         </div>
-      </form>
-      {chat.messages.length === 0 && (
+      </form>}
+      {chat.messages.length === 0 && !talk.state && (
         <div className="companion-starters">
+          <TalkStarter talk={talk} />
           {startersFor(pathname).map((starter) => <button key={starter} type="button" className="companion-starter" onClick={() => send(starter)}>{starter}</button>)}
           <p>I suggest; you press the button.</p>
         </div>

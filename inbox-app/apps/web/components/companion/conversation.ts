@@ -33,6 +33,9 @@ export function forKeeping(messages: Turn[]): Turn[] {
   return whole(messages).map((message) => (message.role === "tool" && !cardFrom(names.get(message.toolCallId ?? "") ?? "", message.content) ? { ...message, content: JSON.stringify({ note: "This was looked up earlier and is no longer here. Look again if it is needed." }) } : message));
 }
 
+/** Everything the assistant said since the person's last words, which can be several messages with lookups between them. */
+export const answerIn = (messages: Turn[]): string => messages.slice(messages.findLastIndex((message) => message.role === "user") + 1).filter((message) => message.role === "assistant" && typeof message.content === "string" && message.content).map((message) => message.content).join("\n\n");
+
 const readable = (error: unknown) => {
   const text = error instanceof Error ? error.message : String(error);
   const json = /\{.*"error"\s*:\s*"((?:[^"\\]|\\.)*)"/s.exec(text);
@@ -44,7 +47,9 @@ const readable = (error: unknown) => {
 export function useConversation(options: { storageKey: string; tools: FrontendTool<any>[]; context: string; onAnswer: (text: string) => void }) {
   const [messages, setMessages] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, showError] = useState<string | null>(null);
+  const wrong = useRef<string | null>(null);
+  const setError = useCallback((next: string | null, keepFirst = false) => { wrong.current = keepFirst ? wrong.current ?? next : next; showError(wrong.current); }, []);
   const [ready, setReady] = useState(false);
   const core = useRef<CopilotKitCore | null>(null);
   const agent = useRef<Agent | null>(null);
@@ -91,7 +96,7 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
     const subscription = kit.subscribe({
       onAgentsChanged: adopt,
       onRuntimeConnectionStatusChanged: adopt,
-      onError: ({ error: problem }) => setError((current) => current ?? readable(problem)),
+      onError: ({ error: problem }) => setError(readable(problem), true),
     });
     adopt();
     return () => {
@@ -100,7 +105,7 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
       if (agent.current) kit.stopAgent({ agent: agent.current });
       agent.current = core.current = null;
     };
-  }, [idKey, nameChat]);
+  }, [idKey, nameChat, setError]);
 
   useEffect(() => {
     if (!ready) return;
@@ -111,8 +116,9 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
     }
   }, [messages, ready]);
 
-  const send = useCallback(async (text: string) => {
-    if (!text.trim()) return;
+  /** Asks it, and is done when the answer is complete: what was said, or what went wrong. */
+  const send = useCallback(async (text: string): Promise<{ text: string; error: string | null }> => {
+    if (!text.trim()) return { text: "", error: null };
     setError(null);
     setBusy(true);
     // Asked before the connection stands, just after opening: it waits rather than getting lost.
@@ -121,7 +127,8 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
     const current = agent.current;
     if (!kit || !current) {
       setBusy(false);
-      return setError("The assistant cannot be reached right now.");
+      setError("The assistant cannot be reached right now.");
+      return { text: "", error: wrong.current };
     }
     const note = kit.addContext({ description: "The screen the person is looking at, and the screens there are", value: latest.current.context });
     current.setMessages(recent(whole(current.messages as Turn[])) as never);
@@ -139,7 +146,8 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
       setBusy(false);
       keep();
     }
-  }, [keep]);
+    return { text: answerIn(current.messages as Turn[]), error: wrong.current };
+  }, [keep, setError]);
   const stop = useCallback(() => agent.current && core.current?.stopAgent({ agent: agent.current }), []);
   const clear = useCallback(() => {
     stop();
@@ -147,7 +155,7 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
     setMessages([]);
     setError(null);
     nameChat(crypto.randomUUID());
-  }, [stop, nameChat]);
+  }, [stop, nameChat, setError]);
   const open = useCallback(async (id: string) => {
     stop();
     const found = await apiRequest<{ messages: Turn[] }>(`/api/assistant/chats/${encodeURIComponent(id)}`, { method: "GET" });
@@ -156,7 +164,7 @@ export function useConversation(options: { storageKey: string; tools: FrontendTo
     agent.current?.setMessages(whole(found.data.messages) as never);
     setMessages([...((agent.current?.messages ?? []) as Turn[])]);
     setError(null);
-  }, [stop, nameChat]);
+  }, [stop, nameChat, setError]);
   /** Write what became of a card into the tool's own answer, so that the assistant knows and a reload shows it. */
   const note = useCallback((toolCallId: string, change: Record<string, unknown>) => {
     const current = agent.current;

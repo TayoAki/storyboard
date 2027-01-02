@@ -7,7 +7,7 @@ export const COMPANION_DAILY_LIMIT = 300;
 
 /** Recordings and the short texts that go with them, per mailbox and day. Each is far cheaper than an answer. */
 export const VOICE_DAILY_LIMIT = 1500;
-export type CompanionUse = "chat" | "hear" | "tidy" | "reply" | "rewrite" | "gist" | "meeting";
+export type CompanionUse = "chat" | "hear" | "tidy" | "reply" | "rewrite" | "gist" | "meeting" | "say";
 
 /** Take one answer from today's allowance. Null when it is used up. */
 export async function startCompanionTurn(db: Queryable, accountId: string, userId: string, kind: CompanionUse = "chat", seconds = 0): Promise<string | null> {

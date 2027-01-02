@@ -117,6 +117,10 @@ A person’s devices together are one channel of kind `push`, so quiet hours, th
 | Features a plan can leave out | `FEATURE_KEYS` in `packages/core/src/plans.ts`, refused in `apps/web/lib/auth/features.ts`, the note on the screen is `apps/web/components/company/FeatureNote.tsx` |
 | Counting people and mailboxes for the bill | `packages/db/src/billing/seats.ts` |
 | Companies, their people and invitations | `packages/db/src/companies.ts`, `packages/db/src/company-invitations.ts` |
+| The hands-free conversation: when it listens, talks, stops and ends | `apps/web/components/voice/talk.ts`. Hearing is `apps/web/components/voice/ears.ts`, talking `apps/web/components/voice/mouth.ts` |
+| How long a pause ends your turn, and words like “stop” or “that’s all” | `packages/core/src/voice/talk.ts` |
+| The voice that answers | `SPEECH_MODEL` and `SPEECH_VOICE` (no code), in `apps/web/lib/voice/model.ts` |
+| How the hands-free conversation looks | `apps/web/components/companion/TalkBar.tsx`, tied to the assistant in `apps/web/components/companion/useTalk.ts` |
 | The assistant in Slack: what it hears and answers | `apps/web/lib/slack/talk.ts` |
 | The assistant in Slack: how its cards look | `apps/web/lib/slack/blocks.ts` |
 | The assistant in Telegram: what it hears (also voice messages) and answers | `apps/web/lib/telegram/talk.ts`, its looks in `apps/web/lib/telegram/words.ts` |

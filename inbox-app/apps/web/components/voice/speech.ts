@@ -1,5 +1,5 @@
 /** What the app says aloud, with the voice the computer already has. Nothing of it goes through our server. */
-const plain = (text: string) => text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "a link").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+export const plain = (text: string) => text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "a link").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
 let stopNow: (() => void) | null = null;
 
 export const isSpeaking = () => stopNow !== null;
