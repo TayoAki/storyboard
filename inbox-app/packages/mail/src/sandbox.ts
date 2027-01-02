@@ -4,9 +4,9 @@ import { ChangesTooOld, comparePositions, isPosition, type MailChangePage } from
 import { AttachmentNotFound, AttachmentTooLarge, type AttachmentContent, type DraftFilesInput } from "./files";
 import { forwardBody, forwardSubject } from "./forward";
 import {
-  applyStateInverse, DraftNotFound, pageLimit,
+  applyStateInverse, DraftNotFound, outOfTrash, pageLimit,
   type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
-  type SendAsAddress, type ThreadDetail, type ThreadPage, type ThreadSummary,
+  type SendAsAddress, type ThreadDetail, type ThreadPage, type ThreadSummary, type ReadThreadOptions,
 } from "./provider";
 import { byTime, listedFiles, lower, pageInMemory, recipients, reSubject, sandboxSize, type SandboxHistory, type SandboxMessage, type SandboxStore, type ThreadPageQuery } from "./sandbox-messages";
 
@@ -54,6 +54,7 @@ export class SandboxMailProvider implements MailProvider {
       labels: [...m.labels],
       isRead: m.isRead,
       isArchived: m.archived,
+      ...(m.trashed ? { isTrashed: true } : {}),
       isStarred: m.starred,
       snippet: makeSnippet(m.body),
       headers: parseMessageHeaders(m.headers),
@@ -115,8 +116,8 @@ export class SandboxMailProvider implements MailProvider {
     return { threads, nextCursor: groups.length > limit ? encodeCursor(threads[threads.length - 1]!) : null };
   }
 
-  async getThread(threadId: string): Promise<ThreadDetail> {
-    const rows = (await this.store.listThread(threadId)).sort(byTime);
+  async getThread(threadId: string, options?: ReadThreadOptions): Promise<ThreadDetail> {
+    const rows = outOfTrash((await this.store.listThread(threadId)).sort(byTime), (m) => m.trashed === true, options);
     if (rows.length === 0) throw new Error(`Thread ${threadId} not found`);
     return {
       threadId,
@@ -144,6 +145,18 @@ export class SandboxMailProvider implements MailProvider {
   async unmarkSpam(messageId: string): Promise<Inverse | null> {
     if ((await this.mustGet(messageId)).spam) await this.store.update(messageId, { spam: false });
     return null;
+  }
+
+  async trash(messageId: string): Promise<Inverse | null> {
+    if ((await this.mustGet(messageId)).trashed) return null;
+    await this.store.update(messageId, { trashed: true });
+    return { op: "untrash", messageId };
+  }
+  /** Back to where it was: the inbox or the archive is still noted on the message. */
+  async untrash(messageId: string): Promise<Inverse | null> {
+    if (!(await this.mustGet(messageId)).trashed) return null;
+    await this.store.update(messageId, { trashed: false });
+    return { op: "trash", messageId };
   }
 
   /** Change one flag; null when it already had that value. */

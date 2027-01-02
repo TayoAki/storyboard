@@ -2,7 +2,7 @@ import type { MailChange, MailChangeOp } from "./changes";
 import type { AttachmentContent, OutgoingFile } from "./files";
 import { SANDBOX_FILES_HEADER, type SandboxFiles, type SandboxHistory, type SandboxMessage, type SandboxPatch, type SandboxStore } from "./sandbox";
 
-/** What a change to a message means for the mailbox's history. The Postgres sandbox does the same in a trigger. */
+/** What a change to a message means for the mailbox's history. The Postgres sandbox does the same in a trigger. The trash is left out, as it is for Gmail. */
 export function changesBetween(before: SandboxMessage, after: SandboxMessage): { op: MailChangeOp; label?: string }[] {
   const changes: { op: MailChangeOp; label?: string }[] = [];
   for (const label of before.labels) if (!after.labels.includes(label)) changes.push({ op: "remove_label", label });
@@ -37,7 +37,7 @@ export class MemorySandboxStore implements SandboxStore {
   }
   async listRecentInbound(limit: number) {
     return [...this.messages.values()]
-      .filter((message) => message.kind === "inbound")
+      .filter((message) => message.kind === "inbound" && !message.trashed)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, Math.max(0, limit))
       .map((message) => message.id);

@@ -82,7 +82,7 @@ describe("GET /api/mail/threads", () => {
   });
 
   it("refuses a view, limit or cursor it does not know", async () => {
-    expect((await list("?view=trash")).status).toBe(400);
+    expect((await list("?view=bin")).status).toBe(400);
     expect((await list("?limit=1000")).status).toBe(400);
     expect((await list("?unread=yes")).status).toBe(400);
     expect((await list(`?label=${"x".repeat(101)}`)).status).toBe(400);

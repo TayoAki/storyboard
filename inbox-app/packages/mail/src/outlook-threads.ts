@@ -3,7 +3,7 @@ import { summarizeThread } from "./composio-threads";
 import { isEmptyFilter, messageMeets } from "./filter";
 import { GraphError, odata, pageAddress, type Graph, type GraphRequest, type Query } from "./outlook-graph";
 import { fileParts, folderOf, isStarred, LIGHT_QUERY, sizeOf, SUMMARY_QUERY, toFilterable, toOutlookMessage, type Folders } from "./outlook-parse";
-import { pageLimit, type ListThreadsInput, type ThreadPage, type ThreadSummary, type ThreadView } from "./provider";
+import { outOfTrash, pageLimit, type ListThreadsInput, type ReadThreadOptions, type ThreadPage, type ThreadSummary, type ThreadView } from "./provider";
 
 /**
  * Conversations in Outlook. Graph lists messages, not conversations, so the
@@ -20,7 +20,7 @@ const SCAN_PAGES = 8;
 const SEARCH_PAGES = 4;
 
 /** Where the messages of a view are. The others are picked out of all mail. */
-const VIEW_PATH: Partial<Record<ThreadView, string>> = { inbox: "/me/mailFolders/inbox/messages", sent: "/me/mailFolders/sentitems/messages", drafts: "/me/mailFolders/drafts/messages" };
+const VIEW_PATH: Partial<Record<ThreadView, string>> = { inbox: "/me/mailFolders/inbox/messages", sent: "/me/mailFolders/sentitems/messages", trash: "/me/mailFolders/deleteditems/messages", drafts: "/me/mailFolders/drafts/messages" };
 
 const conversationOf = (data: any) => String(data.conversationId ?? data.id);
 const short = (id: string) => createHash("sha256").update(id).digest("base64url").slice(0, 8);
@@ -45,6 +45,7 @@ function decode(text: string | undefined): Cursor {
 /** Does this one message put its conversation in the view? */
 function inView(data: any, view: ThreadView, { folders, owner }: Context): boolean {
   const folder = folderOf(data, folders);
+  if (view === "trash") return folder === "deleteditems" && data.isDraft !== true;
   if (folder === "deleteditems" || (folder === "junkemail" && view !== "starred")) return false;
   switch (view) {
     case "inbox": return folder === "inbox";
@@ -76,14 +77,14 @@ function serverFilter(input: ListThreadsInput, before: number | undefined): { da
 
 const conversation = (id: string, query: Query): GraphRequest => ({ path: "/me/messages", query: { $filter: `conversationId eq ${odata(id)}`, $top: String(PAGE), ...query } });
 
-/** Every message of a conversation that was not thrown away, oldest first. */
-export async function readConversation(graph: Graph, folders: Folders, id: string, query: Query): Promise<any[]> {
+/** Every message of a conversation, oldest first: what was not thrown away, or what was. */
+export async function readConversation(graph: Graph, folders: Folders, id: string, query: Query, options?: ReadThreadOptions): Promise<any[]> {
   const request = conversation(id, query);
-  return tidy(await graph.list(request), folders);
+  return outOfTrash(inOrder(await graph.list(request)), (item) => folderOf(item, folders) === "deleteditems", options).filter((item) => item.isDraft !== true || folderOf(item, folders) !== "deleteditems");
 }
-const tidy = (items: any[], folders: Folders) => items.filter((item) => folderOf(item, folders) !== "deleteditems").sort((a, b) => placeOf(a) - placeOf(b));
+const inOrder = (items: any[]) => items.sort((a, b) => placeOf(a) - placeOf(b));
 
-async function readConversations({ graph, folders }: Context, ids: string[]): Promise<Map<string, any[]>> {
+async function readConversations({ graph, folders }: Context, ids: string[], view: ThreadView): Promise<Map<string, any[]>> {
   const pages = await graph.all(ids.map((id) => conversation(id, SUMMARY_QUERY)));
   const found = new Map<string, any[]>();
   for (const [index, id] of ids.entries()) {
@@ -91,7 +92,7 @@ async function readConversations({ graph, folders }: Context, ids: string[]): Pr
     // Should Outlook refuse the details (files and size), the list does without them.
     if (page instanceof GraphError && page.status === 400) page = await graph.get("/me/messages", conversation(id, LIGHT_QUERY).query);
     if (page instanceof Error) throw page;
-    found.set(id, tidy(await graph.rest(page), folders));
+    found.set(id, inOrder((await graph.rest(page)).filter((item) => (folderOf(item, folders) === "deleteditems") === (view === "trash"))));
   }
   return found;
 }
@@ -158,7 +159,7 @@ async function pageThreads(context: Context, input: ListThreadsInput): Promise<T
         if (ids.length === limit - threads.length) break;
         ids.push(id);
       }
-      const whole = ids.length ? await readConversations(context, ids) : new Map<string, any[]>();
+      const whole = ids.length ? await readConversations(context, ids, input.view) : new Map<string, any[]>();
       for (; start < end; start++) {
         pass(fresh[start]);
         const items = whole.get(conversationOf(fresh[start]));
@@ -190,7 +191,7 @@ async function searchThreads(context: Context, input: ListThreadsInput, words: s
     const page = await graph.get(request.path, request.query);
     const ids: string[] = [...new Set<string>(((page.value ?? []) as any[]).filter(match).map(conversationOf))].filter((id) => !seen.has(short(id)));
     for (const id of ids) seen.add(short(id));
-    for (const [id, items] of ids.length ? await readConversations(context, ids) : []) if (belongs(context, input, items)) threads.push(summary(context, id, items));
+    for (const [id, items] of ids.length ? await readConversations(context, ids, input.view) : []) if (belongs(context, input, items)) threads.push(summary(context, id, items));
     const link = page["@odata.nextLink"];
     const next = pageAddress(link);
     if (!next || threads.length > 0 || read >= SEARCH_PAGES) return { threads: newestFirst(threads), nextCursor: next ? encode({ next: link, seen: [...seen].slice(-200) }) : null };

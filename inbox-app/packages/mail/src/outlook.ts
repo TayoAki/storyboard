@@ -7,12 +7,12 @@ import { categoriesOf, FOLDER_NAMES, folderOf, FULL_QUERY, isStarred, outlookBod
 import { listOutlookThreads, readConversation } from "./outlook-threads";
 import {
   applyStateInverse, DraftNotFound,
-  type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult, type SendAsAddress, type ThreadDetail, type ThreadPage,
+  type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult, type SendAsAddress, type ThreadDetail, type ThreadPage, type ReadThreadOptions,
 } from "./provider";
 
 /** Re-read a little before the last look, so a change of that very moment is not missed. */
 const OVERLAP_MS = 5_000;
-const STATE = { $select: "id,parentFolderId,isDraft,isRead,flag,categories" };
+const STATE = { $select: "id,parentFolderId,isDraft,isRead,flag,categories,from" };
 
 /**
  * Outlook and Microsoft 365, through Composio (see outlook-graph.ts).
@@ -74,9 +74,9 @@ export class ComposioOutlookProvider implements MailProvider {
     return listOutlookThreads({ graph: this.graph, owner: this.owner, folders: await this.folders() }, input);
   }
 
-  async getThread(threadId: string): Promise<ThreadDetail> {
+  async getThread(threadId: string, options?: ReadThreadOptions): Promise<ThreadDetail> {
     const folders = await this.folders();
-    const items = await readConversation(this.graph, folders, threadId, FULL_QUERY);
+    const items = await readConversation(this.graph, folders, threadId, FULL_QUERY, options);
     if (items.length === 0) throw new Error(`Thread ${threadId} not found`);
     const messages = items.filter((item) => item.isDraft !== true).map((item) => toOutlookMessage(item, this.owner, folders));
     return { threadId, subject: messages[0]?.subject ?? String(items[0].subject ?? ""), messages, drafts: items.filter((item) => item.isDraft === true).map(toOutlookDraft) };
@@ -136,7 +136,7 @@ export class ComposioOutlookProvider implements MailProvider {
   private patch(messageId: string, body: unknown): Promise<unknown> {
     return this.graph.call("PATCH", messagePath(messageId), { body });
   }
-  private move(messageId: string, to: FolderName): Promise<unknown> {
+  private move(messageId: string, to: FolderName | (string & {})): Promise<unknown> {
     return this.graph.call("POST", `${messagePath(messageId)}/move`, { body: { destinationId: to } });
   }
 
@@ -202,6 +202,19 @@ export class ComposioOutlookProvider implements MailProvider {
   }
   unstar(messageId: string) {
     return this.setStar(messageId, false);
+  }
+  /** The way back names the very folder it was in, one of the person's own included. */
+  async trash(messageId: string): Promise<Inverse | null> {
+    const [data, folders] = await Promise.all([this.state(messageId), this.folders()]);
+    if (folderOf(data, folders) === "deleteditems") return null;
+    await this.move(messageId, "deleteditems");
+    return { op: "untrash", messageId, to: String(data.parentFolderId ?? "inbox") };
+  }
+  async untrash(messageId: string, to?: string): Promise<Inverse | null> {
+    const [data, folders] = await Promise.all([this.state(messageId), this.folders()]);
+    if (folderOf(data, folders) !== "deleteditems") return null;
+    await this.move(messageId, to || (String(data.from?.emailAddress?.address ?? "").toLowerCase() === this.owner ? "sentitems" : "inbox"));
+    return { op: "trash", messageId };
   }
   async markSpam(messageId: string): Promise<Inverse | null> {
     if ((await this.folder(messageId)) === "junkemail") return null;

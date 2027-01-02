@@ -64,13 +64,13 @@ export const toSandbox = (row: any): SandboxMessage => ({
   id: row.id, threadId: row.thread_id, kind: row.kind, fromName: row.from_name, fromEmail: row.from_email,
   toEmail: row.to_email, subject: row.subject, body: row.body, labels: row.labels, archived: row.archived,
   isRead: row.is_read, starred: row.starred, authPass: row.auth_pass, createdAt: row.created_at,
-  toEmails: row.to_emails ?? [row.to_email], cc: row.cc ?? [], headers: row.headers ?? {}, inReplyTo: row.in_reply_to ?? null, spam: row.spam ?? false,
+  toEmails: row.to_emails ?? [row.to_email], cc: row.cc ?? [], headers: row.headers ?? {}, inReplyTo: row.in_reply_to ?? null, spam: row.spam ?? false, trashed: row.trashed ?? false,
 });
 
 /** Sandbox columns a patch may change, by SandboxMessage field. */
 const PATCH_COLUMN: Record<keyof SandboxPatch, string> = {
   labels: "labels", archived: "archived", isRead: "is_read", starred: "starred", kind: "kind", toEmail: "to_email",
-  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at", spam: "spam", fromName: "from_name", fromEmail: "from_email",
+  toEmails: "to_emails", cc: "cc", subject: "subject", body: "body", createdAt: "created_at", spam: "spam", trashed: "trashed", fromName: "from_name", fromEmail: "from_email",
 };
 
 /** Postgres-backed storage for the development mailbox. Every query is limited to the one account. */
@@ -102,7 +102,7 @@ export function createSandboxStore(db: Queryable, accountId: string): SandboxSto
     },
     async listRecentInbound(limit) {
       const rows = await db.query<{ id: string }>(
-        "select id from sandbox_messages where mail_account_id = $1 and kind = 'inbound' order by created_at desc, id limit $2",
+        "select id from sandbox_messages where mail_account_id = $1 and kind = 'inbound' and not trashed order by created_at desc, id limit $2",
         [accountId, Math.max(0, Math.floor(limit))],
       );
       return rows.map((row) => row.id);

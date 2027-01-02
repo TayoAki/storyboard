@@ -45,6 +45,7 @@ const VIEW: Record<ThreadPageQuery["view"], string> = {
   sent: "bool_or(m.kind = 'sent')",
   drafts: "bool_or(m.kind = 'draft')",
   starred: "bool_or(m.starred)",
+  trash: "true",
   all: "true",
 };
 
@@ -54,6 +55,7 @@ export function sandboxThreadPaging(db: Queryable, accountId: string, listed: (r
       const params: unknown[] = [accountId];
       const bind: Bind = (value) => `$${params.push(value)}`;
       const having = [VIEW[view]];
+      const here = `not m.spam and ${view === "trash" ? "" : "not "}m.trashed`;
       if (label) having.push(`bool_or(${bind(label)}::text = any(m.labels))`);
       if (query) {
         const q = `${bind(query)}::text`;
@@ -67,13 +69,13 @@ export function sandboxThreadPaging(db: Queryable, accountId: string, listed: (r
         having.push(`(${latest} < ${time} or (${latest} = ${time} and m.thread_id collate "C" > ${bind(after.threadId)}::text collate "C"))`);
       }
       const page = await db.query<{ thread_id: string }>(
-        `select m.thread_id from sandbox_messages m where m.mail_account_id = $1 and not m.spam
+        `select m.thread_id from sandbox_messages m where m.mail_account_id = $1 and ${here}
          group by m.thread_id having ${having.join(" and ")}
          order by ${latest} desc, m.thread_id collate "C" limit ${bind(Math.max(0, Math.floor(limit)))}`,
         params,
       );
       if (page.length === 0) return [];
-      const rows = await db.query("select * from sandbox_messages where mail_account_id = $1 and thread_id = any($2) and not spam", [accountId, page.map((row) => row.thread_id)]);
+      const rows = await db.query(`select m.* from sandbox_messages m where m.mail_account_id = $1 and m.thread_id = any($2) and ${here}`, [accountId, page.map((row) => row.thread_id)]);
       const groups = new Map<string, SandboxMessage[]>(page.map((row) => [row.thread_id, []]));
       for (const row of rows) groups.get(row.thread_id)?.push(listed(row));
       // A conversation that went away between the two reads is left out.

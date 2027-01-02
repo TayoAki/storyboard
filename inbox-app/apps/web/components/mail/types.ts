@@ -2,8 +2,8 @@ import type { IconName } from "@/components/ui/Icon";
 
 /** Shapes the mail screen works with in the browser: API answers after JSON, so every date is an ISO string. */
 
-export type MailView = "inbox" | "starred" | "drafts" | "sent" | "archived" | "all";
-export type MailOpName = "add_label" | "remove_label" | "archive" | "unarchive" | "mark_read" | "mark_unread" | "star" | "unstar";
+export type MailView = "inbox" | "starred" | "drafts" | "sent" | "archived" | "trash" | "all";
+export type MailOpName = "add_label" | "remove_label" | "archive" | "unarchive" | "mark_read" | "mark_unread" | "star" | "unstar" | "trash" | "untrash";
 export type MailAction = { op: MailOpName; label?: string };
 
 export type Person = { name?: string; email: string };
@@ -23,6 +23,8 @@ export type ThreadRow = {
   /** Bytes, and number of files, when the mailbox said. */
   size?: number;
   files?: number;
+  /** It can wait: a newsletter, an offer or an automatic notice. */
+  quiet?: boolean;
 };
 export type ThreadPage = { threads: ThreadRow[]; nextCursor: string | null; /** Which mailbox answered (API only). */ mailbox?: string };
 
@@ -40,6 +42,7 @@ export type MailMessage = {
   labels?: string[];
   isRead?: boolean;
   isArchived?: boolean;
+  isTrashed?: boolean;
   isStarred?: boolean;
   snippet?: string;
   attachments?: MailAttachment[];
@@ -67,6 +70,7 @@ export const VIEWS: { id: MailView; label: string; icon: IconName; empty: string
   { id: "drafts", label: "Drafts", icon: "edit", empty: "No unsent drafts." },
   { id: "sent", label: "Sent", icon: "send", empty: "You have not sent anything yet." },
   { id: "archived", label: "Archived", icon: "archive", empty: "Nothing archived yet. Press e on a conversation to archive it." },
+  { id: "trash", label: "Trash", icon: "trash", empty: "Nothing here. What you delete waits here until your mail service clears it out." },
   { id: "all", label: "All mail", icon: "mail", empty: "This mailbox is empty." },
 ];
 const VIEW_IDS = new Set<string>(VIEWS.map((view) => view.id));

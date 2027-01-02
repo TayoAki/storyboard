@@ -21,7 +21,7 @@ import { useReadAloud } from "./useReadAloud";
 import { useThread } from "./useThread";
 import { snoozedUntil } from "./voice-words";
 
-type Fate = "archived" | "kept" | "snoozed" | "answered";
+type Fate = "archived" | "deleted" | "kept" | "snoozed" | "answered";
 const nothing = () => {};
 
 /**
@@ -53,6 +53,7 @@ export function FocusScreen({ rows, more, returnTo, aloud = false, own }: { /** 
     if (!row) return;
     setFates((current) => ({ ...current, [row.threadId]: fate }));
     if (fate === "archived") remember(actions.run({ op: "archive" }, [row]));
+    else if (fate === "deleted") remember(actions.run({ op: "trash" }, [row]));
     else if (fate === "kept" && row.unread && act) void actions.run({ op: "mark_read" }, [row], { quiet: true });
     window.scrollTo({ top: 0 });
   };
@@ -65,7 +66,7 @@ export function FocusScreen({ rows, more, returnTo, aloud = false, own }: { /** 
   useEffect(() => { if (back && fates[back]) setBack(null); }, [back, fates]);
   const keys: MailKeyHandlers = {
     move: (by) => (by === 1 ? settle("kept") : undoKeep()), open: nothing, select: nothing, label: nothing, star: () => row && void actions.run({ op: "star" }, [row]), read: () => settle("kept"), unread: nothing, search: () => router.push("/mail/search"),
-    archive: () => settle("archived"), snooze: () => row && setSnoozing(true), reply: write("reply"), replyAll: write("replyAll"), forward: write("forward"), compose: () => router.push(COMPOSE.fresh(returnTo)),
+    archive: () => settle("archived"), delete: () => settle("deleted"), snooze: () => row && setSnoozing(true), reply: write("reply"), replyAll: write("replyAll"), forward: write("forward"), compose: () => router.push(COMPOSE.fresh(returnTo)),
     help: () => setHelp(true), back: () => router.push("/mail"), undo: () => (Object.values(fates).at(-1) === "kept" ? undoKeep() : void actions.undoLast()),
   };
   useMailKeys(keys);
@@ -84,6 +85,7 @@ export function FocusScreen({ rows, more, returnTo, aloud = false, own }: { /** 
     change: (action) => {
       if (!row) return null;
       if (action.op === "archive") settle("archived");
+      else if (action.op === "trash") settle("deleted");
       else remember(actions.run(action, [row]));
       return 1;
     },
@@ -91,7 +93,7 @@ export function FocusScreen({ rows, more, returnTo, aloud = false, own }: { /** 
     answer: () => row && target && setAnswering({ threadId: row.threadId, writing: { kind: "reply", id: target.id } }),
     own: { keep: () => settle("kept"), open: () => { if (row) router.push(threadHref(row.threadId)); } },
   });
-  const summary = (["archived", "answered", "snoozed", "kept"] as const).filter((fate) => Object.values(fates).includes(fate)).map((fate) => `${Object.values(fates).filter((entry) => entry === fate).length} ${fate}`).join(", ");
+  const summary = (["archived", "deleted", "answered", "snoozed", "kept"] as const).filter((fate) => Object.values(fates).includes(fate)).map((fate) => `${Object.values(fates).filter((entry) => entry === fate).length} ${fate}`).join(", ");
   const canTalk = useCanTalk();
   const at = row ? rows.indexOf(row) : rows.length;
   const reading = useReadAloud({
@@ -132,6 +134,7 @@ export function FocusScreen({ rows, more, returnTo, aloud = false, own }: { /** 
         {act && <Button variant="primary" icon="archive" onClick={() => settle("archived")}>Archive</Button>}
         <Button icon="check" onClick={() => settle("kept")}>{act ? "Keep in the inbox" : "Next"}</Button>
         {act && <Button icon="clock" onClick={() => setSnoozing(true)}>Snooze</Button>}
+        {act && <Button icon="trash" onClick={() => settle("deleted")}>Delete</Button>}
         {act && <Button icon="reply" disabled={!target} onClick={write("reply")}>Reply</Button>}
         <Button variant="ghost" icon="help" onClick={() => setHelp(true)}>Keys</Button>
       </Row>

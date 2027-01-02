@@ -63,6 +63,37 @@ describe("downloading an attachment", () => {
   });
 });
 
+describe("looking at an attachment", () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("rest")]);
+  const look = async (name: string, content: Buffer, type = "application/octet-stream") => {
+    await put("v1", "inbound");
+    await attachToSandboxMessage(db, ACCOUNT, "v1", [{ id: "f0", name, type, content }]);
+    return call(attachment.GET, { url: "/api/mail/attachments/v1/f0?view=1", params: { messageId: "v1", attachmentId: "f0" } });
+  };
+  it.each([
+    ["a.png", PNG, "image/png"], ["really-a-picture.html", PNG, "image/png"], ["a.pdf", Buffer.from("%PDF-1.4 x"), "application/pdf"],
+    ["notes.txt", Buffer.from("<script>alert(1)</script>"), "text/plain; charset=utf-8"], ["a.csv", Buffer.from("a,b"), "text/plain; charset=utf-8"],
+  ])("shows %s as what it holds", async (name, content, type) => {
+    const result = await look(name, content, "text/html");
+    expect([result.status, result.headers.get("content-type")]).toEqual([200, type]);
+    expect(result.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(result.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
+    if (type !== "application/pdf") expect(result.headers.get("content-security-policy")).toContain("sandbox");
+    expect(result.headers.get("content-disposition")).toMatch(/^inline; /);
+  });
+  it.each([
+    ["page.html", "<script>alert(1)</script>"], ["drawing.svg", "<svg onload='alert(1)'/>"], ["fake.png", "<svg onload='alert(1)'/>"], ["fake.pdf", "<html>"], ["a.docx", "PK"], ["binary.txt", "a\u0000b"],
+  ])("never shows %s", async (name, content) => {
+    const result = await look(name, Buffer.from(content), "image/png");
+    expect(result.status).toBe(415);
+    expect(result.json.error).toMatch(/Download it/);
+  });
+  it("cuts a very long text, and says so", async () => {
+    const result = await look("log.txt", Buffer.alloc(400_000, "x"));
+    expect([result.text.length, result.headers.get("x-cut")]).toEqual([300_000, "1"]);
+  });
+});
+
 describe("uploading for an email", () => {
   it("keeps a clean name and refuses programs, empty files, a missing editor and too much", async () => {
     expect((await upload("../a\u202eb.pdf")).json).toMatchObject({ ok: true, upload: { name: "ab.pdf", type: "application/pdf", size: 5 } });

@@ -209,3 +209,23 @@ body[data-companion-open] .mail-tour { display: none; }
 .mail-did { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2); }
 .mail-did > :first-child { flex: 1 1 280px; min-width: 0; }
 .mail-did > .ui-btn { margin-top: var(--s-1); }
+
+/* The one row for newsletters and notices, and what it holds when it is open. */
+.mail-row-fold { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.mail-row-one .mail-row-who { flex: 0 1 auto; }
+.mail-row-one .mail-row-lines .mail-row-snippet { margin-left: 0; }
+.mail-row-all { display: inline-flex; flex: none; gap: 2px; }
+.mail-row-inside { padding-left: var(--s-5); }
+
+/* A sign-in code, in the list and above the open email. */
+.mail-code { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 24px; padding: 0 var(--s-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 600 var(--text-xs) / 1 var(--font-mono); cursor: pointer; }
+.mail-code:hover { border-color: var(--accent); }
+.mail-code-bar { margin-bottom: var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); }
+.mail-code-bar strong { font: 650 var(--text-lg) / 1.2 var(--font-mono); letter-spacing: 0.06em; }
+
+/* A file looked at without saving it. */
+.mail-file-stage { display: grid; min-height: 40vh; }
+.mail-file-picture { max-width: 100%; max-height: 68vh; margin: auto; display: block; }
+.mail-file-page { width: 100%; height: 68vh; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); }
+.mail-file-text { margin: 0; max-height: 68vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.mail-file-open { margin: auto; min-width: 50%; text-align: center; }

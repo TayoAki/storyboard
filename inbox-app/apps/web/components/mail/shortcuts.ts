@@ -9,6 +9,7 @@ export const SHORTCUTS = [
   { id: "open", label: "Open the highlighted email", key: "o", group: "Move around" },
   { id: "search", label: "Search", key: "/", group: "Move around" },
   { id: "archive", label: "Archive, or move back to the inbox", key: "e", group: "Sort" },
+  { id: "delete", label: "Delete, or put back from the trash", key: "#", group: "Sort" },
   { id: "snooze", label: "Snooze", key: "h", group: "Sort" },
   { id: "star", label: "Star or remove the star", key: "s", group: "Sort" },
   { id: "label", label: "Label", key: "l", group: "Sort" },

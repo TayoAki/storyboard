@@ -32,9 +32,11 @@ export type SandboxMessage = {
   inReplyTo?: string | null;
   /** In the spam folder. Absent means no. */
   spam?: boolean;
+  /** In the trash. Absent means no. */
+  trashed?: boolean;
 };
 
-export type SandboxPatch = Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred" | "kind" | "toEmail" | "toEmails" | "cc" | "subject" | "body" | "createdAt" | "spam" | "fromName" | "fromEmail">>;
+export type SandboxPatch = Partial<Pick<SandboxMessage, "labels" | "archived" | "isRead" | "starred" | "kind" | "toEmail" | "toEmails" | "cc" | "subject" | "body" | "createdAt" | "spam" | "trashed" | "fromName" | "fromEmail">>;
 
 /**
  * The header under which the sandbox's storage lists a message's attachments
@@ -57,7 +59,7 @@ export interface SandboxStore {
   listThread(threadId: string): Promise<SandboxMessage[]>;
   /**
    * One page of conversations, already filtered and put in order, each with all
-   * its messages outside spam. Absent: the provider reads everything and does
+   * its messages outside spam, and in or out of the trash as the view asks. Absent: the provider reads everything and does
    * it itself (`pageInMemory`), which is the definition this must equal.
    */
   pageThreads?(input: ThreadPageQuery): Promise<SandboxMessage[][]>;
@@ -119,7 +121,7 @@ export function pageInMemory(all: SandboxMessage[], input: ThreadPageQuery): San
   const { query, filter, after } = input;
   const exclude = (input.exclude ?? []).filter((entry) => !isEmptyFilter(entry));
   const groups = new Map<string, SandboxMessage[]>();
-  for (const m of all) if (!m.spam) groups.set(m.threadId, [...(groups.get(m.threadId) ?? []), m]);
+  for (const m of all) if (!m.spam && Boolean(m.trashed) === (input.view === "trash")) groups.set(m.threadId, [...(groups.get(m.threadId) ?? []), m]);
   const found: { threadId: string; time: number; rows: SandboxMessage[] }[] = [];
   for (const [threadId, rows] of groups) {
     const inbound = rows.filter((m) => m.kind === "inbound");

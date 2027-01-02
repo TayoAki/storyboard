@@ -123,6 +123,21 @@ export function fileKind(file: Pick<MessageAttachment, "name" | "type">): FileKi
   return top === "image" || top === "audio" || top === "video" ? top : "other";
 }
 
+/** Written out as plain text when shown, whatever they are. Web pages and drawings are left out: as text they help nobody. */
+const AS_TEXT = new Set("txt md csv tsv log json ics vcs vcf yaml yml ini srt".split(" "));
+const AS_PICTURE = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
+export type PreviewKind = "picture" | "pdf" | "text";
+
+/** How a file can be looked at without saving it, going by its name, or null when it cannot. The server looks at the content before it shows anything. */
+export function previewKind(file: Pick<MessageAttachment, "name" | "type">): PreviewKind | null {
+  const extension = extensionOf(file.name);
+  if (extension) return extension === "pdf" ? "pdf" : AS_PICTURE.has(extension) ? "picture" : AS_TEXT.has(extension) ? "text" : null;
+  const type = cleanMediaType(file.type);
+  if (type === "application/pdf") return "pdf";
+  if (type === "text/plain" || type === "text/csv") return "text";
+  return /^image\/(png|jpeg|gif|webp)$/.test(type) ? "picture" : null;
+}
+
 /**
  * For a rule condition: true when the message has an attachment, and, when
  * `wanted` is given, one of that kind. `wanted` is a comma- or pipe-separated

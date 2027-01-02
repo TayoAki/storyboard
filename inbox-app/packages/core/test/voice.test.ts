@@ -37,8 +37,14 @@ describe("spoken commands", () => {
     expect(ask("Show me emails from Ana Silva")).toEqual([{ do: "find", from: "Ana Silva" }]);
     expect(ask("Search for the Tidewater invoice")).toEqual([{ do: "find", words: "the Tidewater invoice" }]);
   });
+  it("deletes what is open, but while writing it is about the text", () => {
+    for (const text of ["Delete this", "Trash it", "Throw it in the bin", "Move this to the trash"]) expect(ask(text)).toEqual([{ do: "change", op: "trash" }]);
+    expect(ask("Take it out of the trash")).toEqual([{ do: "change", op: "untrash" }]);
+    expect(voiceCommands("Delete this", { now: new Date(), timezone: "UTC", writing: true })).toEqual([{ do: "discard" }]);
+    for (const text of ["Delete all my newsletters", "Delete the rule about invoices"]) expect(ask(text)).toBeNull();
+  });
   it("says why when it is understood but cannot be done", () => {
-    for (const text of ["Delete this", "Label this as Nonsense", "Snooze it until the cows come home"]) expect(ask(text)).toMatchObject([{ do: "cannot" }]);
+    for (const text of ["Label this as Nonsense", "Snooze it until the cows come home"]) expect(ask(text)).toMatchObject([{ do: "cannot" }]);
   });
   it("snoozes until a time, or asks for one", () => {
     expect(ask("Snooze it until Monday at nine.")).toEqual([{ do: "snooze", until: "2026-11-23T08:00:00.000Z" }]);

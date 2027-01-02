@@ -36,7 +36,7 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 const person = (value: { name?: string | null; email: string } | undefined) => (value ? (value.name ? `${value.name} <${value.email}>` : value.email) : "");
 const day = (at: Date | string) => new Date(at).toISOString().slice(0, 16).replace("T", " ");
 
-const MAIL_CHANGES = ["archive", "unarchive", "mark_read", "mark_unread", "star", "unstar", "add_label", "remove_label"] as const satisfies readonly MailChange[];
+const MAIL_CHANGES = ["archive", "unarchive", "mark_read", "mark_unread", "star", "unstar", "add_label", "remove_label", "trash"] as const satisfies readonly MailChange[];
 
 export function companionTools(db: Db, account: MailAccount, options: { browser: boolean; /** Left out: no apps on this server. */ apps?: AppUse; /** What the person typed in this conversation: an address in it is theirs to use. */ said: string }): CompanionTool[] {
   const thread = async (id: string) => (await getMailThread(db, account, id).catch(() => null))?.thread ?? null;
@@ -104,7 +104,7 @@ export function companionTools(db: Db, account: MailAccount, options: { browser:
       return { total, leads: leads.slice(0, 25).map((lead) => ({ title: lead.title, contact: lead.contactName, email: lead.email, company: lead.companyName, stage: lead.stageName, nextStep: lead.nextStep, nextStepOn: lead.nextStepOn })) };
     }),
 
-    tool("suggest_mail_change", "Offer to archive, label, star or mark a few conversations that you name. For all or every email of a kind, use suggest_cleanup. Shows a card; the person presses the button.", z.object({
+    tool("suggest_mail_change", "Offer to archive, label, star, mark or delete a few conversations that you name. Use trash only when the person asked to delete or throw away: it moves them to the trash, from where they can be put back. For all or every email of a kind, use suggest_cleanup. Shows a card; the person presses the button.", z.object({
       action: z.enum(MAIL_CHANGES), conversations: z.array(CONVERSATION).min(1).max(25), label: z.string().trim().min(1).max(100).optional().describe("Needed for add_label and remove_label"),
     }), async ({ action, conversations, label }) => {
       if (action.endsWith("_label") && !label) return refuse("Which label? Say it in `label`.");

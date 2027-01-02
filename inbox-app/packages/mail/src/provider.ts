@@ -6,7 +6,8 @@ import type { AttachmentContent, DraftFilesInput } from "./files";
  * A reversible change to one message. The same shape describes a change to
  * make (`MailOp` + a message id) and how to reverse one (`Inverse`), so every
  * state change has a counterpart: add_label/remove_label, archive/unarchive,
- * mark_read/mark_unread, star/unstar.
+ * mark_read/mark_unread, star/unstar, trash/untrash. Only a person may ask for
+ * `trash`: no rule, cleanup or other automatic work makes one (see ACTION types in @app/core).
  */
 export type MailOp =
   | { op: "add_label"; label: string }
@@ -16,10 +17,13 @@ export type MailOp =
   | { op: "mark_read" }
   | { op: "mark_unread" }
   | { op: "star" }
-  | { op: "unstar" };
+  | { op: "unstar" }
+  | { op: "trash" }
+  /** `to`: where it was, in the provider's own terms, as `trash` wrote it in its inverse. Absent: the provider picks (the inbox for received mail). */
+  | { op: "untrash"; to?: string };
 
 export type MailOpName = MailOp["op"];
-export const MAIL_OP_NAMES: readonly MailOpName[] = ["add_label", "remove_label", "archive", "unarchive", "mark_read", "mark_unread", "star", "unstar"];
+export const MAIL_OP_NAMES: readonly MailOpName[] = ["add_label", "remove_label", "archive", "unarchive", "mark_read", "mark_unread", "star", "unstar", "trash", "untrash"];
 
 /** How to reverse a reversible action. Stored with every applied action. */
 export type Inverse =
@@ -31,6 +35,8 @@ export type Inverse =
   | { op: "mark_unread"; messageId: string }
   | { op: "star"; messageId: string }
   | { op: "unstar"; messageId: string }
+  | { op: "trash"; messageId: string }
+  | { op: "untrash"; messageId: string; to?: string }
   | { op: "delete_draft"; draftId: string }
   | { op: "unmark_spam"; messageId: string }
   /** Undo filing in a folder. `label` is null when it was there before; `unarchive` is false when the message was already out of the inbox. */
@@ -48,9 +54,11 @@ export type ThreadView =
   | "drafts"
   /** At least one message is starred. */
   | "starred"
-  /** Everything, drafts included. */
+  /** Has messages in the trash. Only those are shown; every other view leaves them out. */
+  | "trash"
+  /** Everything, drafts included, except what is in spam or the trash. */
   | "all";
-export const THREAD_VIEWS: readonly ThreadView[] = ["inbox", "archived", "sent", "drafts", "starred", "all"];
+export const THREAD_VIEWS: readonly ThreadView[] = ["inbox", "archived", "sent", "drafts", "starred", "trash", "all"];
 
 /** Conditions on one message. All that are given must hold; for `from` and `to` one entry of the list is enough. */
 export type ThreadFilter = {
@@ -116,6 +124,8 @@ export type ThreadSummary = {
   /** How many files came with it. Absent when the provider did not say. */
   files?: number;
 };
+
+export type ReadThreadOptions = { trashed?: boolean };
 
 export type ThreadPage = {
   threads: ThreadSummary[];
@@ -203,8 +213,12 @@ export interface MailReader {
   listRecentMessageIds(limit: number): Promise<string[]>;
   /** One page of conversations, newest first, with a cursor that stays valid when new mail arrives. */
   listThreads(input: ListThreadsInput): Promise<ThreadPage>;
-  /** One conversation in full. Throws when the thread does not exist. */
-  getThread(threadId: string): Promise<ThreadDetail>;
+  /**
+   * One conversation in full. Throws when the thread does not exist. Messages
+   * in the trash are left out, unless all of them are there. With `trashed`:
+   * only those in the trash.
+   */
+  getThread(threadId: string, options?: ReadThreadOptions): Promise<ThreadDetail>;
   listLabels(): Promise<MailLabel[]>;
   /** Null when the draft does not exist (deleted or already sent). */
   getDraft(draftId: string): Promise<Draft | null>;
@@ -241,6 +255,10 @@ export interface MailProvider extends MailReader, MailDetailsReader {
   markUnread(messageId: string): Promise<Inverse | null>;
   star(messageId: string): Promise<Inverse | null>;
   unstar(messageId: string): Promise<Inverse | null>;
+  /** Move to the trash. Nothing is removed for good: the mailbox's own service empties its trash after a while. */
+  trash(messageId: string): Promise<Inverse | null>;
+  /** Take out of the trash again. */
+  untrash(messageId: string, to?: string): Promise<Inverse | null>;
   /** Move to the spam folder. Deliberately not a `MailOp`: only a rule or a person's explicit choice may do it. */
   markSpam(messageId: string): Promise<Inverse | null>;
   /** Take out of spam and put back in the inbox. */
@@ -291,12 +309,16 @@ export function applyMailOp(provider: MailProvider, messageId: string, op: MailO
       return provider.star(messageId);
     case "unstar":
       return provider.unstar(messageId);
+    case "trash":
+      return provider.trash(messageId);
+    case "untrash":
+      return provider.untrash(messageId, op.to);
   }
 }
 
 const OPPOSITE: Record<MailOpName, MailOpName> = {
   add_label: "remove_label", remove_label: "add_label", archive: "unarchive", unarchive: "archive",
-  mark_read: "mark_unread", mark_unread: "mark_read", star: "unstar", unstar: "star",
+  mark_read: "mark_unread", mark_unread: "mark_read", star: "unstar", unstar: "star", trash: "untrash", untrash: "trash",
 };
 
 /** The inverse a change would have if it did change something. Used only to repair a record after a crash. */
@@ -329,13 +351,20 @@ export async function moveToFolder(provider: MailProvider, messageId: string, fo
 /** Clamp a page size to 1..100, default 25. */
 export const pageLimit = (limit: number | undefined) => Math.min(100, Math.max(1, Math.floor(limit ?? 25) || 25));
 
+/** The part of a conversation that is shown: what is not in the trash, or all of it when nothing else is left. Asked for the trash: only what is in it. */
+export function outOfTrash<T>(items: T[], inTrash: (item: T) => boolean, options: ReadThreadOptions = {}): T[] {
+  if (options.trashed) return items.filter(inTrash);
+  const left = items.filter((item) => !inTrash(item));
+  return left.length > 0 ? left : items;
+}
+
 /** A wrapper that exposes only the read methods, so a holder cannot change the mailbox even by casting. */
 export function readOnly(provider: MailReader): MailReader {
   return {
     getMessage: (id) => provider.getMessage(id),
     listRecentMessageIds: (limit) => provider.listRecentMessageIds(limit),
     listThreads: (input) => provider.listThreads(input),
-    getThread: (threadId) => provider.getThread(threadId),
+    getThread: (threadId, options) => provider.getThread(threadId, options),
     listLabels: () => provider.listLabels(),
     getDraft: (draftId) => provider.getDraft(draftId),
   };

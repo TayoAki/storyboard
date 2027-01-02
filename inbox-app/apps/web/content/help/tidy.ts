@@ -124,7 +124,7 @@ Save the cleanup and choose “Every week (Mondays)” or “Every month (on the
 
 ## Will it free up space?
 
-No. Archived email still counts toward your mail storage. The app cannot delete email.
+No. Archived email still counts toward your mail storage. What you delete goes to the trash, and counts until your mail service empties it.
 `,
     related: ["unsubscribe-and-stop-senders", "activity-and-undo", "mail-labels"],
   },

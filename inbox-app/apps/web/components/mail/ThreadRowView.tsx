@@ -2,7 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 import { Badge, Icon, IconButton, Tooltip } from "@/components/ui";
+import { RowCode } from "./CodeButton";
 import { LabelChip } from "./LabelChip";
+import { rowCode } from "./quiet-row";
 import { useMailRights } from "./Rights";
 import { senderNames, type MailAction, type MailView, type ThreadRow } from "./types";
 
@@ -63,6 +65,8 @@ type Props = {
   /** One line across the whole screen, or a narrow list beside the open conversation. */
   wide: boolean;
   selected: boolean;
+  /** One of those in the open row for newsletters and notices. */
+  inside?: boolean;
   onSelect: (row: ThreadRow, range: boolean) => void;
   onStar: (row: ThreadRow) => void;
   onAct: (row: ThreadRow, action: MailAction) => void;
@@ -70,7 +74,7 @@ type Props = {
 };
 
 /** One conversation in the list. Exactly as tall as `rowHeight` says: every text is cut with an ellipsis. */
-export function ThreadRowView({ row, density, view, wide, selected, onSelect, onStar, onAct, onSnooze }: Props) {
+export function ThreadRowView({ row, density, view, wide, selected, inside, onSelect, onStar, onAct, onSnooze }: Props) {
   const { act } = useMailRights();
   const hydrated = useHydrated();
   const when = shortDate(row.latestAt, hydrated ? new Date() : new Date(row.latestAt), hydrated ? undefined : "UTC");
@@ -86,6 +90,8 @@ export function ThreadRowView({ row, density, view, wide, selected, onSelect, on
       }}
     />
   );
+  const code = view === "trash" || view === "sent" || view === "drafts" ? null : rowCode(row);
+  const codeButton = code && <RowCode code={code} />;
   const dot = <span className="mail-row-dot">{row.unread && <span className="ui-sr-only">Unread. </span>}</span>;
   const name = (
     <span className="mail-row-who">
@@ -113,29 +119,32 @@ export function ThreadRowView({ row, density, view, wide, selected, onSelect, on
       <IconButton tabIndex={-1} size="sm" icon="star" label={row.starred ? "Remove star" : "Star"} onClick={() => onStar(row)} />
       <IconButton tabIndex={-1} size="sm" icon={row.unread ? "eye" : "mail"} label={row.unread ? "Mark read" : "Mark unread"} onClick={() => onAct(row, { op: row.unread ? "mark_read" : "mark_unread" })} />
       {view === "inbox" && <IconButton tabIndex={-1} size="sm" icon="clock" label="Snooze" onClick={() => onSnooze(row)} />}
-      {view === "archived"
+      {view === "trash"
+        ? <IconButton tabIndex={-1} size="sm" icon="undo" label="Put back" onClick={() => onAct(row, { op: "untrash" })} />
+        : view === "archived"
         ? <IconButton tabIndex={-1} size="sm" icon="inbox" label="Move to inbox" onClick={() => onAct(row, { op: "unarchive" })} />
         : view !== "sent" && view !== "drafts" && <IconButton tabIndex={-1} size="sm" icon="archive" label="Archive" onClick={() => onAct(row, { op: "archive" })} />}
+      {view !== "trash" && view !== "drafts" && row.messageCount > 0 && <IconButton tabIndex={-1} size="sm" icon="trash" label="Delete" onClick={() => onAct(row, { op: "trash" })} />}
     </span>
   );
   const date = <span className="mail-row-when">{when}</span>;
 
   if (wide || density === "compact") {
     return (
-      <span className="mail-row" data-wide={wide || undefined} data-unread={row.unread || undefined}>
+      <span className={inside ? "mail-row mail-row-inside" : "mail-row"} data-wide={wide || undefined} data-unread={row.unread || undefined}>
         {check}{dot}{name}
-        <span className="mail-row-what">{wide && labels}{text}</span>
+        <span className="mail-row-what">{codeButton}{wide && labels}{text}</span>
         <span className="mail-row-end">{wide && marks}{date}</span>
         {quick}
       </span>
     );
   }
   return (
-    <span className="mail-row" data-unread={row.unread || undefined}>
+    <span className={inside ? "mail-row mail-row-inside" : "mail-row"} data-unread={row.unread || undefined}>
       {check}{dot}
       <span className="mail-row-lines">
         <span className="mail-row-line">{name}<span className="mail-row-end">{marks}{date}</span></span>
-        <span className="mail-row-line">{text}</span>
+        <span className="mail-row-line">{codeButton}{text}</span>
       </span>
       {quick}
     </span>

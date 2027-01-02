@@ -86,7 +86,7 @@ If you use both, you choose how they combine:
 
 Replies and forwards wait for your approval unless you raise the rule’s [trust level](/help/trust-levels).
 
-There is no action that deletes email.
+There is no action that deletes email. Only you can do that, with “Delete” on [Mail](/mail).
 
 ## Waiting before it acts
 

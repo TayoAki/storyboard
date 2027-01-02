@@ -1,4 +1,5 @@
-import { cleanFileName } from "@app/core";
+import { cleanFileName, previewKind } from "@app/core";
+import { pictureType } from "@app/mail";
 
 /** Receiving and handing out files, for API routes. */
 
@@ -51,3 +52,39 @@ export const fileDownload = (name: string, content: Buffer): Response =>
       "cache-control": "private, no-store",
     },
   });
+
+/** Text longer than this is cut when shown. */
+export const TEXT_SHOWN = 300_000;
+
+/**
+ * A file to look at without saving it, or null when it cannot be shown. The
+ * content decides what it is, never the name or what the sender claimed, and
+ * only three kinds are let through: pictures a browser only paints, a PDF for
+ * the browser's own closed-off viewer, and words, sent as plain text. Web
+ * pages and drawings (SVG), which could run scripts in this site's name, are
+ * only ever a download.
+ */
+export function filePreview(name: string, type: string, content: Buffer): Response | null {
+  const picture = pictureType(content);
+  const pdf = content.subarray(0, 5).toString("latin1") === "%PDF-";
+  let body: Uint8Array<ArrayBuffer> = new Uint8Array(content);
+  let media = picture ? `image/${picture}` : "application/pdf";
+  if (!picture && !pdf) {
+    if (previewKind({ name, type }) !== "text" || content.includes(0)) return null;
+    body = new TextEncoder().encode(new TextDecoder("utf-8").decode(content.subarray(0, TEXT_SHOWN)));
+    media = "text/plain; charset=utf-8";
+  }
+  return new Response(body, {
+    headers: {
+      "content-type": media,
+      "content-disposition": attachmentHeader(name).replace(/^attachment/, "inline"),
+      "content-length": String(body.length),
+      "x-content-type-options": "nosniff",
+      // A browser's PDF viewer does not start inside a sandbox; it is closed off by itself.
+      "content-security-policy": pdf && !picture ? "frame-ancestors 'self'" : "default-src 'none'; sandbox; frame-ancestors 'self'",
+      "cross-origin-resource-policy": "same-origin",
+      "cache-control": "private, no-store",
+      ...(body.length < content.length ? { "x-cut": "1" } : {}),
+    },
+  });
+}

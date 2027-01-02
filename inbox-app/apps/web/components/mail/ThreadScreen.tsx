@@ -54,7 +54,7 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
     thread.patch(action);
     void actions.run(action, targets);
     // Staying here would only mark it read again.
-    if (action.op === "mark_unread") back();
+    if (action.op === "mark_unread" || action.op === "trash") back();
   };
   const compose = (kind: "reply" | "replyAll" | "forward") => {
     if (!thread.data) return;
@@ -66,7 +66,8 @@ export function ThreadScreen({ threadId, initial, labels: known }: { threadId: s
 
   const keys: MailKeyHandlers = {
     move: nothing, open: nothing, select: nothing,
-    archive: () => state?.hasReceived && act({ op: state.inInbox ? "archive" : "unarchive" }),
+    delete: () => state && act({ op: state.inTrash ? "untrash" : "trash" }),
+    archive: () => state?.hasReceived && !state.inTrash && act({ op: state.inInbox ? "archive" : "unarchive" }),
     star: () => state && act({ op: state.starred ? "unstar" : "star" }),
     read: () => act({ op: "mark_read" }),
     unread: () => state?.hasReceived && act({ op: "mark_unread" }),

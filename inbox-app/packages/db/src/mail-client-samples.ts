@@ -6,6 +6,7 @@ import { listMailSearches, listMailTabs, saveMailSearch, saveMailTab } from "./m
 import { listIdentities, listSignatures, saveIdentity, saveSignature } from "./mail-signatures";
 import { snoozeThreads } from "./mail-snoozes";
 import type { MailAccount } from "./repo";
+import { samplePdf } from "./sample-files";
 import { attachToSandboxMessage, createSandboxStore } from "./sandbox-store";
 import { setSandboxHtml } from "./sandbox-threads";
 
@@ -46,7 +47,7 @@ export async function fillMailClientSamples(db: Db, account: MailAccount, now = 
     };
     await store.insert(message);
     if (sample.html) await setSandboxHtml(db, account.id, message.id, sample.html);
-    if (sample.file) await attachToSandboxMessage(db, account.id, message.id, [{ id: "att_0", name: sample.file[0], type: sample.file[1], content: Buffer.alloc(sample.file[2], "sample ") }]);
+    if (sample.file) await attachToSandboxMessage(db, account.id, message.id, [{ id: "att_0", name: sample.file[0], type: sample.file[1], content: sample.file[1] === "application/pdf" ? samplePdf(sample.subject, ["Level 1: kitchen, hall, store room", "Level 2: two bedrooms, bath. The stairs moved by about a metre.", "Level 3: studio"], sample.file[2]) : Buffer.alloc(sample.file[2], "sample ") }]);
   }
   if ((await listMailTabs(db, account.id)).length === 0) {
     await saveMailTab(db, account.id, { name: "Projects", search: { from: ["lindhouse.test", "fieldnotes.test", "atelier-carvalho.test"] } });

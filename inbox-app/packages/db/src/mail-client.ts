@@ -1,5 +1,6 @@
-import type { MailReader, ThreadDetail, ThreadSummary, ThreadView } from "@app/mail";
+import type { MailReader, ReadThreadOptions, ThreadDetail, ThreadSummary, ThreadView } from "@app/mail";
 import type { Queryable } from "./db";
+import { quietThreads } from "./mail-quiet";
 import { mailReaderFor } from "./mail-reader";
 import type { MailAccount } from "./repo";
 
@@ -10,7 +11,7 @@ import type { MailAccount } from "./repo";
  * screen makes goes through `requestMailboxOps`.
  */
 
-export const MAIL_VIEWS = ["inbox", "starred", "drafts", "sent", "archived", "all"] as const satisfies readonly ThreadView[];
+export const MAIL_VIEWS = ["inbox", "starred", "drafts", "sent", "archived", "trash", "all"] as const satisfies readonly ThreadView[];
 
 /**
  * The most pressing thing a rule left on a conversation. "waiting": an action
@@ -19,7 +20,7 @@ export const MAIL_VIEWS = ["inbox", "starred", "drafts", "sent", "archived", "al
  * did anything (no match, or everything was skipped, rejected or cancelled).
  */
 export type RuleMarker = "waiting" | "failed" | "done" | "scheduled" | null;
-export type MailThreadRow = ThreadSummary & { acted: RuleMarker };
+export type MailThreadRow = ThreadSummary & { acted: RuleMarker; /** It can wait: see `quietThreads`. Left out when it cannot. */ quiet?: true };
 export type MailThreadPage = { threads: MailThreadRow[]; nextCursor: string | null };
 
 export type MailListInput = { view: ThreadView; label?: string; query?: string; unreadOnly?: boolean; cursor?: string; limit?: number };
@@ -49,8 +50,8 @@ export async function listMailThreads(db: Queryable, account: MailAccount, input
       if (!nextCursor || threads.length >= limit) break;
     }
   }
-  const markers = await ruleMarkers(db, account.id, threads.map((thread) => thread.threadId));
-  return { threads: threads.map((thread) => ({ ...thread, acted: markers.get(thread.threadId) ?? null })), nextCursor };
+  const [markers, quiet] = await Promise.all([ruleMarkers(db, account.id, threads.map((thread) => thread.threadId)), quietThreads(db, account.id, threads)]);
+  return { threads: threads.map((thread) => ({ ...thread, acted: markers.get(thread.threadId) ?? null, ...(quiet.has(thread.threadId) ? { quiet: true as const } : {}) })), nextCursor };
 }
 
 /** What the rules did on each of these conversations. Conversations without a marker are left out. */
@@ -113,14 +114,15 @@ export type MailThread = { thread: ThreadDetail; decisions: ThreadDecision[] };
 export const isMailNotFound = (error: unknown) => error instanceof Error && /not found|\b404\b|does not exist/i.test(error.message);
 
 /** One conversation with the app's decisions. Null when the mailbox has no such conversation; other provider errors are thrown. */
-export async function getMailThread(db: Queryable, account: MailAccount, threadId: string, reader: MailReader = mailReaderFor(db, account)): Promise<MailThread | null> {
+export async function getMailThread(db: Queryable, account: MailAccount, threadId: string, options: ReadThreadOptions = {}, reader: MailReader = mailReaderFor(db, account)): Promise<MailThread | null> {
   let thread: ThreadDetail;
   try {
-    thread = await reader.getThread(threadId);
+    thread = await reader.getThread(threadId, options);
   } catch (error) {
     if (isMailNotFound(error)) return null;
     throw error;
   }
+  if (options.trashed && thread.messages.length === 0) return null;
   return { thread, decisions: await threadDecisions(db, account.id, threadId, thread.messages.map((message) => message.id)) };
 }
 

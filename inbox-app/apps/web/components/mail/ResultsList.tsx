@@ -68,6 +68,7 @@ export function ResultsList({ initial, query, view, empty, title }: Props) {
             <>
               <strong aria-live="polite">{chosen.length} selected</strong>
               {view === "archived" ? <Button size="sm" icon="inbox" onClick={() => act({ op: "unarchive" })}>Move to inbox</Button> : <Button size="sm" icon="archive" onClick={() => act({ op: "archive" })}>Archive</Button>}
+              <Button size="sm" icon="trash" onClick={() => act({ op: "trash" })}>Delete</Button>
               <Button size="sm" icon="eye" onClick={() => act({ op: "mark_read" })}>Mark read</Button>
               <Button size="sm" icon="clock" disabled={chosen.length > 100} onClick={() => setSnoozing(true)}>Snooze</Button>
               <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>

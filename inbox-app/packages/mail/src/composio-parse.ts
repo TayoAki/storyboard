@@ -81,6 +81,9 @@ export function decodeBody(payload: any): string {
   return html === null ? "" : emailHtmlToText(html);
 }
 
+/** The id of an email that was just sent, wherever the response put it. */
+export const sentId = (data: any) => String(data.id ?? data.response_data?.id ?? data.message?.id ?? "");
+
 /** Gmail's own estimate of a message's size, or null when the response did not carry it. */
 export const sizeOf = (data: any): number | null => {
   const size = Number(data?.sizeEstimate ?? data?.size_estimate ?? NaN);
@@ -162,6 +165,7 @@ export function toMessage(data: any, ownerEmail: string, labelName: (id: string)
           isRead: !has("UNREAD"),
           isArchived: !has("INBOX") && !has("SENT") && !has("DRAFT") && !has("TRASH") && !has("SPAM"),
           isStarred: has("STARRED") === true,
+          ...(has("TRASH") ? { isTrashed: true } : {}),
         }
       : {}),
   };

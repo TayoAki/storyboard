@@ -209,6 +209,36 @@ describe("outlook: changes and undoing them", () => {
     expect(message.categories).toEqual(["New"]);
   });
 
+  it("throws away to Deleted Items, and undo brings it back to the very folder it was in", async () => {
+    for (const [id, folder] of [["in", "inbox"], ["own", "projects"], ["out", "sentitems"]] as const) {
+      graph.add(id, { folder });
+      const inverse = await provider().trash(id);
+      expect(inverse).toEqual({ op: "untrash", messageId: id, to: `folder-${folder}` });
+      expect(folderOf(id)).toBe("folder-deleteditems");
+      expect(await provider().trash(id)).toBeNull();
+      await provider().applyInverse(inverse!);
+      expect(folderOf(id)).toBe(`folder-${folder}`);
+      expect(await provider().untrash(id)).toBeNull();
+    }
+    await provider().trash("in");
+    await provider().untrash("in");
+    expect(folderOf("in")).toBe("folder-inbox");
+  });
+
+  it("shows what was thrown away only in the trash", async () => {
+    graph.add("a", { conversationId: "c", at: minute(0) });
+    graph.add("b", { conversationId: "c", at: minute(1), folder: "deleteditems", subject: "Gone" });
+    graph.add("only", { at: minute(2), folder: "deleteditems" });
+    const list = async (view: "inbox" | "trash" | "all") => (await provider().listThreads({ view })).threads.map((thread) => [thread.threadId, thread.messageCount]);
+    expect(await list("inbox")).toEqual([["c", 1]]);
+    expect(await list("all")).toEqual([["c", 1]]);
+    expect(await list("trash")).toEqual([["conv-only", 1], ["c", 1]]);
+    const ids = async (id: string, trashed?: boolean) => (await provider().getThread(id, { trashed })).messages.map((message) => [message.id, message.isTrashed === true]);
+    expect(await ids("c")).toEqual([["a", false]]);
+    expect(await ids("c", true)).toEqual([["b", true]]);
+    expect(await ids("conv-only")).toEqual([["only", true]]);
+  });
+
   it("files in a folder and back, and leaves mail in the person's own folders where it is", async () => {
     const message = graph.add("m");
     const inverse = await moveToFolder(provider(), "m", "Bills");

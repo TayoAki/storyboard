@@ -6,7 +6,7 @@ import { spokenTime } from "./time";
  * model. Only whole sentences count: when any part is not understood the
  * answer is null and nothing happens here.
  */
-export type VoiceOp = "archive" | "unarchive" | "star" | "unstar" | "mark_read" | "mark_unread" | "add_label" | "remove_label";
+export type VoiceOp = "archive" | "unarchive" | "star" | "unstar" | "mark_read" | "mark_unread" | "add_label" | "remove_label" | "trash" | "untrash";
 const PLAIN = [
   "next", "previous", "open", "back", "undo", "undoAll", "reply", "replyAll", "forward", "compose", "block", "select", "translate", "copy", "comment", "layout", "labels",
   "keep", "readAloud", "readAll", "again", "stop", "help", "send", "discard", "saveDraft", "yes", "no", "handsFree",
@@ -45,6 +45,7 @@ const plain = (pattern: string) => new RegExp(`^(?:${pattern})$`);
 const FIXED: [RegExp, VoiceCommand][] = [
   [plain(`archive${ANY}|(?:file|put)${IT} away|move${IT} to (?:the )?archive`), { do: "change", op: "archive" }],
   [plain(`unarchive${ANY}|(?:move|put|bring)${IT} (?:back )?(?:in|into|to) (?:the |my )?inbox|back to (?:the )?inbox`), { do: "change", op: "unarchive" }],
+  [plain(`(?:take|get|bring)${IT} (?:back )?(?:out of|from) (?:the )?(?:trash|bin)|undelete${ANY}|restore${ANY}`), { do: "change", op: "untrash" }],
   [plain(`star${ANY}|add a star(?: to${IT})?|put a star on${IT}`), { do: "change", op: "star" }],
   [plain(`unstar${ANY}|(?:remove|take off) the star(?: from${IT})?`), { do: "change", op: "unstar" }],
   [plain(`mark${ANY} (?:as )?read|mark as read`), { do: "change", op: "mark_read" }],
@@ -83,7 +84,7 @@ const IN_A_ROUND: [RegExp, VoiceCommand][] = [
   [plain("skip(?: it| this(?: one)?)?|keep(?: it| this)?(?: in (?:the |my )?inbox)?|leave (?:it|this)(?: there)?|pass|not now|next(?: one)?"), { do: "keep" }],
   [plain("done|file(?: it)?|gone|away"), { do: "change", op: "archive" }],
 ];
-const DELETES = plain(`(?:delete|trash|erase|bin)${ANY}|(?:throw|put|move)${IT} (?:in|into|to) (?:the )?(?:trash|bin)`);
+const DELETES = plain(`(?:delete|trash|erase|bin)${ANY}|(?:throw|put|move)${IT} (?:in|into|to) (?:the )?(?:trash|bin)|get rid of${IT}`);
 
 const spoken = (text: string) => text.toLowerCase().replace(/’/g, "'").replace(/[.,!?;:"“”…]/g, " ").replace(/\s+/g, " ").trim();
 /** Politeness and hesitation at either end. */
@@ -103,14 +104,15 @@ const closest = (said: string, names: readonly string[]): string | null => {
 };
 const withoutSend = (text: string) => text.replace(/[, ]+(?:and |then )+send (?:it|this|that)(?: off| now)?$/i, "").trim();
 
-const VIEWS = [["inbox", "/mail"], ["starred", "/mail?view=starred"], ["drafts", "/mail?view=drafts"], ["sent", "/mail?view=sent"], ["archive", "/mail?view=archived"], ["archived", "/mail?view=archived"], ["all mail", "/mail?view=all"], ["snoozed", "/mail/snoozed"], ["outbox", "/mail/compose/outbox"], ["signatures", "/mail/signatures"]] as const;
+const VIEWS = [["inbox", "/mail"], ["starred", "/mail?view=starred"], ["drafts", "/mail?view=drafts"], ["sent", "/mail?view=sent"], ["archive", "/mail?view=archived"], ["archived", "/mail?view=archived"], ["all mail", "/mail?view=all"], ["trash", "/mail?view=trash"], ["bin", "/mail?view=trash"], ["snoozed", "/mail/snoozed"], ["outbox", "/mail/compose/outbox"], ["signatures", "/mail/signatures"]] as const;
 
 function one(text: string, place: VoicePlace): VoiceCommand | null {
   const said = spoken(text);
   if (!said) return null;
   const fixed = [...(place.round ? IN_A_ROUND : []), ...FIXED].find(([pattern]) => pattern.test(said));
   if (fixed) return fixed[1];
-  if (DELETES.test(said)) return { do: "cannot", why: "This app never deletes mail. Say “archive this” to put it away." };
+  // While something is being written, "delete this" is about that.
+  if (DELETES.test(said)) return place.writing ? { do: "discard" } : { do: "change", op: "trash" };
   let match: RegExpExecArray | null;
 
   if (place.writing) {
@@ -158,7 +160,7 @@ function one(text: string, place: VoicePlace): VoiceCommand | null {
 }
 
 const CHAIN = new Set<VoiceCommand["do"]>(["change", "snooze", "next", "previous", "open", "labels", "select", "keep"]);
-const leaves = (command: VoiceCommand) => command.do === "snooze" || (command.do === "change" && (command.op === "archive" || command.op === "mark_unread"));
+const leaves = (command: VoiceCommand) => command.do === "snooze" || (command.do === "change" && (command.op === "archive" || command.op === "trash" || command.op === "mark_unread"));
 const JOIN = /(?:,? and then |,? then |,? and |, )/gi;
 
 /** One to four commands in the order they were said, or null. */

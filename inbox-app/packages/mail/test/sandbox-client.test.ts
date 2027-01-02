@@ -61,7 +61,7 @@ describe("listThreads", () => {
   });
 
   it("covers every view", async () => {
-    expect(THREAD_VIEWS).toEqual(["inbox", "archived", "sent", "drafts", "starred", "all"]);
+    expect(THREAD_VIEWS).toEqual(["inbox", "archived", "sent", "drafts", "starred", "trash", "all"]);
     expect(await ids({ view: "inbox" })).toEqual(["conv", "t_inbox2", "t_inbox1"]);
     expect(await ids({ view: "archived" })).toEqual(["t_arch"]);
     expect(await ids({ view: "sent" })).toEqual(["conv", "t_sentonly"]);
@@ -170,6 +170,8 @@ describe("reversible writes", () => {
     { op: { op: "mark_unread" }, undo: { op: "mark_read" }, changed: { isRead: false }, start: { isRead: true } },
     { op: { op: "star" }, undo: { op: "unstar" }, changed: { starred: true } },
     { op: { op: "unstar" }, undo: { op: "star" }, changed: { starred: false }, start: { starred: true } },
+    { op: { op: "trash" }, undo: { op: "untrash" }, changed: { trashed: true }, start: { trashed: false } },
+    { op: { op: "untrash" }, undo: { op: "trash" }, changed: { trashed: false }, start: { trashed: true } },
   ];
 
   it("covers every operation name", () => {

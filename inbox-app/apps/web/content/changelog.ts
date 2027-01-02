@@ -3,6 +3,16 @@ export type Release = { id: string; date: string; title: string; summary: string
 
 export const RELEASES: Release[] = [
   {
+    id: "everyday", date: "2027-01-02", title: "Less to do for everyday email",
+    summary: "Four small things you do many times a day now take one press.",
+    added: [
+      { text: "Newsletters and notifications stand in one row of the inbox: open it, or archive them all at once", href: "/help/read-and-sort-mail" },
+      { text: "Delete an email, with an undo and a trash to get it back from", href: "/help/read-and-sort-mail" },
+      { text: "Pictures, PDFs and text files open in a preview, one after another", href: "/help/read-and-sort-mail" },
+      { text: "Sign-in codes can be copied from the list, without opening the email", href: "/help/read-and-sort-mail" },
+    ],
+  },
+  {
     id: "notetaker", date: "2027-01-02", title: "A notetaker in your calls, and the app on your phone",
     summary: "It goes to the call for you, and your inbox goes with you.",
     added: [

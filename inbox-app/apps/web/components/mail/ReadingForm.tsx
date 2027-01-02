@@ -35,6 +35,7 @@ export function ReadingForm({ preferences, languages, senders }: { preferences: 
       <Card title="Working through the list">
         <Stack gap={5}>
           <RadioGroup label="Mark an email read" name="markRead" value={prefs.markRead} onChange={(value) => void change({ markRead: value as MailPrefs["markRead"] })} options={[{ value: "opened", label: "When I open it" }, { value: "by_hand", label: "Only when I say so" }]} />
+          <RadioGroup label="Newsletters and notifications in the inbox" name="oneRow" value={prefs.oneRow ? "one" : "each"} onChange={(value) => void change({ oneRow: value === "one" })} options={[{ value: "one", label: "As one row", hint: "Open it to see them, or archive them all at once. Starred mail and sign-in codes stay on their own." }, { value: "each", label: "Each on its own" }]} />
           <RadioGroup label="After archiving or snoozing the open conversation" name="afterDone" value={prefs.afterDone} onChange={(value) => void change({ afterDone: value as MailPrefs["afterDone"] })} options={[{ value: "list", label: "Go back to the list" }, { value: "next", label: "Open the next one" }]} />
         </Stack>
       </Card>

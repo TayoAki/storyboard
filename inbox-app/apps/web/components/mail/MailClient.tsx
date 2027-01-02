@@ -24,6 +24,8 @@ import { useMailActions } from "./useMailActions";
 import { useMailKeys, type MailKeyHandlers } from "./useMailKeys";
 import { useMailVoice } from "./useMailVoice";
 import { usePaneHeight } from "./usePaneHeight";
+import { isQuietRow } from "./quiet-row";
+import { useQuietRow } from "./useQuietRow";
 import { useAutoRead, useThread } from "./useThread";
 import { replyTarget, useThreadExtras } from "./useThreadExtras";
 import { useThreadList, type InitialList } from "./useThreadList";
@@ -52,10 +54,11 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
   const readerBox = useRef<HTMLDivElement>(null);
   const isScrolled = useCallback(() => (listBox.current?.querySelector(".ui-vlist")?.scrollTop ?? 0) > 4, []);
   const list = useThreadList(filters, initial, { isScrolled, openThread: threadId, mailbox, onOtherMailbox: () => router.refresh() });
-  const { rows } = list;
-  const openRow = threadId ? (rows.find((row) => row.threadId === threadId) ?? null) : null;
+  const quiet = useQuietRow(list, filters);
+  const { rows, conversations } = quiet;
+  const openRow = threadId ? (list.rows.find((row) => row.threadId === threadId) ?? null) : null;
   // The list brings news of the conversations it holds; one opened from a link has to look for itself.
-  const thread = useThread(threadId, { poll: openRow === null });
+  const thread = useThread(threadId, { poll: openRow === null, trashed: filters.view === "trash" });
   const returnTo = mailHref(filters, threadId);
   const [labels, setLabels] = useState(initialLabels);
   const [recentTick, setRecentTick] = useState(0);
@@ -96,7 +99,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
 
   const activeIndex = Math.max(0, activeId ? rows.findIndex((row) => row.threadId === activeId) : 0);
   const activeRow = rows[activeIndex] ?? null;
-  const selectedRows = useMemo(() => rows.filter((row) => selection.has(row.threadId)), [rows, selection]);
+  const selectedRows = useMemo(() => conversations.filter((row) => selection.has(row.threadId)), [conversations, selection]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("mail-density");
@@ -115,10 +118,12 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
   }, [threadId]);
 
   const go = useCallback((next: MailFilters, thread?: string | null) => window.history.pushState(null, "", mailHref(next, thread)), []);
+  const openQuiet = quiet.toggle;
   const openThread = useCallback((row: Target) => {
     setActiveId(row.threadId);
+    if (isQuietRow(row)) return openQuiet();
     if (openNow.current !== row.threadId) go(filters, row.threadId);
-  }, [filters, go]);
+  }, [filters, go, openQuiet]);
   const closeThread = useCallback(() => {
     if (openNow.current) go(filters, null);
   }, [filters, go]);
@@ -143,8 +148,9 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     const ids = new Set(targets.map((target) => target.threadId));
     const leaves = applyToRow(PROBE, action, filters) === null;
     if (leaves) {
-      const last = Math.max(...rows.map((row, index) => (ids.has(row.threadId) ? index : -1)));
-      const next = rows.slice(last + 1).find((row) => !ids.has(row.threadId)) ?? [...rows].reverse().find((row) => !ids.has(row.threadId));
+      const last = Math.max(...conversations.map((row, index) => (ids.has(row.threadId) ? index : -1)));
+      // Not on screen: they were in the closed row for newsletters and notices.
+      const next = last === -1 ? undefined : conversations.slice(last + 1).find((row) => !ids.has(row.threadId)) ?? [...conversations].reverse().find((row) => !ids.has(row.threadId));
       following = next;
       if (activeId && ids.has(activeId)) setActiveId(next?.threadId ?? null);
       setSelection((current) => new Set([...current].filter((id) => !ids.has(id))));
@@ -155,33 +161,33 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
       else if (leaves || action.op === "mark_unread") closeThread();
     }
     void (snoozeBatch ? snoozed(snoozeBatch, targets) : run(action, targets));
-  }, [filters, rows, activeId, threadId, thread, closeThread, openThread, prefs.afterDone, run, snoozed]);
+  }, [filters, conversations, activeId, threadId, thread, closeThread, openThread, prefs.afterDone, run, snoozed]);
 
   /** What a shortcut acts on: the selection, else the open conversation, else the highlighted row. */
   const targets = useCallback((): Target[] => {
     if (selectedRows.length > 0) return selectedRows;
     if (threadId) return [openRow ?? { threadId }];
-    return activeRow ? [activeRow] : [];
-  }, [selectedRows, threadId, openRow, activeRow]);
+    return isQuietRow(activeRow) ? quiet.members : activeRow ? [activeRow] : [];
+  }, [selectedRows, threadId, openRow, activeRow, quiet.members]);
 
   const onSelect = useCallback((row: ThreadRow, range: boolean) => {
     setSelection((current) => {
       const next = new Set(current);
-      const from = range && anchor.current ? rows.findIndex((entry) => entry.threadId === anchor.current) : -1;
-      const to = rows.findIndex((entry) => entry.threadId === row.threadId);
-      if (from !== -1 && to !== -1) for (const entry of rows.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(entry.threadId);
+      const from = range && anchor.current ? conversations.findIndex((entry) => entry.threadId === anchor.current) : -1;
+      const to = conversations.findIndex((entry) => entry.threadId === row.threadId);
+      if (from !== -1 && to !== -1) for (const entry of conversations.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(entry.threadId);
       else if (next.has(row.threadId)) next.delete(row.threadId);
       else next.add(row.threadId);
       return next;
     });
     anchor.current = row.threadId;
-  }, [rows]);
+  }, [conversations]);
 
   const isStarred = (target: Target) => target.starred ?? (thread.data?.thread.threadId === target.threadId ? threadState(thread.data).starred : false);
   const starOf = (chosen: Target[]): MailAction => ({ op: chosen.some((target) => !isStarred(target)) ? "star" : "unstar" });
 
   const composeFor = async (kind: "reply" | "replyAll" | "forward") => {
-    const id = threadId ?? activeRow?.threadId;
+    const id = threadId ?? (isQuietRow(activeRow) ? undefined : activeRow?.threadId);
     if (!id) return;
     let data = thread.data?.thread.threadId === id ? thread.data : null;
     if (!data) {
@@ -201,20 +207,24 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     setSplitWanted(next);
     window.localStorage.setItem("mail-layout", next ? "split" : "list");
   };
+  const step = (by: 1 | -1) => {
+    const at = conversations.findIndex((row) => row.threadId === threadId);
+    const next = at === -1 ? undefined : conversations[at + by];
+    return next && (() => openThread(next));
+  };
   const keys: MailKeyHandlers = {
     move: (by) => {
       const next = rows[Math.min(rows.length - 1, Math.max(0, activeIndex + by))];
-      if (!next) return;
-      if (threadId) openThread(next);
-      else setActiveId(next.threadId);
+      if (threadId) return step(by)?.();
+      if (next) setActiveId(next.threadId);
     },
     extend: (by) => {
       const next = rows[Math.min(rows.length - 1, Math.max(0, activeIndex + by))];
       if (!activeRow || !next || threadId) return;
-      setSelection((current) => new Set([...current, activeRow.threadId, next.threadId]));
+      setSelection((current) => new Set([...current, ...[activeRow, next].filter((row) => !isQuietRow(row)).map((row) => row.threadId)]));
       setActiveId(next.threadId);
     },
-    selectAll: () => !threadId && setSelection(new Set(rows.map((row) => row.threadId))),
+    selectAll: () => !threadId && setSelection(new Set(conversations.map((row) => row.threadId))),
     tab: threadId || entries.length === 0 ? undefined : (by) => {
       const at = entries.findIndex((entry) => entry.key === currentTab(filters));
       go(entries[(at + by + entries.length) % entries.length]!.target);
@@ -224,13 +234,14 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     block: extras.sender ? extras.block : undefined,
     comment: threadId ? extras.comment : undefined, translate: threadId ? extras.translate : undefined, copy: threadId ? () => void extras.copy() : undefined,
     open: () => activeRow && openThread(activeRow),
-    archive: () => act({ op: filters.view === "archived" ? "unarchive" : "archive" }, targets()),
+    archive: () => filters.view !== "trash" && act({ op: filters.view === "archived" ? "unarchive" : "archive" }, targets()),
+    delete: () => filters.view !== "drafts" && act({ op: filters.view === "trash" ? "untrash" : "trash" }, targets()),
     star: () => act(starOf(targets()), targets()),
     read: () => act({ op: "mark_read" }, targets()),
     unread: () => act({ op: "mark_unread" }, targets()),
     label: () => targets().length > 0 && setLabelTargets(targets()),
-    snooze: () => targets().length > 0 && setSnoozing(targets()),
-    select: () => activeRow && onSelect(activeRow, false),
+    snooze: () => filters.view !== "trash" && targets().length > 0 && setSnoozing(targets()),
+    select: () => activeRow && (isQuietRow(activeRow) ? openQuiet() : onSelect(activeRow, false)),
     search: () => document.getElementById("mail-search")?.focus(),
     reply: () => void composeFor("reply"),
     replyAll: () => void composeFor("replyAll"),
@@ -245,7 +256,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     },
   };
   useMailKeys(keys);
-  const spoken = () => (threadId ? (openRow ?? (thread.data?.thread.threadId === threadId ? { threadId, subject: thread.data.thread.subject, participants: receivedFrom(thread.data) } : { threadId })) : activeRow) as Target | null;
+  const spoken = () => (threadId ? (openRow ?? (thread.data?.thread.threadId === threadId ? { threadId, subject: thread.data.thread.subject, participants: receivedFrom(thread.data) } : { threadId })) : isQuietRow(activeRow) ? null : activeRow) as Target | null;
   useMailVoice(keys, {
     about: () => { const row = spoken(); return row && { threadId: row.threadId, subject: row.subject, people: (row.participants ?? []).map((person) => person.name ?? person.email) }; },
     change: (action) => { const chosen = targets(); if (chosen.length > 0) act(action, chosen); return chosen.length || null; },
@@ -282,6 +293,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     { label: "Beside the list", checked: splitWanted, onSelect: () => setLayout(true) },
     { type: "separator" },
     { label: "Compact rows", checked: density === "compact", onSelect: () => setRowSize(density === "compact" ? "comfortable" : "compact") },
+    ...(quiet.here ? [{ label: "Newsletters in one row", checked: quiet.on, onSelect: () => void quiet.setOn(!quiet.on) }] : []),
     { label: "Unread only", checked: !!filters.unread, onSelect: () => go({ ...filters, unread: filters.unread ? undefined : true, tab: undefined }) },
     { type: "separator" },
     { label: "Check for new mail", icon: "refresh", onSelect: reloadList },
@@ -290,12 +302,6 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
     { label: "Help with this screen", icon: "help", onSelect: () => window.location.assign("/help/read-and-sort-mail") },
     ...(sandbox && rights.act ? [{ type: "separator" } as const, { label: "Fill with sample mail", icon: "flask", onSelect: () => void sampleFill.fill() } as const] : []),
   ];
-  const step = (by: 1 | -1) => {
-    const at = rows.findIndex((row) => row.threadId === threadId);
-    const next = at === -1 ? undefined : rows[at + by];
-    return next && (() => openThread(next));
-  };
-
   const written = () => { setDraft(null); thread.reload(); void list.refresh("merge"); };
   /** "Send and archive": the worker archives it once the email has gone, so here it only leaves the screen. */
   const archivedBySend = (id: string) => {
@@ -335,8 +341,8 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
                   id: "list", title, ...(split ? { size: 380, minSize: 280, maxSize: 760 } : {}),
                   content: (
                     <ThreadListPane
-                      list={list} filters={filters} title={title} density={density} wide={wide} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
-                      onSelectAll={(all) => setSelection(all ? new Set(rows.map((row) => row.threadId)) : new Set())}
+                      list={list} quiet={quiet} onQuiet={(action) => act(action, quiet.members)} filters={filters} title={title} density={density} wide={wide} selection={selection} selectedRows={selectedRows} onSelect={onSelect}
+                      onSelectAll={(all) => setSelection(all ? new Set(conversations.map((row) => row.threadId)) : new Set())}
                       activeIndex={activeIndex} onActiveChange={(index) => rows[index] && setActiveId(rows[index]!.threadId)}
                       onOpen={openThread} onStar={(row) => act({ op: row.starred ? "unstar" : "star" }, [row])}
                       onAct={(row, action) => act(action, [row])} onSnoozeRow={(row) => setSnoozing([row])}
@@ -359,7 +365,7 @@ export function MailClient({ mailbox, initial, labels: initialLabels, tabs, cate
       <LabelDialog open={labelTargets !== null} onClose={() => setLabelTargets(null)} count={labelTargets?.length ?? 0} labels={labels} current={labelCurrent} onApply={(action) => labelTargets && act(action, labelTargets)} />
       <SnoozeDialog open={snoozing !== null} onClose={() => setSnoozing(null)} targets={(snoozing ?? []).map(({ threadId: id, subject, participants }) => ({ threadId: id, subject, who: participants ? senderNames(participants) : undefined }))} onDone={(batchId) => snoozing && batchId && act({ op: "archive" }, snoozing, batchId)} />
       <ShortcutsDialog open={help.open} onClose={help.onClose} />
-      <RecentChanges refreshKey={recentTick} open={recent.open} onClose={recent.onClose} onUndo={actions.undoBatch} subjectOf={(id) => rows.find((row) => row.threadId === id)?.subject ?? null} />
+      <RecentChanges refreshKey={recentTick} open={recent.open} onClose={recent.onClose} onUndo={actions.undoBatch} subjectOf={(id) => list.rows.find((row) => row.threadId === id)?.subject ?? null} />
     </>
   );
 }

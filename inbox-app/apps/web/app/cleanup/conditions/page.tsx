@@ -95,7 +95,7 @@ export default async function CleanupConditionsPage() {
         <Section title="Good to know">
           <Card>
             <ul style={{ margin: 0, paddingLeft: "var(--s-5)", display: "grid", gap: "var(--s-2)" }}>
-              <li>A cleanup can archive, add a label, or mark as read. It cannot delete anything, move it to the bin or mark it as spam.</li>
+              <li>A cleanup can archive, add a label, or mark as read. It cannot delete anything, move it to the trash or mark it as spam.</li>
               <li>{LIMITS.scan}</li>
               <li>{LIMITS.run}</li>
               <li>Undo restores each conversation the run changed: back in the inbox, the label removed, unread again. Mail that was already archived or read is left as it was. A label that a run created may stay in your label list, empty.</li>

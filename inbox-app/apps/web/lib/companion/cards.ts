@@ -6,7 +6,7 @@
  */
 import type { CleanupAction, CleanupCriteria } from "@app/core";
 
-export type MailChange = "archive" | "unarchive" | "mark_read" | "mark_unread" | "star" | "unstar" | "add_label" | "remove_label";
+export type MailChange = "archive" | "unarchive" | "mark_read" | "mark_unread" | "star" | "unstar" | "add_label" | "remove_label" | "trash";
 /** What a change of mail is called before, on the button, and after. In the app and in Slack. */
 export const CHANGE_WORDS: Record<MailChange, { title: (n: string, label?: string) => string; button: string; done: string }> = {
   archive: { title: (n) => `Archive ${n}`, button: "Archive", done: "Archived." },
@@ -17,6 +17,7 @@ export const CHANGE_WORDS: Record<MailChange, { title: (n: string, label?: strin
   unstar: { title: (n) => `Remove the star from ${n}`, button: "Remove star", done: "Star removed." },
   add_label: { title: (n, label) => `Label ${n} “${label}”`, button: "Add label", done: "Labelled." },
   remove_label: { title: (n, label) => `Remove “${label}” from ${n}`, button: "Remove label", done: "Label removed." },
+  trash: { title: (n) => `Delete ${n}`, button: "Delete", done: "Deleted. It is in the trash." },
 };
 export const conversations = (n: number) => (n === 1 ? "1 conversation" : `${n} conversations`);
 

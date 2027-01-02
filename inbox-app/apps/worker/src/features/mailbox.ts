@@ -1,5 +1,5 @@
 import { getAccount, MAILBOX_JOBS, requestMailboxOps, type Db, type Job, type MailAccount } from "@app/db";
-import { applyMailOp, DraftNotFound, inverseOf, MAIL_OP_NAMES, type Inverse, type MailOp, type MailOpName, type SaveDraftInput } from "@app/mail";
+import { applyMailOp, DraftNotFound, inverseOf, MAIL_OP_NAMES, type Inverse, type MailOp, type MailOpName, type MailProvider, type SaveDraftInput } from "@app/mail";
 import { registerHandler } from "../hooks";
 
 /**
@@ -32,6 +32,13 @@ const activeAccount = async (db: Db, batch: Batch): Promise<MailAccount | null> 
 
 const NOT_CONNECTED = "The mailbox is not connected.";
 const toOp = (item: Item): MailOp => (item.op === "add_label" || item.op === "remove_label" ? { op: item.op, label: item.label ?? "" } : { op: item.op });
+
+/** The messages of a conversation a change is about. Moving mail in or out of the inbox never takes anything out of the trash. */
+async function messagesFor(provider: MailProvider, threadId: string, op: MailOp): Promise<string[]> {
+  const { messages } = await provider.getThread(threadId, { trashed: op.op === "untrash" });
+  const moves = op.op === "archive" || op.op === "unarchive";
+  return messages.filter((message) => !(moves && message.isTrashed)).map((message) => message.id);
+}
 
 /**
  * Apply a batch of reversible changes, in order. For each message really
@@ -72,7 +79,7 @@ registerHandler(MAILBOX_JOBS.ops, async (engine, job) => {
     const recorded = [...item.inverses];
     await db.query("update mailbox_batch_items set status = 'working', error = null where batch_id = $1 and position = $2", where);
     try {
-      const messageIds = item.target_kind === "thread" ? (await provider.getThread(item.target_id)).messages.map((message) => message.id) : [item.target_id];
+      const messageIds = item.target_kind === "thread" ? await messagesFor(provider, item.target_id, op) : [item.target_id];
       for (const messageId of messageIds) {
         await db.query("update mailbox_batch_items set working_on = $3 where batch_id = $1 and position = $2", [...where, messageId]);
         let inverse = await applyMailOp(provider, messageId, op);

@@ -18,7 +18,7 @@ export default async function PrintPage({ params }: { params: Promise<{ threadId
   if (!account) return null;
   const threadId = decodeId((await params).threadId);
   const db = getDb();
-  const [found, { timezone }] = await Promise.all([getMailThread(db, account, threadId, mailReaderFor(db, account)), getAccountSettings(db, account.id)]);
+  const [found, { timezone }] = await Promise.all([getMailThread(db, account, threadId, {}, mailReaderFor(db, account)), getAccountSettings(db, account.id)]);
   if (!found) notFound();
   const { thread } = found;
   return (

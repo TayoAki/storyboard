@@ -8,6 +8,8 @@ export type MailPreferences = {
   markRead: "opened" | "by_hand";
   afterDone: "list" | "next";
   translateTo: string;
+  /** The inbox shows newsletters and automatic notices as one row. */
+  oneRow: boolean;
   shortcutsOn: boolean;
   /** Only the keys the user changed, by action. Checked by the screen's own list (components/mail/shortcuts.ts). */
   shortcuts: Record<string, string>;
@@ -19,13 +21,13 @@ export type MailPreferences = {
   voiceWords: string[];
 };
 export const VOICE_WORD_LIMITS = { words: 200, chars: 60 } as const;
-export const DEFAULT_MAIL_PREFERENCES: MailPreferences = { bodyFormat: "plain", pictures: "ask", textSize: 100, markRead: "opened", afterDone: "next", translateTo: "English", shortcutsOn: true, shortcuts: {}, voiceOn: true, voiceEngine: "best", voiceAloud: false, voiceWords: [] };
+export const DEFAULT_MAIL_PREFERENCES: MailPreferences = { bodyFormat: "plain", pictures: "ask", textSize: 100, markRead: "opened", afterDone: "next", translateTo: "English", oneRow: true, shortcutsOn: true, shortcuts: {}, voiceOn: true, voiceEngine: "best", voiceAloud: false, voiceWords: [] };
 
 export async function getMailPreferences(db: Queryable, userId: string): Promise<MailPreferences> {
   const [row] = await db.query("select * from mail_preferences where user_id = $1", [userId]);
   if (!row) return { ...DEFAULT_MAIL_PREFERENCES };
   return {
-    bodyFormat: row.body_format, pictures: row.pictures, textSize: row.text_size, markRead: row.mark_read, afterDone: row.after_done, translateTo: row.translate_to,
+    bodyFormat: row.body_format, pictures: row.pictures, textSize: row.text_size, markRead: row.mark_read, afterDone: row.after_done, translateTo: row.translate_to, oneRow: row.one_row,
     shortcutsOn: row.shortcuts_on, shortcuts: row.shortcuts ?? {},
     voiceOn: row.voice_on, voiceEngine: row.voice_engine, voiceAloud: row.voice_aloud, voiceWords: row.voice_words,
   };
@@ -35,12 +37,12 @@ export async function getMailPreferences(db: Queryable, userId: string): Promise
 export async function saveMailPreferences(db: Queryable, userId: string, patch: Partial<MailPreferences>): Promise<MailPreferences> {
   const next = { ...(await getMailPreferences(db, userId)), ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) } as MailPreferences;
   await db.query(
-    `insert into mail_preferences (user_id, body_format, pictures, text_size, mark_read, after_done, translate_to, shortcuts_on, shortcuts, voice_on, voice_engine, voice_aloud, voice_words)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    `insert into mail_preferences (user_id, body_format, pictures, text_size, mark_read, after_done, translate_to, shortcuts_on, shortcuts, voice_on, voice_engine, voice_aloud, voice_words, one_row)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      on conflict (user_id) do update set body_format = excluded.body_format, pictures = excluded.pictures, text_size = excluded.text_size, mark_read = excluded.mark_read,
        after_done = excluded.after_done, translate_to = excluded.translate_to, shortcuts_on = excluded.shortcuts_on, shortcuts = excluded.shortcuts,
-       voice_on = excluded.voice_on, voice_engine = excluded.voice_engine, voice_aloud = excluded.voice_aloud, voice_words = excluded.voice_words, updated_at = now()`,
-    [userId, next.bodyFormat, next.pictures, next.textSize, next.markRead, next.afterDone, next.translateTo.slice(0, 40), next.shortcutsOn, JSON.stringify(next.shortcuts), next.voiceOn, next.voiceEngine, next.voiceAloud, next.voiceWords],
+       voice_on = excluded.voice_on, voice_engine = excluded.voice_engine, voice_aloud = excluded.voice_aloud, voice_words = excluded.voice_words, one_row = excluded.one_row, updated_at = now()`,
+    [userId, next.bodyFormat, next.pictures, next.textSize, next.markRead, next.afterDone, next.translateTo.slice(0, 40), next.shortcutsOn, JSON.stringify(next.shortcuts), next.voiceOn, next.voiceEngine, next.voiceAloud, next.voiceWords, next.oneRow],
   );
   return next;
 }

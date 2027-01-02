@@ -19,6 +19,7 @@ export async function noteMailState(db: Queryable, accountId: string, messageId:
 const AFTER: Record<string, MailState> = {
   archive: { putAway: true }, unarchive: { putAway: false }, markRead: { read: true }, markUnread: { read: false },
   mark_read: { read: true }, mark_unread: { read: false },
+  trash: { putAway: true }, untrash: { putAway: false },
 };
 
 /** The same mailbox, noting each change of these two states once it has been made. A note that fails never fails the change. */

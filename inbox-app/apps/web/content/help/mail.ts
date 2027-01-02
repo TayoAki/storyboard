@@ -4,7 +4,7 @@ export const MAIL: Article[] = [
   {
     slug: "read-and-sort-mail", title: "Read and sort your mail", topic: "mail",
     summary: "The mail screen has your inbox, search and labels, and shows what your rules did with each conversation.",
-    words: "inbox search archive star unread thread conversation open images html formatted pictures snooze tabs focus print translate",
+    words: "inbox search archive delete trash bin restore attachment preview pdf verification code newsletters bundle star unread thread conversation open images html formatted pictures snooze tabs focus print translate",
     screens: [{ href: "/mail", label: "Mail" }, { href: "/mail/settings", label: "Mail settings" }],
     body: `
 The left side switches between Mail and Assistant. Under Mail are your inbox, your labels and, behind “More”, the other views. Type in the search box and press Enter.
@@ -12,6 +12,24 @@ The left side switches between Mail and Assistant. Under Mail are your inbox, yo
 An open email fills the screen. To have it beside the list instead, choose “Beside the list” under “View options”, or press **Shift+V**.
 
 Select one or more conversations to archive, star, label or mark them. Marks on a row tell you when a rule acted on it, wants to act, or will act later.
+
+## Newsletters in one row
+
+Newsletters, offers and automatic notices stand together in one row of the inbox, “Newsletters and notifications”. Press it to open it. Its buttons mark all of them read or archive them all, and one undo takes that back.
+
+What goes in is decided by the label of the email, or the [category](/senders) of its sender. Starred mail, emails with a sign-in code and anything waiting for you stay on their own. To see every email by itself, switch off “Newsletters in one row” under “View options”.
+
+## Copy a sign-in code
+
+When an email brings a code to sign in with, the code is on its row in the list. Press it to copy it. The open email has it at the top, with “Copy code”.
+
+## Delete, and get it back
+
+“Delete” moves a conversation to the trash. Press “Undo” right after, or open [Trash](/mail?view=trash) later and choose “Put back”. The app never empties the trash: your mail service does, usually after 30 days. Only you can delete. No rule or cleanup does.
+
+## Look at a file
+
+“Preview” shows a picture, a PDF or a text file without saving it. The arrows go to the next one. Other kinds of file can only be downloaded.
 
 ## Undo something you did by hand
 
@@ -142,7 +160,7 @@ Press “Read to me” under [Focus](/mail/focus), or say “Read my inbox”. E
 
 ## What voice never does
 
-- Delete mail, or switch rules. Blocking a sender still asks for a press.
+- Empty the trash, or switch rules. Blocking a sender still asks for a press.
 - Send after one sentence.
 - Listen while you are not pressing anything, except in the pauses when your inbox is read to you, and in a hands-free conversation from when you start it until it ends. The screen shows that it is listening for as long as it does.
 
@@ -165,6 +183,7 @@ Choose under [Voice](/mail/settings/voice): the connected AI, your browser, or t
 - **Escape**: back to the list, or clear the selection
 - **/**: search
 - **e**: archive
+- **#**: delete, or put back from the trash
 - **h**: snooze
 - **z**: undo the last change
 - **s**: star

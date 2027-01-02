@@ -14,26 +14,27 @@ const POLL_MS = 15_000;
  * already read. With `poll`, it also looks for new mail every few seconds
  * (the mail list does that itself for a conversation it is showing).
  */
-export function useThread(threadId: string | null, options: { initial?: ThreadData | null; poll?: boolean } = {}) {
+export function useThread(threadId: string | null, options: { initial?: ThreadData | null; poll?: boolean; /** What is in the trash of it. */ trashed?: boolean } = {}) {
   const [data, setData] = useState<ThreadData | null>(options.initial ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
   const wanted = useRef(threadId);
   wanted.current = threadId;
+  const address = options.trashed ? "?trash=1" : "";
 
   const load = useCallback(async (id: string, quiet: boolean) => {
     if (!quiet) {
       setLoading(true);
       setError(null);
     }
-    const result = await apiRequest<ThreadData>(`/api/mail/threads/${encodeURIComponent(id)}`, { method: "GET" });
+    const result = await apiRequest<ThreadData>(`/api/mail/threads/${encodeURIComponent(id)}${address}`, { method: "GET" });
     if (wanted.current !== id) return;
     setLoading(false);
     if (result.ok) {
       setData(result.data);
       setError(null);
     } else if (!quiet) setError({ message: result.error, missing: /not found/i.test(result.error) });
-  }, []);
+  }, [address]);
 
   const given = useRef(options.initial?.thread.threadId ?? null);
   useEffect(() => {

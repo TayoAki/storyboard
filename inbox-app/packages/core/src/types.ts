@@ -58,6 +58,8 @@ export type Message = {
   isRead?: boolean;
   /** True when the message is out of the inbox (and not a draft or sent-only mail). */
   isArchived?: boolean;
+  /** True when the person threw the message in the trash. */
+  isTrashed?: boolean;
   isStarred?: boolean;
   /** A short one-line preview of the body. */
   snippet?: string;

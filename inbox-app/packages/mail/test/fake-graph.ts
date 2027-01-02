@@ -93,7 +93,7 @@ export class FakeGraph {
       Object.assign(message, body);
       return { status: 200, data: message };
     }
-    if (rest === "/move") { message.parentFolderId = `folder-${body.destinationId}`; return { status: 201, data: message }; }
+    if (rest === "/move") { message.parentFolderId = WELL_KNOWN.includes(body.destinationId) ? `folder-${body.destinationId}` : body.destinationId; return { status: 201, data: message }; }
     if (rest === "/send") { message.isDraft = false; message.parentFolderId = "folder-sentitems"; return { status: 202 }; }
     if (rest === "/createReply") return { status: 201, data: this.draft(body.message, { conversationId: message.conversationId, subject: `RE: ${message.subject}` }) };
     if (rest === "/createForward") return { status: 201, data: this.draft(body, { subject: `FW: ${message.subject}`, body: message.body, attachments: message.attachments }) };

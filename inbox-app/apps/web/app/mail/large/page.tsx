@@ -22,7 +22,7 @@ export default async function LargePage({ searchParams }: { searchParams: Promis
   const query = asParams(fields).toString();
   return (
     <>
-      <PageHeader eyebrow="Mail" title="Large mail" description="Emails with their files, newest first. Archiving takes them out of the inbox; it does not free up room. This app never deletes mail, so to free room delete them in your mail service." />
+      <PageHeader eyebrow="Mail" title="Large mail" description="Emails with their files, newest first. Archiving takes them out of the inbox; it does not free up room. What you delete goes to the trash, and the room is free once your mail service empties it." />
       <FindNav />
       <Row gap={2} style={{ marginBottom: "var(--s-4)" }}>
         <span className="ui-muted">At least</span>

@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { SandboxMessage } from "@app/mail";
 import type { Db } from "./db";
 import type { MailAccount } from "./repo";
+import { samplePdf, samplePicture, sampleTable } from "./sample-files";
+import { attachToSandboxMessage } from "./sandbox-store";
 import {
   CITIES, CUSTOMER_BODIES, CUSTOMER_SUBJECTS, FAMILY, FAMILY_BODIES, FAMILY_SUBJECTS, FOLLOW_UPS, NEWSLETTER_PARAGRAPHS, NEWSLETTERS, OUTBOUND_BODIES,
   OUTBOUND_SUBJECTS, OWNER_REPLIES, PEOPLE, SHOP_ITEMS, SHOPS, SIGN_OFFS, TRAVEL_FIRMS, WORK_ASKS, WORK_DETAILS, WORK_OPENERS, WORK_SUBJECTS, WORK_TOPICS,
@@ -19,6 +21,8 @@ import {
 export const SAMPLE_THREADS_DEFAULT = 300;
 export const SAMPLE_THREADS_MAX = 5000;
 
+/** The sample conversation that comes with files. */
+const FILES_AT = 3;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -175,11 +179,23 @@ export function buildSampleMail(owner: string, options: { threads?: number; seed
     }
   };
 
+  /** A sign-in code to copy from the list, and an email whose files can be looked at (`fillSandboxWithSamples` adds them). */
+  const code = (index: number) => {
+    const body = "Hello,\n\nYour sign-in code is 418 207\n\nIt works for the next ten minutes. If you did not ask for it, you can ignore this email.\n\nCloudnotes";
+    emit(index, [inbound({ name: "Cloudnotes", email: "no-reply@cloudnotes.test" }, "Finish signing in to Cloudnotes", body)], { unread: true, ageDays: 0.01 });
+  };
+  const withFiles = (index: number) => {
+    const body = "Hello,\n\nHere are two pictures from Saturday, the plan for the stall, and what we spent. Tell me which picture you would print large.\n\nThanks,\nOdile";
+    emit(index, [inbound({ name: "Odile Marchetti", email: "odile@fieldnotes.test" }, "Pictures and the plan for the market stall", body)], { unread: true, ageDays: 0.06 });
+  };
+
   // The mix, per hundred conversations.
   const mix: [number, (index: number) => void][] = [[38, work], [14, receipt], [16, newsletter], [5, travel], [8, family], [9, customer], [7, started], [3, draftOnly]];
   const wheel = mix.flatMap(([weight, make]) => Array.from({ length: weight }, () => make));
   for (let index = 0; index < count; index++) {
     if (index < 2 && count >= 10) hostile(index);
+    else if (index === 2 && count >= 10) code(index);
+    else if (index === FILES_AT && count >= 10) withFiles(index);
     else pick(wheel)(index);
   }
   return out;
@@ -204,6 +220,15 @@ export async function fillSandboxWithSamples(db: Db, account: MailAccount, optio
   const messages = buildSampleMail(account.email, { ...options, seed: options.seed ?? Math.floor(Math.random() * 2 ** 31), run });
   await db.tx(async (tx) => {
     for (let start = 0; start < messages.length; start += 500) await tx.query(INSERT, [account.id, JSON.stringify(messages.slice(start, start + 500))]);
+    const withFiles = messages.find((message) => message.id === `sbx_${run}_${FILES_AT}_0`);
+    if (withFiles && messages.length >= 10) {
+      await attachToSandboxMessage(tx, account.id, withFiles.id, [
+        { id: "att_0", name: "stall-morning.png", type: "image/png", content: samplePicture(0.1) },
+        { id: "att_1", name: "stall-evening.png", type: "image/png", content: samplePicture(0.9) },
+        { id: "att_2", name: "stall-plan.pdf", type: "application/pdf", content: samplePdf("Plan for the market stall", ["Two tables along the wall, one in front.", "Set up from 07:30. Open from 09:00 to 15:00.", "Bring: the card reader, string, the blue cloth."]) },
+        { id: "att_3", name: "costs.csv", type: "text/csv", content: sampleTable() },
+      ]);
+    }
   });
   return { ok: true, threads: new Set(messages.map((message) => message.threadId)).size, messages: messages.length };
 }

@@ -160,6 +160,39 @@ describe("composio: reversible writes", () => {
     expect(toolsCalled()).toEqual(["GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID"]);
   });
 
+  it("throws away to the trash, and undo puts it back in the inbox only if it was there", async () => {
+    const mail = provider();
+    const now = (...labelIds: string[]) => { replies.GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID = { id: "m1", labelIds }; };
+    const last = () => { const { message_id: _id, ...rest } = callsTo("GMAIL_ADD_LABEL_TO_EMAIL").at(-1)!.args; return rest; };
+    now("INBOX", "UNREAD");
+    const fromInbox = (await mail.trash("m1"))!;
+    expect(last()).toEqual({ add_label_ids: ["TRASH"], remove_label_ids: ["INBOX"] });
+    now("Label_7");
+    const fromArchive = (await mail.trash("m1"))!;
+    now("TRASH");
+    expect(await mail.trash("m1")).toBeNull();
+    await mail.applyInverse(fromInbox);
+    expect(last()).toEqual({ add_label_ids: ["INBOX"], remove_label_ids: ["TRASH"] });
+    await mail.applyInverse(fromArchive);
+    expect(last()).toEqual({ remove_label_ids: ["TRASH"] });
+    now("TRASH", "SENT");
+    await mail.untrash("m1");
+    expect(last()).toEqual({ remove_label_ids: ["TRASH"] });
+    now("INBOX");
+    expect(await mail.untrash("m1")).toBeNull();
+  });
+
+  it("leaves thrown away messages out of a conversation, unless the trash is asked for", async () => {
+    const messages = [gmailMessage("a"), gmailMessage("b", { labelIds: ["TRASH"] })];
+    replies.GMAIL_FETCH_MESSAGE_BY_THREAD_ID = { messages };
+    replies.GMAIL_LIST_THREADS = { threads: [{ id: "th1", messages }, { id: "gone", messages: [gmailMessage("c", { labelIds: ["TRASH"] })] }] };
+    const ids = async (trashed?: boolean) => (await provider().getThread("th1", { trashed })).messages.map((message) => message.id);
+    expect([await ids(), await ids(true)]).toEqual([["a"], ["b"]]);
+    const list = async (view: "inbox" | "trash") => (await provider().listThreads({ view })).threads.map((thread) => [thread.threadId, thread.snippet]);
+    expect(await list("inbox")).toEqual([["th1", "Body of a"]]);
+    expect(await list("trash")).toEqual([["th1", "Body of b"], ["gone", "Body of c"]]);
+  });
+
   it("makes the change anyway when the read does not report labels", async () => {
     replies.GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID = { id: "m1" };
     expect(await provider().archive("m1")).toEqual({ op: "unarchive", messageId: "m1" });
@@ -234,7 +267,7 @@ describe("composio: threads and labels", () => {
   });
 
   it.each([
-    ["inbox", "in:inbox"], ["archived", "-in:inbox -in:sent -in:drafts -in:chats"], ["sent", "in:sent"], ["drafts", "in:drafts"], ["starred", "is:starred"], ["all", "-in:chats"],
+    ["inbox", "in:inbox"], ["archived", "-in:inbox -in:sent -in:drafts -in:chats"], ["sent", "in:sent"], ["drafts", "in:drafts"], ["starred", "is:starred"], ["trash", "in:trash"], ["all", "-in:chats"],
   ] as const)("view %s searches %s", async (view, query) => {
     replies.GMAIL_LIST_THREADS = { threads: [] };
     expect(await provider().listThreads({ view })).toEqual({ threads: [], nextCursor: null });

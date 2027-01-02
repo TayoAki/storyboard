@@ -1,15 +1,21 @@
 "use client";
 
-import { useCallback, type ReactNode, type RefObject } from "react";
+import { useCallback, useMemo, type ReactNode, type RefObject } from "react";
 import { Button, EmptyState, ErrorState, IconButton, ProgressBar, Skeleton, Tooltip, VirtualList } from "@/components/ui";
+import { QuietRowView } from "./QuietRowView";
+import { isQuietRow } from "./quiet-row";
 import { useMailRights } from "./Rights";
 import { dateSection, rowHeight, ThreadRowView, useHydrated, type Density } from "./ThreadRowView";
 import { VIEWS, type MailAction, type MailFilters, type ThreadRow } from "./types";
 import type { Progress } from "./useMailActions";
+import type { QuietRow } from "./useQuietRow";
 import type { ThreadList } from "./useThreadList";
 
 type Props = {
   list: ThreadList;
+  /** The rows to show: newsletters and notices may be one of them. */
+  quiet: QuietRow;
+  onQuiet: (action: MailAction) => void;
   filters: MailFilters;
   density: Density;
   /** The list has the whole screen: one line for each conversation. */
@@ -40,15 +46,16 @@ type Props = {
 };
 
 /** The list pane: selection bar, new-mail notice, the windowed list, and the paging status. */
-export function ThreadListPane({ list, filters, title, density, wide, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
-  const { rows } = list;
+export function ThreadListPane({ list, quiet, onQuiet, filters, title, density, wide, selection, selectedRows, onSelect, onSelectAll, activeIndex, onActiveChange, onOpen, onStar, onAct, onSnoozeRow, onBulk, onLabel, onSnooze, onClearFilters, progress, boxRef, emptyAction }: Props) {
+  const { rows, conversations, members, open } = quiet;
+  const inside = useMemo(() => new Set(open ? members.map((row) => row.threadId) : []), [open, members]);
   const { act } = useMailRights();
   const picked = selectedRows.length;
-  const allPicked = rows.length > 0 && picked >= rows.length;
+  const allPicked = conversations.length > 0 && picked >= conversations.length;
   const filtered = !!filters.q || !!filters.unread;
   const view = VIEWS.find((entry) => entry.id === filters.view)!;
   const hydrated = useHydrated();
-  const sectionOf = useCallback((row: ThreadRow) => dateSection(row.latestAt, new Date(), hydrated ? undefined : "UTC"), [hydrated]);
+  const sectionOf = useCallback((row: ThreadRow) => dateSection(inside.has(row.threadId) ? members[0]!.latestAt : row.latestAt, new Date(), hydrated ? undefined : "UTC"), [hydrated, inside, members]);
   const anyUnstarred = selectedRows.some((row) => !row.starred);
 
   const empty = filtered ? (
@@ -68,7 +75,7 @@ export function ThreadListPane({ list, filters, title, density, wide, selection,
       {picked > 0 && <div className="mail-bar">
         <input
           type="checkbox"
-          aria-label={allPicked ? "Unselect all" : `Select all ${rows.length} loaded conversations`}
+          aria-label={allPicked ? "Unselect all" : `Select all ${conversations.length} loaded conversations`}
           checked={allPicked}
           ref={(element) => {
             if (element) element.indeterminate = picked > 0 && !allPicked;
@@ -78,10 +85,13 @@ export function ThreadListPane({ list, filters, title, density, wide, selection,
         />
           <div role="toolbar" aria-label="Change the selected conversations" style={{ display: "flex", alignItems: "center", gap: 2, flex: 1, minWidth: 0, flexWrap: "wrap" }}>
             <strong style={{ marginRight: "var(--s-2)" }} aria-live="polite">{picked.toLocaleString("en")} selected</strong>
-            {filters.view === "archived"
+            {filters.view === "trash"
+              ? <Button size="sm" variant="ghost" icon="undo" onClick={() => onBulk({ op: "untrash" })}>Put back</Button>
+              : filters.view === "archived"
               ? <Tooltip content="Move to inbox" decorative><IconButton size="sm" icon="inbox" label="Move to inbox" onClick={() => onBulk({ op: "unarchive" })} /></Tooltip>
               : <Tooltip content="Archive" decorative><IconButton size="sm" icon="archive" label="Archive" onClick={() => onBulk({ op: "archive" })} /></Tooltip>}
-            <Tooltip content="Snooze" decorative><IconButton size="sm" icon="clock" label="Snooze" onClick={onSnooze} /></Tooltip>
+            {filters.view !== "trash" && filters.view !== "drafts" && <Tooltip content="Delete" decorative><IconButton size="sm" icon="trash" label="Delete" onClick={() => onBulk({ op: "trash" })} /></Tooltip>}
+            {filters.view !== "trash" && <Tooltip content="Snooze" decorative><IconButton size="sm" icon="clock" label="Snooze" onClick={onSnooze} /></Tooltip>}
             <Tooltip content="Mark read" decorative><IconButton size="sm" icon="eye" label="Mark read" onClick={() => onBulk({ op: "mark_read" })} /></Tooltip>
             <Tooltip content="Mark unread" decorative><IconButton size="sm" icon="mail" label="Mark unread" onClick={() => onBulk({ op: "mark_unread" })} /></Tooltip>
             <Tooltip content={anyUnstarred ? "Star" : "Remove star"} decorative><IconButton size="sm" icon="star" label={anyUnstarred ? "Star" : "Remove star"} onClick={() => onBulk({ op: anyUnstarred ? "star" : "unstar" })} /></Tooltip>
@@ -120,10 +130,10 @@ export function ThreadListPane({ list, filters, title, density, wide, selection,
             onActiveChange={onActiveChange}
             onActivate={onOpen}
             isSelected={(row) => selection.has(row.threadId)}
-            onToggleSelect={(row) => act && onSelect(row, false)}
-            onEndReached={() => void list.loadMore()}
+            onToggleSelect={(row) => (isQuietRow(row) ? quiet.toggle() : act && onSelect(row, false))}
+            onEndReached={quiet.onEnd}
             empty={empty}
-            renderRow={(row, state) => <ThreadRowView row={row} density={density} wide={wide} view={filters.view} selected={state.selected} onSelect={onSelect} onStar={onStar} onAct={onAct} onSnooze={onSnoozeRow} />}
+            renderRow={(row, state) => isQuietRow(row) ? <QuietRowView row={row} members={members} open={open} lines={!wide && density !== "compact"} onAct={onQuiet} /> : <ThreadRowView inside={inside.has(row.threadId)} row={row} density={density} wide={wide} view={filters.view} selected={state.selected} onSelect={onSelect} onStar={onStar} onAct={onAct} onSnooze={onSnoozeRow} />}
           />
         )}
       </div>

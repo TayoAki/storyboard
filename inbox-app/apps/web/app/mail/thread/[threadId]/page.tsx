@@ -29,7 +29,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ threadI
   let failed = false;
   try {
     const reader = mailReaderFor(db, account);
-    const [found, names] = await Promise.all([getMailThread(db, account, threadId, reader), reader.listLabels()]);
+    const [found, names] = await Promise.all([getMailThread(db, account, threadId, {}, reader), reader.listLabels()]);
     // Through JSON, so the browser gets the same shapes the API gives it (dates as text).
     data = found && (JSON.parse(JSON.stringify(found)) as ThreadData);
     labels = names.map((label) => label.name);

@@ -31,7 +31,8 @@ export class PictureRefused extends Error {
   }
 }
 
-const isType = (bytes: Buffer): string | null => {
+/** What kind of picture these bytes are, whatever anybody says about them. */
+export const pictureType = (bytes: Buffer): "png" | "jpeg" | "gif" | "webp" | null => {
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
   if (/^GIF8[79]a$/.test(bytes.toString("latin1", 0, 6))) return "gif";
@@ -95,11 +96,11 @@ export function fetchPicture(raw: string, network: PictureNetwork = {}): Promise
           size += chunk.length;
           if (size > PICTURE_LIMITS.bytes) return stop("too large");
           chunks.push(chunk);
-          if (size - chunk.length < 12 && size >= 12 && !isType(Buffer.concat(chunks).subarray(0, 12))) stop("not a picture");
+          if (size - chunk.length < 12 && size >= 12 && !pictureType(Buffer.concat(chunks).subarray(0, 12))) stop("not a picture");
         });
         answer.on("end", () => {
           const bytes = Buffer.concat(chunks);
-          const type = isType(bytes);
+          const type = pictureType(bytes);
           if (!type || !answer.complete) return reject(new PictureRefused("not a picture"));
           resolve(`data:image/${type};base64,${bytes.toString("base64")}`);
         });

@@ -62,16 +62,18 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
         {data && <h2>{data.thread.subject || "(no subject)"}</h2>}
         {data && <ProjectPicker threadId={threadId} mark={String(data.thread.messages.length)} />}
         {state?.labels.map((label) => <LabelChip key={label} name={label} />)}
-        {state?.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
+        {state?.inTrash ? <Badge icon="trash" tone="warn">In the trash</Badge> : state?.hasReceived && !state.inInbox && <Badge icon="archive">Archived</Badge>}
       </div>
       <div className="mail-reader-tools" role="toolbar" aria-label="This email">
         {!alone && <IconButton className="mail-reader-step" icon="chevron-up" label="Previous email" disabled={!onPrevious} onClick={onPrevious} />}
         {!alone && <IconButton className="mail-reader-step" icon="chevron-down" label="Next email" disabled={!onNext} onClick={onNext} />}
-        {act && state?.hasReceived && (state.inInbox
+        {act && state?.inTrash && <Button variant="ghost" icon="undo" nowrap onClick={() => onAction({ op: "untrash" })}>Put back</Button>}
+        {act && state?.hasReceived && !state.inTrash && (state.inInbox
           ? <IconButton icon="archive" label="Archive" onClick={() => onAction({ op: "archive" })} />
           : <IconButton icon="inbox" label="Move to inbox" onClick={() => onAction({ op: "unarchive" })} />)}
+        {act && data && data.thread.messages.length > 0 && !state?.inTrash && <IconButton icon="trash" label="Delete" onClick={() => onAction({ op: "trash" })} />}
         {act && state?.hasReceived && <IconButton icon="mail" label="Mark unread" onClick={() => onAction({ op: "mark_unread" })} />}
-        {act && state?.hasReceived && state.inInbox && <Button variant="ghost" icon="clock" nowrap onClick={onSnooze}>Snooze</Button>}
+        {act && state?.hasReceived && state.inInbox && !state.inTrash && <Button variant="ghost" icon="clock" nowrap onClick={onSnooze}>Snooze</Button>}
         {state && <IconButton icon="chat" label="Comment for your team" onClick={extras.comment} />}
         {state && (
           <DropdownMenu
@@ -138,7 +140,7 @@ export function Reader({ threadId, data, loading, error, onRetry, onClose, onAct
         ))}
         {writing && <InlineComposer key={`${writing.kind}:${writing.id}`} writing={writing} threadId={threadId} onDone={onWritten} />}
 
-        {act && target && !writing && (
+        {act && target && !writing && !state.inTrash && (
           <div className="mail-reply-bar">
             <Button icon="reply" onClick={() => answer && onWrite(answer)}>Reply</Button>
             <Button icon="users" onClick={() => onWrite({ kind: "replyAll", id: target.id })}>Reply all</Button>

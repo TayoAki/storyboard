@@ -111,6 +111,7 @@ export function toOutlookMessage(data: any, ownerEmail: string, folders: Folders
     isRead: data.isRead !== false,
     isArchived: folder === null || folder === "archive",
     isStarred: isStarred(data),
+    ...(folder === "deleteditems" ? { isTrashed: true } : {}),
   };
 }
 

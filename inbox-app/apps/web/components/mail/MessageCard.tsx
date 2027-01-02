@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Avatar, Badge, DateTime, DropdownMenu, IconButton, Row } from "@/components/ui";
 import { AttachmentList } from "./AttachmentList";
+import { CodeBar } from "./CodeButton";
 import { FormattedBody } from "./FormattedBody";
 import { useMailPrefs } from "./MailPrefs";
 import { hasRichMarks } from "@app/core";
@@ -73,6 +74,7 @@ export function MessageCard({ message, startOpen, returnTo, onNavigate, onWrite 
               <Badge tone="bad" icon="alert">The sender could not be verified. Be careful with links and requests.</Badge>
             </Row>
           )}
+          {!message.isOutbound && <CodeBar subject={message.subject} text={message.bodyText} />}
           {formatted ? <FormattedBody messageId={message.id} onPlain={() => setFormatted(false)} /> : <div style={{ zoom: prefs.textSize / 100 }}>{message.isOutbound && hasRichMarks(message.bodyText) ? <RichBody text={message.bodyText} /> : <MessageBody body={message.bodyText} />}</div>}
           <AttachmentList messageId={message.id} files={message.attachments} />
         </div>

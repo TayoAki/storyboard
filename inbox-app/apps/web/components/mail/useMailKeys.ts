@@ -11,6 +11,8 @@ export type MailKeyHandlers = {
   move: (by: 1 | -1) => void;
   open: () => void;
   archive: () => void;
+  /** To the trash, or out of it. */
+  delete: () => void;
   star: () => void;
   read: () => void;
   unread: () => void;

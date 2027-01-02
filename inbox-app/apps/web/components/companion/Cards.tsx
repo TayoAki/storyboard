@@ -18,7 +18,7 @@ import { BrowserView } from "./BrowserView";
 export type Outcome = { status: "done" | "dismissed"; text: string; href?: string; link?: string; /** The batch of mail changes this made, while it can be undone. */ batchId?: string; /** What an app answered, as text. */ answer?: string };
 export type CardNote = (change: { outcome?: Outcome; runId?: string; result?: string }) => void;
 
-const CHANGE_ICON: Record<MailChange, IconName> = { archive: "archive", unarchive: "inbox", mark_read: "check", mark_unread: "mail", star: "star", unstar: "star", add_label: "tag", remove_label: "tag" };
+const CHANGE_ICON: Record<MailChange, IconName> = { archive: "archive", unarchive: "inbox", mark_read: "check", mark_unread: "mail", star: "star", unstar: "star", add_label: "tag", remove_label: "tag", trash: "trash" };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** What a spoken yes may accept: changes that can be undone, a draft, a preview. Rules and the web browser need a press. */
 const BY_VOICE = new Set<CompanionCard["kind"]>(["mail", "task", "email", "cleanup"]);

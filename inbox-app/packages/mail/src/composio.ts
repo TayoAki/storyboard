@@ -2,14 +2,14 @@ import type { Message, MessageAttachment } from "@app/core";
 import type { MailChangePage } from "./changes";
 import { historyId, readHistory } from "./composio-changes";
 import { readMessageFile, replaceDraftFiles, uploadFile } from "./composio-files";
-import { summarizeThread } from "./composio-threads";
-import { htmlBody, isMissing, labelIdsOf, sendAsList, sizeOf, STATE_LABELS, toDraft, toMessage, draftBody } from "./composio-parse";
+import { inTrash, sizeAndFiles, summarizeThread, VIEW_QUERY } from "./composio-threads";
+import { htmlBody, isMissing, labelIdsOf, sendAsList, sentId, STATE_LABELS, toDraft, toMessage, draftBody } from "./composio-parse";
 import type { AttachmentContent, DraftFilesInput } from "./files";
 import { gmailExclusions, gmailTerms } from "./filter";
 import {
-  applyStateInverse, DraftNotFound, pageLimit,
+  applyStateInverse, DraftNotFound, outOfTrash, pageLimit,
   type Draft, type Inverse, type ListThreadsInput, type MailLabel, type MailProvider, type SaveDraftInput, type SaveDraftResult,
-  type SendAsAddress, type ThreadDetail, type ThreadPage, type ThreadSummary, type ThreadView,
+  type SendAsAddress, type ThreadDetail, type ThreadPage, type ThreadSummary, type ReadThreadOptions,
 } from "./provider";
 
 export { verifyComposioWebhook } from "./composio-parse";
@@ -28,19 +28,7 @@ export { verifyComposioWebhook } from "./composio-parse";
  */
 const BASE = "https://backend.composio.dev/api/v3.1";
 
-/** Gmail search terms for each view. "archived" is narrowed further from the messages returned. */
-const VIEW_QUERY: Record<ThreadView, string> = {
-  inbox: "in:inbox",
-  archived: "-in:inbox -in:sent -in:drafts -in:chats",
-  sent: "in:sent",
-  drafts: "in:drafts",
-  starred: "is:starred",
-  all: "-in:chats",
-};
-
 const reSubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
-const sentId = (data: any) => String(data.id ?? data.response_data?.id ?? data.message?.id ?? "");
-
 
 export class ComposioGmailProvider implements MailProvider {
   /** Label name -> id, and id -> name, loaded once per provider from GMAIL_LIST_LABELS. */
@@ -116,9 +104,7 @@ export class ComposioGmailProvider implements MailProvider {
     return (await this.toMessages([data]))[0]!;
   }
 
-  /**
-   * Read-only listing through GMAIL_FETCH_EMAILS with `ids_only`, following `nextPageToken`.
-   */
+  /** Read-only listing through GMAIL_FETCH_EMAILS with `ids_only`, following `nextPageToken`. */
   async listRecentMessageIds(limit: number): Promise<string[]> {
     const ids: string[] = [];
     let pageToken: string | undefined;
@@ -179,15 +165,14 @@ export class ComposioGmailProvider implements MailProvider {
     for (const thread of listed) {
       const threadId = String(thread?.id ?? thread?.threadId ?? "");
       if (!threadId) continue;
-      const items: any[] = Array.isArray(thread.messages) ? thread.messages : await this.threadItems(threadId);
+      const items = (Array.isArray(thread.messages) ? (thread.messages as any[]) : await this.threadItems(threadId)).filter((item) => inTrash(item) === (input.view === "trash"));
+      if (items.length === 0) continue;
       const messages = await this.toMessages(items);
       const draftIds = new Set(items.filter((item) => labelIdsOf(item)?.includes("DRAFT")).map((item) => String(item.messageId ?? item.id)));
       if (input.view === "archived" && items.some((item) => labelIdsOf(item)?.includes("INBOX"))) continue;
-      const sizes = items.map(sizeOf);
       threads.push({
         ...summarizeThread(this.opts.ownerEmail, threadId, messages, draftIds, String(thread.snippet ?? "")),
-        ...(sizes.every((size) => size !== null) ? { size: sizes.reduce<number>((sum, size) => sum + size!, 0) } : {}),
-        ...(messages.every((message) => message.attachments) ? { files: messages.reduce((sum, message) => sum + message.attachments!.length, 0) } : {}),
+        ...sizeAndFiles(items, messages),
       });
     }
     return { threads, nextCursor: data.nextPageToken || data.response_data?.nextPageToken || null };
@@ -210,8 +195,8 @@ export class ComposioGmailProvider implements MailProvider {
     return drafts.sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
   }
 
-  async getThread(threadId: string): Promise<ThreadDetail> {
-    const items = await this.threadItems(threadId);
+  async getThread(threadId: string, options?: ReadThreadOptions): Promise<ThreadDetail> {
+    const items = outOfTrash(await this.threadItems(threadId), inTrash, options);
     if (items.length === 0) throw new Error(`Thread ${threadId} not found`);
     const isDraft = (item: any) => labelIdsOf(item)?.includes("DRAFT") === true;
     const messages = (await this.toMessages(items.filter((item) => !isDraft(item)))).sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
@@ -238,6 +223,7 @@ export class ComposioGmailProvider implements MailProvider {
     });
   }
 
+  private labelsNow = async (messageId: string) => labelIdsOf(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: messageId, format: "minimal" }));
   /**
    * Add or remove one label id and return `inverse`, or null when the message
    * was already in that state. The current labels are read first (one extra
@@ -245,7 +231,7 @@ export class ComposioGmailProvider implements MailProvider {
    * read does not report labels, the change is made and the inverse returned.
    */
   private async change(messageId: string, labelId: string, direction: "add" | "remove", inverse: Inverse): Promise<Inverse | null> {
-    const current = labelIdsOf(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: messageId, format: "minimal" }));
+    const current = await this.labelsNow(messageId);
     if (current && current.includes(labelId) === (direction === "add")) return null;
     await this.modify(messageId, direction === "add" ? [labelId] : [], direction === "remove" ? [labelId] : []);
     return inverse;
@@ -278,8 +264,21 @@ export class ComposioGmailProvider implements MailProvider {
     return this.change(messageId, "STARRED", "remove", { op: "star", messageId });
   }
 
+  /** Thrown away, an email is out of the inbox too: the way back says whether it was there. */
+  async trash(messageId: string): Promise<Inverse | null> {
+    const current = await this.labelsNow(messageId);
+    if (current?.includes("TRASH")) return null;
+    await this.modify(messageId, ["TRASH"], ["INBOX"]);
+    return { op: "untrash", messageId, to: !current || current.includes("INBOX") ? "inbox" : "archive" };
+  }
+  async untrash(messageId: string, to?: string): Promise<Inverse | null> {
+    const current = await this.labelsNow(messageId);
+    if (current && !current.includes("TRASH")) return null;
+    await this.modify(messageId, to === "inbox" || (!to && !current?.includes("SENT")) ? ["INBOX"] : [], ["TRASH"]);
+    return { op: "trash", messageId };
+  }
   async markSpam(messageId: string): Promise<Inverse | null> {
-    const current = labelIdsOf(await this.exec("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", { message_id: messageId, format: "minimal" }));
+    const current = await this.labelsNow(messageId);
     if (current?.includes("SPAM")) return null;
     await this.modify(messageId, ["SPAM"], ["INBOX"]);
     return { op: "unmark_spam", messageId };

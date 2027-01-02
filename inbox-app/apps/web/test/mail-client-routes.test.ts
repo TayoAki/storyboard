@@ -103,6 +103,11 @@ describe("formatted email", () => {
 });
 
 describe("preferences", () => {
+  it("keep whether newsletters are one row", async () => {
+    expect((await call(preferences)).json.preferences.oneRow).toBe(true);
+    expect((await call(setPreferences, { method: "PUT", body: { oneRow: false } })).json.preferences).toMatchObject({ oneRow: false, textSize: 100 });
+    expect((await call(setPreferences, { method: "PUT", body: { textSize: 115 } })).json.preferences.oneRow).toBe(false);
+  });
   it("change only what is sent, and refuse keys that clash", async () => {
     expect((await call(setPreferences, { method: "PUT", body: { textSize: 115, shortcuts: { archive: "q", star: "s" } } })).json.preferences).toMatchObject({ textSize: 115, bodyFormat: "plain", shortcuts: { archive: "q" } });
     expect((await call(setPreferences, { method: "PUT", body: { shortcuts: { archive: "s" } } })).status).toBe(400);

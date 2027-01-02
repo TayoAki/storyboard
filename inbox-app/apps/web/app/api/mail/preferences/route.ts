@@ -13,6 +13,7 @@ const schema = z.object({
   markRead: z.enum(["opened", "by_hand"]).optional(),
   afterDone: z.enum(["list", "next"]).optional(),
   translateTo: z.enum(TRANSLATE_LANGUAGES).optional(),
+  oneRow: z.boolean().optional(),
   shortcutsOn: z.boolean().optional(),
   shortcuts: z.record(z.string().max(30), z.string().max(12)).optional(),
   voiceOn: z.boolean().optional(),

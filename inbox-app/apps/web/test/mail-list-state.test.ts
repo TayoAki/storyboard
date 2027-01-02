@@ -49,6 +49,8 @@ describe("applyToRow", () => {
     expect(applyToRow(base, { op: "archive" }, INBOX)).toBeNull();
     expect(applyToRow(base, { op: "archive" }, { view: "all" })).toBe(base);
     expect(applyToRow(base, { op: "unarchive" }, { view: "archived" })).toBeNull();
+    expect(applyToRow(base, { op: "trash" }, { view: "all" })).toBeNull();
+    expect(applyToRow(base, { op: "untrash" }, { view: "trash" })).toBeNull();
     expect(applyToRow(base, { op: "unstar" }, { view: "starred" })).toBeNull();
     expect(applyToRow(base, { op: "unstar" }, INBOX)?.starred).toBe(false);
     expect(applyToRow(base, { op: "remove_label", label: "Work" }, { view: "all", label: "Work" })).toBeNull();
@@ -128,7 +130,8 @@ describe("open conversation", () => {
   };
 
   it("reads its state from its messages and shows a change at once", () => {
-    expect(threadState(data)).toEqual({ unread: false, starred: false, inInbox: true, hasReceived: true, labels: ["Work"] });
+    expect(threadState(data)).toEqual({ unread: false, starred: false, inInbox: true, hasReceived: true, inTrash: false, labels: ["Work"] });
+    expect(threadState(applyToThread(data, { op: "trash" })).inTrash).toBe(true);
     expect(threadState(applyToThread(data, { op: "archive" })).inInbox).toBe(false);
     expect(threadState(applyToThread(data, { op: "star" })).starred).toBe(true);
     expect(threadState(applyToThread(applyToThread(data, { op: "star" }), { op: "unstar" })).starred).toBe(false);

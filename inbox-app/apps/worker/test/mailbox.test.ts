@@ -103,6 +103,33 @@ describe("requestMailboxOps", () => {
     expect(await get("m")).toMatchObject({ archived: true, isRead: true, starred: true, labels: ["Work"] });
   });
 
+  it("deletes to the trash, out of every list, and puts it back where it was", async () => {
+    await put("in", { threadId: "conv", createdAt: new Date(T0) });
+    await put("old", { threadId: "conv", archived: true, createdAt: new Date(T0 + 1000) });
+    const provider = () => engineFor(db, fakePlanner()).providerFor({ id: ACCOUNT, user_id: "u", provider: "sandbox", email: OWNER, external_id: null, status: "active" });
+    const views = async () => Promise.all((["inbox", "all", "trash"] as const).map(async (view) => (await provider().listThreads({ view })).threads.length));
+    const before = await db.query("select * from sandbox_messages order by id");
+    const batch = await run([{ op: "trash", threadId: "conv" }]);
+    expect(batch.items![0]).toMatchObject({ status: "done", changed: 2 });
+    expect(await views()).toEqual([0, 0, 1]);
+    // Deleting is not archiving: nothing for the app to learn from.
+    expect(await db.query("select 1 from sandbox_history")).toHaveLength(0);
+    // Coming back from a snooze does not take it out of the trash.
+    expect((await run([{ op: "unarchive", threadId: "conv" }])).items![0]).toMatchObject({ status: "unchanged" });
+    // A new answer starts the conversation again, without what was thrown away.
+    await put("new", { threadId: "conv", createdAt: new Date(T0 + 2000) });
+    expect(await views()).toEqual([1, 1, 1]);
+    expect((await provider().getThread("conv")).messages.map((message) => message.id)).toEqual(["new"]);
+    await db.query("delete from sandbox_messages where id = 'new'");
+
+    await requestBatchUndo(db, { accountId: ACCOUNT, batchId: batch.id });
+    await drain();
+    expect(await db.query("select * from sandbox_messages order by id")).toEqual(before);
+    await run([{ op: "trash", threadId: "conv" }]);
+    expect((await run([{ op: "untrash", threadId: "conv" }])).items![0]).toMatchObject({ status: "done", changed: 2 });
+    expect(await db.query("select * from sandbox_messages order by id")).toEqual(before);
+  });
+
   it("undo leaves alone what the batch did not change", async () => {
     await put("was_archived", { archived: true });
     await put("fresh");

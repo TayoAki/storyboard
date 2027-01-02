@@ -37,6 +37,7 @@ beforeAll(async () => {
   // Postgres keeps microseconds, JavaScript does not: such times must not upset the order.
   await db.query("update sandbox_messages set created_at = created_at + (random() * 900 || ' microseconds')::interval");
   await db.query("update sandbox_messages set spam = true where id in (select id from sandbox_messages order by id limit 12)");
+  await db.query("update sandbox_messages set trashed = true where id in (select id from sandbox_messages where kind <> 'draft' order by md5(id) limit 60)");
   const { pageThreads: _sql, labels: _labels, ...whole } = store;
   inSql = new SandboxMailProvider(store, OWNER);
   inMemory = new SandboxMailProvider(whole, OWNER);

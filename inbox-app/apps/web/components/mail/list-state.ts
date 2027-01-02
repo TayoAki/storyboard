@@ -25,6 +25,10 @@ export function applyToRow(row: ThreadRow, action: MailAction, filters: MailFilt
     case "remove_label":
       if (action.label && filters.label === action.label) return null;
       return { ...row, labels: row.labels.filter((label) => label !== action.label) };
+    case "trash":
+      return filters.view === "trash" ? row : null;
+    case "untrash":
+      return filters.view === "trash" ? null : row;
   }
 }
 
@@ -116,6 +120,10 @@ export function applyToThread(data: ThreadData, action: MailAction): ThreadData 
         return action.label && !(message.labels ?? []).includes(action.label) ? { ...message, labels: [...(message.labels ?? []), action.label] } : message;
       case "remove_label":
         return { ...message, labels: (message.labels ?? []).filter((label) => label !== action.label) };
+      case "trash":
+        return { ...message, isTrashed: true };
+      case "untrash":
+        return { ...message, isTrashed: false };
     }
   };
   const messages = data.thread.messages.map(change);
@@ -133,6 +141,7 @@ export function threadState(data: ThreadData) {
     starred: messages.some((message) => message.isStarred),
     inInbox: received.some((message) => message.isArchived !== true),
     hasReceived: received.length > 0,
+    inTrash: messages.length > 0 && messages.every((message) => message.isTrashed === true),
     labels: [...new Set(messages.flatMap((message) => message.labels ?? []))].sort(),
   };
 }
@@ -140,7 +149,7 @@ export function threadState(data: ThreadData) {
 /** Words for a finished change: "Archived", "Archived 3 conversations". */
 export function describeChange(action: MailAction, count: number): string {
   if (count === 1) {
-    const one = { archive: "Archived", unarchive: "Moved to the inbox", mark_read: "Marked read", mark_unread: "Marked unread", star: "Starred", unstar: "Star removed", add_label: `Labelled “${action.label}”`, remove_label: `Removed “${action.label}”` };
+    const one = { archive: "Archived", unarchive: "Moved to the inbox", mark_read: "Marked read", mark_unread: "Marked unread", star: "Starred", unstar: "Star removed", add_label: `Labelled “${action.label}”`, remove_label: `Removed “${action.label}”`, trash: "Deleted", untrash: "Put back" };
     return one[action.op];
   }
   const what = `${count.toLocaleString("en")} conversations`;
@@ -153,5 +162,7 @@ export function describeChange(action: MailAction, count: number): string {
     case "unstar": return `Removed the star from ${what}`;
     case "add_label": return `Labelled ${what} “${action.label}”`;
     case "remove_label": return `Removed “${action.label}” from ${what}`;
+    case "trash": return `Deleted ${what}`;
+    case "untrash": return `Put ${what} back`;
   }
 }

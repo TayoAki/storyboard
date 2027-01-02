@@ -40,7 +40,7 @@ export default function LimitsPage() {
       <Band title="Left out on purpose">
         <Ledger
           rows={[
-            { term: "Deleting", detail: "No rule or cleanup can delete an email you received. The only thing it deletes in your mailbox is a draft: one you discard, or one the app wrote itself." },
+            { term: "Deleting", detail: "No rule or cleanup can delete an email you received. Only you can, and it goes to the trash, where you can get it back. The app never empties the trash. Drafts are different: one you discard, or an old one the app wrote itself, is gone." },
             { term: "Sending what the AI wrote", detail: "There is no setting for this. A person approves it, always." },
             { term: "Opening pages from your email", detail: "The app unsubscribes you with the one request or address a sender offers for it. If they only have a page, you open it yourself." },
             { term: "Telling you who opened your email", detail: "The app adds no hidden pictures to what you send." },

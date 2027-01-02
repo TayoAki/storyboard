@@ -107,6 +107,11 @@ A person’s devices together are one channel of kind `push`, so quiet hours, th
 | What the AI is asked when sorting or drafting | `packages/ai/src` |
 | The steps from a new email to its actions | `apps/worker/src/pipeline.ts`, `apps/worker/src/execute.ts` |
 | Everything else the worker does, one file each | `apps/worker/src/features` |
+| Newsletters and notices in one row: what goes in | Names of labels and categories: `packages/core/src/quiet-mail.ts`. Who is in them: `packages/db/src/mail-quiet.ts`. What stays out, and where the row stands: `apps/web/components/mail/quiet-row.ts` |
+| How that row looks and behaves | `apps/web/components/mail/QuietRowView.tsx`, `apps/web/components/mail/useQuietRow.ts` |
+| Finding a sign-in code | `packages/core/src/sign-in-code.ts`. The buttons: `apps/web/components/mail/CodeButton.tsx` |
+| Looking at attachments: which kinds, and how they are kept safe | `previewKind` in `packages/core/src/attachments.ts`, `filePreview` in `apps/web/lib/files.ts`. The window: `apps/web/components/mail/FilePreview.tsx` |
+| Delete and put back | `trash` and `untrash` in each mailbox file above. Only a person may ask for it: no rule or cleanup has it |
 
 ### The business side
 

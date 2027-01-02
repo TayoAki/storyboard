@@ -12,5 +12,7 @@ export function caption(action: MailOpName, count: number, label?: string): stri
     case "unstar": return `Removed the star from ${what}`;
     case "add_label": return `Labelled ${what} “${label}”`;
     case "remove_label": return `Removed “${label}” from ${what}`;
+    case "trash": return `Deleted ${what}`;
+    case "untrash": return `Put ${what} back from the trash`;
   }
 }
